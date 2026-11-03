@@ -1,5 +1,5 @@
 import { useAuth } from '@/auth/useAuth'
-import { NavContent, NavSignOutButton } from '@/components/layout/NavContent'
+import { NavContent, NavFooter } from '@/components/layout/NavContent'
 import { Avatar } from '@/components/ui/Avatar'
 import { Drawer } from '@/components/ui/Drawer'
 
@@ -46,7 +46,13 @@ export function NavDrawer({
         </div>
       }
       side="left"
-      footer={<NavSignOutButton />}
+      footer={
+        <NavFooter
+          onNavigate={() => {
+            onOpenChange(false)
+          }}
+        />
+      }
     >
       <NavContent
         onNavigate={() => {

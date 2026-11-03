@@ -1,4 +1,4 @@
-import { NavContent, NavSignOutButton } from '@/components/layout/NavContent'
+import { NavContent, NavFooter } from '@/components/layout/NavContent'
 
 /**
  * Navigation as a permanent column — the wide-screen surface, from `lg` up.
@@ -21,8 +21,11 @@ export function NavSidebar() {
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <NavContent />
       </div>
+      {/* Pinned under the scrolling list: the ticket link and the way out,
+          neither of which is a page of the league. See
+          [`NavFooter`](./NavContent.tsx). */}
       <div className="shrink-0 border-t border-line px-3 pt-3 pb-safe">
-        <NavSignOutButton />
+        <NavFooter />
       </div>
     </aside>
   )

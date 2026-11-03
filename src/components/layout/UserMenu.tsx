@@ -1,7 +1,15 @@
-import { ChevronRight, LogOut, RefreshCw, Settings } from 'lucide-react'
+import {
+  ChevronRight,
+  ExternalLink,
+  LogOut,
+  RefreshCw,
+  Settings,
+  TicketPlus,
+} from 'lucide-react'
 import { Link } from 'react-router'
 
 import { useAuth } from '@/auth/useAuth'
+import { ISSUE_TRACKER } from '@/components/layout/navigation'
 import { Avatar } from '@/components/ui/Avatar'
 import {
   DropdownMenu,
@@ -88,6 +96,28 @@ export function UserMenu() {
         >
           <RefreshCw size={18} className="text-faint" />
           Neu laden
+        </DropdownMenuItem>
+
+        {/* **The way to report a bug or ask for something**, beside the
+            navigation's own entry — the two spellings of this link come from
+            [one constant](./navigation.ts) so they cannot point at different
+            places. It belongs in this menu because it is about the app rather
+            than the league, which is what everything behind the avatar is
+            about. `asChild` again, so it is a real anchor and opens GitHub in
+            a tab of its own rather than taking the app's. */}
+        <DropdownMenuItem asChild>
+          <a
+            href={ISSUE_TRACKER.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={ISSUE_TRACKER.title}
+          >
+            <TicketPlus size={18} className="text-faint" />
+            <span className="min-w-0 flex-1 truncate">
+              {ISSUE_TRACKER.label}
+            </span>
+            <ExternalLink size={14} className="shrink-0 text-faint" />
+          </a>
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />

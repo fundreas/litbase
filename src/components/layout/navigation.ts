@@ -9,6 +9,31 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
+/**
+ * **Where a bug or a wish goes** — the project's issue tracker on GitHub.
+ *
+ * The app has no feedback form and no backend to receive one, and the repo is
+ * public, so the tracker *is* the feedback channel. It is offered in two
+ * places, which are the two places the reader already goes for something that
+ * is about the app rather than about the league: the foot of the
+ * [navigation](./NavContent.tsx), under the league's pages and above the way
+ * out, and the [account menu](./UserMenu.tsx) behind the avatar.
+ *
+ * The URL is the **list**, not `/issues/new`: landing on the list means a
+ * reader sees whether the thing is already filed before writing it up again,
+ * and the button to open a new one is the first thing on that page.
+ *
+ * One constant rather than two spellings of the same link — an app with the
+ * same entry in two menus should not be able to point them at different
+ * places.
+ */
+export const ISSUE_TRACKER = {
+  url: 'https://github.com/fundreas/litbase/issues',
+  label: 'Ticket erstellen',
+  /** Spells out what the label only implies, and that it leaves the app. */
+  title: 'Fehler melden oder etwas wünschen — öffnet GitHub in einem neuen Tab',
+} as const
+
 export interface NavItem {
   /** Path segment appended to `/leagues/:leagueId`. */
   to: string

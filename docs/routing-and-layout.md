@@ -250,6 +250,8 @@ hamburger goes away. The header keeps spanning the full width above both:
 │ ─────────    │                                        │
 │ Liga beitr.  │                                        │
 │              │                                        │
+│ ───────────  │                                        │
+│ Ticket erst.↗│  the footer, pinned                    │
 │ Abmelden     │  sticky, h = 100dvh − header           │
 └──────────────┴────────────────────────────────────────┘
 ```
@@ -267,6 +269,39 @@ which is why the page has no entry in `navigation.ts`. It is rendered twice — 
 [`NavDrawer`](../src/components/layout/NavDrawer.tsx) below `lg` and inside
 [`NavSidebar`](../src/components/layout/NavSidebar.tsx) from `lg` up — so there
 is one list of pages, not two that can drift.
+
+### The footer: a ticket, and the way out
+
+[`NavFooter`](../src/components/layout/NavContent.tsx) is pinned under the
+scrolling list on **both** surfaces — the sidebar's bordered foot and the
+drawer's `footer` slot — and holds two rows that are not pages:
+
+| Row | What it is |
+| --- | ---------- |
+| **Ticket erstellen** ↗ | the project's [issue tracker](https://github.com/fundreas/litbase/issues) on GitHub, in a new tab |
+| **Abmelden** | `signOut()`, red, see [Authentication](authentication.md) |
+
+**Why the tracker is in the app at all.** There is no feedback form and no
+backend that could receive one; the repo is public, so its issues page *is* the
+channel. Putting it two taps from any screen is the difference between a bug
+being reported and being muttered about.
+
+**The list, not `/issues/new`.** Landing on the list means the reader sees
+whether the thing is already filed before writing it up again, and GitHub's own
+*New issue* button is the first thing on that page.
+
+**It is also in the [`UserMenu`](#the-header)** behind the avatar, from
+[one constant](../src/components/layout/navigation.ts) — two menus that point
+the same link at different places is exactly the bug a shared constant makes
+impossible. Both places for the same reason: it is about *the app*, not about
+the league, which is what the foot of a nav and the face in the corner are both
+for.
+
+It is a real `<a target="_blank">` in both, not a handler that navigates — so
+middle-click and *open in new tab* work and the target shows on hover — and it
+carries the app's `ExternalLink` arrow, the same mark
+[`LigainsiderLink`](../src/components/LigainsiderLink.tsx) ends with. In the
+drawer it closes the drawer on the way out, as every other row there does.
 
 **The switch is CSS, not JavaScript.** The sidebar is `hidden lg:flex` and the
 hamburger is `lg:hidden`, so there is no flash on first paint and no layout
@@ -344,8 +379,10 @@ the app's only league switcher.
 **`UserMenu`** is the avatar dropdown. Its **head row — the avatar, name and
 email — is a link to the reader's own [manager page](pages/manager-detail.md)**,
 the same page a row of the standings opens; below it,
-[*Einstellungen*](pages/preferences.md), *Neu laden*, and *Abmelden*, plus a
-footnote showing when the session expires and whether it renews automatically.
+[*Einstellungen*](pages/preferences.md), *Neu laden*,
+[*Ticket erstellen*](#the-footer-a-ticket-and-the-way-out) and *Abmelden*, plus
+a footnote showing when the session expires and whether it renews
+automatically.
 It is everything about **the reader** rather than about the league — which is
 why the settings page is reached from here and has no entry in the drawer or
 in the dots sheet, both of which list the league's pages. It deliberately has
@@ -652,14 +689,16 @@ Three implementation notes, each of which the gesture does not work without:
 The sheet lists **the pages**, from the same `navigation.ts` with the same
 active-entry rules, *Duelle* included only where the league plays them. It
 deliberately leaves out the rest of the drawer — the league card, *Liga
-beitreten*, *Abmelden*: none of them is what a thumb reaches for mid-game, and
-every extra row pushes the top ones out of reach. The drawer stays the complete
+beitreten*, *Ticket erstellen*, *Abmelden*: none of them is what a thumb
+reaches for mid-game, and every extra row pushes the top ones out of reach. The drawer stays the complete
 surface, and the hamburger stays where it is.
 
 [`NavDrawer`](../src/components/layout/NavDrawer.tsx) is built on
 [`Drawer`](../src/components/ui/Drawer.tsx), which wraps Radix Dialog — so
 focus trapping, scroll locking, `Escape` and `aria-modal` all come for free.
-Logout is pinned to its footer.
+The [footer](#the-footer-a-ticket-and-the-way-out) — the ticket link and
+logout — is pinned to its `footer` slot, the same component the sidebar pins
+under its own list.
 
 [`NavSidebar`](../src/components/layout/NavSidebar.tsx) is a plain `<aside>`,
 16rem wide with a right border, sticky below the header and exactly the

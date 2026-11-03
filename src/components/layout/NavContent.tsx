@@ -1,10 +1,20 @@
-import { ChevronRight, LogOut, Plus } from 'lucide-react'
+import {
+  ChevronRight,
+  ExternalLink,
+  LogOut,
+  Plus,
+  TicketPlus,
+} from 'lucide-react'
 import { useMemo } from 'react'
 import { NavLink, useLocation } from 'react-router'
 
 import { useRanking } from '@/api/hooks/useRanking'
 import { useAuth } from '@/auth/useAuth'
-import { isNavItemActive, NAV_ITEMS } from '@/components/layout/navigation'
+import {
+  isNavItemActive,
+  ISSUE_TRACKER,
+  NAV_ITEMS,
+} from '@/components/layout/navigation'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { useActiveLeague } from '@/league/useActiveLeague'
@@ -130,6 +140,73 @@ export function NavContent({ onNavigate }: { onNavigate?: () => void }) {
         </NavLink>
       </div>
     </>
+  )
+}
+
+/**
+ * **The foot of both navigation surfaces** — the way to file a ticket, and the
+ * way out.
+ *
+ * One component rather than two footers that happen to agree, for the same
+ * reason {@link NavContent} is one: the [drawer](./NavDrawer.tsx) and the
+ * [sidebar](./NavSidebar.tsx) are the same navigation in two frames, and a
+ * footer written out twice is the one that drifts.
+ *
+ * Both rows are pinned here rather than listed with the pages above, because
+ * neither is a page: they are what you do *with the app* rather than in the
+ * league, and the foot of a nav is where an app puts those.
+ */
+export function NavFooter({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <NavIssueLink onNavigate={onNavigate} />
+      <NavSignOutButton />
+    </div>
+  )
+}
+
+/**
+ * The way to report a bug or ask for something —
+ * [the project's issues](./navigation.ts), on GitHub.
+ *
+ * In the **same shell as the sign-out row** below it, so the two read as one
+ * footer rather than as a link that wandered in: the ghost button's classes,
+ * written out because `Button` renders a `<button>` and this has to be a real
+ * anchor — middle-click, "open in new tab" and a visible target on hover are
+ * exactly what a link out of the app is wanted for.
+ *
+ * The arrow on the right is the app's mark for leaving it, the same one
+ * [`LigainsiderLink`](../LigainsiderLink.tsx) ends with.
+ *
+ * `onNavigate` closes the drawer, as it does on every other row in it: the new
+ * tab takes the foreground, and coming back to a drawer still standing open
+ * over the page would be the app remembering a detour the reader has finished
+ * with. The sidebar has nothing to close and passes nothing.
+ */
+export function NavIssueLink({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <a
+      href={ISSUE_TRACKER.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={ISSUE_TRACKER.title}
+      onClick={onNavigate}
+      className={cn(
+        'inline-flex h-11 w-full items-center justify-start gap-2 rounded-xl px-4',
+        'text-sm font-semibold transition-colors duration-150 select-none',
+        'text-muted hover:bg-surface-2 hover:text-ink active:bg-line',
+      )}
+    >
+      <TicketPlus size={18} aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate text-left">
+        {ISSUE_TRACKER.label}
+      </span>
+      <ExternalLink
+        size={14}
+        aria-hidden="true"
+        className="shrink-0 text-faint"
+      />
+    </a>
   )
 }
 
