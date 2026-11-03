@@ -257,12 +257,18 @@ oneself, and until now the answer was nowhere in the app.
 
 **Or there is no money on the row at all.** The second control switches the
 right-hand end of every row to the **next four opponents** — the
-[Spielplan reading](squad.md#werte-oder-spielplan), the same control and the
-same remembered choice as one's own Kader. It is arguably worth more here: *has
-this squad got a kind month* is what a duel four weeks out will turn on, and
-there is no other way to ask it about somebody else's fifteen players. The
-price, the signed figure and the crest panel — the sheet's way in with it — are
-back one tap later.
+[Spielplan reading](squad.md#werte-oder-spielplan-removed). It is arguably
+worth more here: *has this squad got a kind month* is what a duel four weeks
+out will turn on, and there is no other way to ask it about somebody else's
+fifteen players. The price, the signed figure and the crest panel — the sheet's
+way in with it — are back one tap later.
+
+**This is now the only page that offers it.** One's own Kader dropped the
+switch: its rows end in a [fixture panel](squad.md#the-fixture-track--two-deep-five-on-a-tap)
+that opens five matchdays on a tap, which answers the same question without
+taking the price off the row. These rows have no such panel, so here the strip
+stays — and with it the remembered `litbase.squad.reading` choice, which now
+belongs to this list alone.
 
 **The season line is gone.** `p`/`ap` used to sit under the name — "what has
 this cost him all season" — and it was a fact about the past holding the place

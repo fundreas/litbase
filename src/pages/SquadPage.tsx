@@ -565,12 +565,10 @@ function SquadViews({
      [`useUpcomingMatchday`](../api/hooks/useMatchday.ts); it reads the same
      cache entry as the line above, so it costs no request. */
   const fixtureByTeamId = useUpcomingMatchday(competitionId)?.fixtureByTeamId
-  /* And the four after it, for the Kader list's two readings of the schedule:
-     the [Spielplan strip](../components/squad/SquadReading.tsx)'s four crests
-     across a row, and the fixture panel's
-     [track](../components/squad/FixtureTrack.tsx) of three — which opens to
-     all five when the panel is held. Same cache entry again, so the longest
-     of the three costs no request; the first of them is the fixture above. */
+  /* And the four after it, for the Kader row's fixture panel: a
+     [track](../components/squad/FixtureTrack.tsx) of three, opening to all
+     five when the panel is tapped. Same cache entry again, so the longer of
+     the two costs no request; the first of them is the fixture above. */
   const nextMatchdays = useUpcomingMatchdays(competitionId, 5)
   /* Each club's crest, for the watermark behind a Kader row — out of the
      season's table, which is one request cached ten minutes and the same entry

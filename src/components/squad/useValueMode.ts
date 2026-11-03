@@ -27,9 +27,8 @@ const STORAGE_KEY = 'litbase.squad.valueMode'
  * "only here".
  *
  * Through the app's safe localStorage wrapper, like the
- * [Spielplan reading](./useSquadReading.ts) beside it: it is exactly the kind
- * of value that
- * may not be writable — private mode, blocked storage — and failing to
+ * [Spielplan reading](./useSquadReading.ts): it is exactly the kind of value
+ * that may not be writable — private mode, blocked storage — and failing to
  * remember a preference must never be worse than not having one.
  *
  * Not in the URL: a preference, not a place.

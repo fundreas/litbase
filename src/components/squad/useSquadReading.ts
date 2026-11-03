@@ -4,11 +4,10 @@ import { useState } from 'react'
 import { readString, writeString } from '@/lib/storage'
 
 /**
- * **What the right-hand end of a squad row is about.**
+ * **What the right-hand end of a rival manager's squad row is about.**
  *
  *  - `values` — the money. What he is worth, what that did overnight or since
- *    he was bought, and the one crest of his next opponent. The row every
- *    squad list has always drawn.
+ *    he was bought, and the one crest of his next opponent.
  *  - `fixtures` — the **next four opponents** instead, one crest per matchday.
  *
  * Two readings rather than one longer row, because they answer questions from
@@ -20,17 +19,24 @@ import { readString, writeString } from '@/lib/storage'
  * They cannot sit side by side on a phone row: the four crests want about the
  * width the price and its delta take, which is exactly why this is a switch
  * and not an extra column.
+ *
+ * **One's own Kader has neither reading, and no switch.** Its rows end in a
+ * [fixture panel](./FixtureTrack.tsx) instead — three matchdays as a track,
+ * five under a tap — which is the same question answered without the price
+ * leaving the row. See [the squad page](../../../docs/pages/squad.md).
  */
 export type SquadReading = 'values' | 'fixtures'
 
 const STORAGE_KEY = 'litbase.squad.reading'
 
 /**
- * The choice, remembered across visits — and **shared by both squad lists**,
- * one's own and a rival's, for the same reason
- * [`useValueMode`](./useValueMode.ts) is: they are the same row read for the
- * same reason, and a reader who went looking for fixtures on his own Kader
- * did not mean "only here".
+ * The choice, remembered across visits.
+ *
+ * **Only a rival's Kader offers it.** One's own list dropped the switch: its
+ * rows end in a [fixture panel](./FixtureTrack.tsx) that opens five matchdays
+ * on a tap, which answers *has this squad drawn a kind month* without taking
+ * the price off the row to do it. A rival's rows have no such panel, so there
+ * the strip is still the only way to ask.
  *
  * Through the app's safe localStorage wrapper, so blocked storage costs a
  * remembered preference and nothing more.

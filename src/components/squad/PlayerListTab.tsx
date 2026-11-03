@@ -20,11 +20,6 @@ import type { TeamSummary } from '@/api/hooks/useCompetition'
 import { ClubWatermark } from '@/components/player/ClubWatermark'
 import type { LineupEditor } from '@/components/squad/useLineupEditor'
 import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
-import {
-  SquadReadingButton,
-  UpcomingFixtures,
-} from '@/components/squad/SquadReading'
-import { useSquadReading } from '@/components/squad/useSquadReading'
 import { ValueDelta, ValueModeButton } from '@/components/squad/ValueMode'
 import { useValueMode, type ValueMode } from '@/components/squad/useValueMode'
 import { Avatar } from '@/components/ui/Avatar'
@@ -36,15 +31,6 @@ import type { ExpectedPointsEntry } from '@/lib/expectedPoints'
 import { money, moneyDelta } from '@/lib/format'
 
 const POSITION_ORDER: PositionKey[] = ['gk', 'def', 'mid', 'fwd']
-
-/**
- * How many matchdays the Spielplan reading spreads across a row.
- *
- * The page fetches more than this — the fixture panel's hold reveals five
- * — but the strip stops at four: a fifth column is about 28px, and every one
- * of them comes out of the name beside it.
- */
-const FIXTURE_STRIP = 4
 
 /**
  * How a player marked for sale is drawn **on a row**.
@@ -95,13 +81,14 @@ export function PlayerListTab({
   leagueId: string
   fixtureByTeamId: Map<string, TeamFixture> | undefined
   /**
-   * The next few matchdays, for the list's
-   * [Spielplan reading](./SquadReading.tsx) — the first of them is the one
+   * The next few matchdays, for each row's
+   * [fixture panel](./FixtureTrack.tsx) — the first of them is the one
    * `fixtureByTeamId` comes from.
    *
-   * Left out where that reading would answer nothing: the
+   * Left out where the page has no schedule to offer: the
    * [scenario](../../pages/WhatIfPage.tsx)'s Kader is about what a squad
-   * fetches on a day the reader picks, and the button is simply absent there.
+   * fetches on a day the reader picks, and its rows end in the one next
+   * fixture instead.
    */
   nextMatchdays?: CurrentMatchday[]
   /** The season's clubs, for the watermark behind each row. */
@@ -149,24 +136,15 @@ export function PlayerListTab({
   // The player awaiting a removal confirmation, if any.
   const [pendingRemoval, setPendingRemoval] = useState<SquadMember | null>(null)
   const [valueMode, setValueMode] = useValueMode()
-  const [reading, setReading] = useSquadReading()
-  /* No schedule, no choice: past the last matchday of the season there are no
-     opponents to come, and a button that switched the rows to four dashes
-     would be offering an answer nobody can use. */
-  const canShowFixtures = (nextMatchdays?.length ?? 0) > 0
-  const showsFixtures = canShowFixtures && reading === 'fixtures'
-  /* The money's own switch has nothing to offer in the fixture reading — there
-     is no price on the row for it to put a second line under — and nothing to
-     offer a scenario either, where that line is already the distance from
-     today's value. */
-  const canSwitchValue = !showsFixtures && (saleValues?.size ?? 0) === 0
+  /* The money's own switch has nothing to offer a scenario, where the line
+     under every price is already the distance from today's value. */
+  const canSwitchValue = (saleValues?.size ?? 0) === 0
   /* The row of controls is drawn only when it holds one. With the layout
      toggle gone there is no longer a control that is always there, and an
      empty flex row still costs the well's `gap-4` — which is exactly what the
      [scenario](../../pages/WhatIfPage.tsx)'s own Kader would have paid, having
      neither button nor link. */
-  const hasToolbar =
-    scenarioTo !== undefined || canSwitchValue || canShowFixtures
+  const hasToolbar = scenarioTo !== undefined || canSwitchValue
   const expected = useExpectedPointsView(matchday)
 
   const handleToggle = (player: SquadMember) => {
@@ -209,16 +187,6 @@ export function PlayerListTab({
           {canSwitchValue && (
             <ValueModeButton value={valueMode} onChange={setValueMode} />
           )}
-          {/* **Money or the fixture list**, for the same reason the button to
-              its left exists and in the same shell: the row's right-hand end
-              has room for one of them, and which one depends on whether the
-              question is *sell him before the morning* or *has this squad drawn
-              a kind month*. In the fixture reading the rows carry no price at
-              all, so the delta button above has nothing left to switch and goes
-              with it. */}
-          {canShowFixtures && (
-            <SquadReadingButton value={reading} onChange={setReading} />
-          )}
         </div>
       )}
 
@@ -256,7 +224,6 @@ export function PlayerListTab({
                   onToggle={handleToggle}
                   valueMode={valueMode}
                   nextMatchdays={nextMatchdays ?? []}
-                  showsFixtures={showsFixtures}
                   saleValue={saleValues?.get(player.id)}
                   expectedPoints={expected.entry(player.id)}
                 />
@@ -357,7 +324,6 @@ function PlayerRow({
   onToggle,
   valueMode,
   nextMatchdays,
-  showsFixtures,
   saleValue,
   expectedPoints,
 }: {
@@ -382,18 +348,10 @@ function PlayerRow({
    * The next few matchdays, in order — empty where the page has no schedule
    * to offer, as the [scenario](../../pages/WhatIfPage.tsx) does not.
    *
-   * Read twice over: the row's fixture panel draws the first three as a
-   * [track](./FixtureTrack.tsx) and reveals five on a hold, and the
-   * [Spielplan reading](./SquadReading.tsx) spreads the first four across the
-   * right-hand end of the row.
+   * The row's fixture panel draws the first three as a
+   * [track](./FixtureTrack.tsx) and reveals five on a hold.
    */
   nextMatchdays: CurrentMatchday[]
-  /**
-   * Whether the row is in its Spielplan reading — the fixture strip in place
-   * of the money, and with it no fixture panel, since the strip's first crest
-   * is the panel's.
-   */
-  showsFixtures: boolean
   /**
    * What he would fetch on the scenario's target day, where one is chosen and
    * the forecast reaches it. It replaces both figures on the right — see the
@@ -518,83 +476,68 @@ function PlayerRow({
         )}
       </span>
 
-      {/* **The four crests in place of the money**, where the list is being
-          read for the fixtures. The whole right-hand end swaps rather than
-          the strip being squeezed in beside the price: on a phone those four
-          crests want about the width the price and its delta take, and a row
-          that tried to carry both would end up carrying neither legibly.
-
-          The fixture panel at the end of the row goes with it, since the first
-          crests of the strip *are* its track — and with it the tap that enters
-          an expected figure, which belongs to the reading that is about this
-          weekend. One tap on the toolbar brings both back.
-
-          **Four here, three on the panel, five under a hold.** The strip is
-          the only one of the three with a whole row's width to spend, and it
-          still stops at four: a fifth column costs about 28px, all of it taken
-          from the name. */}
-      {showsFixtures ? (
-        <UpcomingFixtures
-          matchdays={nextMatchdays.slice(0, FIXTURE_STRIP)}
-          teamId={player.teamId}
-        />
-      ) : (
-        <span className="shrink-0 text-right">
-          {/* **The target day's price, where the scenario has picked one.** The
-              figure keeps the column, the weight and the place it always had —
-              a predicted value is still the value this row is being judged on,
-              and moving it would make the two kinds of row impossible to
-              compare down a list. What marks it is the chip beside it and the
-              line underneath, which swaps the toolbar's delta for the one
-              question a future price raises: *how far is that from today?* */}
-          {saleValue === undefined ? (
-            <span className="nums block text-sm font-semibold text-ink">
-              {money(player.marketValue)}
+      {/* **The money, at the right-hand end of every row.** There was once a
+          toolbar switch that put a strip of four opponent crests here instead;
+          it is gone, because the fixture panel this row already ends in
+          answers the same question better — three matchdays as a
+          [track](./FixtureTrack.tsx), five more under a tap — without taking
+          the price away to do it. See
+          [the squad page](../../../docs/pages/squad.md). */}
+      <span className="shrink-0 text-right">
+        {/* **The target day's price, where the scenario has picked one.** The
+            figure keeps the column, the weight and the place it always had —
+            a predicted value is still the value this row is being judged on,
+            and moving it would make the two kinds of row impossible to
+            compare down a list. What marks it is the chip beside it and the
+            line underneath, which swaps the toolbar's delta for the one
+            question a future price raises: *how far is that from today?* */}
+        {saleValue === undefined ? (
+          <span className="nums block text-sm font-semibold text-ink">
+            {money(player.marketValue)}
+          </span>
+        ) : (
+          <span className="flex items-center justify-end gap-1">
+            <ForecastChip />
+            <span className="nums text-sm font-semibold text-ink">
+              {money(saleValue)}
             </span>
-          ) : (
-            <span className="flex items-center justify-end gap-1">
-              <ForecastChip />
-              <span className="nums text-sm font-semibold text-ink">
-                {money(saleValue)}
-              </span>
-            </span>
-          )}
-          {/* **One line, two questions, and the toolbar picks which.** The
-              default is the last 24 hours, because that is what a squad page
-              is read for between matchdays — who is climbing, who is bleeding
-              value and should go on the market before the morning. The other
-              is the profit since purchase, which the row used to leave to the
-              player's own page: it is a fact about a trade made months ago
-              and it does not move on its own, but it is the figure you want
-              the moment you are deciding *whether to sell*, which is the
-              other half of what this list is for.
+          </span>
+        )}
+        {/* **One line, two questions, and the toolbar picks which.** The
+            default is the last 24 hours, because that is what a squad page
+            is read for between matchdays — who is climbing, who is bleeding
+            value and should go on the market before the morning. The other
+            is the profit since purchase, which the row used to leave to the
+            player's own page: it is a fact about a trade made months ago
+            and it does not move on its own, but it is the figure you want
+            the moment you are deciding *whether to sell*, which is the
+            other half of what this list is for.
 
-              Both cannot sit here at once — a second signed amount in the
-              same place would make the pair a puzzle — so they take turns.
-              See [`ValueDelta`](./ValueMode.tsx), which draws whichever is
-              showing identically in a rival's Kader. */}
-          {saleValue === undefined ? (
-            <ValueDelta
-              mode={valueMode}
-              changeDay={player.marketValueChangeDay}
-              profitLoss={player.profitLoss}
-            />
-          ) : (
-            <span
-              title="Gegenüber dem aktuellen Marktwert"
-              className={cn(
-                'nums block text-xs',
-                saleValue > player.marketValue && 'text-positive',
-                saleValue < player.marketValue && 'text-negative',
-                saleValue === player.marketValue && 'text-faint',
-              )}
-            >
-              {moneyDelta(saleValue - player.marketValue)}
-              <span className="sr-only"> gegenüber jetzt</span>
-            </span>
-          )}
-        </span>
-      )}
+            Both cannot sit here at once — a second signed amount in the
+            same place would make the pair a puzzle — so they take turns.
+            See [`ValueDelta`](./ValueMode.tsx), which draws whichever is
+            showing identically in a rival's Kader. */}
+        {saleValue === undefined ? (
+          <ValueDelta
+            mode={valueMode}
+            changeDay={player.marketValueChangeDay}
+            profitLoss={player.profitLoss}
+          />
+        ) : (
+          <span
+            title="Gegenüber dem aktuellen Marktwert"
+            className={cn(
+              'nums block text-xs',
+              saleValue > player.marketValue && 'text-positive',
+              saleValue < player.marketValue && 'text-negative',
+              saleValue === player.marketValue && 'text-faint',
+            )}
+          >
+            {moneyDelta(saleValue - player.marketValue)}
+            <span className="sr-only"> gegenüber jetzt</span>
+          </span>
+        )}
+      </span>
     </>
   )
 
@@ -631,8 +574,7 @@ function PlayerRow({
 
   /* Inert: in calculator mode, where the whole row is one button and a tap
      anywhere on it means "mark him for sale" — including here; and wherever
-     there is nothing past the track to bring up. Drawn in neither mode while
-     the row is showing the fixture strip: its first crests are this panel's. */
+     there is nothing past the track to bring up. */
   const fixturePanel = <span className={panelClass}>{panelBody}</span>
 
   const shell = cn(
@@ -670,7 +612,7 @@ function PlayerRow({
           <span className={railClass}>{rail}</span>
           {portrait}
           <span className={bodyClass}>{details}</span>
-          {!showsFixtures && fixturePanel}
+          {fixturePanel}
         </button>
       </li>
     )
@@ -708,7 +650,7 @@ function PlayerRow({
         {details}
       </Link>
 
-      {showsFixtures ? null : !peek.canPeek ? (
+      {!peek.canPeek ? (
         fixturePanel
       ) : (
         <button

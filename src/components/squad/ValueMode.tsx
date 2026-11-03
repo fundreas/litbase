@@ -15,9 +15,9 @@ import { moneyDelta } from '@/lib/format'
  * the prices is the label on the button — and a tap swaps both at once.
  *
  * It takes the same shell as its neighbours — same height, border and rounding
- * as the [scenario link](./PlayerListTab.tsx) and the
- * [Spielplan switch](./SquadReading.tsx) — so the three read as one toolbar
- * rather than three unrelated controls.
+ * as the [scenario link](./PlayerListTab.tsx) and, on a rival's Kader, the
+ * [Spielplan switch](./SquadReading.tsx) — so a toolbar reads as one control
+ * strip rather than as unrelated buttons.
  */
 export function ValueModeButton({
   value,

@@ -259,14 +259,14 @@ to show the total in.
 ## Kader — one grouped list
 
 The squad as rows, grouped by position, with the
-[what-if scenario](#was-wäre-wenn--the-sale-scenario)'s flask and the two
-reading switches above them.
+[what-if scenario](#was-wäre-wenn--the-sale-scenario)'s flask and the reading
+switch above them.
 
 ```
   Mannschaft                    [51,0 Mio. €] [i]
   20 Spieler · 194,4 Mio. € Gesamtwert
 
-  [⚗ Szenario]              [⏱ 24 Std.] [📅 Werte]
+  [⚗ Szenario]                         [⏱ 24 Std.]
   TW · 2
   ┌──────────────────────────────────┐
   │▮[img] Nübel          10,5 Mio. € │▣▫▫│
@@ -281,12 +281,14 @@ of faces that answered nothing a manager opens this page to ask. One layout
 means the toolbar's remaining controls are never about something that is not on
 screen, and the stored `litbase.squad.view` preference is gone with it.
 
-What is left on that line are two switches over **what the rows say**, not over
-how they are arranged: [24 h or seit Kauf](#24-h-oder-seit-kauf) and
-[Werte or Spielplan](#werte-oder-spielplan). The line is drawn only when it
-holds one of them — on the [scenario](whatif.md)'s own Kader, where every row is
-already priced for a chosen day and there is no schedule to switch to, it has
-nothing left to carry and the page gets the height back.
+What is left on that line is one switch over **what the rows say**, not over
+how they are arranged: [24 h or seit Kauf](#24-h-oder-seit-kauf). There was a
+second — *Werte oder Spielplan*, which swapped the money at the end of every row
+for a strip of four opponent crests — and it is
+[gone](#werte-oder-spielplan-removed). The line is drawn only when it holds
+something: on the [scenario](whatif.md)'s own Kader, where every row is already
+priced for a chosen day, it has nothing left to carry and the page gets the
+height back.
 
 ### Was wäre wenn — the sale scenario
 
@@ -373,7 +375,7 @@ duplicated here.
 | Market value | `marketValue` | Compact euros, tabular figures |
 | Value change | `marketValueChangeDay` (`tfhmvt`) **or** `profitLoss` (`mvgl`) | Signed, coloured green/red, with a ↗/↘ mark; `–` when unknown, grey at zero. [Which of the two](#24-h-oder-seit-kauf) is the toolbar's choice |
 | Club | `useTeamDirectory` | The crest **watermarked behind the row**, 13 %, cropped and faded — the same badge the [market](market.md#two-crests-and-they-mean-different-things) draws, from [`ClubWatermark`](../../src/components/player/ClubWatermark.tsx). It costs the row no width, which is why a Kader row can carry the club at all |
-| Fixture panel | `useUpcomingMatchdays` | Full-height **button** on the right carrying the [opponent track](#the-fixture-track--two-deep-five-on-a-tap): the next **two** opponents, one behind the other, each a crest with its house/aeroplane chip. The leading one is the **next** opponent, see [below](#the-opponent-is-the-next-one-not-the-current-matchdays). A tap brings up five. Replaced, along with the money, by the four-crest strip in the [Spielplan reading](#werte-oder-spielplan) |
+| Fixture panel | `useUpcomingMatchdays` | Full-height **button** on the right carrying the [opponent track](#the-fixture-track--two-deep-five-on-a-tap): the next **two** opponents, one behind the other, each a crest with its house/aeroplane chip. The leading one is the **next** opponent, see [below](#the-opponent-is-the-next-one-not-the-current-matchdays). A tap brings up five — it is always there now, the four-crest strip that used to replace it having [gone](#werte-oder-spielplan-removed) |
 | Expected points | `localStorage` + [pointcast](#woher-die-prognose-kommt) | Chip **beside the probability glyph**, under the name — **orange** for the model's prediction, **accent green** once the reader has entered his own figure. The row only shows it; it is [entered elsewhere](#where-it-is-entered) |
 
 The lineup rail is **always rendered** and only tinted when the player is
@@ -463,59 +465,31 @@ scoring a whole tab of its own — per matchday, with minutes and events. This
 page is about who is fit, who is likely to start and what they are worth, and
 the row is quieter for keeping to that.
 
-### Werte oder Spielplan
+### Werte oder Spielplan, removed
 
-The **right-hand end of a row** answers one of two questions, and the second
-control on the toolbar says which:
+The **right-hand end of a row** used to answer one of two questions, and a
+second toolbar button said which: *Werte* — the market value with the
+[24 h / seit Kauf](#24-h-oder-seit-kauf) figure under it — or *Spielplan*, the
+next four opponents as one crest per matchday in place of the money.
 
-| Reading | The row's right end | The question |
-| ------- | ------------------- | ------------ |
-| **Werte** (default) | the market value, the [24 h / seit Kauf](#24-h-oder-seit-kauf) figure under it, and the panel's [two-deep opponent track](#the-fixture-track--two-deep-five-on-a-tap) | what is he worth, and is tonight the night to sell |
-| **Spielplan** | the **next four opponents**, one crest per matchday, each with its matchday number under it | has this squad drawn a kind month |
+**It is gone from this page.** The
+[fixture panel](#the-fixture-track--two-deep-five-on-a-tap) the row already
+ends in answers the same question better: two opponents stacked in the panel
+itself and **five on a tap**, which is more of the schedule than the strip's
+four ever showed — and it does it *without taking the price off the row*. The
+strip could only exist by evicting the money and, with it, the delta button
+above; a reader who wanted both had to toggle back and forth between two halves
+of one row. A panel that opens over the row costs nothing and closes again.
 
-```
-  Werte                              Spielplan
- ┌──┬────┬──────────────┬─────┐     ┌──┬────┬────────┬──────────────┐
- │▮ │ img│ Musiala      │     │     │▮ │ img│Musiala │(S04)(BVB)(RBL│
- │  │    │ ◆ ⌖141  32,4M│(BVB)│     │  │    │◆ ⌖141  │  12  13   14 │
- └──┴────┴──────────────┴─────┘     └──┴────┴────────┴──────────────┘
-```
+What came with the switch and is gone with it: the eviction of the price, the
+disappearance of the *24 h / seit Kauf* button while the strip was up, and the
+`litbase.squad.reading` preference as far as this page is concerned.
 
-**Why a switch and not another column.** On a phone the four crests want about
-the width the price and its delta take, and a row carrying both would carry
-neither legibly — the same arithmetic that makes
-[what stands under a pitch name](#was-unter-dem-namen-steht) a choice. The name,
-the availability mark, the probability and the expected figure are on the row in
-either reading: those are about *this* player, and nothing about the switch is.
-
-**Four here, two on the panel, five on a tap.** The strip is the only one of
-the three readings of `useUpcomingMatchdays` with a whole row's width to spend,
-and it still stops at four: a fifth column costs about 28px and every one of
-them comes out of the name beside it. The page fetches **five** anyway — one
-cache entry, no extra request — because the
-[panel's tap](#the-fixture-track--two-deep-five-on-a-tap) brings up that many.
-
-**The strip is read down, not across.** *Who is in for a kind run, who hits
-three top clubs in a row* is a question about the whole squad, and four crests
-in a fixed column answer it at a glance — which is why a club with a bye gets
-the badge's dash rather than the strip closing up: the columns have to stay
-aligned across every row.
-
-**What goes while it is on.** The price, so the *24 h / seit Kauf* button has
-nothing left to switch and steps aside with it. And the fixture panel at the
-end of the row, whose first crests the strip already carries — and with it the
-tap that brings up five, which the strip has made redundant for four of them.
-
-The choice is **remembered** through the same safe-localStorage wrapper as the
-value mode (`litbase.squad.reading`), and shared with
-[a rival's Kader](manager-detail.md) — *what has this squad got coming* is asked
-about a rival at least as often as about oneself.
-
-It is **absent where there is nothing to come**: past the last matchday of the
-season `useUpcomingMatchdays` returns nothing and the button is not drawn, and
-it is left off the [scenario](whatif.md)'s Kader altogether — that list is about
-what a squad fetches on a day the reader picked, and four opponents answer none
-of it.
+**It survives on [a rival's Kader](manager-detail.md).** Those rows have no
+fixture panel to open — the track and its tap are this page's — so there the
+strip is still the only way to ask *what has this squad got coming*, and the
+button is still on that toolbar. `useSquadReading` and `UpcomingFixtures` are
+therefore still in the tree; only this page stopped reading them.
 
 ## The fixture track — two deep, five on a tap
 
@@ -533,9 +507,10 @@ the second offset 10px to the right of the first and at half its opacity.
 A single crest answered *who on Saturday*. The track answers *and then who*,
 which between matchdays is the question the list is actually read for — and it
 answers it **without a reading of its own to switch into** and without taking a
-pixel from the row. The [Spielplan reading](#werte-oder-spielplan) is still
-there for reading a run **down** the whole squad; the track is for reading one
-player across.
+pixel from the row. It is what made the
+[Spielplan reading](#werte-oder-spielplan-removed) redundant here, and then
+removable: a run read **down** the squad is five taps rather than one toggle,
+and the price never leaves the row to pay for it.
 
 | | Drawn | Width |
 | --- | ----- | ----- |
@@ -556,9 +531,10 @@ own chip in the sliver sticking out to the right.
 ### Tap it for five
 
 A tap on the panel opens a layer over it with the **next five** opponents,
-drawn as the Spielplan reading's own crest-over-matchday-number columns — so
-what it brings up is a notation the reader has already learned somewhere else,
-not a new one.
+drawn as crest-over-matchday-number columns — the notation a rival's Kader
+still carries across its rows
+([above](#werte-oder-spielplan-removed)), so what it brings up is something the
+reader has met elsewhere rather than a new idea.
 
 **A tap, not a hold.** It was a 420 ms press for about an hour, on the
 reasoning that the panel's tap already belonged to the expected-points sheet.
