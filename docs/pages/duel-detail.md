@@ -17,6 +17,12 @@ player ranking.
   1. Spieltag · Live
 
   ┌──────────────────────────────────────────┐
+  │        MARKTWERT ZUM ANSTOSS · DO, 23. OKT│
+  │ 98,200 M €          Elf      101,400 M € │
+  │ 142,500 M €        Kader     138,900 M € │
+  └──────────────────────────────────────────┘
+
+  ┌──────────────────────────────────────────┐
   │ (A) Danger du            ← whose half    │
   │                (Raab)                    │   keeper, top
   │                  9                       │
@@ -178,6 +184,46 @@ line is simply absent until the rosters land, rather than claiming
 **There is no back link.** It cost a row at the top of a page whose content
 wants to be a pitch, to duplicate what the browser's back gesture and the nav
 drawer already do.
+
+### The market values, dated to the kick-off
+
+Under the scoreline,
+[`DuelMarketValues`](../../src/components/duels/DuelMarketValues.tsx): **what
+the two squads were worth when the matchday kicked off**, as a three-column
+strip — one manager's figures on the left, the other's on the right, the word
+naming the row down the middle. The arrangement is the scoreline's, one row
+lower, so the reader does not have to work out which column is whose twice.
+
+**Two rows, because they answer different things.** *Kader* is what a manager
+has built; *Elf* is what he put on the grass out of it. A bench worth forty
+million shows up in the first and nowhere in the second, and reading them
+against each other is how *did he out-spend me, or just out-field me* gets an
+answer at all. The larger figure of each pair is drawn in `text-ink` and the
+other in `text-muted` — the same device the scoreline uses for who is leading,
+and faster to read on two numbers in one unit than the digits are.
+
+**The caption names the valuation day, not the matchday.** Kickbase moves every
+market value nightly at **22:00 German time**, so a matchday kicking off on
+Friday evening is played on **Thursday night's** figures. Quoting today's value
+against a matchday three weeks old would be quoting a number nobody could have
+been deciding on. The rule is
+[`standingDay`](../../src/api/models.ts)'s, already written down for dating a
+transfer against the market
+([Player — Transfers](player-detail.md)); this page only hands it the matchday's
+first kick-off, and prints the date it comes back with.
+
+**It belongs to neither tab**, so it sits with the scoreline above the switch:
+what the two squads cost is as much a fact about the
+[Rangliste](#the-ranking-tab) as about the pitch, and a strip that appeared and
+vanished as you switched views would read as part of one of them. It is not in
+the [full-screen](#full-screen) bar either — that bar has one row of a 56px
+strip and spends it on who is playing whom and who is winning.
+
+A figure the lookups could not complete is marked `≈` and carries a tooltip
+saying how many players are missing from it. That happens for a matchday older
+than the year of history the API serves, and for a player whose request failed:
+the sum is still the best answer available, and blanking the row over one
+player out of twenty-two would be worse than an honest undercount.
 
 ### Full screen
 
@@ -733,6 +779,8 @@ too — the rules are the hook's, not this page's.
 | `useMatchdayPoints` ×N | `/leagues/{id}/players/{pid}` | [Squad — live tab](squad.md#live-tab) |
 | `useLiveMatches` ×N | `/matches/{mid}/details` | every started match — [Matchday](matchday.md) |
 | `useTeamSheets` ×N | `/matches/{mid}/details` | every match about to start — [above](#the-clubs-team-sheet) |
+| `useRosterMarketValue` ×N | `/leagues/{id}/players/{pid}/marketvalue/365` | [Player — Marktwert](player-detail.md); see [below](#what-the-dated-values-cost) |
+| `useSeasonSchedule` | `/competitions/{id}/matchdays` | same cache entry as `useMatchdayFixtures` — the kick-off the values are dated to |
 
 `useManagerSquad` is how the app reads another manager's lineup today. It is
 **not** the only way, though this file said so until 2026-09-04:
@@ -760,6 +808,22 @@ are keyed by player id either way.
 `useSeasonSchedule` through a third `select`. Its selector closes over `day`,
 so it is memoised with `useCallback` rather than being a module constant — the
 other two selectors are constants precisely because they close over nothing.
+
+### What the dated values cost
+
+One request per player per side — around **forty on this page**, the same
+unavoidable fan-out the points make, and for the same reason: there is no bulk
+source for a *historical* market value, and the league-scoped
+`/marketvalue/365` is the only endpoint carrying one at all. The squad payload's
+`mv` is today's figure and answers a different question.
+
+They are keyed by `qk.playerMarketValue`, the entry the
+[player page's chart](player-detail.md) fills, and held for half an hour against
+data that moves once a day. So switching tabs, stepping through the matchday's
+other duels on the [switch bar](#the-switch-bar) and coming back from a player
+page all cost nothing, and a reader who has been through a few player pages
+pays for the overlap once. Nothing is fetched until the schedule has said when
+the matchday began — `at: undefined` switches every query off.
 
 ### Deliberately not memoised
 

@@ -301,7 +301,14 @@ export function usePlayerPerformance(
 /* Market value                                                               */
 /* -------------------------------------------------------------------------- */
 
-function mapMarketValue(data: PlayerMarketValueResponse): MarketValueHistory {
+/**
+ * A year of a player's daily values, mapped — the `select` of every caller
+ * that reads this payload, named at module level so React Query can memoise
+ * it on identity rather than re-mapping on each render.
+ */
+export function mapMarketValue(
+  data: PlayerMarketValueResponse,
+): MarketValueHistory {
   // Days before the player entered the competition come back as `mv: 0`.
   // They are not a valuation, and leaving them in drags every chart to zero
   // and makes the all-time low meaningless — `lmv` on the payload has exactly
@@ -334,6 +341,38 @@ function mapMarketValue(data: PlayerMarketValueResponse): MarketValueHistory {
 }
 
 /**
+ * **The one request behind every reading of a player's year of values** — the
+ * detail page's chart, and the
+ * [duel's dated squad totals](./useRosterMarketValue.ts), which asks for
+ * forty-odd of them at once.
+ *
+ * Shared options rather than two `useQuery` calls that happen to agree, the
+ * arrangement {@link transferHistoryQuery} already uses: they key the same
+ * cache entry either way, and writing the endpoint and its staleness out twice
+ * is how the two drift apart. A fan-out over a squad therefore re-uses
+ * whatever the player page has already fetched, and vice versa.
+ */
+export function playerMarketValueQuery(
+  leagueId: string | undefined,
+  playerId: string | undefined,
+) {
+  return {
+    queryKey: qk.playerMarketValue(leagueId ?? 'none', playerId ?? 'none'),
+    enabled: leagueId !== undefined && playerId !== undefined,
+    // Values move once a day, at night.
+    staleTime: 30 * MINUTE,
+    queryFn: () =>
+      get<PlayerMarketValueResponse>(
+        endpoints.leagues.playerMarketValue(
+          leagueId as string,
+          playerId as string,
+          MARKET_VALUE_DAYS,
+        ),
+      ),
+  }
+}
+
+/**
  * A year of daily market values, with the all-time high and low over it.
  *
  * One request serves every window the UI offers: `/marketvalue/{days}` only
@@ -344,19 +383,8 @@ export function usePlayerMarketValue(
   playerId: string | undefined,
 ): UseQueryResult<MarketValueHistory> {
   return useQuery({
-    queryKey: qk.playerMarketValue(leagueId ?? 'none', playerId ?? 'none'),
-    enabled: leagueId !== undefined && playerId !== undefined,
-    // Values move once a day, at night.
-    staleTime: 30 * MINUTE,
+    ...playerMarketValueQuery(leagueId, playerId),
     select: mapMarketValue,
-    queryFn: () =>
-      get<PlayerMarketValueResponse>(
-        endpoints.leagues.playerMarketValue(
-          leagueId as string,
-          playerId as string,
-          MARKET_VALUE_DAYS,
-        ),
-      ),
   })
 }
 
