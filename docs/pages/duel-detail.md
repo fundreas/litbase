@@ -17,15 +17,9 @@ player ranking.
   1. Spieltag · Live
 
   ┌──────────────────────────────────────────┐
-  │        MARKTWERT ZUM ANSTOSS · DO, 23. OKT│
-  │ 98,200 M €          Elf      101,400 M € │
-  │ 142,500 M €        Kader     138,900 M € │
-  └──────────────────────────────────────────┘
-
-  ┌──────────────────────────────────────────┐
-  │ (A) Danger du            ← whose half    │
-  │                (Raab)                    │   keeper, top
-  │                  9                       │
+  │ (A) Danger du ⌖1.240 🪙98,200 M €        │   whose half, where it is
+  │                (Raab)                    │   heading, and what the
+  │                  9                       │   eleven cost — keeper, top
   │      (Anton) (Koch) (Tah) (Kimmich)      │   defence
   │        158     44    31      88          │
   │  ⋯                                       │
@@ -37,14 +31,14 @@ player ranking.
   │  ⋯                                       │
   │                (Nübel)                   │   keeper, bottom
   │                  64                      │
-  │ (A) GOATstaller                          │
+  │ (A) GOATstaller ⌖1.180 🪙101,400 M €     │
   └──────────────────────────────────────────┘
 
-  DANGER DU 🪑           GOATSTALLER 🪑
-  ┌────────────────┐     ┌────────────────┐
-  │ (a) Karaman  🪑│     │ (a) Führich 92 │
-  │ (a) Burkardt 4 │     │ (a) Grimaldo 🪑│
-  └────────────────┘     └────────────────┘
+  DANGER DU 🪑 🪙142,500 M €   GOATSTALLER 🪑 🪙138,900 M €
+  ┌───────────────────────┐    ┌───────────────────────┐
+  │ (a) Karaman        🪑 │    │ (a) Führich        92 │
+  │ (a) Burkardt        4 │    │ (a) Grimaldo       🪑 │
+  └───────────────────────┘    └───────────────────────┘
 
   ┌──────────────────────────────────────────┐
   │      👕                    🏆            │   the bottom tab bar
@@ -166,6 +160,71 @@ Bench players are dimmed as a set — the column heading says what they are, and
 repeating "Bank" down every row is noise. A manager with a full eleven and
 nothing spare gets *Alle Spieler aufgestellt* rather than an empty box.
 
+**The heading's right-hand end carries the whole squad's market value** at
+kick-off — see [below](#the-market-values-dated-to-the-kick-off). It is pushed
+there with `ml-auto` rather than by making the heading a `justify-between` row,
+so the manager's name is what gives way when the column is narrow and the two
+columns' figures keep the same right edge.
+
+### The market values, dated to the kick-off
+
+**On the grass and on the bench, not in the header.**
+[`DuelMarketValueFigure`](../../src/components/duels/DuelMarketValueFigure.tsx)
+is one figure — a coin glyph and a sum — drawn in two places per manager:
+
+| Figure | Where | What it counts |
+| ------ | ----- | -------------- |
+| **Elf** | that side's corner name plate on the pitch, beside the projection | the eleven that was fielded |
+| **Kader** | that manager's [bench heading](#the-bench-two-columns-left-and-right), pushed to the right end of the row | every player he held that matchday |
+
+The eleven's value belongs *on the grass* because the grass is what it is a
+fact about — the question it answers is *what did he put out there*, and
+reading it off a strip somewhere else makes you look away from the thing it
+describes. The squad's belongs on the bench for the mirror reason: the bench is
+the half of the squad the pitch cannot show, and a twenty-two-player total
+sitting over eleven portraits reads as the eleven's.
+
+**The two bench headings are one grid row**, so the two squad totals sit at the
+same height and can be read straight across — the same reason the rows under
+them are stacked rather than scrolled. The two plate figures face each other
+across the halfway line for the same reason.
+
+**The name gives up the width.** The plate's `max-w-28` became `max-w-20`: a
+four-digit projection and a market value are both worth more on this pitch than
+the last few letters of a manager's name, which the tooltip and the manager page
+still spell out. The money is drawn at `text-white/70` against the projection's
+full colour — the projection is what moves over a weekend and is watched; the
+value does not move and is there to be found.
+
+**There was a strip under the scoreline** for about a day — three columns,
+*Elf* over *Kader*, a caption naming the valuation day. It read well and it was
+in the wrong place: it cost a block of height at the top of a page whose content
+wants to be a pitch, to say something the pitch itself could carry.
+
+**So the Rangliste has no market values.** That tab has neither an eleven nor a
+bench to hang them on, and the figures do not follow it — the previous strip
+belonged to neither tab and showed on both. The
+[full-screen](#full-screen) pitch keeps the plates, and keeps the bench totals
+too wherever the benches come along, which is landscape.
+
+**Each figure carries its own date.** Kickbase moves every market value nightly
+at **22:00 German time**, so a matchday kicking off on Friday evening is played
+on **Thursday night's** figures. Quoting today's value against a matchday three
+weeks old would be quoting a number nobody could have been deciding on. The rule
+is [`standingDay`](../../src/api/models.ts)'s, already written down for dating a
+transfer against the market ([Player — Transfers](player-detail.md)); this page
+hands it the matchday's first kick-off, and the valuation day it comes back with
+is what the tooltip and the screen-reader label name. There is no room on a
+plate for a caption, which is why the date moved into the tooltip when the
+strip went.
+
+A total the lookups could not complete is marked `≈` and its tooltip says how
+many players are missing from it. That happens for a matchday older than the
+year of history the API serves, and for a player whose request failed: the sum
+is still the best answer available, and blanking it over one player out of
+twenty-two would be worse than an honest undercount. Nothing is drawn at all
+until the figures land — a `0 €` on a pitch plate is a claim.
+
 ### Header
 
 **Each half of the scoreline is a link to that manager** —
@@ -184,46 +243,6 @@ line is simply absent until the rosters land, rather than claiming
 **There is no back link.** It cost a row at the top of a page whose content
 wants to be a pitch, to duplicate what the browser's back gesture and the nav
 drawer already do.
-
-### The market values, dated to the kick-off
-
-Under the scoreline,
-[`DuelMarketValues`](../../src/components/duels/DuelMarketValues.tsx): **what
-the two squads were worth when the matchday kicked off**, as a three-column
-strip — one manager's figures on the left, the other's on the right, the word
-naming the row down the middle. The arrangement is the scoreline's, one row
-lower, so the reader does not have to work out which column is whose twice.
-
-**Two rows, because they answer different things.** *Kader* is what a manager
-has built; *Elf* is what he put on the grass out of it. A bench worth forty
-million shows up in the first and nowhere in the second, and reading them
-against each other is how *did he out-spend me, or just out-field me* gets an
-answer at all. The larger figure of each pair is drawn in `text-ink` and the
-other in `text-muted` — the same device the scoreline uses for who is leading,
-and faster to read on two numbers in one unit than the digits are.
-
-**The caption names the valuation day, not the matchday.** Kickbase moves every
-market value nightly at **22:00 German time**, so a matchday kicking off on
-Friday evening is played on **Thursday night's** figures. Quoting today's value
-against a matchday three weeks old would be quoting a number nobody could have
-been deciding on. The rule is
-[`standingDay`](../../src/api/models.ts)'s, already written down for dating a
-transfer against the market
-([Player — Transfers](player-detail.md)); this page only hands it the matchday's
-first kick-off, and prints the date it comes back with.
-
-**It belongs to neither tab**, so it sits with the scoreline above the switch:
-what the two squads cost is as much a fact about the
-[Rangliste](#the-ranking-tab) as about the pitch, and a strip that appeared and
-vanished as you switched views would read as part of one of them. It is not in
-the [full-screen](#full-screen) bar either — that bar has one row of a 56px
-strip and spends it on who is playing whom and who is winning.
-
-A figure the lookups could not complete is marked `≈` and carries a tooltip
-saying how many players are missing from it. That happens for a matchday older
-than the year of history the API serves, and for a player whose request failed:
-the sum is still the best answer available, and blanking the row over one
-player out of twenty-two would be worse than an honest undercount.
 
 ### Full screen
 

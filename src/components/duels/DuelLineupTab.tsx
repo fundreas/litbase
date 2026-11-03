@@ -1,12 +1,14 @@
 import { Link } from 'react-router'
 
 import { breakdownFixtureFrom } from '@/api/hooks/usePlayerMatchEvents'
+import type { RosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import {
   type DuelPlayer,
   type DuelRoster,
   type PositionKey,
 } from '@/api/models'
 import { BenchMark } from '@/components/player/BenchMark'
+import { DuelMarketValueFigure } from '@/components/duels/DuelMarketValueFigure'
 import { PlayerMatchEventsDialog } from '@/components/player/PlayerMatchEventsDialog'
 import {
   RosterBand,
@@ -99,6 +101,7 @@ export function DuelLineupTab({
   summary,
   day,
   leagueId,
+  marketValues,
 }: {
   rosters: [DuelRoster, DuelRoster]
   viewerId?: string
@@ -107,6 +110,12 @@ export function DuelLineupTab({
   /** The matchday, which with the player addresses his action breakdown. */
   day: number | undefined
   leagueId: string | undefined
+  /**
+   * **What each side was worth when the matchday kicked off**, in the order
+   * the rosters are in. The eleven's total goes on that side's name plate, the
+   * whole squad's on its bench — see {@link SideLabel} and {@link BenchColumn}.
+   */
+  marketValues?: [RosterMarketValue, RosterMarketValue]
 }) {
   const [top, bottom] = rosters
 
@@ -217,6 +226,7 @@ export function DuelLineupTab({
         leagueId={leagueId}
         day={day}
         projected={projected[0]}
+        marketValue={marketValues?.[0]}
         orientation={orientation}
       />
 
@@ -281,6 +291,7 @@ export function DuelLineupTab({
         leagueId={leagueId}
         day={day}
         projected={projected[1]}
+        marketValue={marketValues?.[1]}
         orientation={orientation}
       />
     </Pitch>
@@ -344,6 +355,7 @@ export function DuelLineupTab({
               side="top"
               expected={expected}
               onOpen={openBreakdown}
+              marketValue={marketValues?.[0]}
               isBeside
             />
             {/* The pitch's own `flex-1` grows it *down* the column, so it needs
@@ -355,6 +367,7 @@ export function DuelLineupTab({
               side="bottom"
               expected={expected}
               onOpen={openBreakdown}
+              marketValue={marketValues?.[1]}
               isBeside
             />
           </div>
@@ -386,12 +399,14 @@ export function DuelLineupTab({
           side="top"
           expected={expected}
           onOpen={openBreakdown}
+          marketValue={marketValues?.[0]}
         />
         <BenchColumn
           roster={bottom}
           side="bottom"
           expected={expected}
           onOpen={openBreakdown}
+          marketValue={marketValues?.[1]}
         />
       </div>
 
@@ -417,6 +432,13 @@ function countAt(lineup: DuelPlayer[], position: PositionKey): number {
  * breakdown. So it links to [their page](../../pages/ManagerDetailPage.tsx),
  * with the matchday riding along, which is where the same eleven is drawn at
  * twice the size with a bench you can read.
+ *
+ * **And what this eleven cost.** The market value of the fielded players as it
+ * stood at kick-off sits on the plate, beside the projection, because *what he
+ * put on the grass* is a fact about the grass — a strip above the pitch
+ * saying the same thing made the reader look away from the thing it was about.
+ * The whole squad's total is on that manager's [bench](#BenchColumn), which is
+ * where the rest of the players are.
  */
 function SideLabel({
   roster,
@@ -425,6 +447,7 @@ function SideLabel({
   leagueId,
   day,
   projected,
+  marketValue,
   orientation,
 }: {
   roster: DuelRoster
@@ -434,20 +457,24 @@ function SideLabel({
   day: number | undefined
   /** Where this eleven is heading, when any of it is still ahead. */
   projected: ProjectedPoints
+  /** What the eleven was worth at kick-off; absent until the lookups land. */
+  marketValue?: RosterMarketValue
   /** Which way the pitch is drawn, which decides the corner. */
   orientation: PitchOrientation
 }) {
   const body = (
     <>
       <Avatar src={roster.manager.image} name={roster.manager.name} size={16} />
-      <span className="max-w-28 truncate text-[0.625rem] font-semibold text-white">
+      <span className="max-w-20 truncate text-[0.625rem] font-semibold text-white">
         {roster.manager.name}
         {isViewer && <span className="ml-1 text-accent">du</span>}
       </span>
-      {/* The name gives up width for it — `max-w-28` truncates, and a
-          four-digit projection is worth more on this pitch than the last four
-          letters of a manager's name. Gone once every match is settled: the
-          scoreline in the header is then the whole story. */}
+      {/* The name gives up width for these — `max-w-20` truncates, and a
+          four-digit projection is worth more on this pitch than the last few
+          letters of a manager's name. It was `max-w-28` until the money moved
+          onto the plate beside it. */}
+      {/* Gone once every match is settled: the scoreline in the header is then
+          the whole story. */}
       {isProjection(projected) && (
         <ProjectedPointsFigure
           projected={projected}
@@ -455,6 +482,16 @@ function SideLabel({
           className="text-[0.625rem]"
         />
       )}
+      {/* **What the eleven was worth at kick-off.** Dimmer than the
+          projection, which is the figure the plate is read for while a
+          weekend is still ahead — this one does not move and is there to be
+          found rather than watched. */}
+      <DuelMarketValueFigure
+        value={marketValue}
+        kind="lineup"
+        iconSize={8}
+        className="text-[0.625rem] text-white/70"
+      />
     </>
   )
 
@@ -496,12 +533,21 @@ function SideLabel({
  *
  * Dimmed as a set rather than tagged one by one — the heading says what they
  * are, and repeating "Bank" down every row is noise.
+ *
+ * **The heading carries the whole squad's market value at kick-off**, pushed
+ * to the right end of the row. It belongs here rather than on the grass
+ * because the bench is the half of the squad the pitch cannot show, and a
+ * total that counted twenty-two players while sitting over eleven of them read
+ * as the eleven's. The two headings are a grid row apart, so the two figures
+ * are at the same height and can be read against each other — the same reason
+ * the rows below them are stacked rather than scrolled.
  */
 function BenchColumn({
   roster,
   side,
   expected,
   onOpen,
+  marketValue,
   isBeside = false,
 }: {
   roster: DuelRoster
@@ -513,6 +559,8 @@ function BenchColumn({
    * dialog a portrait on the grass opens, from the same hash.
    */
   onOpen: (player: DuelPlayer) => void
+  /** What the whole squad was worth at kick-off — see above. */
+  marketValue?: RosterMarketValue
   /**
    * Drawn as a touchline beside the [full-screen](../ui/FullscreenPane.tsx)
    * landscape pitch rather than as a block under the page's own.
@@ -543,6 +591,15 @@ function BenchColumn({
         />
         <span className="truncate">{roster.manager.name}</span>
         <BenchMark size={12} />
+        {/* `ml-auto` rather than a `justify-between` row: the name is what
+            gives way when the column is narrow, and the figure keeps the right
+            edge so the two columns' totals line up. */}
+        <DuelMarketValueFigure
+          value={marketValue}
+          kind="squad"
+          iconSize={10}
+          className="ml-auto text-[0.625rem] font-semibold tracking-normal text-muted normal-case"
+        />
       </h3>
 
       {roster.bench.length === 0 ? (

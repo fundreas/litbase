@@ -16,7 +16,6 @@ import {
 } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import { DuelLineupTab } from '@/components/duels/DuelLineupTab'
-import { DuelMarketValues } from '@/components/duels/DuelMarketValues'
 import { DuelRankingTab } from '@/components/duels/DuelRankingTab'
 import { DuelSwitchBar } from '@/components/duels/DuelSwitchBar'
 import { Avatar } from '@/components/ui/Avatar'
@@ -95,6 +94,12 @@ export function DuelDetailPage() {
    * then rather than on today's. One per side; the hook owns the 22:00 rule
    * and the fan-out it takes to answer, and asks for nothing until the
    * schedule has said when the matchday began.
+   *
+   * Drawn on the [pitch](../components/duels/DuelLineupTab.tsx), not here: the
+   * eleven's total on each side's name plate, the squad's on that manager's
+   * bench. A strip under the scoreline said the same thing and made the reader
+   * look away from the thing it was about — and on the Rangliste, where there
+   * is no eleven and no bench to hang them on, the figures are simply absent.
    */
   const marketValues: [RosterMarketValue, RosterMarketValue] = [
     useRosterMarketValue(leagueId, rosters.data?.[0], matchday?.start),
@@ -233,13 +238,6 @@ export function DuelDetailPage() {
         </p>
       </div>
 
-      {/* **Under the scoreline, above the tabs' content**, because it belongs
-          to neither tab: what the two squads cost is as much a fact about the
-          Rangliste as about the pitch, and a strip that appeared and vanished
-          as you switched views would read as part of one of them. The same
-          place, and the same reasoning, as the scoreline itself. */}
-      {rosters.data !== undefined && <DuelMarketValues values={marketValues} />}
-
       {/* `min-h-0 flex-1` so the tab bar below is pushed to the bottom of the
           well on the ranking tab too, where the content is short — sticky only
           pins something that would otherwise be off screen, and without this
@@ -272,6 +270,7 @@ export function DuelDetailPage() {
             summary={<DuelSummary sides={duel.sides} hasStarted={hasStarted} />}
             day={selectedDay}
             leagueId={leagueId}
+            marketValues={marketValues}
           />
         )}
       </div>
