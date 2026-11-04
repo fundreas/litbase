@@ -156,7 +156,7 @@ export function NavFooter({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex flex-col gap-1">
       <NavIssueLink onNavigate={onNavigate} />
-      <NavDonateLink onNavigate={onNavigate} />
+      {DONATION.enabled && <NavDonateLink onNavigate={onNavigate} />}
       <NavSignOutButton />
     </div>
   )

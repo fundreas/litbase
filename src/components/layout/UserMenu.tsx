@@ -125,23 +125,26 @@ export function UserMenu() {
             that row is here: it is about the app, not the league. Same
             [constant](./navigation.ts) and same yellow button as the
             navigation's entry, same real anchor into a tab of its own. The
-            row grows to the button rather than clipping it. */}
-        <DropdownMenuItem asChild className="h-auto py-1.5">
-          <a
-            href={DONATION.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={DONATION.title}
-          >
-            <img
-              src={DONATION.image}
-              alt={DONATION.label}
-              width={545}
-              height={153}
-              className={DONATION_IMAGE}
-            />
-          </a>
-        </DropdownMenuItem>
+            row grows to the button rather than clipping it. Hidden while the
+            page cannot take money yet — see the flag on the constant. */}
+        {DONATION.enabled && (
+          <DropdownMenuItem asChild className="h-auto py-1.5">
+            <a
+              href={DONATION.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={DONATION.title}
+            >
+              <img
+                src={DONATION.image}
+                alt={DONATION.label}
+                width={545}
+                height={153}
+                className={DONATION_IMAGE}
+              />
+            </a>
+          </DropdownMenuItem>
+        )}
 
         <DropdownMenuSeparator />
 

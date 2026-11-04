@@ -56,6 +56,13 @@ export const ISSUE_TRACKER = {
  * can do; the supporter's own message is the other place it shows.
  */
 export const DONATION = {
+  /**
+   * Whether the button is shown at all. Off until the Buy Me a Coffee page
+   * has a payout method and is verified: before that the page shows no way
+   * to give, and a button that lands on a bare profile is a broken promise.
+   * Flip to `true` and both entries come back.
+   */
+  enabled: false,
   url: 'https://buymeacoffee.com/fundreas?utm_source=litbase',
   /**
    * The button image. Under `BASE_URL` because on Pages the app lives at
