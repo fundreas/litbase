@@ -34,6 +34,32 @@ export const ISSUE_TRACKER = {
   title: 'Fehler melden oder etwas wünschen — öffnet GitHub in einem neuen Tab',
 } as const
 
+/**
+ * **Where a thank-you goes** — the author's Buy Me a Coffee page.
+ *
+ * The app is free and costs its author a proxy and their evenings; this is the
+ * one place a reader can put something back. It sits directly under the
+ * [issue tracker](#ISSUE_TRACKER) in both of that link's homes, because the two
+ * are the same kind of thing: not a page of the league but something one does
+ * *for the app*.
+ *
+ * A plain link rather than the widget script Buy Me a Coffee hands out: the
+ * script pulls third-party JavaScript into an app that otherwise loads none,
+ * and it renders a yellow button that would fight every other row in the
+ * drawer. The page is the same either way.
+ *
+ * Buy Me a Coffee has no per-project tag — one page is one pot. The
+ * `utm_source` says which app the reader came from, which is all the link
+ * can do; the supporter's own message is the other place it shows.
+ */
+export const DONATION = {
+  url: 'https://buymeacoffee.com/fundreas?utm_source=litbase',
+  label: 'Kaffee spendieren',
+  /** Spells out what the label only implies, and that it leaves the app. */
+  title:
+    'Gefällt dir litbase? Spendier dem Autor einen Kaffee — öffnet Buy Me a Coffee in einem neuen Tab',
+} as const
+
 export interface NavItem {
   /** Path segment appended to `/leagues/:leagueId`. */
   to: string

@@ -1,5 +1,6 @@
 import {
   ChevronRight,
+  Coffee,
   ExternalLink,
   LogOut,
   Plus,
@@ -11,6 +12,7 @@ import { NavLink, useLocation } from 'react-router'
 import { useRanking } from '@/api/hooks/useRanking'
 import { useAuth } from '@/auth/useAuth'
 import {
+  DONATION,
   isNavItemActive,
   ISSUE_TRACKER,
   NAV_ITEMS,
@@ -144,36 +146,46 @@ export function NavContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 /**
- * **The foot of both navigation surfaces** — the way to file a ticket, and the
- * way out.
+ * **The foot of both navigation surfaces** — the way to file a ticket, the way
+ * to say thanks, and the way out.
  *
  * One component rather than two footers that happen to agree, for the same
  * reason {@link NavContent} is one: the [drawer](./NavDrawer.tsx) and the
  * [sidebar](./NavSidebar.tsx) are the same navigation in two frames, and a
  * footer written out twice is the one that drifts.
  *
- * Both rows are pinned here rather than listed with the pages above, because
- * neither is a page: they are what you do *with the app* rather than in the
- * league, and the foot of a nav is where an app puts those.
+ * All three rows are pinned here rather than listed with the pages above,
+ * because none is a page: they are what you do *with the app* rather than in
+ * the league, and the foot of a nav is where an app puts those.
  */
 export function NavFooter({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex flex-col gap-1">
       <NavIssueLink onNavigate={onNavigate} />
+      <NavDonateLink onNavigate={onNavigate} />
       <NavSignOutButton />
     </div>
   )
 }
 
 /**
+ * The shell the footer's outbound links share — the ghost button's classes,
+ * written out because `Button` renders a `<button>` and these have to be real
+ * anchors: middle-click, "open in new tab" and a visible target on hover are
+ * exactly what a link out of the app is wanted for.
+ */
+const OUTBOUND_ROW = cn(
+  'inline-flex h-11 w-full items-center justify-start gap-2 rounded-xl px-4',
+  'text-sm font-semibold transition-colors duration-150 select-none',
+  'text-muted hover:bg-surface-2 hover:text-ink active:bg-line',
+)
+
+/**
  * The way to report a bug or ask for something —
  * [the project's issues](./navigation.ts), on GitHub.
  *
- * In the **same shell as the sign-out row** below it, so the two read as one
- * footer rather than as a link that wandered in: the ghost button's classes,
- * written out because `Button` renders a `<button>` and this has to be a real
- * anchor — middle-click, "open in new tab" and a visible target on hover are
- * exactly what a link out of the app is wanted for.
+ * In the **same shell as the sign-out row** below it ({@link OUTBOUND_ROW}),
+ * so the rows read as one footer rather than as links that wandered in.
  *
  * The arrow on the right is the app's mark for leaving it, the same one
  * [`LigainsiderLink`](../LigainsiderLink.tsx) ends with.
@@ -191,15 +203,39 @@ export function NavIssueLink({ onNavigate }: { onNavigate?: () => void }) {
       rel="noopener noreferrer"
       title={ISSUE_TRACKER.title}
       onClick={onNavigate}
-      className={cn(
-        'inline-flex h-11 w-full items-center justify-start gap-2 rounded-xl px-4',
-        'text-sm font-semibold transition-colors duration-150 select-none',
-        'text-muted hover:bg-surface-2 hover:text-ink active:bg-line',
-      )}
+      className={OUTBOUND_ROW}
     >
       <TicketPlus size={18} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate text-left">
         {ISSUE_TRACKER.label}
+      </span>
+      <ExternalLink
+        size={14}
+        aria-hidden="true"
+        className="shrink-0 text-faint"
+      />
+    </a>
+  )
+}
+
+/**
+ * The way to say thanks — [the author's tip jar](./navigation.ts), on Buy Me a
+ * Coffee. The same shell and the same closing arrow as the issue link above
+ * it, for the same reasons; the only thing of its own is the cup.
+ */
+export function NavDonateLink({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <a
+      href={DONATION.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={DONATION.title}
+      onClick={onNavigate}
+      className={OUTBOUND_ROW}
+    >
+      <Coffee size={18} aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate text-left">
+        {DONATION.label}
       </span>
       <ExternalLink
         size={14}

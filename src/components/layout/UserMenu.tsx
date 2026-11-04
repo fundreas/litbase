@@ -1,5 +1,6 @@
 import {
   ChevronRight,
+  Coffee,
   ExternalLink,
   LogOut,
   RefreshCw,
@@ -9,7 +10,7 @@ import {
 import { Link } from 'react-router'
 
 import { useAuth } from '@/auth/useAuth'
-import { ISSUE_TRACKER } from '@/components/layout/navigation'
+import { DONATION, ISSUE_TRACKER } from '@/components/layout/navigation'
 import { Avatar } from '@/components/ui/Avatar'
 import {
   DropdownMenu,
@@ -116,6 +117,23 @@ export function UserMenu() {
             <span className="min-w-0 flex-1 truncate">
               {ISSUE_TRACKER.label}
             </span>
+            <ExternalLink size={14} className="shrink-0 text-faint" />
+          </a>
+        </DropdownMenuItem>
+
+        {/* **The way to say thanks**, under the ticket row for the same reason
+            that row is here: it is about the app, not the league. Same
+            [constant](./navigation.ts) as the navigation's entry, same real
+            anchor into a tab of its own. */}
+        <DropdownMenuItem asChild>
+          <a
+            href={DONATION.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={DONATION.title}
+          >
+            <Coffee size={18} className="text-faint" />
+            <span className="min-w-0 flex-1 truncate">{DONATION.label}</span>
             <ExternalLink size={14} className="shrink-0 text-faint" />
           </a>
         </DropdownMenuItem>
