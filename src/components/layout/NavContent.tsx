@@ -1,11 +1,4 @@
-import {
-  ChevronRight,
-  Coffee,
-  ExternalLink,
-  LogOut,
-  Plus,
-  TicketPlus,
-} from 'lucide-react'
+import { ChevronRight, ExternalLink, LogOut, Plus } from 'lucide-react'
 import { useMemo } from 'react'
 import { NavLink, useLocation } from 'react-router'
 
@@ -19,6 +12,7 @@ import {
 } from '@/components/layout/navigation'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
+import { GithubMark } from '@/components/ui/GithubMark'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
 
@@ -181,6 +175,14 @@ const OUTBOUND_ROW = cn(
 )
 
 /**
+ * The Buy Me a Coffee button at the size of a row — the image is 545×153, so
+ * `h-10` makes it about 142px wide, narrow enough for the drawer and wide
+ * enough to read. Shared by the [navigation](#NavDonateLink) and the
+ * [account menu](./UserMenu.tsx) so the button is one size everywhere.
+ */
+export const DONATION_IMAGE = 'h-10 w-auto select-none'
+
+/**
  * The way to report a bug or ask for something —
  * [the project's issues](./navigation.ts), on GitHub.
  *
@@ -205,7 +207,9 @@ export function NavIssueLink({ onNavigate }: { onNavigate?: () => void }) {
       onClick={onNavigate}
       className={OUTBOUND_ROW}
     >
-      <TicketPlus size={18} aria-hidden="true" />
+      {/* The GitHub mark rather than a generic ticket: the row should say
+          where it goes, since "Ticket erstellen" alone could be a form. */}
+      <GithubMark size={18} />
       <span className="min-w-0 flex-1 truncate text-left">
         {ISSUE_TRACKER.label}
       </span>
@@ -220,8 +224,10 @@ export function NavIssueLink({ onNavigate }: { onNavigate?: () => void }) {
 
 /**
  * The way to say thanks — [the author's tip jar](./navigation.ts), on Buy Me a
- * Coffee. The same shell and the same closing arrow as the issue link above
- * it, for the same reasons; the only thing of its own is the cup.
+ * Coffee, as **their own yellow button**. It sits in the same row shell as the
+ * issue link above it so it lines up with the footer, but the button *is* the
+ * content: no label beside it, and no closing arrow, because a branded button
+ * from another site already says that it leaves this one.
  */
 export function NavDonateLink({ onNavigate }: { onNavigate?: () => void }) {
   return (
@@ -231,16 +237,14 @@ export function NavDonateLink({ onNavigate }: { onNavigate?: () => void }) {
       rel="noopener noreferrer"
       title={DONATION.title}
       onClick={onNavigate}
-      className={OUTBOUND_ROW}
+      className={cn(OUTBOUND_ROW, 'h-auto py-1.5')}
     >
-      <Coffee size={18} aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-left">
-        {DONATION.label}
-      </span>
-      <ExternalLink
-        size={14}
-        aria-hidden="true"
-        className="shrink-0 text-faint"
+      <img
+        src={DONATION.image}
+        alt={DONATION.label}
+        width={545}
+        height={153}
+        className={DONATION_IMAGE}
       />
     </a>
   )

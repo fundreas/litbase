@@ -43,10 +43,13 @@ export const ISSUE_TRACKER = {
  * are the same kind of thing: not a page of the league but something one does
  * *for the app*.
  *
- * A plain link rather than the widget script Buy Me a Coffee hands out: the
- * script pulls third-party JavaScript into an app that otherwise loads none,
- * and it renders a yellow button that would fight every other row in the
- * drawer. The page is the same either way.
+ * Rendered as **their yellow button**, the one the site hands out — Andreas
+ * wanted the original, recognisable at a glance, over a row that looked like
+ * the app's own. It is a link around an image rather than the widget script:
+ * the script would pull third-party JavaScript into an app that otherwise
+ * loads none, and the image does the same job. The PNG is served from
+ * `public/` rather than their CDN, so opening the drawer does not phone a
+ * third party; it is the unmodified `default-yellow` button.
  *
  * Buy Me a Coffee has no per-project tag — one page is one pot. The
  * `utm_source` says which app the reader came from, which is all the link
@@ -54,8 +57,14 @@ export const ISSUE_TRACKER = {
  */
 export const DONATION = {
   url: 'https://buymeacoffee.com/fundreas?utm_source=litbase',
-  label: 'Kaffee spendieren',
-  /** Spells out what the label only implies, and that it leaves the app. */
+  /**
+   * The button image. Under `BASE_URL` because on Pages the app lives at
+   * `/litbase/`, same as [`ligainsider.json`](../../api/hooks/useLigainsider.ts).
+   */
+  image: `${import.meta.env.BASE_URL}buymeacoffee.png`,
+  /** The image's text, for readers who do not see it. */
+  label: 'Buy me a coffee',
+  /** Spells out what the button only implies, and that it leaves the app. */
   title:
     'Gefällt dir litbase? Spendier dem Autor einen Kaffee — öffnet Buy Me a Coffee in einem neuen Tab',
 } as const

@@ -1,17 +1,17 @@
 import {
   ChevronRight,
-  Coffee,
   ExternalLink,
   LogOut,
   RefreshCw,
   Settings,
-  TicketPlus,
 } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { useAuth } from '@/auth/useAuth'
+import { DONATION_IMAGE } from '@/components/layout/NavContent'
 import { DONATION, ISSUE_TRACKER } from '@/components/layout/navigation'
 import { Avatar } from '@/components/ui/Avatar'
+import { GithubMark } from '@/components/ui/GithubMark'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -113,7 +113,7 @@ export function UserMenu() {
             rel="noopener noreferrer"
             title={ISSUE_TRACKER.title}
           >
-            <TicketPlus size={18} className="text-faint" />
+            <GithubMark size={18} className="text-faint" />
             <span className="min-w-0 flex-1 truncate">
               {ISSUE_TRACKER.label}
             </span>
@@ -123,18 +123,23 @@ export function UserMenu() {
 
         {/* **The way to say thanks**, under the ticket row for the same reason
             that row is here: it is about the app, not the league. Same
-            [constant](./navigation.ts) as the navigation's entry, same real
-            anchor into a tab of its own. */}
-        <DropdownMenuItem asChild>
+            [constant](./navigation.ts) and same yellow button as the
+            navigation's entry, same real anchor into a tab of its own. The
+            row grows to the button rather than clipping it. */}
+        <DropdownMenuItem asChild className="h-auto py-1.5">
           <a
             href={DONATION.url}
             target="_blank"
             rel="noopener noreferrer"
             title={DONATION.title}
           >
-            <Coffee size={18} className="text-faint" />
-            <span className="min-w-0 flex-1 truncate">{DONATION.label}</span>
-            <ExternalLink size={14} className="shrink-0 text-faint" />
+            <img
+              src={DONATION.image}
+              alt={DONATION.label}
+              width={545}
+              height={153}
+              className={DONATION_IMAGE}
+            />
           </a>
         </DropdownMenuItem>
 
