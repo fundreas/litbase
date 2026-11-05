@@ -105,6 +105,37 @@ export function moneyDeltaExact(value: number | null | undefined): string {
   return `${value > 0 ? '+' : '−'}${formatted}`
 }
 
+const platePrecise = new Intl.NumberFormat(LOCALE, {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+
+/**
+ * **Money as a pitch plate can hold it** — `12,3 M`, `870 T`.
+ *
+ * {@link money}'s own form is the right one everywhere there is a line to put
+ * it on: three decimals at the millions, every euro below. A plate over a
+ * portrait is not that place. It is about 42px on a phone's eight-band duel
+ * pitch, it already carries the opponent's crest, and `12,346 M €` is eleven
+ * characters — the figure would be clipped mid-number on every card.
+ *
+ * So the resolution drops to **one decimal of a million** (a hundred thousand
+ * euros) and to the **thousand** below that, and the `€` goes: the coin glyph
+ * beside it is what says this is money, exactly as the target glyph is what
+ * says a number is a prediction. The precise figure is never lost — it is in
+ * the plate's tooltip and its screen-reader label, through {@link money}.
+ *
+ * `T` for *Tausend* alongside `M`, both German and both one character wide.
+ */
+export function moneyPlate(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '–'
+  if (Math.abs(value) >= MILLION)
+    return `${platePrecise.format(value / MILLION)} M`
+  if (Math.abs(value) >= 1000)
+    return `${decimal.format(Math.round(value / 1000))} T`
+  return decimal.format(value)
+}
+
 export function points(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '–'
   return decimal.format(value)

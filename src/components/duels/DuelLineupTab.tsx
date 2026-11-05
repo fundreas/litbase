@@ -113,7 +113,10 @@ export function DuelLineupTab({
   /**
    * **What each side was worth when the matchday kicked off**, in the order
    * the rosters are in. The eleven's total goes on that side's name plate, the
-   * whole squad's on its bench — see {@link SideLabel} and {@link BenchColumn}.
+   * whole squad's on its bench — see {@link SideLabel} and {@link BenchColumn}
+   * — and the **per-player** figures behind those totals feed the plates,
+   * where the chip is set to the
+   * [market-value reading](../squad/PitchSubtitle.tsx).
    */
   marketValues?: [RosterMarketValue, RosterMarketValue]
 }) {
@@ -268,6 +271,7 @@ export function DuelLineupTab({
             ring={RING.top}
             onOpen={openBreakdown}
             expected={expected}
+            marketValues={marketValues?.[0].byPlayerId}
             orientation={orientation}
           />
         ))}
@@ -279,6 +283,7 @@ export function DuelLineupTab({
             ring={RING.bottom}
             onOpen={openBreakdown}
             expected={expected}
+            marketValues={marketValues?.[1].byPlayerId}
             orientation={orientation}
           />
         ))}
@@ -434,11 +439,20 @@ function countAt(lineup: DuelPlayer[], position: PositionKey): number {
  * twice the size with a bench you can read.
  *
  * **And what this eleven cost.** The market value of the fielded players as it
- * stood at kick-off sits on the plate, beside the projection, because *what he
- * put on the grass* is a fact about the grass — a strip above the pitch
- * saying the same thing made the reader look away from the thing it was about.
- * The whole squad's total is on that manager's [bench](#BenchColumn), which is
- * where the rest of the players are.
+ * stood at kick-off sits on the plate, **on a line of its own under the name**,
+ * because *what he put on the grass* is a fact about the grass — a strip above
+ * the pitch saying the same thing made the reader look away from the thing it
+ * was about. The whole squad's total is on that manager's
+ * [bench](#BenchColumn), which is where the rest of the players are.
+ *
+ * It rode beside the projection for a while and the row was simply too long:
+ * a name, a four-digit projection and `12,346 M €` is more than the corner of
+ * a pitch can hold on a phone, and the half that gave way was the manager's
+ * name — truncated to `max-w-20`, which on a pitch whose whole job is telling
+ * two managers apart is the wrong thing to spend. Stacked, the top line is the
+ * pair that is read together (*who, and where is he heading*) and the money
+ * sits under it, dimmer: it does not move, and it is there to be found rather
+ * than watched.
  */
 function SideLabel({
   roster,
@@ -465,38 +479,45 @@ function SideLabel({
   const body = (
     <>
       <Avatar src={roster.manager.image} name={roster.manager.name} size={16} />
-      <span className="max-w-20 truncate text-[0.625rem] font-semibold text-white">
-        {roster.manager.name}
-        {isViewer && <span className="ml-1 text-accent">du</span>}
-      </span>
-      {/* The name gives up width for these — `max-w-20` truncates, and a
-          four-digit projection is worth more on this pitch than the last few
-          letters of a manager's name. It was `max-w-28` until the money moved
-          onto the plate beside it. */}
-      {/* Gone once every match is settled: the scoreline in the header is then
-          the whole story. */}
-      {isProjection(projected) && (
-        <ProjectedPointsFigure
-          projected={projected}
+      {/* The two lines, as one column beside the face — so the money lines up
+          under the name rather than under the avatar. */}
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex items-center gap-1.5">
+          {/* `max-w-28` again, now that the money has a line of its own: the
+              name only gives up width to the projection beside it. */}
+          <span className="max-w-28 truncate text-[0.625rem] font-semibold text-white">
+            {roster.manager.name}
+            {isViewer && <span className="ml-1 text-accent">du</span>}
+          </span>
+          {/* Gone once every match is settled: the scoreline in the header is
+              then the whole story. */}
+          {isProjection(projected) && (
+            <ProjectedPointsFigure
+              projected={projected}
+              iconSize={8}
+              className="text-[0.625rem]"
+            />
+          )}
+        </span>
+        {/* **What the eleven was worth at kick-off**, under the pair above and
+            dimmer than either — it does not move, and nothing else on the
+            plate waits on it. Draws nothing at all until the lookups land, and
+            the plate is simply one line until then. */}
+        <DuelMarketValueFigure
+          value={marketValue}
+          kind="lineup"
           iconSize={8}
-          className="text-[0.625rem]"
+          className="text-[0.625rem] text-white/70"
         />
-      )}
-      {/* **What the eleven was worth at kick-off.** Dimmer than the
-          projection, which is the figure the plate is read for while a
-          weekend is still ahead — this one does not move and is there to be
-          found rather than watched. */}
-      <DuelMarketValueFigure
-        value={marketValue}
-        kind="lineup"
-        iconSize={8}
-        className="text-[0.625rem] text-white/70"
-      />
+      </span>
     </>
   )
 
+  /* `rounded-lg`, not the pill it was: a two-line plate in a full round is a
+     lozenge with air in both corners, and this is the same shape the manager
+     page's own [total plate](../manager/ManagerLineupTab.tsx) wears. */
   const className = cn(
-    'absolute z-10 flex items-center gap-1.5 rounded-full bg-black/45 px-1.5 py-0.5 backdrop-blur-sm',
+    'absolute z-10 flex items-center gap-1.5 rounded-lg bg-black/45 px-1.5 py-0.5 backdrop-blur-sm',
     SIDE_LABEL_CLASS[orientation][side === 'top' ? 0 : 1],
   )
 

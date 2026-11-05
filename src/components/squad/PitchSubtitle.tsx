@@ -1,3 +1,5 @@
+import { Coins } from 'lucide-react'
+
 import type { PlayerFigure, TeamFixture } from '@/api/models'
 import {
   figureDescription,
@@ -16,7 +18,7 @@ import {
   PITCH_SUBTITLE,
 } from '@/components/squad/pitchSubtitles'
 import { cn } from '@/lib/cn'
-import { kickoff, kickoffShort, points } from '@/lib/format'
+import { kickoff, kickoffShort, money, moneyPlate, points } from '@/lib/format'
 import type { ExpectedPointsEntry } from '@/lib/expectedPoints'
 import { usePreferences } from '@/preferences/usePreferences'
 
@@ -56,6 +58,22 @@ import { usePreferences } from '@/preferences/usePreferences'
  * instant that fits, through the same
  * [`kickoffShort`](../../lib/format.ts) every list in the app uses. It is the
  * Friday-evening reading: who is already done, who plays Sunday.
+ *
+ * **`marketValue`** is what he was worth on the matchday on screen — or what
+ * he is worth today, where that matchday has not been played yet. The reading
+ * that is not about the match at all: *what is this eleven made of*, player by
+ * player, which is otherwise a trip to a list for every one of them. It is
+ * abbreviated hard — [`moneyPlate`](../../lib/format.ts), `12,3 M` — and
+ * carries the coin glyph for the same reason an expected figure carries a
+ * target: a bare number under a portrait reads as points.
+ *
+ * **It neither overrules nor is overruled.** Unlike the kick-off it stands
+ * whether the whistle has gone or not, because the question it answers is as
+ * live on a settled matchday as on a coming one. And where the value is not
+ * known — a player whose year of history does not reach the matchday, a pitch
+ * whose figures are still arriving — the line is the crest alone rather than a
+ * silent fall back to points, which would be the chip saying one thing and the
+ * plates another.
  *
  * **A real score overrules `kickoff`.** A player who has points has already
  * kicked off, so printing the whistle he has been through would spend the line
@@ -104,6 +122,7 @@ export function PitchSubtitleLine({
   fixture,
   expected,
   forecast,
+  marketValue,
   metrics,
   isRunning,
 }: {
@@ -119,21 +138,39 @@ export function PitchSubtitleLine({
    * match still to come and every matchday the run no longer publishes.
    */
   forecast?: number | undefined
+  /**
+   * **What he was worth on this matchday**, in €, for the `marketValue`
+   * reading — the current figure on a matchday still to come. `undefined`
+   * where the caller has no value for him, which is every pitch that does not
+   * fetch them and every player the lookups could not reach back far enough
+   * for.
+   */
+  marketValue?: number | undefined
   metrics: PlayerMetrics
   /** Is his match being played right now? Tints the figure. */
   isRunning: boolean
 }) {
   const { preferences } = usePreferences()
+  /* The money reading, where there is money to show. It does not consult the
+     fixture at all — a player whose club has no match this matchday is still
+     worth what he is worth. */
+  const wantsMarketValue = preferences.pitchSubtitle === 'marketValue'
+  const showsMarketValue = wantsMarketValue && marketValue !== undefined
   /* The kick-off reading, but only while the kick-off is still the news —
      see "A real score overrules `kickoff`" above. */
   const showsKickoff =
-    preferences.pitchSubtitle === 'kickoff' && !isScore(figure)
-  /* Nothing to put beside the crest: no match at all, or a match with neither
-     a score nor a prediction behind it. The badge already draws the dash for
-     that case, and a second one next to it would read as two facts. */
-  const isBare =
-    fixture === undefined ||
-    (!showsKickoff && expected === undefined && figure.kind === 'unknown')
+    preferences.pitchSubtitle === 'kickoff' &&
+    !isScore(figure) &&
+    fixture !== undefined
+  /* Nothing to put beside the crest: a chip set to money with no figure for
+     this player, or — on the two readings that *are* about the match — no
+     match at all, or a match with neither a score nor a prediction behind it.
+     The badge already draws the dash for that case, and a second one next to
+     it would read as two facts. */
+  const isBare = wantsMarketValue
+    ? !showsMarketValue
+    : fixture === undefined ||
+      (!showsKickoff && expected === undefined && figure.kind === 'unknown')
   /* The marked model — only ever beside a real score, and only where the
      caller found one (every caller asks `isSettled` first). `expected` cannot
      be set at the same time: one is the window before kick-off, the other the
@@ -154,7 +191,19 @@ export function PitchSubtitleLine({
         size={metrics.badgeCrest}
       />
 
-      {isBare ? null : showsKickoff ? (
+      {isBare ? null : showsMarketValue ? (
+        <span
+          title={`Marktwert: ${money(marketValue)}`}
+          className="nums flex min-w-0 items-center gap-0.5 font-bold text-white/75"
+        >
+          <Coins
+            size={Math.max(7, Math.round(metrics.nameFontSize * 0.8))}
+            aria-hidden="true"
+            className="shrink-0"
+          />
+          <span className="min-w-0 truncate">{moneyPlate(marketValue)}</span>
+        </span>
+      ) : showsKickoff ? (
         <span
           title={`Anpfiff ${kickoff(fixture.kickoff)}`}
           className="nums min-w-0 truncate font-bold text-white/70"

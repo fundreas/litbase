@@ -12,7 +12,7 @@ matchday is one of, then the season's events):
 | ----- | ---- | ----- |
 | `…/details` | Details | the manager's performance history — one request |
 | `…/squad` | Kader | one request, shared with the Aufstellung's squad lookup, plus a per-player detail fan-out for the lineup probability |
-| `/leagues/:leagueId/managers/:managerId` | Aufstellung, `?day=N` | the matchday snapshot + the per-player points fan-out |
+| `/leagues/:leagueId/managers/:managerId` | Aufstellung, `?day=N` | the matchday snapshot + the per-player points fan-out, plus a per-player market-value fan-out while the pitch's chip is set to *Marktwert* |
 | `…/performance` | Duelle, in a duel league | the performance history (shared with Details) + one request per matchday played, each shared with the [Duels](duels.md) page |
 | `…/performance` | Leistung, everywhere else | the performance history alone — nothing further to fetch |
 | `…/events` | Verlauf | the league's event feed, paged |
@@ -173,11 +173,21 @@ are **controls**: a benched player's points are exactly as unexplained as a
 fielded one's.
 
 **The chip in the opposite corner is what stands beside the crests**: the
-points, or the kick-offs — one reading for every pitch in the app, remembered,
-and switched from the grass because that is where the question occurs. Every
-plate here carries its player's opponent either way, which on a rival's eleven
-answers whether he has drawn a kind weekend. See
+points, the kick-offs, or each player's **market value for that matchday** —
+one reading for every pitch in the app, remembered, and switched from the grass
+because that is where the question occurs. Every plate here carries its
+player's opponent either way, which on a rival's eleven answers whether he has
+drawn a kind weekend. See
 [Was unter dem Namen steht](squad.md#was-unter-dem-namen-steht).
+
+**The market values are fetched only while that chip is set to them.** A
+historical value is a request per player, about twenty, and no reader of a
+lineup should pay for twenty requests he is not looking at — so
+[`useRosterMarketValue`](../../src/api/hooks/useRosterMarketValue.ts) is handed
+`at: undefined` on the other two readings and fetches nothing at all. They are
+the same cache entries the [duel page](duel-detail.md#the-market-values-dated-to-the-kick-off)
+and every player page fill, so a reader who has been through either pays for
+the overlap once.
 
 **The corner plate is the matchday total**, not a name. The header already says
 whose page this is; what the pitch cannot otherwise say is what these eleven are
@@ -640,6 +650,7 @@ name with no numbers behind it.
 | [`useManagerRoster`](../../src/api/hooks/useManagerRoster.ts) | `users/{uid}/teamcenter`, `managers/{uid}/squad`, `playercenter`, `players/{pid}` | the eleven and its points |
 | [`useManagerSquadMembers`](../../src/api/hooks/useManagerRoster.ts) | `managers/{uid}/squad` | the Kader — same cache entry as above |
 | [`useStartProbabilities`](../../src/api/hooks/useStartProbabilities.ts) | `players/{pid}` | the Kader's lineup-probability badges, one request per player |
+| [`useRosterMarketValue`](../../src/api/hooks/useRosterMarketValue.ts) | `players/{pid}/marketvalue/365` | the plates' *Marktwert* reading — one request per player, and only while the chip is set to it |
 | [`useActivities`](../../src/api/hooks/useActivities.ts) | `activitiesFeed` | the Verlauf |
 
 ## Not built

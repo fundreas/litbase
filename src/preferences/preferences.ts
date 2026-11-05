@@ -47,16 +47,26 @@ export type ThemeChoice = (typeof THEME_CHOICES)[number]
  *    at to find out how it is doing.
  *  - `kickoff` — when his match starts: the time if it is today, the weekday
  *    otherwise.
+ *  - `marketValue` — what he was worth on that matchday, or what he is worth
+ *    now where the matchday has not been played yet.
  *
  * **A real score overrules `kickoff`.** Once a player has points, the
  * kick-off he has already had is the least interesting thing about him, so his
  * plate shows the points whichever way the chip is set — the setting is about
  * the matches still to come, which is the only place the two readings differ.
  *
+ * **`marketValue` overrules nothing and is overruled by nothing.** It is the
+ * one reading that is not about the match at all: it stands whether the
+ * whistle has gone or not, because *what is this eleven made of* is a question
+ * a settled matchday answers as well as a coming one. Where no value is known
+ * — a player whose series does not reach back that far, or a pitch nobody has
+ * fetched the figures for — the plate simply carries the crest alone, which is
+ * what it does for every other missing figure.
+ *
  * See [`PITCH_SUBTITLE`](../components/squad/pitchSubtitles.ts) for the words
  * and the control.
  */
-export const PITCH_SUBTITLES = ['points', 'kickoff'] as const
+export const PITCH_SUBTITLES = ['points', 'kickoff', 'marketValue'] as const
 export type PitchSubtitle = (typeof PITCH_SUBTITLES)[number]
 
 export interface Preferences {

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 
 import { breakdownFixtureFrom } from '@/api/hooks/usePlayerMatchEvents'
+import type { RosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import type { DuelPlayer, DuelRoster, PositionKey } from '@/api/models'
 import { BenchMark } from '@/components/player/BenchMark'
 import { PlayerMatchEventsDialog } from '@/components/player/PlayerMatchEventsDialog'
@@ -59,6 +60,7 @@ export function ManagerLineupTab({
   day,
   leagueId,
   isPointsPending,
+  marketValue,
 }: {
   roster: DuelRoster
   /** The matchday, which with a player addresses his action breakdown. */
@@ -66,6 +68,17 @@ export function ManagerLineupTab({
   leagueId: string | undefined
   /** True while the per-player figures are still arriving. */
   isPointsPending: boolean
+  /**
+   * **What these players were worth when the matchday kicked off**, for the
+   * plates' [market-value reading](../squad/PitchSubtitle.tsx).
+   *
+   * Only the per-player figures are used here; the totals are the duel page's
+   * business. The page fetches them **only while the chip is set to that
+   * reading** — it is a request per player — so this is `undefined` on every
+   * other setting, and the plates are a crest with nothing beside them for the
+   * moment the lookups are in flight.
+   */
+  marketValue?: RosterMarketValue
 }) {
   const { ref, box } = usePitchBox()
   /**
@@ -201,6 +214,7 @@ export function ManagerLineupTab({
             ring="light"
             onOpen={openBreakdown}
             expected={expected}
+            marketValues={marketValue?.byPlayerId}
             orientation={orientation}
           />
         ))}

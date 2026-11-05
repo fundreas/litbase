@@ -1443,22 +1443,39 @@ including re-measuring after a delay to prove the layout settles.
 Every plate has two lines: **who he is**, and one line about his matchday. That
 second line always starts with the **opponent's crest** — the
 [fixture badge](#next-fixture), with the home-or-away chip on it — and a chip in
-the pitch's top-right corner decides what stands beside it, *Punkte* or
-*Anpfiff*:
+the pitch's top-right corner decides what stands beside it, *Punkte*,
+*Anpfiff* or *Marktwert*:
 
 | Reading | Beside the crest | Answers |
 | ------- | ---------------- | ------- |
 | **Punkte** (default) | the score — with the [Prognose](#die-prognose-nachgerechnet) beside it once the match is over — the running figure, or the [expected points](#erwartete-punkte) with their target glyph | how is this eleven doing, and how right was the model |
 | **Anpfiff** | the kick-off: the time if it is **today**, the weekday otherwise | who is already done, who plays Sunday |
+| **Marktwert** | what he was worth **on that matchday** — today's figure where the matchday has not been played — behind a coin glyph, abbreviated to `12,3 M` | what is this eleven made of |
 
 ```
-         (Kane)                  (Kane)
-       ┌─────────┐             ┌─────────┐
-       │  Kane   │             │  Kane   │
-       │ (BVB)215│             │ (BVB) Sa│
-       └─────────┘             └─────────┘
-         Punkte                  Anpfiff
+         (Kane)                  (Kane)                  (Kane)
+       ┌─────────┐             ┌─────────┐             ┌─────────┐
+       │  Kane   │             │  Kane   │             │  Kane   │
+       │ (BVB)215│             │ (BVB) Sa│             │(BVB)12,3M
+       └─────────┘             └─────────┘             └─────────┘
+         Punkte                  Anpfiff                Marktwert
 ```
+
+**The money is dated like every other figure on a past matchday.** The pitches
+that draw a matchday behind us look each player's value up as it stood when
+that matchday kicked off — the same per-player lookups the duel page's two
+totals are summed from, so a duel costs nothing extra and a manager's lineup
+pays for them only while the chip is actually set to *Marktwert*. The squad's
+own two pitches never look anything up: the editor is about the matchday to
+come and the live view about the one being played, and in both the figure in
+force is today's.
+
+**Where there is no value, there is nothing** — a player whose year of history
+does not reach that far back, one sold since, or a pitch whose lookups are
+still in flight. The plate falls back to the crest alone rather than quietly
+showing points instead, which would be the chip saying one thing and the plates
+another. It is also the one reading that neither overrules nor is overruled: a
+market value is as true after the final whistle as before it.
 
 **The crest is not part of the choice.** *Who is he playing* is the question a
 pitch of eleven different clubs raises on every card, and nothing else on the

@@ -174,7 +174,7 @@ is one figure — a coin glyph and a sum — drawn in two places per manager:
 
 | Figure | Where | What it counts |
 | ------ | ----- | -------------- |
-| **Elf** | that side's corner name plate on the pitch, beside the projection | the eleven that was fielded |
+| **Elf** | that side's corner name plate on the pitch, on a line of its own under the manager | the eleven that was fielded |
 | **Kader** | that manager's [bench heading](#the-bench-two-columns-left-and-right), pushed to the right end of the row | every player he held that matchday |
 
 The eleven's value belongs *on the grass* because the grass is what it is a
@@ -189,12 +189,18 @@ same height and can be read straight across — the same reason the rows under
 them are stacked rather than scrolled. The two plate figures face each other
 across the halfway line for the same reason.
 
-**The name gives up the width.** The plate's `max-w-28` became `max-w-20`: a
-four-digit projection and a market value are both worth more on this pitch than
-the last few letters of a manager's name, which the tooltip and the manager page
-still spell out. The money is drawn at `text-white/70` against the projection's
-full colour — the projection is what moves over a weekend and is watched; the
-value does not move and is there to be found.
+**The plate has two lines.** The top one is the pair that is read together —
+the manager, and the projection saying where his eleven is heading — and the
+money sits under it. It rode beside the projection at first, and the row was
+simply too long: a name, a four-digit projection and `12,346 M €` is more than
+the corner of a pitch can hold on a phone, and what gave way was the manager's
+name, truncated to `max-w-20` on a pitch whose whole job is telling two
+managers apart. Stacked, the name has its `max-w-28` back and the plate wears
+`rounded-lg` instead of the pill, which is the shape the
+[manager page](manager-detail.md)'s own total plate has always had. The money
+is drawn at `text-white/70` against the projection's full colour — the
+projection is what moves over a weekend and is watched; the value does not move
+and is there to be found.
 
 **There was a strip under the scoreline** for about a day — three columns,
 *Elf* over *Kader*, a caption naming the valuation day. It read well and it was
@@ -217,6 +223,12 @@ hands it the matchday's first kick-off, and the valuation day it comes back with
 is what the tooltip and the screen-reader label name. There is no room on a
 plate for a caption, which is why the date moved into the tooltip when the
 strip went.
+
+**The same lookups feed the plates on the grass.** Set the pitch's corner chip
+to *Marktwert* ([Kader — Was unter dem Namen steht](squad.md#was-unter-dem-namen-steht))
+and every portrait's second line carries that player's own value for the
+matchday, out of the very map these two totals are summed from. It costs this
+page nothing: the requests are already made.
 
 A total the lookups could not complete is marked `≈` and its tooltip says how
 many players are missing from it. That happens for a matchday older than the

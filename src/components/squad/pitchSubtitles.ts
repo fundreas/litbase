@@ -1,4 +1,4 @@
-import { Clock3, Hash } from 'lucide-react'
+import { Clock3, Coins, Hash } from 'lucide-react'
 
 import type { PlayerFigure, TeamFixture } from '@/api/models'
 import { PITCH_SUBTITLES, type PitchSubtitle } from '@/preferences/preferences'
@@ -24,6 +24,11 @@ export const PITCH_SUBTITLE = {
     label: 'Anpfiff',
     title: 'Anpfiff — die Uhrzeit heute, sonst der Wochentag',
   },
+  marketValue: {
+    icon: Coins,
+    label: 'Marktwert',
+    title: 'Marktwert — der Wert an diesem Spieltag, sonst der heutige',
+  },
 } as const satisfies Record<
   PitchSubtitle,
   { icon: typeof Hash; label: string; title: string }
@@ -32,10 +37,11 @@ export const PITCH_SUBTITLE = {
 /**
  * The next mode in the ring.
  *
- * Two readings, so this is a plain toggle — written as a cycle all the same,
- * because the corner has room for one chip either way and the chip names the
- * state it is in. A third reading would slot in here without touching the
- * button; it is the *plate* that has no room for one, not this.
+ * Three readings now, and the chip names the one it is in — which is what
+ * makes a cycle work where a row of three glyphs would not: the corner has
+ * room for one chip, and *Marktwert* says both what is on the plates and that
+ * a tap will change it. A fourth would slot in here without touching the
+ * button.
  */
 export function nextPitchSubtitle(current: PitchSubtitle): PitchSubtitle {
   const index = PITCH_SUBTITLES.indexOf(current)

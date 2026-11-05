@@ -21,6 +21,17 @@ export interface RosterMarketValue {
    * has to say so rather than passing an undercount off as the squad.
    */
   missing: number
+  /**
+   * **What each player was worth**, by id, in € — the per-player figures the
+   * two totals are summed from.
+   *
+   * The sums answer *what did this eleven cost him*; a pitch set to the
+   * [market-value reading](../../components/squad/PitchSubtitle.tsx) asks the
+   * same question one portrait at a time, and the lookups behind it are the
+   * identical ones. A player the lookups could not reach is simply absent,
+   * which is the same thing {@link missing} counts.
+   */
+  byPlayerId: ReadonlyMap<string, number>
   /** The valuation day the figures are from, ISO — see above. */
   day?: string
   /** True until every player's year of values is in hand. */
@@ -113,6 +124,7 @@ export function useRosterMarketValue(
   return {
     squad: sum(players),
     lineup: sum(roster?.lineup ?? []),
+    byPlayerId: valueByPlayerId,
     missing: playerIds.length - valueByPlayerId.size,
     day: Number.isNaN(moment) ? undefined : standingDay(moment),
     /* `isLoading`, not `isPending`: a query switched off by `enabled` stays

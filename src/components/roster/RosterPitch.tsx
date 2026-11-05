@@ -115,6 +115,7 @@ export function RosterBand({
   ring,
   onOpen,
   expected,
+  marketValues,
   orientation = 'portrait',
 }: {
   players: DuelPlayer[]
@@ -123,6 +124,8 @@ export function RosterBand({
   onOpen: (player: DuelPlayer) => void
   /** This matchday's expected points, for the matches still to come. */
   expected?: ExpectedPointsView
+  /** What each of them was worth that matchday — see {@link RosterPortrait}. */
+  marketValues?: ReadonlyMap<string, number>
   /** Which way the band runs — see {@link PitchOrientation}. */
   orientation?: PitchOrientation
 }) {
@@ -141,6 +144,7 @@ export function RosterBand({
           ring={ring}
           onOpen={onOpen}
           expected={expected}
+          marketValue={marketValues?.get(player.id)}
         />
       ))}
     </div>
@@ -205,6 +209,7 @@ export function RosterPortrait({
   ring,
   onOpen,
   expected,
+  marketValue,
 }: {
   player: DuelPlayer
   metrics: PlayerMetrics
@@ -212,6 +217,13 @@ export function RosterPortrait({
   onOpen: (player: DuelPlayer) => void
   /** This matchday's expected points, for the matches still to come. */
   expected?: ExpectedPointsView
+  /**
+   * What he was worth when this matchday kicked off, in € — the plate's
+   * [market-value reading](../squad/PitchSubtitle.tsx), where the page has
+   * fetched the figures and the chip is set to it. `undefined` is simply a
+   * crest with nothing beside it.
+   */
+  marketValue?: number
 }) {
   const isRunning = player.status === 'playing'
   const figure = playerFigure(player)
@@ -295,6 +307,7 @@ export function RosterPortrait({
           fixture={player.fixture}
           expected={entry}
           forecast={forecast}
+          marketValue={marketValue}
           metrics={metrics}
           isRunning={isRunning}
         />

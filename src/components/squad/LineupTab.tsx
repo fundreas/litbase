@@ -948,6 +948,13 @@ function PlayerFace({
           figure={upcomingFigure(fixture)}
           fixture={fixture}
           expected={expected}
+          /* Today's figure, which is the right one on a pitch about the
+             matchday to come: the value a player is picked at is the value he
+             has now. The read-only pitches behind a *past* matchday have to
+             look theirs up — see
+             [`useRosterMarketValue`](../../api/hooks/useRosterMarketValue.ts)
+             — and this one never does. */
+          marketValue={player.marketValue}
           metrics={metrics}
           isRunning={false}
         />

@@ -157,6 +157,23 @@ export function LiveTab({
   )
 
   /**
+   * **What each of them is worth**, for the plates'
+   * [market-value reading](./PitchSubtitle.tsx) — today's squad again, and
+   * today's figures.
+   *
+   * No lookup and no request: this view is the matchday *being played*, and
+   * the value in force during it is the current one. The read-only pitches
+   * behind an older matchday have to go and fetch theirs — see
+   * [`useRosterMarketValue`](../../api/hooks/useRosterMarketValue.ts). A
+   * player sold since is in no current squad and simply has no figure, which
+   * the plate draws as the crest alone.
+   */
+  const marketValues = useMemo(
+    () => new Map(squad.map((player) => [player.id, player.marketValue])),
+    [squad],
+  )
+
+  /**
    * Is a match actually being played right now? This tab only exists on a live
    * matchday, but "live matchday" spans a Friday evening to a Sunday night and
    * most of that is between matches. The poll follows the matches, not the
@@ -340,6 +357,7 @@ export function LiveTab({
         <LivePitch
           lineup={lineup}
           expected={expected}
+          marketValues={marketValues}
           onOpen={(player) => {
             breakdown.open(player.id)
           }}
@@ -557,11 +575,14 @@ function LivePitch({
   lineup,
   onOpen,
   expected,
+  marketValues,
 }: {
   lineup: DuelPlayer[]
   onOpen: (player: DuelPlayer) => void
   /** This matchday's expected points, for the matches still to come. */
   expected: ExpectedPointsView
+  /** What each of them is worth, by id — see the caller. */
+  marketValues: ReadonlyMap<string, number>
 }) {
   const { ref, box } = usePitchBox()
   /** Portrait on a phone, on its side from `lg` up — as the editor's pitch is,
@@ -617,6 +638,7 @@ function LivePitch({
               metrics={metrics}
               onOpen={onOpen}
               expected={expected}
+              marketValues={marketValues}
               orientation={orientation}
             />
           ))
@@ -631,6 +653,7 @@ function LivePitchRow({
   metrics,
   onOpen,
   expected,
+  marketValues,
   orientation,
 }: {
   players: DuelPlayer[]
@@ -638,6 +661,8 @@ function LivePitchRow({
   onOpen: (player: DuelPlayer) => void
   /** This matchday's expected points, for the matches still to come. */
   expected: ExpectedPointsView
+  /** What each of them is worth, by id — see {@link LiveTab}. */
+  marketValues: ReadonlyMap<string, number>
   /** Which way the band runs — see {@link PitchOrientation}. */
   orientation: PitchOrientation
 }) {
@@ -655,6 +680,7 @@ function LivePitchRow({
           metrics={metrics}
           onOpen={onOpen}
           expected={expected}
+          marketValue={marketValues.get(player.id)}
         />
       ))}
     </div>
@@ -685,8 +711,11 @@ function LivePitchPlayer({
   metrics,
   onOpen,
   expected,
+  marketValue,
 }: {
   player: DuelPlayer
+  /** What he is worth today — the plate's market-value reading. */
+  marketValue?: number
   metrics: PlayerMetrics
   onOpen: (player: DuelPlayer) => void
   /** This matchday's expected points, for the matches still to come. */
@@ -777,6 +806,7 @@ function LivePitchPlayer({
           fixture={player.fixture}
           expected={entry}
           forecast={forecast}
+          marketValue={marketValue}
           metrics={metrics}
           isRunning={isRunning}
         />

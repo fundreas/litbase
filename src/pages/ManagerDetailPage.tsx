@@ -17,6 +17,7 @@ import {
   useManagerSquadMembers,
 } from '@/api/hooks/useManagerRoster'
 import { duelResultOf, useRanking } from '@/api/hooks/useRanking'
+import { useRosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import { duelSideOf, matchdayState } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import { ActivityFeed } from '@/components/events/ActivityFeed'
@@ -37,6 +38,7 @@ import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
 import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
+import { usePreferences } from '@/preferences/usePreferences'
 
 /**
  * One manager of the league, in five views.
@@ -181,6 +183,23 @@ export function ManagerDetailPage() {
       : duelSideOf(onTheDay)
 
   const roster = useManagerRoster(leagueId, competitionId, selectedDay, side)
+
+  /*
+   * **What this manager's players were worth when the matchday kicked off** —
+   * only for the plates, and only when the pitch is actually set to show them.
+   *
+   * It is a request per player, around twenty, which is why it is not paid for
+   * by every reader of every lineup: passing `at: undefined` fetches nothing,
+   * so the chip is what switches the fan-out on. They are the same cache
+   * entries the [duel page](./DuelDetailPage.tsx) and every player page fill,
+   * held for half an hour against figures that move once a day.
+   */
+  const { preferences } = usePreferences()
+  const marketValue = useRosterMarketValue(
+    leagueId,
+    roster.data,
+    preferences.pitchSubtitle === 'marketValue' ? matchday?.start : undefined,
+  )
 
   /*
    * The Kader reads the same cache entry the roster's squad lookup fills, so
@@ -399,6 +418,7 @@ export function ManagerDetailPage() {
               day={selectedDay}
               leagueId={leagueId}
               isPointsPending={roster.isPointsPending}
+              marketValue={marketValue}
             />
           ))}
 
