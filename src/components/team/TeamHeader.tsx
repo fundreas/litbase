@@ -7,14 +7,11 @@ import {
   liveScoreFor,
   teamResult,
   TEAM_RESULT_LABEL,
-  type ExpectedLineup,
   type LiveMatch,
-  type TeamPoster,
   type TeamRecord,
   type TeamSeasonFixture,
   type TeamStanding,
 } from '@/api/models'
-import { LineupPosterDialog } from '@/components/player/LineupPosterDialog'
 import { Avatar } from '@/components/ui/Avatar'
 import { PlacementChange } from '@/components/ui/PlacementChange'
 import { cn } from '@/lib/cn'
@@ -47,8 +44,7 @@ export function TeamHeader({
   live,
   opponent,
   teamId,
-  poster,
-  expected,
+  opensLineup,
   leagueId,
 }: {
   /** Name and crest, from the table-backed directory. */
@@ -65,14 +61,14 @@ export function TeamHeader({
   opponent: TeamSummary | undefined
   /** This club's id — a fixture names only its opponent. See {@link FixtureStrip}. */
   teamId: string
-  /** The projected XI, which an upcoming fixture's strip opens. */
-  poster: TeamPoster | undefined
   /**
-   * **The second projected XI** — pointcast's own, drawn beside the poster in
-   * the same dialog. See
-   * [`useExpectedLineup`](../../api/hooks/useExpectedLineup.ts).
+   * **Is there a projected eleven to open for that fixture?** The dialog
+   * itself lives on the [page](../../pages/TeamDetailPage.tsx), because the
+   * Übersicht's own chip opens the very same `#poster` layer and two mounted
+   * copies would draw two overlays over each other. This decides whether the
+   * strip is a button into it or a plain link to the match.
    */
-  expected: ExpectedLineup | undefined
+  opensLineup: boolean
   leagueId: string
 }) {
   const row = standing?.row
@@ -136,10 +132,7 @@ export function TeamHeader({
           live={live}
           opponent={opponent}
           teamId={teamId}
-          teamName={name}
-          teamImage={team?.image ?? row?.teamImage}
-          poster={poster}
-          expected={expected}
+          opensLineup={opensLineup}
           leagueId={leagueId}
         />
       )}
@@ -172,10 +165,7 @@ function FixtureStrip({
   live,
   opponent,
   teamId,
-  teamName,
-  teamImage,
-  poster,
-  expected,
+  opensLineup,
   leagueId,
 }: {
   fixture: TeamSeasonFixture
@@ -191,17 +181,16 @@ function FixtureStrip({
    * would look right in exactly the games that finish level.
    */
   teamId: string
-  teamName: string
-  /** The crest, for the corner of the predicted pitch in the dialog. */
-  teamImage: string | undefined
-  poster: TeamPoster | undefined
-  expected: ExpectedLineup | undefined
+  /** Is there a projected eleven behind this fixture? See {@link TeamHeader}. */
+  opensLineup: boolean
   leagueId: string
 }) {
   /**
    * `#poster` — the same layer the [player header](../player/PlayerHeader.tsx)
    * uses, on a page that has one poster too, so a refresh or a shared link
-   * opens the eleven the reader was looking at. See
+   * opens the eleven the reader was looking at. Opened from here, **drawn by
+   * the page**: the Übersicht's chip opens the same hash, and only one of the
+   * two may mount the dialog. See
    * [`useHashModal`](../../lib/useHashModal.ts).
    */
   const posterDialog = useHashModal('poster')
@@ -228,8 +217,7 @@ function FixtureStrip({
    * one of the two still has something to show, and the dialog draws whichever
    * it was handed.
    */
-  const opensPoster =
-    state === 'upcoming' && (poster !== undefined || expected !== undefined)
+  const opensPoster = state === 'upcoming' && opensLineup
 
   /*
    * While the match runs the score has to be read from *this* club's side —
@@ -341,18 +329,6 @@ function FixtureStrip({
       >
         {body}
       </button>
-
-      <LineupPosterDialog
-        open={posterDialog.isOpen}
-        onOpenChange={posterDialog.setOpen}
-        poster={poster?.image}
-        teamName={teamName}
-        sourceLogo={poster?.sourceLogo}
-        updatedAt={poster?.updatedAt}
-        expected={expected}
-        crest={teamImage}
-        leagueId={leagueId}
-      />
     </>
   )
 }

@@ -8,6 +8,7 @@ import {
   POSITION_LABEL,
   POSITION_NAME,
   START_PROBABILITY,
+  type ExpectedLineup,
   type PlayerDetail,
   type PlayerFixture,
   type PlayerMatch,
@@ -52,6 +53,7 @@ export function PlayerHeader({
   currentMatch,
   teams,
   showStartProbability,
+  expectedLineup,
   leagueId,
 }: {
   player: PlayerDetail
@@ -77,6 +79,18 @@ export function PlayerHeader({
    * which is where someone goes to ask "does he play?".
    */
   showStartProbability: boolean
+  /**
+   * **His club's expected eleven for the match still to come** — pointcast's,
+   * from [`useExpectedLineup`](../../api/hooks/useExpectedLineup.ts), the same
+   * prediction the [club page](../team/TeamHeader.tsx) draws beside
+   * Ligainsider's poster.
+   *
+   * It is the second thing the probability chip can open, and on a club
+   * Kickbase serves no `plpim` for it is the only thing — which is what keeps
+   * the chip a *button* through a week when the poster is missing. See
+   * {@link ProbabilityChip}.
+   */
+  expectedLineup?: ExpectedLineup
   /**
    * For the crest's link to the club's own page — and for the scout toggle,
    * whose list is per league.
@@ -182,6 +196,8 @@ export function PlayerHeader({
             tier={player.startProbability}
             label={probability.label}
             player={player}
+            expectedLineup={expectedLineup}
+            leagueId={leagueId}
           />
         )}
 
@@ -206,12 +222,23 @@ export function PlayerHeader({
 }
 
 /**
- * The lineup-probability tier, and the way into the poster it comes from.
+ * The lineup-probability tier, and the way into the projected eleven it comes
+ * from.
  *
- * **A button only when there is a poster.** `plpim` is absent for an account
- * without Membership, in the off-season, and for a club nobody has assessed —
- * all of them normal, none of them an error — so the chip degrades to the
- * static label it always was rather than opening an empty dialog.
+ * **A button when there is something to open** — Ligainsider's poster, the
+ * [expected eleven](../lineup/ExpectedTeamLineup.tsx), or both, in the one
+ * [dialog](./LineupPosterDialog.tsx) the club page uses.
+ *
+ * It used to hang on the poster alone, and that is a thinner thread than it
+ * looks: `plpim` is absent for an account without Membership, in the
+ * off-season, and for a club nobody has assessed — all of them normal, none of
+ * them an error — and on each of those the chip quietly stopped being tappable
+ * with nothing to say why. pointcast's prediction exists for every club with a
+ * fixture ahead of it, so the way in survives a missing poster, and a club
+ * with both shows them side by side.
+ *
+ * Only a static label when there is genuinely neither, rather than a button
+ * onto an empty screen.
  *
  * The tier badge is the affordance. It is drawn from the very same assessment
  * as the badges inside the poster, so "tap the thing that tells you he is
@@ -224,10 +251,15 @@ function ProbabilityChip({
   tier,
   label,
   player,
+  expectedLineup,
+  leagueId,
 }: {
   tier: StartProbability
   label: string
   player: PlayerDetail
+  /** pointcast's eleven for his club — see {@link PlayerHeader}. */
+  expectedLineup?: ExpectedLineup
+  leagueId: string
 }) {
   /**
    * `#poster` — one poster per page, so the layer needs no subject, and a
@@ -247,7 +279,7 @@ function ProbabilityChip({
   const shell =
     'flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-muted'
 
-  if (poster === undefined) {
+  if (poster === undefined && expectedLineup === undefined) {
     return <span className={shell}>{content}</span>
   }
 
@@ -279,6 +311,9 @@ function ProbabilityChip({
         source={player.probabilitySource}
         sourceLogo={player.probabilitySourceLogo}
         updatedAt={player.probabilityUpdatedAt}
+        expected={expectedLineup}
+        leagueId={leagueId}
+        crest={player.teamImage}
       />
     </>
   )

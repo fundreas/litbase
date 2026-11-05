@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useLocation, useParams } from 'react-router'
 
 import { useTeamDirectory } from '@/api/hooks/useCompetition'
+import { useExpectedLineup } from '@/api/hooks/useExpectedLineup'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
 import {
   useOwnership,
@@ -33,6 +34,7 @@ import { PlayerTransfersTab } from '@/components/player/PlayerTransfersTab'
 import { SkeletonList } from '@/components/ui/Skeleton'
 import { ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
+import { nowMs } from '@/lib/clock'
 
 /**
  * One player, in four views.
@@ -159,6 +161,34 @@ export function PlayerDetailPage() {
     return new Map(currentSeason.matches.map((match) => [match.day, match]))
   }, [currentSeason])
 
+  /**
+   * **His club's next match**, which is the one a lineup probability is a
+   * statement about — the first fixture on his profile that has not kicked
+   * off. The profile lists the season from his club's side, so this needs no
+   * extra request.
+   */
+  const nextFixture = player.data?.fixtures.find(
+    (fixture) => !fixture.isFinished && Date.parse(fixture.kickoff) > nowMs(),
+  )
+
+  /**
+   * **pointcast's expected eleven for that match**, which the probability chip
+   * opens — beside Ligainsider's poster where Kickbase serves one, and on its
+   * own where it does not. The same small file and the same cache entry the
+   * [club page](./TeamDetailPage.tsx) reads, so a reader who has been on
+   * either pays for it once.
+   *
+   * Only on the Details tab, where the chip is, and only while the match is
+   * still ahead of us: the run publishes the matchday it is predicting and
+   * nothing else.
+   */
+  const expectedLineup = useExpectedLineup(
+    competitionId,
+    player.data?.teamId,
+    nextFixture?.day,
+    tab === PLAYER_TABS.details && nextFixture !== undefined,
+  )
+
   const currentMatchday = schedule.data?.matchdays.find(
     (entry) => entry.day === schedule.data?.currentDay,
   )
@@ -196,6 +226,7 @@ export function PlayerDetailPage() {
         currentMatch={currentMatch}
         teams={teams.data}
         showStartProbability={tab === PLAYER_TABS.details}
+        expectedLineup={expectedLineup.data ?? undefined}
         leagueId={leagueId}
       />
 

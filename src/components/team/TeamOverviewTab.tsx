@@ -1,4 +1,4 @@
-import { House, PlaneTakeoff } from 'lucide-react'
+import { ChevronRight, House, PlaneTakeoff, Shirt } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link } from 'react-router'
 
@@ -25,6 +25,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Card, CardHeader, StatTile } from '@/components/ui/Card'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/cn'
+import { useHashModal } from '@/lib/useHashModal'
 import {
   delta,
   money,
@@ -73,6 +74,7 @@ export function TeamOverviewTab({
   leagueId,
   teamId,
   teamName,
+  opensLineup,
 }: {
   standing: TeamStanding | undefined
   /** The whole table, for grading the ticker's opponents. */
@@ -90,6 +92,13 @@ export function TeamOverviewTab({
   /** The club itself, for the link out to its news. */
   teamId: string
   teamName: string | undefined
+  /**
+   * **Is there a projected eleven for the next match?** It decides whether
+   * *Nächste Spiele* carries the chip that opens it — see
+   * {@link ExpectedLineupChip}. The dialog itself is the
+   * [page](../../pages/TeamDetailPage.tsx)'s, shared with the header's strip.
+   */
+  opensLineup: boolean
 }) {
   const placementByTeamId = useMemo(
     () => new Map((table ?? []).map((row) => [row.teamId, row.placement])),
@@ -119,6 +128,7 @@ export function TeamOverviewTab({
         placementByTeamId={placementByTeamId}
         tableSize={table?.length ?? 0}
         leagueId={leagueId}
+        opensLineup={opensLineup}
       />
 
       <FactsCard fixtures={fixtures} teams={teams} />
@@ -359,16 +369,25 @@ function TickerCard({
   placementByTeamId,
   tableSize,
   leagueId,
+  opensLineup,
 }: {
   fixtures: TeamSeasonFixture[]
   teams: Map<string, TeamSummary> | undefined
   placementByTeamId: Map<string, number>
   tableSize: number
   leagueId: string
+  /** Whether the heading carries the projected-eleven chip. */
+  opensLineup: boolean
 }) {
   return (
     <Card>
-      <CardHeader title="Nächste Spiele" />
+      {/* The chip sits on *this* card's heading because this is the card about
+          the matches still to come, and the eleven it opens is a statement
+          about the first of them. */}
+      <CardHeader
+        title="Nächste Spiele"
+        action={opensLineup ? <ExpectedLineupChip /> : undefined}
+      />
 
       {fixtures.length === 0 ? (
         <p className="px-4 py-5 text-center text-sm text-muted">
@@ -467,6 +486,52 @@ function TickerCard({
  * different proposition on the next away Saturday, and that is exactly the sort
  * of thing a fantasy manager is trying to price.
  */
+/**
+ * **The way into the projected eleven for the next match**, as a chip on the
+ * ticker's heading.
+ *
+ * The club page could already open it — by tapping the fixture strip in the
+ * header, which turns into a button while the match is still ahead. Nothing on
+ * the strip said so: it looks like the link to the match that it is on every
+ * other day of the week, and a projection nobody finds is a projection nobody
+ * has. So the Übersicht names it.
+ *
+ * It opens the **same `#poster` layer** the strip does, drawn by the
+ * [page](../../pages/TeamDetailPage.tsx) — Ligainsider's poster and
+ * [pointcast's eleven](../lineup/ExpectedTeamLineup.tsx) side by side, exactly
+ * as the [player page](../player/PlayerHeader.tsx)'s probability chip shows
+ * them. One dialog, three ways in, and a reader who learns it on one page
+ * knows it on the others.
+ *
+ * Only rendered where there is something behind it, which is a match that has
+ * not kicked off and at least one of the two projections.
+ */
+function ExpectedLineupChip() {
+  const dialog = useHashModal('poster')
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        dialog.open()
+      }}
+      aria-haspopup="dialog"
+      title="Voraussichtliche Aufstellung ansehen"
+      className={cn(
+        'flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface',
+        'px-2.5 py-1 text-[0.6875rem] font-medium text-muted',
+        'cursor-pointer transition-colors',
+        'hover:border-accent/40 hover:bg-surface-2 hover:text-ink',
+        'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+      )}
+    >
+      <Shirt size={13} aria-hidden="true" className="shrink-0" />
+      Aufstellung
+      <ChevronRight size={12} aria-hidden="true" className="-mr-1 shrink-0" />
+    </button>
+  )
+}
+
 function FactsCard({
   fixtures,
   teams,

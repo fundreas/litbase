@@ -17,6 +17,7 @@ import {
   teamStanding,
 } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
+import { LineupPosterDialog } from '@/components/player/LineupPosterDialog'
 import { TeamHeader } from '@/components/team/TeamHeader'
 import { TeamLiveTab } from '@/components/team/TeamLiveTab'
 import { TeamMatchesTab } from '@/components/team/TeamMatchesTab'
@@ -27,6 +28,7 @@ import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
 import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
+import { useHashModal } from '@/lib/useHashModal'
 
 /**
  * One Bundesliga club, in four views.
@@ -163,6 +165,29 @@ export function TeamDetailPage() {
     tab === TEAM_TABS.matches || tab === TEAM_TABS.overview,
   )
 
+  /**
+   * **The projected eleven for the match still to come**, and the one dialog
+   * that draws it.
+   *
+   * Two things open it — the header's fixture strip, on every tab, and the
+   * Übersicht's chip over *Nächste Spiele* — so the dialog is mounted here
+   * rather than inside either of them: both speak to the same `#poster` layer,
+   * and two mounted copies would stack two overlays on one tap.
+   *
+   * **Either projection is enough.** Ligainsider's poster is the one Kickbase
+   * serves and the one most clubs have; pointcast's prediction is the app's
+   * own and exists for every club with a fixture ahead of it. And only while
+   * that fixture is still ahead of us: once the whistle goes the real team
+   * sheet exists, and the match page is where it lives.
+   */
+  const posterDialog = useHashModal('poster')
+  const poster = profile.data?.poster
+  const expectedLineup = expected.data ?? undefined
+  const opensLineup =
+    current !== undefined &&
+    fixtureState(current) === 'upcoming' &&
+    (poster !== undefined || expectedLineup !== undefined)
+
   const tabs: BottomTab[] = [
     { value: TEAM_TABS.overview, label: 'Übersicht', icon: Info, to: base },
     {
@@ -251,10 +276,23 @@ export function TeamDetailPage() {
             : teams.data?.get(current.opponentId)
         }
         teamId={teamId ?? ''}
-        poster={profile.data?.poster}
-        expected={expected.data ?? undefined}
+        opensLineup={opensLineup}
         leagueId={leagueId}
       />
+
+      {opensLineup && (
+        <LineupPosterDialog
+          open={posterDialog.isOpen}
+          onOpenChange={posterDialog.setOpen}
+          poster={poster?.image}
+          teamName={profile.data?.teamName ?? standing?.row.teamName}
+          sourceLogo={poster?.sourceLogo}
+          updatedAt={poster?.updatedAt}
+          expected={expectedLineup}
+          crest={teams.data?.get(teamId ?? '')?.image}
+          leagueId={leagueId}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col">
         {tab === TEAM_TABS.overview && (
@@ -269,6 +307,7 @@ export function TeamDetailPage() {
             leagueId={leagueId}
             teamId={teamId ?? ''}
             teamName={profile.data?.teamName ?? standing?.row.teamName}
+            opensLineup={opensLineup}
           />
         )}
 

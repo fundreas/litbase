@@ -122,6 +122,13 @@ thing on the page.
 still has a prediction, and a club the run could not predict still has a poster.
 Only with neither does the strip fall back to linking at the match.
 
+**The dialog is mounted by the page, not by the strip.** The Übersicht's own
+chip opens the very same `#poster` layer — see
+[Nächste Spiele](#nächste-spiele--the-fixture-ticker) — and two mounted copies
+of it would stack two overlays on one tap. So
+[`TeamDetailPage`](../../src/pages/TeamDetailPage.tsx) draws it once, and both
+triggers do nothing but put `#poster` in the URL.
+
 The prediction is fetched **only while the fixture is still ahead of us**
 ([`useExpectedLineup`](../../src/api/hooks/useExpectedLineup.ts)): the run
 publishes the matchday it is predicting and no other, so once the whistle goes
@@ -173,6 +180,16 @@ month of fixtures rather than the last one.
 
 Each row is graded by the **opponent's own table position**, in three bands
 (`fixtureDifficulty`): top third hard, bottom third dankbar, the rest even.
+
+**The heading carries a chip into the projected eleven** for the first of those
+matches — a shirt, the word *Aufstellung*, a chevron — whenever that match has
+not kicked off and there is a projection for it. The page could already open it
+by tapping the header's fixture strip, and nothing on the strip said so: it
+looks like the link to the match that it is on every other day of the week, and
+a projection nobody finds is a projection nobody has. The chip opens the same
+dialog, on the card that is about the matches still to come, where the claim it
+makes belongs. The [player page](player-detail.md#the-lineup-poster)'s
+probability chip is the third way into the same screen.
 Three and not eighteen, because finer gradations would claim a precision a
 league table six matchdays old has not got. The placement prints beside the
 dot, so colour is never the only cue and anyone who wants the finer answer has

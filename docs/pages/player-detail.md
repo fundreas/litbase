@@ -162,8 +162,10 @@ chart — both of them about what has already happened — it read as one more
 number on the page rather than the thing it is. Details is where someone goes to
 ask "does he play?", so that is where the poster stays a tap away.
 
-The **probability chip opens Ligainsider's projected starting eleven** for the
-player's club, full screen.
+The **probability chip opens the projected starting eleven** for the player's
+club, full screen — Ligainsider's poster and
+[pointcast's own prediction](../pointcast.md) side by side, the same dialog and
+the same pair the [club page](team.md#the-projected-eleven) draws.
 
 `plpim` is a 1280×1809 poster of the whole team, not a per-player icon: every
 player at a club carries the identical hash — verified live, Kimmich and
@@ -193,10 +195,22 @@ The dialog is `fixed inset-0` rather than the app's usual centred card: it is
 one large image and nothing else, and a padded panel would spend the width that
 is the entire point.
 
-**The chip is a button only when there is a poster.** `plpim` is absent for an
-account without Membership, in the off-season, and for a club nobody has
-assessed — all normal, none an error — so it degrades to the static label it
-was before.
+**The chip is a button when there is something to open** — the poster, the
+predicted eleven, or both.
+
+It hung on the poster alone at first, and that is a thinner thread than it
+looks: `plpim` is absent for an account without Membership, in the off-season,
+and for a club nobody has assessed — all normal, none an error — and on each of
+those the chip quietly stopped being tappable with nothing to say why.
+pointcast publishes an eleven for every club with a fixture ahead of it, so the
+way in now survives a missing poster, and a club with both shows them beside
+each other.
+
+The prediction is fetched for the player's **next fixture** — the first on his
+profile that has not kicked off — on the Details tab only, and it is the same
+cache entry the club page fills, so a reader arriving from there pays nothing.
+Where there is genuinely neither projection the chip is the static label it
+always was, rather than a button onto an empty screen.
 
 ### Current matchday strip
 
