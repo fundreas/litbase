@@ -8,6 +8,7 @@ import { useMatchdayMatches, useSeasonSchedule } from '@/api/hooks/useMatchday'
 import { usePlayerRanking } from '@/api/hooks/usePlayerRanking'
 import {
   matchdayState,
+  neighbourMatchday,
   POSITION_LABEL,
   type MatchdayMatch,
   type PositionKey,
@@ -22,6 +23,7 @@ import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useAuth } from '@/auth/useAuth'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { dayKey, weekdayDate } from '@/lib/format'
+import { useSwipe } from '@/lib/useSwipe'
 
 /** The page's two views, and the URL segment each one is reached by. */
 const VIEWS = { matches: 'matchday', ranking: 'ranking' } as const
@@ -154,6 +156,45 @@ export function MatchdayPage() {
     ? selectedDay
     : latestRankedDay
 
+  /**
+   * Change one parameter and keep the rest — the day picker must not silently
+   * clear the position filter, and the chips must not clear the day.
+   *
+   * `replace` keeps the back button meaning "leave the page" rather than
+   * walking back through every matchday and every chip that was tapped.
+   */
+  const patchParams = (key: string, value: string | undefined) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === undefined) next.delete(key)
+    else next.set(key, value)
+    setSearchParams(next, { replace: true })
+  }
+
+  /*
+   * **The picker's two matchdays, reachable by swiping the page as well.** The
+   * steps sit at the top of the screen, which is where a thumb holding a phone
+   * cannot reach — so the gesture a phone already means *next one of these*
+   * goes to the same neighbour the arrow does, on either view and over the
+   * schedule that view offers. See [`useSwipe`](../lib/useSwipe.ts) for what it
+   * refuses to fire on — the Rangliste's own position chips above all, which
+   * own the horizontal axis where they are and keep it.
+   */
+  const pickerSchedule = view === VIEWS.ranking ? rankedDays : schedule.data
+  const pickerDay = view === VIEWS.ranking ? rankingDay : selectedDay
+  const step = (direction: 'previous' | 'next') => {
+    if (pickerSchedule === undefined || pickerDay === undefined) return
+    const target = neighbourMatchday(pickerSchedule, pickerDay, direction)
+    if (target !== undefined) patchParams('day', String(target.day))
+  }
+  const swipe = useSwipe({
+    onSwipeLeft: () => {
+      step('next')
+    },
+    onSwipeRight: () => {
+      step('previous')
+    },
+  })
+
   /*
    * Polling follows the matchday the *ranking* is showing, which is not always
    * the one `?day=` names — arriving from an unplayed fixture list falls back
@@ -251,19 +292,6 @@ export function MatchdayPage() {
   const query = linkQuery.toString()
   const suffix = query === '' ? '' : `?${query}`
 
-  /**
-   * Change one parameter and keep the rest — the day picker must not silently
-   * clear the position filter, and the chips must not clear the day.
-   *
-   * `replace` keeps the back button meaning "leave the page" rather than
-   * walking back through every matchday and every chip that was tapped.
-   */
-  const patchParams = (key: string, value: string | undefined) => {
-    const next = new URLSearchParams(searchParams)
-    if (value === undefined) next.delete(key)
-    else next.set(key, value)
-    setSearchParams(next, { replace: true })
-  }
   const tabs: BottomTab[] = [
     {
       value: VIEWS.matches,
@@ -280,7 +308,7 @@ export function MatchdayPage() {
   ]
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" {...swipe}>
       {/* **The picker is the page heading**, on both views and on the one
           `?day=`. Everything either view shows is about one selected matchday,
           so a title reading *Spieltag* above a control reading *2. Spieltag*
@@ -297,10 +325,8 @@ export function MatchdayPage() {
       ) : (
         <MatchdayPicker
           variant="heading"
-          schedule={view === VIEWS.ranking ? rankedDays : schedule.data}
-          selectedDay={
-            (view === VIEWS.ranking ? rankingDay : selectedDay) as number
-          }
+          schedule={pickerSchedule ?? schedule.data}
+          selectedDay={pickerDay as number}
           onSelect={(day) => {
             patchParams('day', String(day))
           }}

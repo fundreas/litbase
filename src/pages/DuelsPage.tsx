@@ -5,7 +5,7 @@ import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { useMatchdayPlayerCounts } from '@/api/hooks/useMatchdayPlayerCounts'
 import { useDuels, useMatchdayStandings } from '@/api/hooks/useDuels'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
-import { matchdayState, type Duel } from '@/api/models'
+import { matchdayState, neighbourMatchday, type Duel } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import { DuelCard } from '@/components/duels/DuelCard'
 import { ManagerAvatar } from '@/components/manager/ManagerAvatar'
@@ -16,6 +16,7 @@ import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { placement } from '@/lib/format'
+import { useSwipe } from '@/lib/useSwipe'
 
 /** The page's two views, and the URL segment each one is reached by. */
 const VIEWS = { duels: 'duels', ranking: 'ranking' } as const
@@ -116,6 +117,36 @@ export function DuelsPage() {
   )
     ? selectedDay
     : latestRankedDay
+
+  const selectDay = (day: number) => {
+    // `replace` keeps the back button meaning "leave the page" rather than
+    // walking back through every matchday that was looked at.
+    setSearchParams({ day: String(day) }, { replace: true })
+  }
+
+  /*
+   * **The picker's two matchdays, reachable by swiping the page as well.** The
+   * steps sit at the top of the screen, which is where a thumb holding a phone
+   * cannot reach — so the gesture a phone already means *next one of these*
+   * goes to the same neighbour the arrow does, on either view and over the
+   * schedule that view offers. See [`useSwipe`](../lib/useSwipe.ts) for what it
+   * refuses to fire on, the chip rows above all.
+   */
+  const pickerSchedule = view === VIEWS.ranking ? rankedDays : schedule.data
+  const pickerDay = view === VIEWS.ranking ? rankingDay : selectedDay
+  const step = (direction: 'previous' | 'next') => {
+    if (pickerSchedule === undefined || pickerDay === undefined) return
+    const target = neighbourMatchday(pickerSchedule, pickerDay, direction)
+    if (target !== undefined) selectDay(target.day)
+  }
+  const swipe = useSwipe({
+    onSwipeLeft: () => {
+      step('next')
+    },
+    onSwipeRight: () => {
+      step('previous')
+    },
+  })
 
   /*
    * The matchday actually asked for. On the Rangliste that is the day being
@@ -256,14 +287,8 @@ export function DuelsPage() {
     },
   ]
 
-  const selectDay = (day: number) => {
-    // `replace` keeps the back button meaning "leave the page" rather than
-    // walking back through every matchday that was looked at.
-    setSearchParams({ day: String(day) }, { replace: true })
-  }
-
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" {...swipe}>
       {/* **The picker is the page heading**, on both views and on the one
           `?day=` — everything either view shows is about the one selected
           matchday. The two hand it different matchdays to offer: pairings
@@ -276,10 +301,8 @@ export function DuelsPage() {
       ) : (
         <MatchdayPicker
           variant="heading"
-          schedule={view === VIEWS.ranking ? rankedDays : schedule.data}
-          selectedDay={
-            (view === VIEWS.ranking ? rankingDay : selectedDay) as number
-          }
+          schedule={pickerSchedule ?? schedule.data}
+          selectedDay={pickerDay as number}
           onSelect={selectDay}
         />
       )}

@@ -160,6 +160,32 @@ export function matchdayState(
 }
 
 /**
+ * The matchday one step either side of the selected one, or `undefined` at the
+ * ends of what the schedule offers.
+ *
+ * Taken from the schedule rather than `selectedDay ± 1`, so a gap in the
+ * fixture list — or a schedule narrowed to the matchdays that have a ranking —
+ * can never step onto a matchday that is not in its own list. The list is
+ * sorted ascending by `useSeasonSchedule`.
+ *
+ * Exported because the pages reach for the same two matchdays from the other
+ * end of the gesture: a [swipe](../lib/useSwipe.ts) across the page turns to
+ * the same neighbour the arrow does, and the two must not be able to disagree
+ * about which one that is.
+ */
+export function neighbourMatchday(
+  schedule: SeasonSchedule,
+  selectedDay: number,
+  direction: 'previous' | 'next',
+): SeasonMatchday | undefined {
+  const index = schedule.matchdays.findIndex(
+    (entry) => entry.day === selectedDay,
+  )
+  if (index < 0) return undefined
+  return schedule.matchdays[direction === 'previous' ? index - 1 : index + 1]
+}
+
+/**
  * The competition's current matchday, but **only while it is being played**.
  *
  * "Being played" is `matchdayState` reading `live`: the first kick-off has

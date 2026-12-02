@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 
 import {
   matchdayState,
+  neighbourMatchday,
   type MatchdayState,
   type SeasonMatchday,
   type SeasonSchedule,
@@ -106,19 +107,8 @@ export function MatchdayPicker({
    */
   const first = schedule.matchdays[0]
 
-  /*
-   * The neighbours are taken from the schedule rather than `selectedDay ± 1`,
-   * so a gap in the fixture list can never step onto a matchday that does not
-   * exist. The list is sorted ascending by `useSeasonSchedule`.
-   */
-  const index = schedule.matchdays.findIndex(
-    (entry) => entry.day === selectedDay,
-  )
-  const previous = index > 0 ? schedule.matchdays[index - 1] : undefined
-  const next =
-    index >= 0 && index < schedule.matchdays.length - 1
-      ? schedule.matchdays[index + 1]
-      : undefined
+  const previous = neighbourMatchday(schedule, selectedDay, 'previous')
+  const next = neighbourMatchday(schedule, selectedDay, 'next')
 
   const isHeading = variant === 'heading'
 

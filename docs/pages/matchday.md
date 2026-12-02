@@ -288,6 +288,39 @@ The top three carry the accent colour and nothing else does. A podium reads as
 a podium without medal glyphs, and three tinted rows in twenty-five stay
 legible where three icons would just be more to look at.
 
+### Swipe to turn the matchday
+
+A horizontal swipe **anywhere on the page** goes to the neighbouring matchday:
+left for the next one, right for the previous. It is the same step the arrows
+take — both read the schedule the current view offers, through
+`neighbourMatchday()` in [`models.ts`](../../src/api/models.ts), so the two can
+never disagree about what is reachable — and it works on both views, Spiele and Rangliste alike.
+
+The arrows stay. A gesture with no visible control is not something a page may
+rely on, and this is a second way to the same two matchdays rather than a
+replacement. The reason for it is that the picker is the page *heading*: its
+steps sit at the top of the screen, which is the one place a thumb holding a
+phone cannot reach.
+
+[`useSwipe`](../../src/lib/useSwipe.ts) is most interesting for what it refuses
+to fire on:
+
+- **Anything that already scrolls sideways.** The gesture is dropped when it
+  starts inside an element that both can scroll horizontally and has somewhere
+  left to scroll — the position chips, every `CHIP_ROW`, the fixture tracks. It
+  took a report from a real phone to make those rows scroll at all; paginating
+  the page out from under them would take it straight back. `data-no-swipe`
+  opts an element out for any other reason.
+- **Two fingers**, which is a pinch-zoom on its way, and a second one arriving
+  mid-drag cancels a swipe already under way.
+- **A drag that wandered**: 56px of travel, mostly on one axis, inside 700ms,
+  or it was a scroll with a lazy thumb.
+- **Touch only.** A mouse drag across a page is a text selection and a
+  trackpad's two-finger swipe is the browser's own history gesture.
+
+Nothing in it calls `preventDefault`, so vertical scrolling and the browser's
+edge-swipe back are untouched.
+
 ### The owner badge is the point
 
 `(ᴍ)` above is the **owning manager's avatar** — the same
