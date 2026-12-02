@@ -494,6 +494,7 @@ function RankingPane({
 }) {
   const ranking = usePlayerRanking({
     competitionId,
+    leagueId,
     scope: 'season',
     day: queryDay,
     position,

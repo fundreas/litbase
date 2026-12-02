@@ -67,8 +67,14 @@ export interface ExpectedSide {
  * **No portraits from Kickbase.** The file names players and does not picture
  * them, so the faces come from the CDN's id-keyed pool
  * ([`playerPortraitUrl`](../../api/cdn.ts)), which answers for about four in
- * five and falls back to initials for the rest — the same arrangement the
- * pointcast [ranking](../ranking/PlayerRankingTab.tsx) rows use.
+ * five and falls back to initials for the rest.
+ *
+ * **That pool is frozen** — 2024 for all but a handful, see the comment on
+ * `playerPortraitUrl` — so these kits are seasons out of date. The
+ * [ranking](../../api/hooks/usePlayerPortraits.ts) had the same problem and no
+ * longer does: it fills faces in from the clubs' squads, which carry a current
+ * `pim`. The same fix would serve this pitch; it has not been applied here
+ * yet.
  *
  * A portrait is a **link to the player**, not a dialog: there is no
  * performance behind a predicted figure to break down, and the question a

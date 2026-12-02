@@ -1,11 +1,11 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
-import { playerPortraitUrl } from '@/api/cdn'
 import {
   useCompetitionPlayers,
   type RankingScope,
 } from '@/api/hooks/useCompetition'
+import { usePlayerPortraits } from '@/api/hooks/usePlayerPortraits'
 import type {
   CompetitionPlayerSummary,
   MatchdayTopScorers,
@@ -212,11 +212,12 @@ function toRow(entry: WireEntry): CompetitionPlayerSummary | undefined {
     // Not knowable after the fact, and nothing on this screen reads it — a
     // past matchday's injury list is not a thing anyone keeps.
     isInjured: false,
-    // The files name players without picturing them; the id is the only
-    // handle on a face. Misses for a fifth of the list, which falls back to
-    // initials — see `playerPortraitUrl`.
-    image: playerPortraitUrl(id),
     ...(rank === undefined ? {} : { rank }),
+    // No `image`, deliberately. The files name players without picturing
+    // them, and nothing derives a portrait from an id — the pool path that
+    // used to stand in here (`pool/playersbig/{id}.png`) turned out to be
+    // frozen in 2024, which is what put old kits on this list. The face is
+    // filled in afterwards, off the clubs: see `usePlayerPortraits`.
   }
 }
 
@@ -349,6 +350,77 @@ function usePointcastRanking(
   })
 }
 
+/**
+ * Whether a row's `image` is something worth keeping.
+ *
+ * Two things fail it, and the second is the one worth naming: a row with no
+ * image at all — every pointcast row — and a row whose image is a **pool
+ * path**. `pool/playersbig/{id}.png` is served to some rows as their own `pim`,
+ * and it is the frozen folder {@link usePlayerPortraits} documents: 2024 at
+ * best, 2022 for a few. A path the API handed over is normally the authority,
+ * but not this one.
+ */
+function isCurrentPortrait(image: string | undefined): boolean {
+  return image !== undefined && image !== '' && !image.startsWith('pool/')
+}
+
+/**
+ * The clubs that have to be asked for faces — those with at least one row the
+ * list cannot picture, de-duplicated and sorted.
+ *
+ * Sorted so the array is stable across renders of the same list: it becomes
+ * `useQueries`' set of queries, and an order that moved with the row order
+ * would churn the fan-out for nothing.
+ *
+ * A row with no club (`teamId: ''`, a player who left mid-season) is left out
+ * — there is no squad to find him in, and he keeps initials.
+ */
+function unpicturedTeamIds(
+  data: MatchdayTopScorers | undefined,
+): readonly string[] {
+  if (data === undefined) return EMPTY_TEAM_IDS
+  const teamIds = new Set<string>()
+  for (const player of data.players) {
+    if (player.teamId !== '' && !isCurrentPortrait(player.image)) {
+      teamIds.add(player.teamId)
+    }
+  }
+  if (teamIds.size === 0) return EMPTY_TEAM_IDS
+  return [...teamIds].sort()
+}
+
+/**
+ * One stable empty array, so a list that needs no faces hands `useQueries` the
+ * *same* empty set of queries every render rather than a new one.
+ */
+const EMPTY_TEAM_IDS: readonly string[] = []
+
+/**
+ * The rows with their faces filled in from the clubs.
+ *
+ * **The rows are returned untouched when nothing is filled in** — the common
+ * case, a live list that pictured itself, and the case while the fan-out is in
+ * flight. That identity matters: the consumer holds `data` across renders and
+ * fans out over it again to find who owns whom.
+ *
+ * A player the clubs do not list keeps whatever he arrived with, which for a
+ * pointcast row is nothing and therefore initials.
+ */
+function withPortraits(
+  data: MatchdayTopScorers | undefined,
+  portraits: Map<string, string>,
+): MatchdayTopScorers | undefined {
+  if (data === undefined || portraits.size === 0) return data
+  let changed = false
+  const players = data.players.map((player) => {
+    const image = portraits.get(player.id)
+    if (image === undefined || image === player.image) return player
+    changed = true
+    return { ...player, image }
+  })
+  return changed ? { ...data, players } : data
+}
+
 /** Where a ranking on screen came from. */
 export type RankingSource = 'live' | 'pointcast'
 
@@ -408,6 +480,7 @@ export interface PlayerRankingResult {
  */
 export function usePlayerRanking({
   competitionId,
+  leagueId,
   scope,
   day,
   currentDay,
@@ -415,6 +488,13 @@ export function usePlayerRanking({
   isLive = false,
 }: {
   competitionId: string | undefined
+  /**
+   * The league being viewed — only ever read to fetch **faces**, never rows.
+   * A ranking is the competition's and says the same thing in every league;
+   * the clubs' squads, which are the one affordable source of a current
+   * portrait, happen to be league-scoped. See {@link usePlayerPortraits}.
+   */
+  leagueId: string | undefined
   scope: RankingScope
   /**
    * Which matchday to rank — or, on `scope: 'season'`, the matchday to count
@@ -475,9 +555,27 @@ export function usePlayerRanking({
     return { ...file, players: file.byPosition[position] }
   }, [file, position])
 
+  /*
+   * The rows as the source handed them over, before the faces are filled in.
+   * Both branches go through the same two steps below, so neither source gets
+   * to be the one with current portraits.
+   */
+  const rows = source === 'live' ? live.data : filtered
+
+  /*
+   * Only the clubs whose rows are actually missing a face. A live Kickbase
+   * list carries a current `pim` on every row and this is empty, so the
+   * matchday being played costs not one extra request; a pointcast list names
+   * players without picturing them and this is the clubs on screen — all
+   * eighteen for a season top 100, fewer for a position chip.
+   */
+  const unpictured = useMemo(() => unpicturedTeamIds(rows), [rows])
+  const portraits = usePlayerPortraits(leagueId, unpictured)
+  const data = useMemo(() => withPortraits(rows, portraits), [rows, portraits])
+
   if (source === 'live') {
     return {
-      data: live.data,
+      data,
       isPending: live.isPending,
       isError: live.isError,
       error: live.error,
@@ -490,7 +588,7 @@ export function usePlayerRanking({
   }
 
   return {
-    data: filtered,
+    data,
     isPending: pointcast.isPending,
     isError: pointcast.isError,
     error: pointcast.error,

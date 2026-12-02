@@ -351,6 +351,7 @@ function MatchdayPane({
 
   const ranking = usePlayerRanking({
     competitionId: rankingId,
+    leagueId,
     scope: 'matchday',
     day,
     currentDay: schedule.currentDay,

@@ -305,6 +305,13 @@ and the same owner badges. One list, two pages: the scope is the only
 difference, and both go through the same
 [`usePlayerRanking`](../../src/api/hooks/usePlayerRanking.ts).
 
+**This list is always pointcast's**, never Kickbase's — a season total is not
+something the live endpoint can be asked for a matchday at a time — so it is
+also the page that showed the frozen CDN pool's four-year-old portraits the
+longest. The faces now come from the clubs' squads; see
+[Spieltag](matchday.md#the-faces-come-from-the-clubs), where the arrangement is
+written down.
+
 ### The ownership switch
 
 **At the end of the position chips, on their line and at their height**: one

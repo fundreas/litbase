@@ -258,6 +258,38 @@ competition pointcast does not cover never leaves it. It gets a sentence and a
 way back to a matchday that does have one, not an error box with a retry that
 cannot help.
 
+### The faces come from the clubs
+
+**Neither source pictures every row by itself**, and the two fail differently.
+Kickbase's live list carries a `pim` per row and that path is current. The
+pointcast files carry no image at all — they name players, they do not picture
+them — and until 2026-12 the app answered that by guessing the CDN's id-keyed
+pool, `pool/playersbig/{id}.png`.
+
+**That pool is frozen.** Probed 2026-12-02 over the season's best hundred:
+79 have a file, and of those 72 were last written in 2024, three in 2022 and
+four in 2025 — nothing since. The hashed `pim` Kickbase serves for those same
+hundred was re-cut in July–September 2026, all of it. So the Rangliste was
+showing kits two to four seasons old, and old clubs for anyone who had moved,
+while *Mein Team*, the market and the lineup — which all read `pim` — showed
+this season's. That is the bug, and the doc comment on
+[`playerPortraitUrl`](../../src/api/cdn.ts) asserting the opposite is corrected
+with it.
+
+So the faces are filled in from the **clubs' own squads** instead:
+`GET /v4/leagues/{leagueId}/teams/{teamId}/teamprofile` is every player of one
+club with a current `pim`, and **eighteen of them cover the whole Bundesliga**
+— the season's top 100 spans all eighteen, so there is no cheaper complete
+answer. They are the same cache entries the [club page](team.md) fills.
+
+**Only the clubs that are actually missing a face are asked.**
+[`usePlayerPortraits`](../../src/api/hooks/usePlayerPortraits.ts) is handed the
+clubs whose rows have no image, or whose image is itself a `pool/` path (some
+`pim` values are), so the matchday being played costs **nothing extra** — the
+live list already pictured itself — and only a pointcast list pays. A player no
+club lists, one who left mid-season, keeps initials, which is the honest answer
+the pool used to fake with a four-year-old photograph.
+
 ### The picker is the page heading
 
 *2. Spieltag*, a chevron, the dates and the state — in the place the page title
