@@ -213,9 +213,9 @@ him that weekend**: the fan-out reads the lineups as they stood on the selected
 matchday. A control labelled *Frei* over that would make a claim about the
 transfer market out of a fact about one afternoon's squads — and on an old
 matchday it would be answering a question about a market that has moved on
-since. On the season list the badge is the most recent matchday's, which is as
-close to *now* as the data gets, so the switch is offered there and nowhere
-else. The page passes no handler and
+since. On the season list the badge is current ownership outright — the
+managers' own squads, no matchday in it — so *Frei* means what it says there
+and the switch is offered there and nowhere else. The page passes no handler and
 [`PlayerRankingTab`](../../src/components/ranking/PlayerRankingTab.tsx) draws no
 control.
 

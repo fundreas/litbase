@@ -6,6 +6,7 @@ import {
   POINTCAST_LIMIT,
   type RankingSource,
 } from '@/api/hooks/usePlayerRanking'
+import { useLeagueOwnership } from '@/api/hooks/useLeagueOwnership'
 import { useMatchdayLineups } from '@/api/hooks/useMatchdaySquad'
 import { useRanking } from '@/api/hooks/useRanking'
 import type {
@@ -140,15 +141,15 @@ const OWNERSHIP_CYCLE = [
  * **It filters on exactly what the badges show**, which is what keeps the
  * control honest: *Vergeben* is the rows with a badge and *Frei* is the rows
  * without one, so a reader can always check the filter against the column
- * beside it. That also means it inherits the badge's notion of ownership — the
- * selected matchday's squads, not today's; see below.
+ * beside it. That also means it inherits the badge's notion of ownership,
+ * which on the season list is the squads as they stand today; see below.
  *
  * **It is drawn only where the caller handles it.** The
  * [matchday page](../../pages/MatchdayPage.tsx) passes no handler and gets no
  * switch: there the badge means *who fielded him that weekend*, and a control
  * labelled *Frei* would make a claim about the transfer market out of a fact
  * about one afternoon's lineups. On [Saison](../../pages/SeasonPage.tsx) the
- * badge is the latest matchday's, which is as close to *now* as the data gets.
+ * badge is current ownership outright, so *Frei* means what it says.
  *
  * The cut is a `.filter()` over rows already in hand — unlike the position
  * chips, which are five separate lists. So *Frei* over the top 100 is the free
@@ -180,14 +181,25 @@ const OWNERSHIP_CYCLE = [
  * for `data.day`, the lineup *as it stood*, so a row from matchday 1 shows who
  * fielded him on matchday 1 rather than who happens to own him today.
  *
- * **On the season list it is the most recent matchday's**, which is the closest
- * thing to "now" that costs no extra request. `data.day` is the *source's* own
- * notion of where the season has got to — the matchday the totals run through,
- * which is the last one with points rather than the next one to be played, and
- * so exactly the lineup worth asking about. A season row therefore says *this
- * is whose team he was in last weekend*, not *somebody had him for the goals
- * that got him up here* — and no season-long ownership history exists anywhere
- * to offer instead.
+ * **On the season list it is who owns him now**, full stop — read off the
+ * managers' own squads by
+ * [`useLeagueOwnership`](../../api/hooks/useLeagueOwnership.ts), with no
+ * matchday in it at all.
+ *
+ * That is a different question from the one the matchday list asks, and it is
+ * the right one here. The season ranking is read with an eye on the market —
+ * *who of these is still free* — and the matchday picker above it only chooses
+ * how far the **points** are counted. Tying the badges to that selection made
+ * the one column on the row that is about the league swing with a control that
+ * is about arithmetic: stepping back to matchday 2 re-badged every player with
+ * whoever fielded him that weekend, so a player signed since read as free and
+ * a player sold since read as still yours. *Bis 2. Spieltag* is a statement
+ * about points; it was never meant to be a statement about squads.
+ *
+ * It is also the cheaper fan-out of the two: `managers/{id}/squad` is one
+ * cache entry per manager for the whole session, shared with the club Kader
+ * and the duel pages, where the matchday fan-out is keyed by the day and pays
+ * again for every step of the picker.
  */
 export function PlayerRankingTab({
   data,
@@ -220,27 +232,43 @@ export function PlayerRankingTab({
    */
   onOwnershipChange?: (ownership: OwnershipFilter) => void
 }) {
+  /**
+   * Which question the badges answer — see the two paragraphs at the end of
+   * the doc above. A season list asks *who has him now*; a matchday list asks
+   * *who had him that weekend*.
+   */
+  const isSeason = scope === 'season'
+
   /*
-   * Ownership is asked one manager at a time — there is no bulk source, see
-   * `useMatchdayLineups`. The standings are fetched for the names and avatars
-   * the badge needs anyway, so they add no request beyond the fan-out they
-   * feed.
+   * Ownership is asked one manager at a time either way — there is no bulk
+   * source, see `useMatchdayLineups`. The standings are fetched for the names
+   * and avatars the badge needs anyway, so they add no request beyond the
+   * fan-out they feed.
    *
-   * `data?.day` rather than the season schedule's current matchday: ownership
-   * has to be read for the matchday these *points* are from, and the list is
-   * the only thing that knows which that is.
+   * Both hooks are called on every render and the one not in use is switched
+   * off at its own gate — `undefined` for the day, `false` for the enable
+   * flag — rather than being called conditionally.
+   *
+   * `data?.day` rather than the season schedule's current matchday: a matchday
+   * list's ownership has to be read for the matchday these *points* are from,
+   * and the list is the only thing that knows which that is.
    */
   const standings = useRanking(leagueId)
   const managers = standings.data?.managers ?? []
   const lineups = useMatchdayLineups(
     leagueId,
-    data?.day,
+    isSeason ? undefined : data?.day,
     managers.map((manager) => manager.id),
   )
+  const current = useLeagueOwnership(leagueId, viewerId, isSeason)
 
   const managerById = new Map(managers.map((manager) => [manager.id, manager]))
 
   const ownerOf = (playerId: string): MatchPlayerOwner | undefined => {
+    // Already a `MatchPlayerOwner`, sourced `currentOwner` — so the tooltip
+    // reads *Gehört X* rather than making a claim about an afternoon.
+    if (isSeason) return current.byPlayerId.get(playerId)
+
     const onTheDay = lineups.byPlayerId.get(playerId)
     if (onTheDay === undefined) return undefined
 
@@ -273,8 +301,12 @@ export function PlayerRankingTab({
    * it *missing* for the moment before the standings land, and the switch
    * would appear a beat after the list instead of with it.
    */
-  const ownershipPending = standings.isPending || lineups.isPending
-  const ownershipMissing = !ownershipPending && lineups.isEmpty
+  const ownershipPending = isSeason
+    ? current.isPending
+    : standings.isPending || lineups.isPending
+  const ownershipMissing =
+    !ownershipPending &&
+    (isSeason ? current.byPlayerId.size === 0 : lineups.isEmpty)
   const cut: OwnershipFilter =
     onOwnershipChange === undefined || ownershipMissing ? 'all' : ownership
 

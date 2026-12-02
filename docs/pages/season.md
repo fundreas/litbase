@@ -282,8 +282,9 @@ rather than appearing as an empty row.
 ## Rangliste
 
 ```
-  ◀   bis 4. Spieltag          ⌄    ▶
+  ◀   bis 4. Spieltag ⌄                  ▶
       16. Aug – 28. Sep · Beendet
+  ───────────────────────────────────────  ← the picker is the h1
 
   ( Alle ) ( TW ) ( ABW ) ( MF ) ( ANG )  [ 👥 Alle Spieler ]
 
@@ -322,8 +323,9 @@ too many to answer either by eye.
 **It filters on exactly what the badges show**, which is what keeps it honest:
 *Vergeben* is the rows with a badge, *Frei* the rows without one, so the filter
 can always be checked against the column beside it. It therefore inherits the
-badge's notion of ownership — the selected matchday's squads, not today's; see
-[the badge note](#rangliste) below. A transfer since that matchday is not in it.
+badge's notion of ownership, which here is the squads **as they stand today** —
+see [the badge note](#the-matchday-is-a-stopping-point) below. A transfer this
+morning is already in it.
 
 **It is a cut over the rows in hand**, unlike the position chips, which are
 five separate lists. So *Frei* over the top 100 is the free players *among
@@ -381,9 +383,24 @@ twenty-five, which is what those leagues have always had.
 `rankings/season/{n}.json` is published **per matchday**, each holding the
 totals through it — so this page can answer *who was top after the second
 matchday*, not only *who is top now*. That is the
-[`MatchdayPicker`](../../src/components/MatchdayPicker.tsx) above the list —
-the same control [Duelle](duels.md) docks, in its `card` variant, with `?day=`
-in the URL beside `?pos=`.
+[`MatchdayPicker`](../../src/components/MatchdayPicker.tsx) heading the list —
+the same control [Spieltag](matchday.md) heads its two views with, in the
+`heading` variant, with `?day=` in the URL beside `?pos=`.
+
+**The picker is the `h1`.** It took the page's own *Saison* title with it, for
+the reason that page gives: a title above a control reading *bis 4. Spieltag*
+is the smaller type carrying the useful half. The title stays on the Tabelle,
+which has no matchday to name. With nothing to pick from the pane falls back
+to a plain *Rangliste* heading.
+
+**The list turns with a swipe**, as on [Spieltag](matchday.md#swipe-to-turn-the-matchday): the
+picker sits at the top of the screen and a thumb does not, so dragging the page
+sideways steps to the matchday either side of it, with that matchday coming in
+under the finger as a real pane rather than a placeholder. The arrows and the
+gesture read the same narrowed schedule, so neither can reach a matchday the
+other cannot. It never takes the gesture off the position chips, which scroll
+sideways themselves — see
+[`SwipePager`](../../src/components/ui/SwipePager.tsx).
 
 **It reads *bis 4. Spieltag*, not *4. Spieltag*.** The selection is a stopping
 point rather than a subject, and a control naming one matchday over a table of
@@ -410,13 +427,24 @@ the same as asking for the newest matchday by number — see
 the number out, so a URL can be shared and will still show the same list
 tomorrow.
 
-**The owner badge follows the selection.** `day` travels with the list, so a
-ranking through matchday 2 draws the lineups *of* matchday 2 — the fan-out
-reads `teamcenter?dayNumber=`, the lineup as it stood. On the default view
-that makes it the most recent matchday's, which is as close to *now* as one
-request gets: the badge answers "whose team was he in that weekend", not "who
-owned him for the goals that got him up here". No season-long ownership
-history exists anywhere to offer instead.
+**The owner badge does *not* follow the selection.** It is who owns the player
+**now**, read off the managers' own squads by
+[`useLeagueOwnership`](../../src/api/hooks/useLeagueOwnership.ts), with no
+matchday in it at all — so the tooltip reads *Gehört X*.
+
+It used to follow `day`, drawing the lineups *of* matchday 2 for a ranking
+through matchday 2, and that was the wrong question on this page. The picker
+chooses how far the **points** are counted; the badge is the one column on the
+row that is about the league, and tying it to that control meant stepping back
+four matchdays re-badged a player signed since as free and a player sold since
+as still yours. *Bis 2. Spieltag* is a statement about points, never one about
+squads. [Spieltag](matchday.md#rangliste) keeps the matchday reading, where it
+is the whole point of the badge.
+
+It is also the cheaper fan-out: `managers/{id}/squad` is one cache entry per
+manager for the session, shared with the club [Kader](team.md) and the
+duel pages, where the matchday fan-out is keyed by the day and pays again for
+every step of the picker.
 
 **It does not poll.** A season total does move while a matchday runs, but this
 is not the screen anyone watches it move on — a request every ten seconds for a
