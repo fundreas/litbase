@@ -271,36 +271,64 @@ identical problem.
 
 ### Swipe to turn the matchday
 
-A horizontal swipe **anywhere on the page** goes to the neighbouring matchday:
-left for the next one, right for the previous. It is the same step the arrows
-take — both read the schedule the current view offers, through
-`neighbourMatchday()` in [`models.ts`](../../src/api/models.ts), so the two can
-never disagree about what is reachable — and it works on both views, Duelle and Rangliste alike.
+**Drag the page sideways and the neighbouring matchday comes in under your
+thumb** — left for the next one, right for the previous, on both views, Duelle and Rangliste alike.
 
-The arrows stay. A gesture with no visible control is not something a page may
-rely on, and this is a second way to the same two matchdays rather than a
-replacement. The reason for it is that the picker is the page *heading*: its
-steps sit at the top of the screen, which is the one place a thumb holding a
-phone cannot reach.
+It is the same step the arrows take: both read the schedule the current view
+offers, through `neighbourMatchday()` in
+[`models.ts`](../../src/api/models.ts), so the two can never disagree about
+what is reachable. The arrows stay, because a gesture with no visible control
+is not something a page may rely on. The reason for the gesture is that the
+picker is the page *heading*: its steps sit at the top of the screen, which is
+the one place a thumb holding a phone cannot reach.
 
-[`useSwipe`](../../src/lib/useSwipe.ts) is most interesting for what it refuses
-to fire on:
+**The content follows the finger from the first millimetre.** That is the
+point of it. A page that merely jumps to the next matchday on a completed
+swipe is a feature nobody finds, because nothing on screen suggests the swipe
+would do anything; a page that moves says *there is more this way* before you
+have decided to go there. Past the halfway-ish mark (22% of the screen, never
+less than 56px) the release lands on the new matchday; short of it the page
+springs back. With nothing that way — matchday 1, matchday 34 — the drag
+rubber-bands against the wall instead.
 
-- **Anything that already scrolls sideways.** The gesture is dropped when it
-  starts inside an element that both can scroll horizontally and has somewhere
-  left to scroll — the position chips, every `CHIP_ROW`, the fixture tracks. It
-  took a report from a real phone to make those rows scroll at all; paginating
-  the page out from under them would take it straight back. `data-no-swipe`
-  opts an element out for any other reason.
-- **Two fingers**, which is a pinch-zoom on its way, and a second one arriving
-  mid-drag cancels a swipe already under way.
-- **A drag that wandered**: 56px of travel, mostly on one axis, inside 700ms,
-  or it was a scroll with a lazy thumb.
-- **Touch only.** A mouse drag across a page is a text selection and a
-  trackpad's two-finger swipe is the browser's own history gesture.
+**What slides in is a real page, not a mock of one.** The pane either side is
+[the same component](../../src/pages/DuelsPage.tsx) as the one you are looking at,
+mounted for its own matchday and running its own queries: a skeleton while
+they load, the matchday itself the moment it is in cache. By the time the
+gesture lands, the request is already in flight.
 
-Nothing in it calls `preventDefault`, so vertical scrolling and the browser's
-edge-swipe back are untouched.
+It is mounted **only once a drag has resolved to the horizontal axis**, so a
+tap or a scroll fetches nothing, and it is `inert` while it slides — scenery,
+not a second page of tap targets. A pane being dragged past does not poll for
+live scores, and asks for nobody's players-on-the-pitch counts: that is for the matchday you land on, and the swipe may
+carry on past this one.
+
+[`SwipePager`](../../src/components/ui/SwipePager.tsx) is most interesting for
+what it refuses to do:
+
+- **Take the gesture off something that already scrolls sideways.** A drag
+  starting inside an element that can scroll horizontally and has somewhere
+  left to scroll — the position chips, every `CHIP_ROW`, the fixture tracks —
+  is not the pager's. `data-no-swipe` opts an element out for any other
+  reason. Getting those rows to scroll on a real phone took a report from one;
+  paginating the page out from under them would take it straight back.
+- **Set `touch-action`.** It intersects down the ancestor chain, so a `pan-y`
+  on the pager would cancel out exactly the `pan-x` those rows depend on. The
+  horizontal drag is claimed with `preventDefault()` on a non-passive listener
+  instead — which is why the touch listeners are attached by hand rather than
+  as React props.
+- **Keep a gesture that started vertical.** The axis is resolved once, within
+  10px, and a vertical drag is the browser's for the rest of the touch.
+- **Fire on two fingers** (a pinch-zoom on its way), or on a mouse: a mouse
+  drag across a page is a text selection and a trackpad's two-finger swipe is
+  the browser's own history gesture.
+- **Animate for a reader who asked it not to.** Under
+  `prefers-reduced-motion` nothing follows the finger; a swipe past the
+  threshold simply turns the page.
+
+The [bottom tab bar](../../src/components/ui/BottomTabBar.tsx) stays outside
+the pager: it is `fixed`, and a transformed ancestor would make it a
+containing block and drag the bar across the screen with the page.
 
 ### Which matchday is "current"
 

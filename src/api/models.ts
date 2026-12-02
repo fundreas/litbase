@@ -169,7 +169,7 @@ export function matchdayState(
  * sorted ascending by `useSeasonSchedule`.
  *
  * Exported because the pages reach for the same two matchdays from the other
- * end of the gesture: a [swipe](../lib/useSwipe.ts) across the page turns to
+ * end of the gesture: a [swipe](../components/ui/SwipePager.tsx) across the page turns to
  * the same neighbour the arrow does, and the two must not be able to disagree
  * about which one that is.
  */

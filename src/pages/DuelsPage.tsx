@@ -5,7 +5,12 @@ import { Navigate, useLocation, useSearchParams } from 'react-router'
 import { useMatchdayPlayerCounts } from '@/api/hooks/useMatchdayPlayerCounts'
 import { useDuels, useMatchdayStandings } from '@/api/hooks/useDuels'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
-import { matchdayState, neighbourMatchday, type Duel } from '@/api/models'
+import {
+  matchdayState,
+  neighbourMatchday,
+  type Duel,
+  type SeasonSchedule,
+} from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import { DuelCard } from '@/components/duels/DuelCard'
 import { ManagerAvatar } from '@/components/manager/ManagerAvatar'
@@ -13,10 +18,10 @@ import { MatchdayPicker } from '@/components/MatchdayPicker'
 import { ManagerRankingTab } from '@/components/ranking/ManagerRankingTab'
 import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
 import { SkeletonList } from '@/components/ui/Skeleton'
+import { SwipePager } from '@/components/ui/SwipePager'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { placement } from '@/lib/format'
-import { useSwipe } from '@/lib/useSwipe'
 
 /** The page's two views, and the URL segment each one is reached by. */
 const VIEWS = { duels: 'duels', ranking: 'ranking' } as const
@@ -71,7 +76,6 @@ type ViewValue = (typeof VIEWS)[keyof typeof VIEWS]
  */
 export function DuelsPage() {
   const { leagueId, competitionId } = useActiveLeague()
-  const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
 
@@ -125,101 +129,41 @@ export function DuelsPage() {
   }
 
   /*
-   * **The picker's two matchdays, reachable by swiping the page as well.** The
-   * steps sit at the top of the screen, which is where a thumb holding a phone
-   * cannot reach — so the gesture a phone already means *next one of these*
-   * goes to the same neighbour the arrow does, on either view and over the
-   * schedule that view offers. See [`useSwipe`](../lib/useSwipe.ts) for what it
-   * refuses to fire on, the chip rows above all.
+   * **What the picker offers, and which of it is selected** — the two views do
+   * not agree, and everything about the gesture below is derived from this
+   * pair rather than from `?day=` directly.
    */
-  const pickerSchedule = view === VIEWS.ranking ? rankedDays : schedule.data
+  const offered = view === VIEWS.ranking ? rankedDays : schedule.data
   const pickerDay = view === VIEWS.ranking ? rankingDay : selectedDay
-  const step = (direction: 'previous' | 'next') => {
-    if (pickerSchedule === undefined || pickerDay === undefined) return
-    const target = neighbourMatchday(pickerSchedule, pickerDay, direction)
-    if (target !== undefined) selectDay(target.day)
-  }
-  const swipe = useSwipe({
-    onSwipeLeft: () => {
-      step('next')
-    },
-    onSwipeRight: () => {
-      step('previous')
-    },
-  })
 
   /*
-   * The matchday actually asked for. On the Rangliste that is the day being
-   * ranked — so the duel each row names is the duel of the day on screen —
+   * The matchdays either side, which are both the steps the arrows take and
+   * the pages the [swipe](../components/ui/SwipePager.tsx) drags in. One
+   * source for both, so a gesture and an arrow can never disagree about what
+   * is reachable.
+   */
+  const step = (direction: 'previous' | 'next') =>
+    offered === undefined || pickerDay === undefined
+      ? undefined
+      : neighbourMatchday(offered, pickerDay, direction)
+  const previousDay = step('previous')
+  const nextDay = step('next')
+
+  /*
+   * **The duel-mode gate**, and the only thing the shell asks the API for.
+   *
+   * On the Rangliste the day being ranked is not always the one `?day=` names
+   * — arriving from an unplayed matchday falls back to the newest played one —
    * and before the season's first kick-off it falls back to `selectedDay`,
-   * which keeps the query enabled: the duel-mode redirect below reads its
-   * response, and a page that cannot tell whether the league plays duels
-   * would be a worse answer than an empty ranking.
+   * which keeps the query enabled: a page that cannot tell whether the league
+   * plays duels at all would be a worse answer than an empty ranking.
+   *
+   * It is the **same query key** the pane below uses, so this costs one
+   * request between them rather than two.
    */
   const activeDay =
     view === VIEWS.ranking ? (rankingDay ?? selectedDay) : selectedDay
-
-  const matchday = schedule.data?.matchdays.find(
-    (entry) => entry.day === activeDay,
-  )
-  const state = matchday === undefined ? undefined : matchdayState(matchday)
-  const isLive = state === 'live'
-
-  const duels = useDuels(leagueId, activeDay, { isLive })
-
-  /*
-   * The same cache entry, mapped the other way — one request, two readings, so
-   * the Rangliste costs nothing beyond what the Duelle tab already spent. Left
-   * idle on the Duelle tab the way every hook in the app waits: the mapping is
-   * not free, and nothing renders it there.
-   */
-  const standings = useMatchdayStandings(
-    view === VIEWS.ranking ? leagueId : undefined,
-    activeDay,
-    { isLive },
-  )
-
-  // The viewer's own duel goes first — it is the one they opened the page for.
-  // Everything else keeps the hook's table order.
-  const ordered = useMemo(() => {
-    const list = duels.data?.duels ?? []
-    if (user === null) return list
-    const isMine = (duel: Duel) =>
-      duel.sides.some((side) => side.id === user.id)
-    const mine = list.filter(isMine)
-    return mine.length === 0
-      ? list
-      : [...mine, ...list.filter((duel) => !isMine(duel))]
-  }, [duels.data, user])
-
-  /**
-   * How many players each manager has **on the pitch**, and how many have
-   * **not kicked off**.
-   *
-   * Asked for every manager on the page at once, and only while the matchday
-   * is being played — see
-   * [`useMatchdayPlayerCounts`](../api/hooks/useMatchdayPlayerCounts.ts),
-   * which is where the cost of that is reasoned about. `ordered` is memoised,
-   * so the id list is stable between the once-a-minute polls.
-   *
-   * **The Rangliste asks for nobody.** The line it would feed is on the duel
-   * card, so a fan-out of one request per manager while the other tab is open
-   * would be paying for a row that is not on screen.
-   */
-  const managerIds = useMemo(
-    () =>
-      view === VIEWS.duels
-        ? ordered.flatMap((duel) => duel.sides.map((side) => side.id))
-        : [],
-    [ordered, view],
-  )
-  const playerCounts = useMatchdayPlayerCounts(
-    leagueId,
-    competitionId,
-    activeDay,
-    managerIds,
-    isLive,
-  )
+  const duels = useDuels(leagueId, activeDay)
 
   if (schedule.isPending || duels.isPending) {
     return (
@@ -264,8 +208,6 @@ export function DuelsPage() {
     return <Navigate to={`/leagues/${leagueId}/events`} replace />
   }
 
-  const hasStarted = state === 'live' || state === 'finished'
-
   /*
    * `?day=` rides along, so switching views keeps the matchday you were
    * looking at rather than snapping back to the current one.
@@ -287,13 +229,153 @@ export function DuelsPage() {
     },
   ]
 
+  const pane = (day: number | undefined, isPeek: boolean) => (
+    <DuelsPane
+      view={view}
+      day={day}
+      offered={offered ?? schedule.data}
+      schedule={schedule.data}
+      onSelectDay={selectDay}
+      isPeek={isPeek}
+    />
+  )
+
   return (
-    <div className="flex flex-col gap-4" {...swipe}>
+    <div className="flex flex-col gap-4">
+      {/* **Drag the page sideways to the matchday either side of it** — the
+          picker's two arrows, reachable from where a thumb actually is. The
+          neighbour comes in under the finger as a real page: its own skeleton
+          while it loads, and the matchday itself the moment it is cached. See
+          [`SwipePager`](../components/ui/SwipePager.tsx). */}
+      <SwipePager
+        previous={
+          previousDay === undefined ? undefined : pane(previousDay.day, true)
+        }
+        next={nextDay === undefined ? undefined : pane(nextDay.day, true)}
+        onCommit={(direction) => {
+          const target = direction === 'previous' ? previousDay : nextDay
+          if (target !== undefined) selectDay(target.day)
+        }}
+      >
+        {pane(pickerDay, false)}
+      </SwipePager>
+
+      {/* Outside the pager: the bar is `fixed`, and a transformed ancestor
+          would make it a containing block and drag the bar along with the
+          page. It belongs to neither matchday anyway. */}
+      <BottomTabBar tabs={tabs} active={view} ariaLabel="Duellansicht" />
+    </div>
+  )
+}
+
+/**
+ * **One matchday of the page** — the heading and whichever view is open —
+ * rendered the same whether it is the matchday you are looking at or the one
+ * being dragged in from the side.
+ *
+ * It owns its own data, so a peek is a real page rather than a mock of one: a
+ * skeleton while the ranking loads, the duels themselves the moment they are
+ * in cache. Both views read the **same** cache entry — there is no duel
+ * endpoint, only `/leagues/{id}/ranking?dayNumber=`, mapped two ways — so a
+ * matchday costs one request however it is looked at.
+ *
+ * `isPeek` is what a page sliding past is not allowed to do: poll for live
+ * scores, or fan out one request per manager for the players-on-the-pitch
+ * line. Both are for the matchday you have landed on, and the swipe may well
+ * carry on past this one.
+ */
+function DuelsPane({
+  view,
+  day,
+  offered,
+  schedule,
+  onSelectDay,
+  isPeek,
+}: {
+  view: ViewValue
+  /** The matchday this pane is about; `undefined` only before kick-off one. */
+  day: number | undefined
+  /** The matchdays the picker offers, which the Rangliste narrows. */
+  offered: SeasonSchedule
+  /** The full fixture list, for this matchday's state. */
+  schedule: SeasonSchedule
+  onSelectDay: (day: number) => void
+  /** Is this the page being dragged in, rather than the one on screen? */
+  isPeek: boolean
+}) {
+  const { leagueId, competitionId } = useActiveLeague()
+  const { user } = useAuth()
+
+  const matchday = schedule.matchdays.find((entry) => entry.day === day)
+  const state = matchday === undefined ? undefined : matchdayState(matchday)
+  const isLive = !isPeek && state === 'live'
+
+  const duels = useDuels(leagueId, day, { isLive })
+
+  /*
+   * The same cache entry, mapped the other way — one request, two readings, so
+   * the Rangliste costs nothing beyond what the Duelle tab already spent. Left
+   * idle on the Duelle tab the way every hook in the app waits: the mapping is
+   * not free, and nothing renders it there.
+   */
+  const standings = useMatchdayStandings(
+    view === VIEWS.ranking ? leagueId : undefined,
+    day,
+    { isLive },
+  )
+
+  // The viewer's own duel goes first — it is the one they opened the page for.
+  // Everything else keeps the hook's table order.
+  const ordered = useMemo(() => {
+    const list = duels.data?.duels ?? []
+    if (user === null) return list
+    const isMine = (duel: Duel) =>
+      duel.sides.some((side) => side.id === user.id)
+    const mine = list.filter(isMine)
+    return mine.length === 0
+      ? list
+      : [...mine, ...list.filter((duel) => !isMine(duel))]
+  }, [duels.data, user])
+
+  /**
+   * How many players each manager has **on the pitch**, and how many have
+   * **not kicked off**.
+   *
+   * Asked for every manager on the page at once, and only while the matchday
+   * is being played — see
+   * [`useMatchdayPlayerCounts`](../api/hooks/useMatchdayPlayerCounts.ts),
+   * which is where the cost of that is reasoned about. `ordered` is memoised,
+   * so the id list is stable between the once-a-minute polls.
+   *
+   * **The Rangliste asks for nobody**, and neither does a pane sliding past.
+   * The line it would feed is on the duel card, so a fan-out of one request
+   * per manager for a view that is not on screen is paying for a row nobody
+   * is reading.
+   */
+  const managerIds = useMemo(
+    () =>
+      view === VIEWS.duels && !isPeek
+        ? ordered.flatMap((duel) => duel.sides.map((side) => side.id))
+        : [],
+    [ordered, view, isPeek],
+  )
+  const playerCounts = useMatchdayPlayerCounts(
+    leagueId,
+    competitionId,
+    day,
+    managerIds,
+    isLive,
+  )
+
+  const hasStarted = state === 'live' || state === 'finished'
+
+  return (
+    <>
       {/* **The picker is the page heading**, on both views and on the one
           `?day=` — everything either view shows is about the one selected
           matchday. The two hand it different matchdays to offer: pairings
           exist for the whole season, a ranking only from kick-off onwards. */}
-      {view === VIEWS.ranking && rankingDay === undefined ? (
+      {day === undefined ? (
         // Before the season's first kick-off there is no matchday to pick and
         // no ranking to show. A picker over an empty range would be a heading
         // reading "undefined. Spieltag".
@@ -301,20 +383,20 @@ export function DuelsPage() {
       ) : (
         <MatchdayPicker
           variant="heading"
-          schedule={pickerSchedule ?? schedule.data}
-          selectedDay={pickerDay as number}
-          onSelect={selectDay}
+          schedule={offered}
+          selectedDay={day}
+          onSelect={onSelectDay}
         />
       )}
 
-      {view === VIEWS.ranking ? (
-        rankingDay === undefined ? (
-          <EmptyState
-            icon={<ListOrdered size={22} />}
-            title="Noch kein Spieltag gespielt"
-            description="Sobald der erste Spieltag angepfiffen ist, steht hier die Wertung."
-          />
-        ) : standings.isError ? (
+      {day === undefined ? (
+        <EmptyState
+          icon={<ListOrdered size={22} />}
+          title="Noch kein Spieltag gespielt"
+          description="Sobald der erste Spieltag angepfiffen ist, steht hier die Wertung."
+        />
+      ) : view === VIEWS.ranking ? (
+        standings.isError ? (
           <ErrorState
             error={standings.error}
             onRetry={() => {
@@ -322,6 +404,8 @@ export function DuelsPage() {
             }}
           />
         ) : (
+          // The tab draws its own loading rows, which are the shape of a
+          // ranking rather than of a list of duels.
           <ManagerRankingTab
             standings={standings.data}
             leagueId={leagueId}
@@ -330,6 +414,17 @@ export function DuelsPage() {
             isPending={standings.isPending}
           />
         )
+      ) : duels.isError ? (
+        <ErrorState
+          error={duels.error}
+          onRetry={() => {
+            void duels.refetch()
+          }}
+        />
+      ) : duels.isPending ? (
+        /* What a matchday looks like while it is arriving — which, on a pane
+           being dragged in, is most of what anybody sees of it. */
+        <SkeletonList rows={6} />
       ) : (
         <>
           {ordered.length === 0 ? (
@@ -344,7 +439,7 @@ export function DuelsPage() {
                 <DuelCard
                   key={duel.id}
                   duel={duel}
-                  to={`/leagues/${leagueId}/duels/${duel.id}?day=${String(activeDay)}`}
+                  to={`/leagues/${leagueId}/duels/${duel.id}?day=${String(day)}`}
                   hasStarted={hasStarted}
                   isFinished={state === 'finished'}
                   viewerId={user?.id}
@@ -382,8 +477,6 @@ export function DuelsPage() {
           )}
         </>
       )}
-
-      <BottomTabBar tabs={tabs} active={view} ariaLabel="Duellansicht" />
-    </div>
+    </>
   )
 }

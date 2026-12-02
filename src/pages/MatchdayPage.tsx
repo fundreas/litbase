@@ -12,6 +12,7 @@ import {
   POSITION_LABEL,
   type MatchdayMatch,
   type PositionKey,
+  type SeasonSchedule,
 } from '@/api/models'
 import { MatchCard } from '@/components/matchday/MatchCard'
 import { PlayerRankingTab } from '@/components/ranking/PlayerRankingTab'
@@ -19,11 +20,11 @@ import { MatchdayPicker } from '@/components/MatchdayPicker'
 import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
 import { Card } from '@/components/ui/Card'
 import { SkeletonList } from '@/components/ui/Skeleton'
+import { SwipePager } from '@/components/ui/SwipePager'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useAuth } from '@/auth/useAuth'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { dayKey, weekdayDate } from '@/lib/format'
-import { useSwipe } from '@/lib/useSwipe'
 
 /** The page's two views, and the URL segment each one is reached by. */
 const VIEWS = { matches: 'matchday', ranking: 'ranking' } as const
@@ -93,7 +94,6 @@ function toRankingPosition(raw: string | null): PositionKey | undefined {
  */
 export function MatchdayPage() {
   const { leagueId, competitionId } = useActiveLeague()
-  const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
 
@@ -112,11 +112,6 @@ export function MatchdayPage() {
       : schedule.data.matchdays.some((entry) => entry.day === requestedDay)
         ? requestedDay
         : schedule.data.currentDay
-
-  const matches = useMatchdayMatches(competitionId, selectedDay)
-
-  /** Fresh score and minute per match — nothing for one that has not started. */
-  const liveByMatchId = useLiveMatches(matches.data)
 
   /*
    * The position filter lives in the query string beside `?day=`, not in
@@ -171,89 +166,20 @@ export function MatchdayPage() {
   }
 
   /*
-   * **The picker's two matchdays, reachable by swiping the page as well.** The
-   * steps sit at the top of the screen, which is where a thumb holding a phone
-   * cannot reach — so the gesture a phone already means *next one of these*
-   * goes to the same neighbour the arrow does, on either view and over the
-   * schedule that view offers. See [`useSwipe`](../lib/useSwipe.ts) for what it
-   * refuses to fire on — the Rangliste's own position chips above all, which
-   * own the horizontal axis where they are and keep it.
+   * **What the picker offers, and which of it is selected** — the two views do
+   * not agree, and the matchdays either side come out of that pair. They are
+   * both the steps the arrows take and the pages the
+   * [swipe](../components/ui/SwipePager.tsx) drags in, from one source, so a
+   * gesture and an arrow can never disagree about what is reachable.
    */
-  const pickerSchedule = view === VIEWS.ranking ? rankedDays : schedule.data
+  const offered = view === VIEWS.ranking ? rankedDays : schedule.data
   const pickerDay = view === VIEWS.ranking ? rankingDay : selectedDay
-  const step = (direction: 'previous' | 'next') => {
-    if (pickerSchedule === undefined || pickerDay === undefined) return
-    const target = neighbourMatchday(pickerSchedule, pickerDay, direction)
-    if (target !== undefined) patchParams('day', String(target.day))
-  }
-  const swipe = useSwipe({
-    onSwipeLeft: () => {
-      step('next')
-    },
-    onSwipeRight: () => {
-      step('previous')
-    },
-  })
-
-  /*
-   * Polling follows the matchday the *ranking* is showing, which is not always
-   * the one `?day=` names — arriving from an unplayed fixture list falls back
-   * to the newest played one, and that one may well be under way.
-   */
-  const rankingIsLive = rankedDays.matchdays.some(
-    (entry) => entry.day === rankingDay && matchdayState(entry) === 'live',
-  )
-
-  /*
-   * Kickbase's ranking is the *current* matchday's and can be nothing else —
-   * every matchday parameter probed is swallowed. So the matchday being played
-   * comes from the API, live, and everything before it from the
-   * [pointcast](../api/hooks/usePlayerRanking.ts) ranking files.
-   * `usePlayerRanking` is the seam, and the only thing on this page that knows
-   * there are two sources at all.
-   *
-   * Gating on the view matters: the Spiele view is the page's front door and
-   * should not pay for a request it never renders. Passing `undefined` leaves
-   * both queries idle, the same way every hook in the app waits for its id.
-   */
-  const rankingId = view === VIEWS.ranking ? competitionId : undefined
-
-  const ranking = usePlayerRanking({
-    competitionId: rankingId,
-    scope: 'matchday',
-    day: rankingDay,
-    currentDay: schedule.data?.currentDay,
-    position: rankingPosition,
-    isLive: rankingIsLive,
-  })
-  const teams = useTeamDirectory(rankingId)
-
-  /*
-   * One group per **calendar day**, not per kick-off.
-   *
-   * A Bundesliga Saturday is 15:30 and 18:30 and that is one afternoon to
-   * anybody looking at it — three separate headings said the afternoon was
-   * three things, and on a normal matchday it turned nine fixtures into five
-   * groups of one or two. The day is what a reader plans around; the exact
-   * time is on the row, where it belongs to the fixture rather than to the
-   * heading.
-   *
-   * Grouped in the reader's own timezone — see
-   * [`dayKey`](../lib/format.ts). The list arrives sorted by kick-off, so
-   * insertion order is already the order to render, within a day and between
-   * days: no second sort, and the groups cannot disagree with the rows about
-   * the sequence.
-   */
-  const days = useMemo(() => {
-    const byDay = new Map<string, MatchdayMatch[]>()
-    for (const match of matches.data ?? []) {
-      const key = dayKey(match.kickoff)
-      const group = byDay.get(key) ?? []
-      group.push(match)
-      byDay.set(key, group)
-    }
-    return [...byDay]
-  }, [matches.data])
+  const step = (direction: 'previous' | 'next') =>
+    offered === undefined || pickerDay === undefined
+      ? undefined
+      : neighbourMatchday(offered, pickerDay, direction)
+  const previousDay = step('previous')
+  const nextDay = step('next')
 
   if (schedule.isPending) {
     return (
@@ -307,8 +233,164 @@ export function MatchdayPage() {
     },
   ]
 
+  const pane = (day: number | undefined, isPeek: boolean) => (
+    <MatchdayPane
+      view={view}
+      day={day}
+      offered={offered ?? schedule.data}
+      schedule={schedule.data}
+      position={rankingPosition}
+      isPeek={isPeek}
+      onSelectDay={(next) => {
+        patchParams('day', String(next))
+      }}
+      onPositionChange={(next) => {
+        patchParams('pos', next)
+      }}
+    />
+  )
+
   return (
-    <div className="flex flex-col gap-4" {...swipe}>
+    <div className="flex flex-col gap-4">
+      {/* **Drag the page sideways to the matchday either side of it** — the
+          picker's two arrows, reachable from where a thumb actually is. The
+          neighbour comes in under the finger as a real page: its own skeleton
+          while it loads, and the matchday itself the moment it is cached. See
+          [`SwipePager`](../components/ui/SwipePager.tsx), which hands the
+          gesture back to anything that already scrolls sideways — the position
+          chips below, above all. */}
+      <SwipePager
+        previous={
+          previousDay === undefined ? undefined : pane(previousDay.day, true)
+        }
+        next={nextDay === undefined ? undefined : pane(nextDay.day, true)}
+        onCommit={(direction) => {
+          const target = direction === 'previous' ? previousDay : nextDay
+          if (target !== undefined) patchParams('day', String(target.day))
+        }}
+      >
+        {pane(pickerDay, false)}
+      </SwipePager>
+
+      {/* Outside the pager: the bar is `fixed`, and a transformed ancestor
+          would make it a containing block and drag the bar along with the
+          page. It belongs to neither matchday anyway. */}
+      <BottomTabBar tabs={tabs} active={view} ariaLabel="Spieltagsansicht" />
+    </div>
+  )
+}
+
+/**
+ * **One matchday of the page** — the heading and whichever view is open —
+ * rendered the same whether it is the matchday you are looking at or the one
+ * being dragged in from the side.
+ *
+ * It owns its own data, so a peek is a real page rather than a mock of one:
+ * the fixtures' skeleton while they load, the fixtures themselves the moment
+ * they are in cache — and the season fixture list is one request shared with
+ * every other page, so a neighbouring matchday's *Spiele* view is usually
+ * already there.
+ *
+ * `isPeek` is what a page sliding past is not allowed to do: poll for live
+ * scores. That is for the matchday you have landed on, and the swipe may well
+ * carry on past this one.
+ */
+function MatchdayPane({
+  view,
+  day,
+  offered,
+  schedule,
+  position,
+  isPeek,
+  onSelectDay,
+  onPositionChange,
+}: {
+  view: ViewValue
+  /** The matchday this pane is about; `undefined` only before kick-off one. */
+  day: number | undefined
+  /** The matchdays the picker offers, which the Rangliste narrows. */
+  offered: SeasonSchedule
+  /** The full fixture list, for this matchday's state and the current day. */
+  schedule: SeasonSchedule
+  position: PositionKey | undefined
+  /** Is this the page being dragged in, rather than the one on screen? */
+  isPeek: boolean
+  onSelectDay: (day: number) => void
+  onPositionChange: (position: PositionKey | undefined) => void
+}) {
+  const { leagueId, competitionId } = useActiveLeague()
+  const { user } = useAuth()
+
+  const matches = useMatchdayMatches(competitionId, day)
+
+  /** Fresh score and minute per match — nothing for one that has not started. */
+  const liveByMatchId = useLiveMatches(isPeek ? undefined : matches.data)
+
+  /*
+   * Polling follows the matchday this pane is showing — which on the Rangliste
+   * is not always the one `?day=` names, arriving from an unplayed fixture
+   * list having fallen back to the newest played one.
+   */
+  const matchday = schedule.matchdays.find((entry) => entry.day === day)
+  const isLive =
+    !isPeek && matchday !== undefined && matchdayState(matchday) === 'live'
+
+  /*
+   * Kickbase's ranking is the *current* matchday's and can be nothing else —
+   * every matchday parameter probed is swallowed. So the matchday being played
+   * comes from the API, live, and everything before it from the
+   * [pointcast](../api/hooks/usePlayerRanking.ts) ranking files.
+   * `usePlayerRanking` is the seam, and the only thing on this page that knows
+   * there are two sources at all.
+   *
+   * Gating on the view matters: the Spiele view is the page's front door and
+   * should not pay for a request it never renders. Passing `undefined` leaves
+   * both queries idle, the same way every hook in the app waits for its id.
+   */
+  const rankingId = view === VIEWS.ranking ? competitionId : undefined
+
+  const ranking = usePlayerRanking({
+    competitionId: rankingId,
+    scope: 'matchday',
+    day,
+    currentDay: schedule.currentDay,
+    position,
+    isLive,
+  })
+  const teams = useTeamDirectory(rankingId)
+
+  /*
+   * One group per **calendar day**, not per kick-off.
+   *
+   * A Bundesliga Saturday is 15:30 and 18:30 and that is one afternoon to
+   * anybody looking at it — three separate headings said the afternoon was
+   * three things, and on a normal matchday it turned nine fixtures into five
+   * groups of one or two. The day is what a reader plans around; the exact
+   * time is on the row, where it belongs to the fixture rather than to the
+   * heading.
+   *
+   * Grouped in the reader's own timezone — see
+   * [`dayKey`](../lib/format.ts). The list arrives sorted by kick-off, so
+   * insertion order is already the order to render, within a day and between
+   * days: no second sort, and the groups cannot disagree with the rows about
+   * the sequence.
+   */
+  const days = useMemo(() => {
+    const byDay = new Map<string, MatchdayMatch[]>()
+    for (const match of matches.data ?? []) {
+      const key = dayKey(match.kickoff)
+      const group = byDay.get(key) ?? []
+      group.push(match)
+      byDay.set(key, group)
+    }
+    return [...byDay]
+  }, [matches.data])
+
+  /** The newest matchday that has a ranking, for the "nothing yet" way out. */
+  const latestRankedDay = offered.matchdays.at(-1)?.day
+
+  return (
+    <>
       {/* **The picker is the page heading**, on both views and on the one
           `?day=`. Everything either view shows is about one selected matchday,
           so a title reading *Spieltag* above a control reading *2. Spieltag*
@@ -317,7 +399,7 @@ export function MatchdayPage() {
 
           The two views hand it **different matchdays to offer**: the fixtures
           exist for all 34, a ranking only from kick-off onwards. */}
-      {view === VIEWS.ranking && rankingDay === undefined ? (
+      {day === undefined ? (
         // Before the season's first kick-off there is no matchday to pick and
         // no ranking to show. A picker over an empty range would be a heading
         // reading "undefined. Spieltag".
@@ -325,17 +407,15 @@ export function MatchdayPage() {
       ) : (
         <MatchdayPicker
           variant="heading"
-          schedule={pickerSchedule ?? schedule.data}
-          selectedDay={pickerDay as number}
-          onSelect={(day) => {
-            patchParams('day', String(day))
-          }}
+          schedule={offered}
+          selectedDay={day}
+          onSelect={onSelectDay}
         />
       )}
 
       <div className="flex flex-col">
         {view === VIEWS.ranking ? (
-          rankingDay === undefined ? (
+          day === undefined ? (
             <EmptyState
               icon={<ListOrdered size={22} />}
               title="Noch kein Spieltag gespielt"
@@ -353,14 +433,14 @@ export function MatchdayPage() {
             <EmptyState
               icon={<ListOrdered size={22} />}
               title="Noch keine Rangliste"
-              description={`Für Spieltag ${String(rankingDay)} ist noch keine Rangliste veröffentlicht. Kickbase liefert nur Spieltag ${String(schedule.data.currentDay)}; ältere kommen von litbase-pointcast, das einmal pro Nacht neu rechnet.`}
+              description={`Für Spieltag ${String(day)} ist noch keine Rangliste veröffentlicht. Kickbase liefert nur Spieltag ${String(schedule.currentDay)}; ältere kommen von litbase-pointcast, das einmal pro Nacht neu rechnet.`}
               action={
                 latestRankedDay === undefined ? undefined : (
                   <button
                     type="button"
                     className="mt-1 rounded-lg px-3 py-1.5 text-sm font-medium text-accent hover:bg-surface-2"
                     onClick={() => {
-                      patchParams('day', String(latestRankedDay))
+                      onSelectDay(latestRankedDay)
                     }}
                   >
                     Zu Spieltag {latestRankedDay}
@@ -377,10 +457,8 @@ export function MatchdayPage() {
               isPending={ranking.isPending}
               scope="matchday"
               source={ranking.source}
-              position={rankingPosition}
-              onPositionChange={(next) => {
-                patchParams('pos', next)
-              }}
+              position={position}
+              onPositionChange={onPositionChange}
             />
           )
         ) : matches.isPending ? (
@@ -423,8 +501,6 @@ export function MatchdayPage() {
           </div>
         )}
       </div>
-
-      <BottomTabBar tabs={tabs} active={view} ariaLabel="Spieltagsansicht" />
-    </div>
+    </>
   )
 }
