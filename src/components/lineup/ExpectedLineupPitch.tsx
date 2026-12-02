@@ -1,13 +1,13 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { playerPortraitUrl } from '@/api/cdn'
 import {
   EXPECTED_STATUS_LABEL,
   type ExpectedLineup,
   type ExpectedPlayer,
   type PositionKey,
 } from '@/api/models'
+import { usePlayerPortraits } from '@/api/hooks/usePlayerPortraits'
 import { ExpectedTierBadge } from '@/components/lineup/ExpectedTierBadge'
 import {
   chance,
@@ -64,17 +64,17 @@ export interface ExpectedSide {
  * into the players the run is sure of and the ones it is guessing at, without
  * anyone reading a single glyph.
  *
- * **No portraits from Kickbase.** The file names players and does not picture
- * them, so the faces come from the CDN's id-keyed pool
- * ([`playerPortraitUrl`](../../api/cdn.ts)), which answers for about four in
- * five and falls back to initials for the rest.
+ * **No portraits in the file.** It names players and does not picture them, so
+ * the faces come from the **club's own squad** — one `teamprofile` response
+ * per side, carrying a current `pim` for every player in it, which is the same
+ * arrangement the pointcast [ranking](../../api/hooks/usePlayerPortraits.ts)
+ * uses and the same cache entry the club page fills.
  *
- * **That pool is frozen** — 2024 for all but a handful, see the comment on
- * `playerPortraitUrl` — so these kits are seasons out of date. The
- * [ranking](../../api/hooks/usePlayerPortraits.ts) had the same problem and no
- * longer does: it fills faces in from the clubs' squads, which carry a current
- * `pim`. The same fix would serve this pitch; it has not been applied here
- * yet.
+ * Until 2026-12 this guessed the CDN's id-keyed pool instead, and that pool
+ * stopped being written in 2024: the grass was full of two- and three-year-old
+ * kits, and of players in the colours of clubs they had left. A player his own
+ * club's squad does not list falls back to initials, which is the honest
+ * answer.
  *
  * A portrait is a **link to the player**, not a dialog: there is no
  * performance behind a predicted figure to break down, and the question a
@@ -96,6 +96,17 @@ export function ExpectedLineupPitch({
   children?: ReactNode
 }) {
   const { ref, box } = usePitchBox()
+
+  /*
+   * One club, or both halves of a fixture. Rebuilt per render like every other
+   * `useQueries` input in this app — the fan-out compares by key, so a memo
+   * would buy nothing.
+   */
+  const portraits = usePlayerPortraits(
+    leagueId,
+    sides.map((side) => side.lineup.teamId).filter((teamId) => teamId !== ''),
+  )
+
   const isHeadToHead = sides.length > 1
   const rows = isHeadToHead ? ROW_ORDER.length * 2 : ROW_ORDER.length
 
@@ -168,6 +179,7 @@ export function ExpectedLineupPitch({
               metrics={metrics}
               leagueId={leagueId}
               orientation={orientation}
+              portraits={portraits}
             />
           )),
         )}
@@ -186,11 +198,14 @@ function PitchBand({
   metrics,
   leagueId,
   orientation,
+  portraits,
 }: {
   players: ExpectedPlayer[]
   metrics: PlayerMetrics
   leagueId: string
   orientation: PitchOrientation
+  /** Player id → current portrait, from the club's squad. */
+  portraits: Map<string, string>
 }) {
   return (
     <div className={PITCH_BAND_CLASS[orientation]}>
@@ -200,6 +215,7 @@ function PitchBand({
           player={player}
           metrics={metrics}
           leagueId={leagueId}
+          image={portraits.get(player.id)}
         />
       ))}
     </div>
@@ -211,10 +227,13 @@ function PitchPlayer({
   player,
   metrics,
   leagueId,
+  image,
 }: {
   player: ExpectedPlayer
   metrics: PlayerMetrics
   leagueId: string
+  /** `undefined` for a player his club's squad does not list — initials. */
+  image?: string
 }) {
   const label = expectedPlayerLabel(player)
   const status = expectedStatusCode(player.status)
@@ -233,7 +252,7 @@ function PitchPlayer({
     >
       <span className="relative">
         <Avatar
-          src={playerPortraitUrl(player.id)}
+          src={image}
           name={player.name}
           size={metrics.avatar}
           className={cn('ring-2', TIER_RING_CLASS[player.tier])}

@@ -272,9 +272,9 @@ four in 2025 — nothing since. The hashed `pim` Kickbase serves for those same
 hundred was re-cut in July–September 2026, all of it. So the Rangliste was
 showing kits two to four seasons old, and old clubs for anyone who had moved,
 while *Mein Team*, the market and the lineup — which all read `pim` — showed
-this season's. That is the bug, and the doc comment on
-[`playerPortraitUrl`](../../src/api/cdn.ts) asserting the opposite is corrected
-with it.
+this season's. That is the bug, and the helper that guessed those URLs is gone
+from [`cdn.ts`](../../src/api/cdn.ts), whose doc comment had asserted the
+opposite since 2026-10-03.
 
 So the faces are filled in from the **clubs' own squads** instead:
 `GET /v4/leagues/{leagueId}/teams/{teamId}/teamprofile` is every player of one

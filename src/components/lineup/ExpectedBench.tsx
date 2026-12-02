@@ -1,6 +1,5 @@
 import { Link } from 'react-router'
 
-import { playerPortraitUrl } from '@/api/cdn'
 import {
   EXPECTED_STATUS_LABEL,
   EXPECTED_TIER,
@@ -8,6 +7,7 @@ import {
   type ExpectedLineup,
   type ExpectedPlayer,
 } from '@/api/models'
+import { usePlayerPortraits } from '@/api/hooks/usePlayerPortraits'
 import { ExpectedTierBadge } from '@/components/lineup/ExpectedTierBadge'
 import {
   chance,
@@ -68,6 +68,18 @@ export function ExpectedBench({
   const swapIds = new Set(swaps.map((swap) => swap.on.id))
   const rest = lineup.bench.filter((player) => !swapIds.has(player.id))
 
+  /*
+   * The faces, from the club's own squad — the file names its players without
+   * picturing them. The same cache entry the pitch beside this column and the
+   * club page both read, so the column itself costs nothing. See
+   * [`usePlayerPortraits`](../../api/hooks/usePlayerPortraits.ts) for why the
+   * CDN's id-keyed pool is no longer asked: it stopped being written in 2024.
+   */
+  const portraits = usePlayerPortraits(
+    leagueId,
+    lineup.teamId === '' ? [] : [lineup.teamId],
+  )
+
   return (
     <section className={cn('flex min-w-0 flex-col gap-1.5', className)}>
       <h3 className="flex min-w-0 shrink-0 items-center gap-1.5 px-0.5 text-[0.625rem] font-semibold tracking-wider text-faint uppercase">
@@ -102,10 +114,16 @@ export function ExpectedBench({
               player={swap.on}
               forName={swap.off.name}
               leagueId={leagueId}
+              image={portraits.get(swap.on.id)}
             />
           ))}
           {rest.map((player) => (
-            <BenchRow key={player.id} player={player} leagueId={leagueId} />
+            <BenchRow
+              key={player.id}
+              player={player}
+              leagueId={leagueId}
+              image={portraits.get(player.id)}
+            />
           ))}
         </ul>
       )}
@@ -131,11 +149,14 @@ function BenchRow({
   player,
   forName,
   leagueId,
+  image,
 }: {
   player: ExpectedPlayer
   /** The starter he is nearest to displacing, when the file names one. */
   forName?: string
   leagueId: string
+  /** `undefined` for a player his club's squad does not list — initials. */
+  image?: string
 }) {
   const label = expectedPlayerLabel(player)
 
@@ -153,7 +174,7 @@ function BenchRow({
       >
         <span className="relative shrink-0">
           <Avatar
-            src={playerPortraitUrl(player.id)}
+            src={image}
             name={player.name}
             size={24}
             className="ring-1 ring-white/20"

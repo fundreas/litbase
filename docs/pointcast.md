@@ -260,18 +260,21 @@ past 100. Nothing in the app trims it back.
 (`content/file/….png`) that nothing derives from a player id, and these files
 carry no image at all.
 
-The app used to reach for the CDN's id-keyed pool —
-`pool/playersbig/{playerId}.png`, see [`playerPortraitUrl`](../src/api/cdn.ts)
-— and **that pool is frozen**. Re-probed 2026-12-02 over the season's best
-hundred: 21 have no file, and of the 79 that do, 72 were last written in 2024,
-three in 2022 and four in 2025. Nothing since. It was serving kits two to four
-seasons old next to a market and a Kader showing this season's.
+The app used to reach for the CDN's id-keyed pool,
+`pool/playersbig/{playerId}.png` — and **that pool is frozen**. Re-probed
+2026-12-02 over the season's best hundred: 21 have no file, and of the 79 that
+do, 72 were last written in 2024, three in 2022 and four in 2025. Nothing
+since. It was serving kits two to four seasons old next to a market and a Kader
+showing this season's. The helper that built those URLs is gone; the finding is
+written up at the foot of [`cdn.ts`](../src/api/cdn.ts).
 
-The faces now come from the clubs instead — eighteen `teamprofile` responses
-cover the whole Bundesliga with a current `pim` each, and only the clubs whose
-rows lack a face are asked. See
+The faces now come from the clubs instead — one `teamprofile` response per
+club, carrying a current `pim` for every player in it, and eighteen of them
+cover the whole Bundesliga. See
 [`usePlayerPortraits`](../src/api/hooks/usePlayerPortraits.ts) and
-[Spieltag](pages/matchday.md#the-faces-come-from-the-clubs).
+[Spieltag](pages/matchday.md#the-faces-come-from-the-clubs). **The expected
+lineups read the same map**, for the same reason: those files name players
+without picturing them too.
 
 **No goals, assists or fixture.** Nothing on the Rangliste renders them; the
 mapped rows carry zeroes so that one row type serves both sources.
