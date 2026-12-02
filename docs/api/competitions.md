@@ -350,7 +350,7 @@ plus four fields**, established by diffing the two responses for one club:
 
 | Extra field | Meaning |
 | ----------- | ------- |
-| `oui` | Owning manager's user id — **a number**, and **absent** when unowned |
+| `oui` | Owning manager's user id — **a number**, and **absent** when unowned. ⚠ **Do not trust it**, see below |
 | `onm` | That manager's display name |
 | `lo` | His lineup slot for the player, if fielded |
 | `mvgl` | Profit/loss against what was paid — `0` for everybody on the competition-scoped one |
@@ -359,6 +359,19 @@ plus four fields**, established by diffing the two responses for one club:
 league-scoped spelling exclusively; see
 [Squad and lineup](squad-and-lineup.md) and
 [`useTeamProfile`](../../src/api/hooks/useTeam.ts).
+
+#### ⚠ `oui`/`onm` do not match the league's current state
+
+Found 2026-12-02 on the [club page](../pages/team.md)'s Kader: players sitting in
+a manager's squad came back with no `oui` at all, and players sold since still
+named their former manager in `onm`. Whatever the field is derived from, it is
+not who holds the player now.
+
+The authority is `GET /v4/leagues/{leagueId}/managers/{userId}/squad`, asked of
+every manager in the standings and inverted into a player → manager map — a
+player is owned iff somebody's squad lists him. See
+[`useLeagueOwnership`](../../src/api/hooks/useLeagueOwnership.ts). `oui`/`onm`
+survive only as the stand-in while that fan-out is in flight.
 
 ### Response `200`
 

@@ -15,7 +15,11 @@ One Bundesliga club, in four views:
 The page itself is **three requests**: the league table and the season's fixture
 list, both shared hour-long caches the squad and matchday pages have usually
 filled already, plus the club's own `teamprofile` — one response carrying the
-entire squad. The Kader is arithmetic over those alone; the Übersicht adds the
+entire squad. On top of that the Kader's owner column costs **one request per
+manager in the league**, against cache entries the duel, manager and live
+screens share — see
+[the owner column](#the-owner-comes-from-the-managers-squads-not-from-oui).
+Otherwise the Kader is arithmetic over those alone; the Übersicht adds the
 per-player fan-out for its [scorer card](#punktesammler)'s season totals, which
 the Spiele tab then reads for free.
 
@@ -287,7 +291,7 @@ Everything on a row comes off one response:
 | **Marktwert** | `mv` |
 | **Änderung 7 Tage**, with its arrow | `sdmvt` |
 | **Startelf-Wahrscheinlichkeit** | `prob` |
-| **Besitzer**, as the manager's photo | `oui` + `onm` |
+| **Besitzer**, as the manager's photo | not this payload — see [below](#the-owner-comes-from-the-managers-squads-not-from-oui) |
 | Verletzt / gesperrt | `st` |
 | Name | `n` |
 | Position | `pos` — the **section heading** now, not a label on the row |
@@ -365,8 +369,10 @@ only consumer was a stub that printed a row count. See
 
 **And the fan-out was twenty-six requests for what one answers.** `teamprofile`
 carries the market value, the seven-day change, the probability tier, the
-availability, the average points *and* the owner, plus the club's placement,
-record, total market value and projected-XI poster.
+availability and the average points, plus the club's placement, record, total
+market value and projected-XI poster. It claims an owner too, and that one is
+not to be believed — see
+[the owner column](#the-owner-comes-from-the-managers-squads-not-from-oui).
 
 Two spellings exist and only the **league-scoped** one knows your league. The
 competition-scoped twin returns a byte-identical body minus `oui`, `onm`, `lo`
@@ -404,24 +410,44 @@ Kickbase's German sentence. That is what the badge's `reason` parameter is
 optional for, and it is the one thing the old per-player fan-out had that this
 does not.
 
-### `oui` is the right owner *here*
+### The owner comes from the managers' squads, not from `oui`
 
-It is who owns the player **today**, which is the question a club's roster asks
-and the exact opposite of what a played matchday wants — reading it on a match
-page credited every transferred player to his new manager, twice, before
-[`useMatchLineup`](../../src/api/hooks/useMatchLineup.ts) settled on the
-per-manager snapshot instead.
+`teamprofile` carries `oui`/`onm` per player, the column was built on them, and
+they are **wrong**: players plainly sitting in a manager's Kader came back
+unowned, and players sold since still named the manager who used to have them.
+Whatever that field is derived from on the club-scoped response, it is not the
+league's current state.
 
-On this payload `oui` is a **number**, and **absent** rather than the string
-`"0"` when nobody owns the player — two differences from the player detail, and
-the reason the mapping deliberately does not run it through `toOwnerId`. That
-helper exists to strip the `"0"` placeholder; applied to a number it would
-either reject every owner or let a real `0` through as an id.
+So the column is answered by the only thing that *is* the current state — the
+managers' own squads. [`useLeagueOwnership`](../../src/api/hooks/useLeagueOwnership.ts)
+asks `GET /v4/leagues/{leagueId}/managers/{userId}/squad` for **every manager in
+the standings** and inverts the answer into a player id → manager map. A player
+is owned iff some manager's Kader lists him; there is no second opinion to
+reconcile and nothing to go stale between two payloads.
 
-The payload also names the manager (`onm`) but carries no avatar, so the
-standings supply the face. The name comes from `onm` first — it is on the same
-response as the ownership itself and so cannot disagree with it — and a manager
-the standings do not list still gets a badge, drawn from initials.
+**It costs one request per manager** — ten to twenty — against the *same query
+keys* [`useManagerSquad`](../../src/api/hooks/useManagerRoster.ts) and
+[`useMatchdayPlayerCounts`](../../src/api/hooks/useMatchdayPlayerCounts.ts)
+already use. A session that has opened a duel, the manager list or a live
+matchday has most of them in cache, and this page pays the remainder. Held five
+minutes, never polled: ownership moves on transfers, not on a clock. There is no
+bulk spelling of it — the standings' `lp` is the fielded eleven, and the market
+payload only knows who is on sale.
+
+**Absence only means "free agent" once every squad is in.** A half-loaded
+fan-out would call half the league unowned, which is a worse answer than a stale
+one, so `oui`/`onm` stay on screen as the stand-in until the last squad lands —
+and are then ignored outright, including where they name an owner the squads do
+not. That is `LeagueOwnership.isComplete`.
+
+For the record, on this payload `oui` is a **number**, and **absent** rather
+than the string `"0"` when nobody owns the player — two differences from the
+player detail, and the reason the fallback deliberately does not run it through
+`toOwnerId`. That helper exists to strip the `"0"` placeholder; applied to a
+number it would either reject every owner or let a real `0` through as an id.
+
+Neither payload carries an avatar, so the standings supply the face — and the
+*name* too, once the squads are in, a squad payload naming only players.
 
 Because the claim is always "owns him now", the roster reuses the match
 lineup's own [`OwnerBadge`](../../src/components/matchday/OwnerBadge.tsx) and
@@ -596,6 +622,7 @@ cache entries the match page fills, so arriving from there pays nothing.
 | [`useCompetitionTable`](../../src/api/hooks/useCompetition.ts) | same cache entry | competition, 10 min | header, Übersicht, ticker grading |
 | [`useTeamSeason`](../../src/api/hooks/useMatchday.ts) | `/competitions/{id}/matchdays` | competition, 1 h | everything derived about the club |
 | [`useTeamProfile`](../../src/api/hooks/useTeam.ts) | `/leagues/{id}/teams/{tid}/teamprofile` | league, 30 min | Kader, Punktesammler, the club's name |
+| [`useLeagueOwnership`](../../src/api/hooks/useLeagueOwnership.ts) | `/leagues/{id}/managers/{uid}/squad` ×N | league, 5 min | the Kader's **Besitzer** column |
 | [`useTeamPoints`](../../src/api/hooks/useTeam.ts) | `/leagues/{id}/players/{pid}` ×N | league, 30 min | Übersicht's scorer card, Spiele |
 | [`useMatchLineup`](../../src/api/hooks/useMatchLineup.ts) | several | league | Live |
 | [`useLiveMatches`](../../src/api/hooks/useLiveMatches.ts) | `/matches/{id}/details` | competition | the header's live score |

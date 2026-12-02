@@ -151,6 +151,16 @@ a matchday snapshot.
 [`useDuelRosters`](../../src/api/hooks/useDuelRosters.ts) →
 [Duel detail](../pages/duel-detail.md) for the **current** matchday.
 
+[`useMatchdayPlayerCounts`](../../src/api/hooks/useMatchdayPlayerCounts.ts) →
+the [Duels overview](../pages/duels.md)'s *playing / open* figures.
+
+[`useLeagueOwnership`](../../src/api/hooks/useLeagueOwnership.ts) → asked of
+**every manager in the league at once** and inverted into a player → manager
+map, which is **the authority on who owns whom**: a player is owned iff some
+manager's squad lists him. The [club page](../pages/team.md)'s Kader reads it
+because `teamprofile`'s own `oui`/`onm` disagree with the league — see
+[the caveat](competitions.md#-ouionm-do-not-match-the-leagues-current-state).
+
 ---
 
 ## `GET /v4/leagues/{leagueId}/users/{userId}/teamcenter`

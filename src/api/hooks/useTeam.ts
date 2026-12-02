@@ -6,6 +6,10 @@ import {
 
 import { get } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
+import {
+  useLeagueOwnership,
+  type LeagueOwnership,
+} from '@/api/hooks/useLeagueOwnership'
 import { matchdayEntry } from '@/api/hooks/useMatchdayPoints'
 import { useRanking } from '@/api/hooks/useRanking'
 import {
@@ -34,10 +38,12 @@ const STALE_MS = 30 * 60_000
  * **A club's entire squad, in one request.**
  *
  * `GET /v4/leagues/{leagueId}/teams/{teamId}/teamprofile` carries every player
- * with his market value, his seven-day change, his lineup-probability tier, his
- * availability, and — because the spelling is league-scoped — **the manager who
- * owns him**. Plus the club's own placement, record and total market value, and
- * the projected-XI poster.
+ * with his market value, his seven-day change, his lineup-probability tier and
+ * his availability, plus the club's own placement, record and total market
+ * value, and the projected-XI poster.
+ *
+ * **Everything but the ownership**, which the payload also claims and gets
+ * wrong — see below.
  *
  * ## What this replaced, and why
  *
@@ -64,18 +70,27 @@ const STALE_MS = 30 * 60_000
  * of probing concluded no per-club endpoint existed. Only `teamprofile`
  * resolves — see {@link endpoints.leagues.teamProfile}.
  *
+ * ## Ownership does **not** come off this payload
+ *
+ * It carries `oui`/`onm` per player and they do not agree with the league:
+ * players sitting in somebody's Kader came back unowned, and players sold weeks
+ * ago still named their old manager. So the owner column is answered by
+ * [`useLeagueOwnership`](./useLeagueOwnership.ts) instead, which reads every
+ * manager's actual squad and is the current state by construction.
+ *
+ * `oui`/`onm` survive only as the **stand-in while that fan-out is in
+ * flight**: a half-loaded fan-out would call half the league free agents, which
+ * is worse than a stale name, so the payload's claim holds the column until
+ * every squad is in. After that it is ignored outright — including when it
+ * names an owner the squads do not.
+ *
  * ## Names and faces for the owners
  *
- * The payload names the owning manager (`onm`) but carries no avatar, so the
- * standings supply the picture. That is one cached request the ranking page has
- * usually made already, and it is the same source every other ownership badge
- * in the app resolves a face from — so a manager looks the same here as on a
- * match lineup.
- *
- * A manager the standings do not list still gets a badge, using `onm` for the
- * name and falling back to initials. The profile is the authority on *who owns
- * whom*; the standings are only a face lookup, and a slow one must not make a
- * player look unowned.
+ * Neither payload carries an avatar, so the standings supply the picture — one
+ * cached request the ranking page has usually made already, and the same source
+ * every other ownership badge in the app resolves a face from, so a manager
+ * looks the same here as on a match lineup. It is also where the *name* comes
+ * from once the squads are in, the squad payload naming only players.
  */
 export function useTeamProfile(
   leagueId: string | undefined,
@@ -88,6 +103,14 @@ export function useTeamProfile(
   const managerById = new Map(
     (ranking.data?.managers ?? []).map((manager) => [manager.id, manager]),
   )
+
+  /*
+   * The authority on who owns whom. Gated on the league being known rather than
+   * on the tab: the Kader is this page's main view and the entries are shared
+   * with the duel, manager and live screens, so the fan-out is paid once per
+   * session and read everywhere.
+   */
+  const ownership = useLeagueOwnership(leagueId, viewerId)
 
   return useQuery({
     queryKey: qk.teamProfile(leagueId ?? 'none', teamId ?? 'none'),
@@ -112,7 +135,7 @@ export function useTeamProfile(
       draws: data.td ?? 0,
       losses: data.tl ?? 0,
       players: (data.it ?? []).map((player) =>
-        toSquadPlayer(player, managerById, viewerId),
+        toSquadPlayer(player, managerById, viewerId, ownership),
       ),
       poster:
         data.plpim === undefined
@@ -134,6 +157,7 @@ function toSquadPlayer(
   player: TeamProfilePlayer,
   managerById: Map<string, { id: string; name: string; image?: string }>,
   viewerId: string | undefined,
+  ownership: LeagueOwnership,
 ): TeamSquadPlayer {
   return {
     id: player.i,
@@ -146,7 +170,7 @@ function toSquadPlayer(
     averagePoints: player.ap ?? 0,
     availability: player.st,
     startProbability: toStartProbability(player.prob),
-    owner: toOwner(player, managerById, viewerId),
+    owner: toOwner(player, managerById, viewerId, ownership),
   }
 }
 
@@ -172,6 +196,16 @@ function weekChange(player: TeamProfilePlayer): number | undefined {
 /**
  * The owning manager, or `undefined` for a free agent.
  *
+ * **The squads decide**, as soon as all of them are in: a player is owned iff
+ * some manager's Kader lists him, so absence from
+ * [`useLeagueOwnership`](./useLeagueOwnership.ts)'s map is then the answer
+ * rather than a gap — and `oui` is not consulted at all, not even when it
+ * names somebody. That is the point: it was naming the wrong people.
+ *
+ * Until the fan-out completes, the payload's own claim stands in, so a page
+ * opened cold shows owners immediately instead of a column of free agents that
+ * fills in over a second.
+ *
  * **`oui` is a number here and absent when nobody owns the player** — two
  * differences from the player-detail payload, where it is a string and the
  * *string* `"0"` stands in for "unowned". So this deliberately does not go
@@ -183,7 +217,10 @@ function toOwner(
   player: TeamProfilePlayer,
   managerById: Map<string, { id: string; name: string; image?: string }>,
   viewerId: string | undefined,
+  ownership: LeagueOwnership,
 ): TeamSquadOwner | undefined {
+  if (ownership.isComplete) return ownership.byPlayerId.get(player.i)
+
   if (player.oui === undefined) return undefined
 
   const id = String(player.oui)

@@ -46,11 +46,18 @@ const POSITION_ORDER: PositionKey[] = ['gk', 'def', 'mid', 'fwd']
  * order of the list, and a player is found where his name puts him rather than
  * where this week's form does.
  *
- * **The whole thing is one request.** `teamprofile` carries every player with
- * his value, his weekly change, his probability, his availability and his
- * owner — see [`useTeamProfile`](../../api/hooks/useTeam.ts), which also
- * records what this replaced and why the list it used to build on was empty for
- * seventeen clubs out of eighteen.
+ * **The roster is one request; the ownership column is not.** `teamprofile`
+ * carries every player with his value, his weekly change, his probability and
+ * his availability — see [`useTeamProfile`](../../api/hooks/useTeam.ts), which
+ * also records what this replaced and why the list it used to build on was
+ * empty for seventeen clubs out of eighteen.
+ *
+ * It claims an owner too, and that claim is wrong: it left players sitting in
+ * somebody's Kader looking free and kept naming managers who had sold weeks
+ * ago. So the **owner comes from the managers' own squads**, one request each —
+ * [`useLeagueOwnership`](../../api/hooks/useLeagueOwnership.ts) — which is the
+ * current state by construction and shares its cache entries with the duel,
+ * manager and live screens.
  *
  * The market-value column is the **seven-day** change, because that is what the
  * payload serves. The 24-hour figure (`tfhmvt`) exists only per player, and one
