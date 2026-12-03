@@ -191,6 +191,29 @@ suggestion.
 | 21 | **Form-Kurve** | Me | This matchday against the own season average and best/worst matchday so far | 2 (`sp ÷ N`), or `/managers/{id}/performance` | `N < 3` |
 | 22 | **Siegerehrung** | League | Final page: one title per manager, picked from whichever ranking above they led (Spieltagssieger, Bankdrücker, Kartenkönig, Sparfuchs, Rote Laterne …) | all | never |
 
+### Duel leagues only
+
+Asked for by Andreas, **not probed** — the test league plays no duels. The
+pairing and result per matchday are on `/ranking?dayNumber=N` (`hhoui`, `hhmp`,
+with `mdp` of both sides), so one matchday's duels cost nothing beyond fetch 2.
+Anything across matchdays (streaks, head-to-head history) needs one `/ranking`
+call per earlier matchday; check what [useDuels](src/api/hooks/useDuels.ts),
+[useManagerDuels](src/api/hooks/useManagerDuels.ts) and
+[useDuelForm](src/api/hooks/useDuelForm.ts) already fetch and cache before
+adding requests, and find the cheapest route yourself.
+
+| Page | What it shows | Drop when |
+| ---- | ------------- | --------- |
+| **Klatsche des Spieltags** | The biggest defeat: largest points margin in a duel, winner and loser face to face | no duels |
+| **Dominator** | The manager who would have beaten *every* other manager this matchday (or beat the most), and his margin over his actual opponent | — |
+| **Krimi** | The closest duel, and the single player or action that decided it | margin not small |
+| **Losglück & Lospech** | Won the duel with a score that would have lost against most others; lost with a score that would have won most other duels | — |
+| **Serie** | Longest running winning and losing streak in duels after this matchday | fewer than 3 matchdays played |
+| **Duell-Tabelle** | Movement in the duel table `N-1` → `N` (`hhpl`) | no previous matchday |
+
+In a duel league these take precedence over page 20, and page 1 leads with the
+viewer's own duel (opponent, result, margin) before the matchday place.
+
 More candidates than fit. Pages 1 and 22 are fixed; the rest are picked by
 priority until the story has ~10, preferring pages where the **viewer** is at
 either end of a ranking and pages with the most striking numbers. Count only
