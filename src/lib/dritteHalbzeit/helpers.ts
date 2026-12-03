@@ -1,0 +1,237 @@
+import { FORMATIONS, LINEUP_SIZE, PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
+import type { EventCategory } from '@/lib/dritteHalbzeit/events'
+import type {
+  Face,
+  ReportInput,
+  ReportManager,
+  ReportPlayer,
+} from '@/lib/dritteHalbzeit/types'
+import { money, points as formatPoints } from '@/lib/format'
+
+/**
+ * The small, shared questions every
+ * [page builder](./pages.ts) asks of the raw matchday — who took part, what a
+ * squad scored, how many of a thing happened.
+ *
+ * They live apart from the builders so that the builders read as the insight
+ * they are and not as the loop underneath, and so a rule that matters to more
+ * than one page — *only fielded players count* above all — is stated once.
+ */
+
+/**
+ * **Managers who actually played this matchday.**
+ *
+ * A league has members who joined mid-season and members who sat the weekend
+ * out, and a ranking that lists them on nought points as if that were a result
+ * is the fastest way to make a report look broken. Having fielded anybody is
+ * the test rather than having scored: an eleven that scored nothing is a
+ * result, an empty squad is an absence.
+ */
+export function activeManagers(input: ReportInput): ReportManager[] {
+  return input.managers.filter((manager) => {
+    const squad = input.squads.get(manager.id)
+    return (squad?.fielded.length ?? 0) > 0
+  })
+}
+
+/** The eleven a manager fielded — empty for a manager who did not turn up. */
+export function fieldedOf(
+  input: ReportInput,
+  managerId: string,
+): ReportPlayer[] {
+  return input.squads.get(managerId)?.fielded ?? []
+}
+
+/** The players a manager left out. */
+export function benchOf(input: ReportInput, managerId: string): ReportPlayer[] {
+  return input.squads.get(managerId)?.bench ?? []
+}
+
+/** Every player anybody held on the matchday, fielded and benched. */
+export function allPlayers(input: ReportInput): ReportPlayer[] {
+  return [...input.squads.values()].flatMap((squad) => [
+    ...squad.fielded,
+    ...squad.bench,
+  ])
+}
+
+/**
+ * Every **fielded** player in the league.
+ *
+ * The rule the whole event half of the report rests on: a benched player's
+ * yellow card did not happen *to his manager*. Decided with Andreas and
+ * applied without exception, so a tally and the points it explains can never
+ * disagree.
+ */
+export function allFielded(input: ReportInput): ReportPlayer[] {
+  return [...input.squads.values()].flatMap((squad) => squad.fielded)
+}
+
+/** How many actions of one kind a set of players was credited with. */
+export function countCategory(
+  players: readonly ReportPlayer[],
+  category: EventCategory,
+): number {
+  let total = 0
+  for (const player of players) {
+    for (const event of player.events) {
+      if (event.category === category) total += 1
+    }
+  }
+  return total
+}
+
+/** What those actions were worth, in points — usually a negative number. */
+export function pointsFromCategory(
+  players: readonly ReportPlayer[],
+  category: EventCategory,
+): number {
+  let total = 0
+  for (const player of players) {
+    for (const event of player.events) {
+      if (event.category === category) total += event.points
+    }
+  }
+  return total
+}
+
+/** Did anybody's breakdown come back at all? Pages keyed on events drop out
+ * when it did not, rather than reporting a league of saints. */
+export function hasBreakdowns(players: readonly ReportPlayer[]): boolean {
+  return players.some((player) => player.hasBreakdown)
+}
+
+/** The empty-slot penalty a manager paid: `100` per slot left open. */
+export function emptySlotsOf(manager: ReportManager): number {
+  return Math.max(LINEUP_SIZE - manager.fieldedCount, 0)
+}
+
+/** …and what it cost. */
+export function emptySlotCostOf(manager: ReportManager): number {
+  return emptySlotsOf(manager) * PENALTY_PER_EMPTY_SLOT
+}
+
+/**
+ * **The best eleven that squad could have fielded**, over every formation
+ * Kickbase allows.
+ *
+ * Brute force over the ten [formations](../lineup.ts): for each, take the
+ * highest scorers at every position and keep the best total. Ten formations
+ * times a sort of at most twenty players is nothing, and it is exact, which a
+ * greedy pick is not — a 5-2-3 can beat a 4-4-2 on the same squad.
+ *
+ * Returns `undefined` when positions are unknown for the squad, which is the
+ * case the API forces on a past matchday: `teamcenter` drops `pos`, so the
+ * fallback is the current squad, and a player transferred away since is in
+ * neither. A perfect eleven built out of guesses is worse than no page.
+ */
+export function perfectEleven(
+  squad: readonly ReportPlayer[],
+): { players: ReportPlayer[]; points: number } | undefined {
+  const known = squad.filter((player) => player.position !== undefined)
+  if (known.length < LINEUP_SIZE) return undefined
+
+  const byPosition = {
+    gk: sortedByPoints(known.filter((player) => player.position === 'gk')),
+    def: sortedByPoints(known.filter((player) => player.position === 'def')),
+    mid: sortedByPoints(known.filter((player) => player.position === 'mid')),
+    fwd: sortedByPoints(known.filter((player) => player.position === 'fwd')),
+  }
+  if (byPosition.gk.length === 0) return undefined
+
+  let best: { players: ReportPlayer[]; points: number } | undefined
+
+  for (const formation of FORMATIONS) {
+    if (
+      byPosition.def.length < formation.def ||
+      byPosition.mid.length < formation.mid ||
+      byPosition.fwd.length < formation.fwd
+    ) {
+      continue
+    }
+    const players = [
+      ...byPosition.gk.slice(0, 1),
+      ...byPosition.def.slice(0, formation.def),
+      ...byPosition.mid.slice(0, formation.mid),
+      ...byPosition.fwd.slice(0, formation.fwd),
+    ]
+    const total = players.reduce((sum, player) => sum + player.points, 0)
+    if (best === undefined || total > best.points) {
+      best = { players, points: total }
+    }
+  }
+
+  return best
+}
+
+function sortedByPoints(players: ReportPlayer[]): ReportPlayer[] {
+  return [...players].sort((a, b) => b.points - a.points)
+}
+
+/** A manager, as a face on a page. */
+export function managerFace(manager: ReportManager, sub?: string): Face {
+  return {
+    name: manager.name,
+    image: manager.image,
+    isViewer: manager.isViewer,
+    ...(sub === undefined ? {} : { sub }),
+  }
+}
+
+/** A player, as a face — his club crest rather than a portrait, because the
+ * crest is what the squad payload reliably carries and what reads at 40px. */
+export function playerFace(
+  player: ReportPlayer,
+  input: ReportInput,
+  sub?: string,
+): Face {
+  const club = input.teams.get(player.teamId)
+  return {
+    name: player.name,
+    image: player.image ?? club?.image,
+    square: player.image === undefined,
+    ...(sub === undefined ? {} : { sub }),
+  }
+}
+
+/** Points per million euros of market value, or `undefined` at no value. */
+export function pointsPerMillion(
+  points: number,
+  value: number | undefined,
+): number | undefined {
+  if (value === undefined || value <= 0) return undefined
+  return (points / value) * 1_000_000
+}
+
+/** `12,4 Pkt/Mio.` — one decimal, because the second one is noise. */
+export function perMillionLabel(value: number | undefined): string {
+  if (value === undefined) return '—'
+  return `${value.toLocaleString('de-DE', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })} Pkt/Mio.`
+}
+
+/** `253 Pkt`. */
+export function pointsLabel(value: number): string {
+  return `${formatPoints(value)} Pkt`
+}
+
+/** `4,2 Mio. €`, via the app's own formatter. */
+export function moneyLabel(value: number | undefined): string {
+  return value === undefined ? '—' : money(value)
+}
+
+/** The bar fraction for a row, against the biggest value in the list. */
+export function barOf(value: number, max: number): number | undefined {
+  if (max <= 0) return undefined
+  return Math.max(0, Math.min(1, value / max))
+}
+
+/** The arithmetic mean, rounded, or `undefined` for an empty list. */
+export function average(values: readonly number[]): number | undefined {
+  if (values.length === 0) return undefined
+  return Math.round(
+    values.reduce((sum, value) => sum + value, 0) / values.length,
+  )
+}

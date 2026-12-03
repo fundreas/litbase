@@ -27,6 +27,8 @@ Defined in [`routes/router.tsx`](../src/routes/router.tsx) using
          ├─ market
          ├─ ranking   ┐ same component, view from the segment
          │  └─ battles┘ ?battle=<type> — one side competition's standings
+         ├─ dritte-halbzeit  ?day=N — the matchday's report, as a story
+         │                    &play=1 starts it at once
          ├─ duels      ?day=N — duel leagues only, else → events
          │  └─ :duelId          both manager ids joined with "-"
          │     └─ ranking       second tab of the same component
@@ -453,7 +455,16 @@ Both surfaces read one config,
 { to: 'ranking',   label: 'Rangliste',    icon: … }
 { to: 'duels',     label: 'Duelle',       icon: …, requiresDuelMode: true }
 { to: 'matchday',  label: 'Spieltag',     icon: … }
+{ to: 'dritte-halbzeit', label: 'Dritte Halbzeit', icon: … }
 ```
+
+**Dritte Halbzeit is last** because it is the thing you reach for *after* the
+weekend rather than during it — and because most readers will arrive from the
+[companion row in the activity feed](pages/events.md#the-dritte-halbzeit-row)
+with the matchday already chosen, not from the drawer at all. It has no
+sub-routes: the story is a full-screen layer over the page rather than a view
+of its own, so there is nothing else to address. See
+[Dritte Halbzeit](pages/dritte-halbzeit.md).
 
 **Duelle is conditional.** Only leagues played as duels have that page, and
 nothing in the URL says whether this is one — it is read off the standings

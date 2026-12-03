@@ -238,8 +238,31 @@ function toRows(value: unknown): CompetitionPlayerSummary[] {
  * overall list does not contain them. That is the whole reason one request can
  * answer five chips.
  */
-interface PointcastRanking extends MatchdayTopScorers {
+export interface PointcastRanking extends MatchdayTopScorers {
   byPosition: Record<PositionKey, CompetitionPlayerSummary[]>
+}
+
+/**
+ * **One matchday's pointcast file, raw and whole** — all four position lists,
+ * no portraits, no live fallback.
+ *
+ * {@link usePlayerRanking} above is the *page's* reading of the same entry:
+ * one position at a time, with faces filled in from the clubs' squads. The
+ * [Dritte Halbzeit](../../../docs/pages/dritte-halbzeit.md) report wants the
+ * opposite — every player who scored anything, because its question is which
+ * of them **nobody in the league owned** — and it must not pay for the
+ * portrait fan-out to get them. Same cache entry, so a reader who has been on
+ * the matchday's ranking has already paid for this.
+ *
+ * `null` where the file is not published: a matchday that ended this evening
+ * is rebuilt at about 22:30 UTC, and the pages that depend on it simply drop
+ * out until then.
+ */
+export function usePointcastMatchday(
+  competitionId: string | undefined,
+  day: number | undefined,
+): UseQueryResult<PointcastRanking | null> {
+  return usePointcastRanking(competitionId, 'matchday', day)
 }
 
 /**

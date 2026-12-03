@@ -410,6 +410,39 @@ names a matchday that is over.
 > a ranking with every per-matchday field stripped — ten managers on nought
 > points. There is nothing to open, so that row is not a button.
 
+### The Dritte Halbzeit row
+
+Directly under every *Spieltag N ist beendet* entry whose matchday is closed
+sits a second, tinted row:
+
+```
+  ┌────────────────────────────────────────────┐
+  │ 👑  Spieltag 11 ist beendet        vor 2 T │
+  │     Du wurdest 3.                          │
+  ├────────────────────────────────────────────┤
+  │ 🍺  Dritte Halbzeit                      › │  ← tinted, no timestamp
+  │     Der Report zu Spieltag 11              │
+  └────────────────────────────────────────────┘
+```
+
+It links to
+`/leagues/:leagueId/dritte-halbzeit?day=11&play=1` — the
+[report](dritte-halbzeit.md), already started, because somebody tapping *Der
+Report zu Spieltag 11* has pressed the button already and a door that opens
+onto another door is not a shortcut.
+
+**It is a derived row, not a feed entry.** Kickbase knows nothing about it, so
+it carries no timestamp of its own and opens no detail sheet — either would
+claim it was something that happened in the league. What it has instead is a
+chevron, because it is the one row in this feed that leaves the page. It is
+tinted rather than bordered: it belongs to the entry above it, and a border
+would read as the start of a new one.
+
+It appears only for a **closed** matchday, which is the same test the report
+page runs before enabling its own button — so the row cannot offer a report the
+page would then refuse to play. The schedule it asks for is the one every page
+of the app already holds, so the row costs nothing.
+
 ### Your placement comes from the standings, not the feed
 
 `pl` on a matchday entry counts **from zero**, where every other placement in

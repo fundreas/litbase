@@ -1,4 +1,5 @@
 import {
+  Beer,
   CalendarDays,
   Newspaper,
   Shield,
@@ -202,4 +203,9 @@ export const NAV_ITEMS: NavItem[] = [
   // so does arriving at a club from a crest on some other page.
   { to: 'teams', label: 'Saison', icon: Shield },
   { to: 'duels', label: 'Duelle', icon: Swords, requiresDuelMode: true },
+  // The matchday's report, as a story. Last in the list because it is the
+  // thing you reach for *after* the weekend rather than during it — and
+  // because the companion row in the activity feed is how most readers will
+  // arrive, with the matchday already chosen.
+  { to: 'dritte-halbzeit', label: 'Dritte Halbzeit', icon: Beer },
 ]

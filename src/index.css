@@ -192,6 +192,67 @@
   --points-elite: oklch(0.58 0.15 88);
 }
 
+/* ---------------------------------------------------------------------------
+   Dritte Halbzeit — the story's own four fields.
+
+   The [report](./components/dritte/StoryPlayer.tsx) is the one surface in the
+   app that does **not** follow the theme. It is a lit screen held at arm's
+   length, a page at a time, the way a story on a phone is; a report that went
+   white on the light theme would be a different product on the same data, and
+   the pages' colours are themselves information — grass is the reader's own
+   matchday, night is a ranking of the league, lager is money, rust is what
+   went wrong. So each field carries its own ink, and `data-dh-tone` on the
+   page element is the whole switch.
+
+   Each ink is picked against its own field: chalk on the three dark ones,
+   printed ink on the lager, which is the only light field and the reason the
+   ink cannot simply be a constant.
+   --------------------------------------------------------------------------- */
+[data-dh-tone] {
+  --dh-ink: oklch(0.97 0.012 95);
+  --dh-dim: oklch(0.97 0.012 95 / 0.68);
+  --dh-line: oklch(0.97 0.012 95 / 0.2);
+  --dh-accent: oklch(0.88 0.16 92);
+  --dh-win: oklch(0.86 0.17 148);
+  --dh-loss: oklch(0.76 0.16 28);
+}
+
+[data-dh-tone='grass'] {
+  --dh-field: oklch(0.33 0.1 152);
+  --dh-glow: oklch(0.5 0.15 150);
+}
+
+[data-dh-tone='night'] {
+  --dh-field: oklch(0.24 0.055 278);
+  --dh-glow: oklch(0.41 0.13 285);
+}
+
+[data-dh-tone='rust'] {
+  --dh-field: oklch(0.32 0.12 28);
+  --dh-glow: oklch(0.5 0.17 34);
+}
+
+[data-dh-tone='lager'] {
+  --dh-field: oklch(0.81 0.15 86);
+  --dh-glow: oklch(0.91 0.12 96);
+  --dh-ink: oklch(0.22 0.05 62);
+  --dh-dim: oklch(0.22 0.05 62 / 0.72);
+  --dh-line: oklch(0.22 0.05 62 / 0.24);
+  --dh-accent: oklch(0.3 0.1 150);
+  --dh-win: oklch(0.36 0.13 150);
+  --dh-loss: oklch(0.45 0.17 28);
+}
+
+/* The page's one piece of unprompted motion: the field lifts into place as
+   the page arrives, so turning a page reads as the next one *arriving* rather
+   than as a cut. Reduced motion flattens it with the global rule above. */
+@keyframes dh-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
 /* Header height, kept in one place so sticky offsets stay in sync. */
 :root {
   --shadow-raise-near: oklch(0 0 0 / 0.4);

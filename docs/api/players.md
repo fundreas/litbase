@@ -380,6 +380,34 @@ contributes its running tally to a total that is still moving.
 `p` also moves in **both directions** while a match runs — 48 → 51 → 49 over six
 minutes — so nothing may assume it only climbs.
 
+### On a closed matchday the breakdown is complete
+
+Probed 2026-12-03 against matchday 11, over the 43 players three squads held:
+for **every one of them**, the `events[]` summed to exactly the payload's own
+`p`, and every `eti` resolved against the
+[catalogue](matches.md#get-v4liveeventtypes) except the structural negative ids
+and `0`. So "why did he score 253?" has an answer with no remainder row, and
+[Dritte Halbzeit](../pages/dritte-halbzeit.md) can price a category — *what did
+the lost balls cost* — as cheaply as it counts one.
+
+Titles seen on that one matchday, with counts: Possession lost 224, Pass final
+Third 106, Forward zone pass 105, Goal conceded 37, Tackle won 19, Foul 15,
+Shot Assist 15, Corner won 14, Shot saved (GK) 8, Offside 4, Hand Ball 2,
+Yellow Card 2, Mistake before Goal 2, Big Chance Created 2, Penalty scored 1,
+Big Chance missed 1, Goal 2. The catalogue also lists *Deadly Pass*, *Penalty
+saved (GK)*, *Penalty missed*, *Penalty conceded*, *Penalty won*, *Red Card*,
+*2nd Yellow*, *Post*, *Own goal*, *Bonus: long range* and *Cleared on the Line*,
+none of which that matchday produced — so anything reading them has to tolerate
+zero.
+
+(Those titles are English because the probe sent no `Accept-Language`; the app
+sends `de-DE` and gets German. See
+[the catalogue](matches.md#get-v4liveeventtypes).)
+
+43 requests at six in parallel finished in **half a second** with no
+throttling, which is where Dritte Halbzeit's
+[concurrency limit](../../src/lib/limiter.ts) comes from.
+
 ### Used by
 
 [`useMatchdayPoints`](../../src/api/hooks/useMatchdayPoints.ts) → the

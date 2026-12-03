@@ -219,7 +219,7 @@ a mistake in the published collection; it is a **user** id.
 | `n` | string | Last name |
 | `tid` | string \| number | Club id. **The type varies** between the two lists |
 | `st` | number | Availability — see [Codes](codes.md#availability-st-and-the-entries-of-stl) |
-| `pos` | number | Position. **Present on `lp`, absent from the day-scoped variant's `nlp`** — the app back-fills it from the squad it already holds |
+| `pos` | number | Position. **Present on `lp`, absent from the day-scoped variant's `nlp`** — and on a **past** matchday absent from *both* lists (probed 2026-12-03, matchday 11 of 34). The app back-fills it from the squad it already holds; see [the note below](#a-closed-matchday-carries-points-for-the-bench-and-no-positions) |
 | `mi` | string \| number | The player's club fixture that matchday |
 | `md` | string | Kick-off of that fixture, ISO 8601 |
 | `mst` | number | **?** Per-player match status. Observed `0` before kick-off; scale unconfirmed |
@@ -267,7 +267,37 @@ matchday is fully played.
 `mst` on these entries is the **match** status on the richer scale
 (`0` upcoming, `2` finished, `8` and others in play), not a per-player one.
 
+### A closed matchday carries points for the bench, and no positions
+
+Probed 2026-12-03 against matchday 11 of a five-manager league, three of whom
+played:
+
+- **`nlp` entries carry `p` just as `lp` entries do.** One manager had a
+  160-point player on the bench while the eleven he fielded was worth 253 in
+  total. That is the whole of what
+  [Dritte Halbzeit](../pages/dritte-halbzeit.md)'s *Bankdrama* page needs, and
+  it means the bench costs no request of its own.
+- **`sum(lp.p) − 100 × empty slots = mdp`, exactly**, for all three: 253 = 253;
+  466 − 100 (ten fielded) = 366; 227 − 200 (nine fielded) = 27. So the
+  empty-slot penalty is not only real, it is the only thing between the eleven
+  and the published total — and
+  [`PENALTY_PER_EMPTY_SLOT`](../../src/lib/lineup.ts) is confirmed at 100.
+- **`p` is absent, not `0`,** for a player who scored nothing; `mi` (the
+  fixture) and `md` (its kick-off) are on every entry, which is what lets the
+  report add points up per real fixture without asking anything else.
+- **`pos` was absent from both lists.** On a past matchday positions have to
+  come from elsewhere: the app uses the
+  [pointcast ranking](../pointcast.md), which carries a `position` for every
+  player who scored, plus the viewer's current squad. A player who scored
+  nothing and is in neither keeps no position, and the pages that need one —
+  the perfect eleven, the legality check on a benching — drop out rather than
+  guess.
+
 ### Used by
+
+[`useDritteHalbzeitData`](../../src/api/hooks/useDritteHalbzeit.ts) → the
+[Dritte Halbzeit](../pages/dritte-halbzeit.md) report, two days per manager at
+once, through the same cache entries.
 
 [`useMatchdaySquad`](../../src/api/hooks/useMatchdaySquad.ts) →
 [Duel detail](../pages/duel-detail.md), the

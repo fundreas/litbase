@@ -1,0 +1,177 @@
+import type { EventCategory } from '@/lib/dritteHalbzeit/events'
+import type {
+  ReportEvent,
+  ReportInput,
+  ReportManager,
+  ReportPlayer,
+} from '@/lib/dritteHalbzeit/types'
+
+/**
+ * **A league, written by hand** — the fixture the
+ * [report tests](./report.test.ts) are built on.
+ *
+ * Not a captured payload, deliberately: a real matchday is one arrangement of
+ * the data, and what these tests have to pin down is what happens at the
+ * *edges* — a manager who fielded nobody, a bench nobody left points on, a
+ * squad whose positions are unknown. Those are states a captured weekend
+ * cannot be asked to hold all at once.
+ *
+ * Everything is optional and defaulted, so a test says only what it is about:
+ * `league({ managers: [manager({ points: 300 })] })` is a one-manager league
+ * with everything else sensible.
+ */
+
+let nextId = 0
+
+function id(prefix: string): string {
+  nextId += 1
+  return `${prefix}${String(nextId)}`
+}
+
+export function event({
+  points = 10,
+  category,
+  minute = 42,
+  name = 'Aktion',
+}: {
+  points?: number
+  category?: EventCategory
+  minute?: number
+  name?: string
+} = {}): ReportEvent {
+  return {
+    id: id('e'),
+    name,
+    points,
+    minute,
+    ...(category === undefined ? {} : { category }),
+  }
+}
+
+export function player({
+  managerId = 'm1',
+  points = 0,
+  wasFielded = true,
+  position,
+  events = [],
+  marketValue,
+  teamId = 't1',
+  name,
+  matchId,
+  hasBreakdown = true,
+}: Partial<ReportPlayer> = {}): ReportPlayer {
+  return {
+    id: id('p'),
+    name: name ?? 'Spieler',
+    teamId,
+    managerId,
+    points,
+    wasFielded,
+    events,
+    hasBreakdown,
+    ...(position === undefined ? {} : { position }),
+    ...(marketValue === undefined ? {} : { marketValue }),
+    ...(matchId === undefined ? {} : { matchId }),
+  }
+}
+
+export function manager({
+  points = 100,
+  placement = 1,
+  seasonPoints = 1000,
+  seasonPlacement = 1,
+  teamValue = 50_000_000,
+  fieldedCount = 11,
+  isViewer = false,
+  name,
+  previous,
+  duel,
+}: Partial<ReportManager> = {}): ReportManager {
+  return {
+    id: id('m'),
+    name: name ?? 'Manager',
+    isViewer,
+    points,
+    placement,
+    seasonPoints,
+    seasonPlacement,
+    teamValue,
+    fieldedCount,
+    ...(previous === undefined ? {} : { previous }),
+    ...(duel === undefined ? {} : { duel }),
+  }
+}
+
+/**
+ * A whole league. `squads` is given per manager as plain arrays and the
+ * players' `managerId` is filled in here, so a test never has to repeat an id
+ * it already wrote down.
+ */
+export function league({
+  day = 11,
+  viewerId,
+  isDuelMode = false,
+  managers = [],
+  squads = {},
+  departed = [],
+  arrivedPlayerIds = [],
+  fees = {},
+  fixtures = [],
+  scorers,
+  duelHistory,
+  viewerMatchdays,
+}: {
+  day?: number
+  viewerId?: string
+  isDuelMode?: boolean
+  managers?: ReportManager[]
+  squads?: Record<string, { fielded?: ReportPlayer[]; bench?: ReportPlayer[] }>
+  departed?: ReportPlayer[]
+  arrivedPlayerIds?: string[]
+  fees?: Record<string, number>
+  fixtures?: ReportInput['fixtures']
+  scorers?: ReportInput['scorers']
+  duelHistory?: ReportInput['duelHistory']
+  viewerMatchdays?: ReportInput['viewerMatchdays']
+} = {}): ReportInput {
+  const bySquad = new Map<
+    string,
+    { fielded: ReportPlayer[]; bench: ReportPlayer[] }
+  >()
+  for (const [managerId, entry] of Object.entries(squads)) {
+    bySquad.set(managerId, {
+      fielded: (entry.fielded ?? []).map((one) => ({ ...one, managerId })),
+      bench: (entry.bench ?? []).map((one) => ({
+        ...one,
+        managerId,
+        wasFielded: false,
+      })),
+    })
+  }
+
+  const input: ReportInput = {
+    day,
+    leagueId: 'l1',
+    isDuelMode,
+    managers,
+    squads: bySquad,
+    departed,
+    arrivedPlayerIds: new Set(arrivedPlayerIds),
+    fees: new Map(Object.entries(fees)),
+    teams: new Map([
+      ['t1', { id: 't1', name: 'FC Eins' }],
+      ['t2', { id: 't2', name: 'SV Zwei' }],
+    ]),
+    fixtures,
+  }
+  if (viewerId !== undefined) input.viewerId = viewerId
+  if (scorers !== undefined) input.scorers = scorers
+  if (duelHistory !== undefined) input.duelHistory = duelHistory
+  if (viewerMatchdays !== undefined) input.viewerMatchdays = viewerMatchdays
+  return input
+}
+
+/** Eleven players on one score, for a squad that just has to exist. */
+export function eleven(managerId: string, each = 10): ReportPlayer[] {
+  return Array.from({ length: 11 }, () => player({ managerId, points: each }))
+}

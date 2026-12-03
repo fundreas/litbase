@@ -8,6 +8,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { RegisterPage } from '@/pages/RegisterPage'
 import { HomeRedirect } from '@/routes/HomeRedirect'
 import {
+  DritteHalbzeitPage,
   DuelDetailPage,
   DuelsPage,
   EventsPage,
@@ -68,6 +69,7 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *                                          lineup rearranged around it
  *   /leagues/:leagueId/matchday            every fixture of a matchday
  *   /leagues/:leagueId/matchday/ranking    the matchday's 25 best players
+ *   /leagues/:leagueId/dritte-halbzeit     the matchday's report, as a story
  *   /leagues/:leagueId/duels               the matchday's duels
  *   /leagues/:leagueId/duels/ranking       the matchday's manager standings
  *   /leagues/:leagueId/matchday/:matchId   one match, three tabs
@@ -220,6 +222,12 @@ export const router = createBrowserRouter(
                   path: 'matchday/:matchId/ranking',
                   element: <MatchDetailPage />,
                 },
+                // The matchday's report, as a swipeable story. `?day=N`
+                // chooses the matchday and `&play=1` starts it at once, which
+                // is what the companion row in the activity feed links to.
+                // No sub-routes: the story is a layer over this page rather
+                // than a view of its own, so there is nothing else to address.
+                { path: 'dritte-halbzeit', element: <DritteHalbzeitPage /> },
                 // Duel leagues only. The route is registered unconditionally —
                 // the table is built once, before any league is known — and the
                 // page itself redirects to the events page when the league does

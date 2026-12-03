@@ -2,6 +2,8 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowRightLeft,
+  Beer,
+  ChevronRight,
   Crown,
   Flag,
   Gift,
@@ -18,8 +20,10 @@ import { Link } from 'react-router'
 import { useAchievement } from '@/api/hooks/useAchievements'
 import { useActivities } from '@/api/hooks/useActivities'
 import { useMatchdayStandings } from '@/api/hooks/useDuels'
+import { useSeasonSchedule } from '@/api/hooks/useMatchday'
 import { useRanking } from '@/api/hooks/useRanking'
 import {
+  matchdayState,
   mergeFlips,
   type ActivityFlip,
   type FeedRow,
@@ -40,6 +44,7 @@ import { Card } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState, ErrorState } from '@/components/ui/States'
+import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
 import { nowMs } from '@/lib/clock'
 import {
@@ -622,52 +627,114 @@ function MatchdayRow({
         : activity.placement + 1
 
   return (
-    <Row
-      leading={
-        top === undefined ? (
-          <IconDisc icon={Flag} />
-        ) : (
-          <span className="relative shrink-0">
-            <Avatar src={top.image} name={top.name} size={36} />
-            {/* The crown sits half off the avatar's top-left rather than
+    <>
+      <Row
+        leading={
+          top === undefined ? (
+            <IconDisc icon={Flag} />
+          ) : (
+            <span className="relative shrink-0">
+              <Avatar src={top.image} name={top.name} size={36} />
+              {/* The crown sits half off the avatar's top-left rather than
                 centred on the corner, which at 36px would cover a face. */}
-            <span
-              aria-hidden="true"
-              className={cn(
-                'absolute -top-1 -left-1 flex h-4 w-4 items-center justify-center',
-                'rounded-full bg-warning text-canvas ring-2 ring-surface',
-              )}
-            >
-              <Crown size={9} strokeWidth={2.5} />
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'absolute -top-1 -left-1 flex h-4 w-4 items-center justify-center',
+                  'rounded-full bg-warning text-canvas ring-2 ring-surface',
+                )}
+              >
+                <Crown size={9} strokeWidth={2.5} />
+              </span>
             </span>
+          )
+        }
+        title={
+          <>
+            <span className="font-semibold">{activity.label}</span> ist beendet
+          </>
+        }
+        detail={
+          myPlacement === undefined
+            ? top === undefined
+              ? undefined
+              : `${top.name} · ${points(top.matchdayPoints)} Pkt`
+            : `Du wurdest ${placement(myPlacement)}`
+        }
+        when={when}
+        // A matchday the viewer sat out arrives with an empty payload and so no
+        // day at all, and `?dayNumber=0` answers a ranking with every
+        // per-matchday field stripped — ten managers on nought points. There is
+        // nothing to open, so the row is not a button.
+        onClick={
+          activity.day > 0
+            ? () => {
+                onOpen(activity)
+              }
+            : undefined
+        }
+      />
+      <DritteHalbzeitRow leagueId={leagueId} day={activity.day} />
+    </>
+  )
+}
+
+/**
+ * **The companion row**: *Dritte Halbzeit · Der Report zu Spieltag 11*,
+ * directly under the entry that says the matchday is over.
+ *
+ * It is not a feed entry and never will be — Kickbase knows nothing about it.
+ * It is a **derived row**, which is why it carries no timestamp of its own and
+ * opens no detail sheet: both would claim it was something that happened in
+ * the league. What it has instead is a chevron, because it is the one row in
+ * this feed that leaves the page.
+ *
+ * It appears only for a matchday that is **closed**, which is the same test
+ * the [report page](../../pages/DritteHalbzeitPage.tsx) runs before enabling
+ * its button — so the row cannot offer a report the page would then refuse to
+ * play. The schedule it asks is the one every page of the app already holds.
+ *
+ * `&play=1` is the point of the row: somebody tapping *Der Report zu Spieltag
+ * 11* has already pressed the button, and making them press it again on
+ * arrival would be a door that opens onto another door.
+ */
+function DritteHalbzeitRow({
+  leagueId,
+  day,
+}: {
+  leagueId: string
+  day: number
+}) {
+  const { competitionId } = useActiveLeague()
+  const schedule = useSeasonSchedule(competitionId)
+
+  const matchday = schedule.data?.matchdays.find((entry) => entry.day === day)
+  if (day <= 0 || matchday === undefined) return null
+  if (matchdayState(matchday) !== 'finished') return null
+
+  return (
+    <li>
+      <Link
+        to={`/leagues/${leagueId}/dritte-halbzeit?day=${String(day)}&play=1`}
+        className={cn(
+          'flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors',
+          // Tinted rather than bordered: the row belongs to the entry above
+          // it, and a border would read as the start of a new one.
+          'bg-accent/8 hover:bg-accent/15',
+        )}
+      >
+        <IconDisc icon={Beer} accent />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm leading-snug text-ink">
+            <span className="font-semibold">Dritte Halbzeit</span>
           </span>
-        )
-      }
-      title={
-        <>
-          <span className="font-semibold">{activity.label}</span> ist beendet
-        </>
-      }
-      detail={
-        myPlacement === undefined
-          ? top === undefined
-            ? undefined
-            : `${top.name} · ${points(top.matchdayPoints)} Pkt`
-          : `Du wurdest ${placement(myPlacement)}`
-      }
-      when={when}
-      // A matchday the viewer sat out arrives with an empty payload and so no
-      // day at all, and `?dayNumber=0` answers a ranking with every
-      // per-matchday field stripped — ten managers on nought points. There is
-      // nothing to open, so the row is not a button.
-      onClick={
-        activity.day > 0
-          ? () => {
-              onOpen(activity)
-            }
-          : undefined
-      }
-    />
+          <span className="mt-0.5 block truncate text-xs text-muted">
+            Der Report zu Spieltag {day}
+          </span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-faint" />
+      </Link>
+    </li>
   )
 }
 

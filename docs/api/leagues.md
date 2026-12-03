@@ -48,7 +48,7 @@ switcher wants: budget and placement.
 | `n` | string | League name |
 | `cpi` | string | Competition id — `"1"` is Bundesliga |
 | `b` | number | **Budget, in €. Can be negative** — Kickbase lends against team value |
-| `tv` | number | Team value, in € |
+| `tv` | number | **Team value at that matchday's kick-off**, in € — not today's. See below |
 | `pl` | number | Your placement in the league |
 | `un` | number | Unread notifications |
 | `bs` | number | **?** Total member count |
@@ -349,7 +349,7 @@ to clamp to `1…nd` itself.
 | `day` | number | The matchday this response describes — echoes `?dayNumber=` back, nonsense values included. Without the parameter it is the **last scored** matchday, which is *not* the competition's current one |
 | `sn` | string | Season label, e.g. `"26/27"` |
 | `nd` | number | Number of matchdays in the season |
-| `lfmd` | number | Last finished matchday |
+| `lfmd` | number | **✗ Not the last finished matchday.** Probed 2026-12-03 with eleven matchdays played: it read `2`. Whatever it counts, it is not that. Anything that means "the newest matchday with a result" has to come from the competition's fixtures — see [Dritte Halbzeit](../pages/dritte-halbzeit.md#only-closed-matchdays), which needs exactly that and uses `matchdayState(...)` instead. Without the parameter, `day` *does* read the last scored matchday correctly |
 | `gpm` | number | Game mode — see [Codes](codes.md#game-modes-gpm) |
 | `clpc` | number | **?** Current lineup player count — observed `11` |
 | `shmdn` | number | **✗** |
@@ -374,15 +374,39 @@ being played now" has to come from the competition, not from here.**
 | `spl` | number | Season placement |
 | `mdp` | number | Points for **this response's matchday** — live while it is being played, `0` before kick-off |
 | `mdpl` | number | Placement on that matchday. `0` before it has been played |
-| `tv` | number | Team value, in € |
+| `tv` | number | **Team value at that matchday's kick-off**, in € — not today's. See below |
 | `lp` | (number\|null)[] | **The fielded eleven as player ids by lineup slot**, `null` for an empty slot — the spec's example was right. Verified 2026-09-08: for three of four managers every fielded player's `lo` on `/managers/{id}/squad` indexed his own `pi` here (the fourth had presumably re-arranged in between). Eleven entries on matchday 2 of 34. This row said "points per matchday" for months, and the manager page drew eleven matchdays from it. Points per matchday: [`/performance`](#get-v4leaguesleagueidmanagersmanageridperformance) |
-| `ppc` | number | Placement change vs. the previous matchday |
+| `ppc` | number | Placement change vs. the previous matchday. **Read `0` for every manager on every matchday probed** (2026-12-03), so it cannot be trusted. Compute the change from `spl` of `N` and of `N-1` instead, which is what [Dritte Halbzeit](../pages/dritte-halbzeit.md) does |
 | `adm` | boolean | Is a league admin |
 | `pa` | boolean | **✗** `true` for every member observed |
 | `iapl`, `hll` | boolean | **✗** |
 | `swc` | number | **Season wins — how often the manager has won this league.** Pointed out by Andreas from the app (2026-09-08). **Omitted at zero**: absent from the spec's example and from every manager of two first-season leagues, so it has not been observed live; read it as `swc ?? 0`. The source of the gold stars on manager avatars — [Ranking](../pages/ranking.md#title-stars), [Duels](../pages/duels.md#title-stars) |
 | `lipc` | number | **✗** |
 | `shp` | number | **✗** |
+
+#### `?dayNumber=N` is a full historical snapshot — `tv` included
+
+Probed 2026-12-03 in a five-manager league, matchday 11:
+
+- `sp` is cumulative **through** `N` and `spl` the season place after it;
+  `mdp`/`mdpl` are that matchday's. Day 10 → 11 for one manager: `sp` 3857 →
+  4110, `mdp` 253.
+- **`tv` is the team value in force at that matchday's kick-off.** It read
+  82,040,990 for day 11, 84,782,695 for day 10 and 80,192,914 for the upcoming
+  day 12 (= today). Cross-checked: the sixteen players that manager held on
+  matchday 11, summed from their
+  [`marketvalue`](players.md) series, give exactly 82,040,990 on the stamp
+  **2026-11-26** — the value in force at that Friday's 19:30 UTC kick-off, a
+  stamp `D` being in force from `D` 20:00 UTC. One manager, one matchday;
+  treat as confirmed for that case.
+
+So a squad's value on a past matchday, and points per million for it, cost
+**nothing** beyond this call — which is why
+[Dritte Halbzeit](../pages/dritte-halbzeit.md#the-fetch-plan) gets two of its
+pages for free.
+
+A matchday from **before the league existed** answers `200` with no `sp`/`mdp`
+at all and `tv: 0` for everyone. That has to produce "no report", not `NaN`.
 
 #### Duel ("Duell") mode
 
@@ -403,6 +427,11 @@ and — with `dayNumber`, one cached response read two ways —
 [`useDuels`](../../src/api/hooks/useDuels.ts) for the pairings plus
 `useMatchdayStandings` for that matchday's manager ranking, both →
 [Duels](../pages/duels.md).
+
+[`useDritteHalbzeitData`](../../src/api/hooks/useDritteHalbzeit.ts) reads the
+same cache entries for `N` and `N-1` — and, in a duel league, one per earlier
+matchday for the streaks — →
+[Dritte Halbzeit](../pages/dritte-halbzeit.md#the-fetch-plan).
 
 ---
 
@@ -534,7 +563,7 @@ examples the two describe the same account and agree exactly — `ap` 544, `tp`
 | `pl` | number | Placement, 1-based — `1` for the manager `/ranking` puts 1st by `spl`. **Skips managers who have never scored**: one who sat 5th by `spl` with an `lp` of `[]` read `pl: 0`, and the 5th-placed scorer read `4`. Also `0` for the viewer in a league they have not played in |
 | `t` | number | **?** Undocumented — **not in the spec's example**, and present on 2 of 5 managers: `5` and `12`, absent on the other three, including the viewer in both their leagues. **Not a title count**: the viewer has six achievements and no title, and the two carriers are in a league in its first season, so `12` cannot be league wins here. Most likely the **favourite club's team id** — `5` is Freiburg, and the probe account has no favourite club set. `12` is in no current competition table, which fits a club that is not in the top three leagues this season rather than refuting it. Unconfirmed either way |
 | `tp` · `ap` · `mdw` | number | Season points, average and matchday wins — same meanings as `/performance` |
-| `tv` | number | Team value, in € |
+| `tv` | number | **Team value at that matchday's kick-off**, in € — not today's. See below |
 | `prft` | number | **?** Transfer profit. Observed `0` |
 | `ph` | (number\|null)[] | The **last five** matchdays' points, oldest first. `null` for one not yet played — where `/performance` reports the same matchday as `mdp: 0` |
 | `adm` | boolean | Is a league admin |

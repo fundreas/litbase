@@ -36,6 +36,10 @@ export const WhatIfPage = lazy(async () => ({
   default: (await import('@/pages/WhatIfPage')).WhatIfPage,
 }))
 
+export const DritteHalbzeitPage = lazy(async () => ({
+  default: (await import('@/pages/DritteHalbzeitPage')).DritteHalbzeitPage,
+}))
+
 export const DuelsPage = lazy(async () => ({
   default: (await import('@/pages/DuelsPage')).DuelsPage,
 }))

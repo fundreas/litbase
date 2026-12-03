@@ -198,8 +198,9 @@ the player centre's `events[]`, and that join is what the
 [player page's match breakdown](../pages/player-detail.md#the-match-breakdown)
 is built on: it is what turns `eti: 4249` into *Goal conceded*. Read through
 [`useEventTypeNames`](../../src/api/hooks/usePlayerMatchEvents.ts), one request
-cached for a day, as a `Map` keyed by id. See
-[the join](#the-join-that-was-missing).
+cached for a day, as a `Map` keyed by id — shared with
+[Dritte Halbzeit](../pages/dritte-halbzeit.md), which turns the same map into
+`eti → category`. See [the join](#the-join-that-was-missing).
 
 > **It is not live, whatever the path says.** Polled seven times at 30-second
 > intervals during a running matchday, every response came back byte-identical
@@ -222,6 +223,13 @@ cached for a day, as a `Map` keyed by id. See
 > sends `de-DE,de;q=0.9`, so the breakdown reads German without translating
 > anything. Probes run with no `Accept-Language` get English, which is why the
 > earlier notes here quote English titles.
+>
+> **Anything that reads meaning out of `ti` has to handle both.**
+> [Dritte Halbzeit](../pages/dritte-halbzeit.md#classifying-the-actions) sorts
+> the whole catalogue into 25 categories by title — it is the only way to
+> survive the same action appearing under 18 ids — and carries needles in both
+> languages for exactly this reason. The hand-over it was built from had the
+> titles down as always English; this row is why that is wrong.
 | `dds` | object | Templates for an event card's sub-line, keyed `1`…`7`, `20`, `100`: `"Assist by {assistBy}"`, `"Goal by {goalBy}"`, `"Missed by {missedBy}"`, `"Suspended for next match day"`, `"-"`. **What indexes it is `ddi`** on a player-centre event — observed `ddi: "100"` on a goal, resolving to `dds["100"]`. These keys are *not* `ke` codes; do not join them to that scale |
 
 > **This is a different, much larger scale than the `ke` codes** on a match's
