@@ -51,6 +51,10 @@
      landing on, and arrives there with a nudge. See `LineupTab`. */
   --animate-bench-drop: bench-drop 240ms cubic-bezier(0.4, 0, 0.9, 0.2) forwards;
   --animate-bench-land: bench-land 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* A listing whose clock has run out leaves the market — it blurs, as a thing
+     going out of focus does, rather than sliding anywhere: nothing moved, the
+     moment to act on it simply passed. See `MarketRow`. */
+  --animate-listing-expire: listing-expire 420ms ease-in forwards;
 
   @keyframes fade-in {
     from {
@@ -104,6 +108,21 @@
     to {
       opacity: 0;
       transform: translateY(26px) scale(0.55);
+    }
+  }
+  /* The row that has stopped being a listing. `forwards`, because what follows
+     the animation is the row being dropped from the list, and a frame of it
+     back at full opacity in between would read as a flicker. */
+  @keyframes listing-expire {
+    from {
+      opacity: 1;
+      filter: blur(0);
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      filter: blur(6px);
+      transform: scale(0.97);
     }
   }
   /* The other end of the same movement, on the bench card that just appeared. */

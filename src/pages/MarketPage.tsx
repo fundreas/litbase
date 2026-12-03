@@ -268,8 +268,36 @@ export function MarketPage() {
    */
   const offer = useHashModal('offer')
 
+  /**
+   * **Listings whose clock has run out and whose row has finished leaving.**
+   *
+   * Kickbase settles a listing the instant its countdown hits zero, but the
+   * list is only re-read every half minute, so between the two the payload
+   * still carries a closed auction. The row blurs itself away at zero — see
+   * [`MarketRow`](../components/market/MarketRow.tsx) — and names itself here
+   * when it has gone, which is what takes it out of the groups, the counts
+   * and the tab bar rather than leaving a hole where it used to be.
+   *
+   * **Ids are never pruned and do not need to be.** The filter asks the
+   * payload, not the set: a player Kickbase lists again arrives with a new
+   * `expiresAt` in the future and is shown, whether or not his id is still
+   * remembered from an auction that ended hours ago.
+   */
+  const [departed, setDeparted] = useState<ReadonlySet<string>>(new Set())
+  const live = (listings ?? []).filter(
+    (listing) =>
+      !(
+        departed.has(listing.id) &&
+        listing.expiresAt !== undefined &&
+        listing.expiresAt <= now
+      ),
+  )
+  const depart = (id: string) => {
+    setDeparted((gone) => (gone.has(id) ? gone : new Set(gone).add(id)))
+  }
+
   // What every standing bid would cost together, if every one of them won.
-  const committed = (listings ?? []).reduce(
+  const committed = live.reduce(
     (total, listing) => total + (listing.ownOffer ?? 0),
     0,
   )
@@ -291,13 +319,11 @@ export function MarketPage() {
    * manager's id is on the session, so all three need nothing fetched. Each
    * one is a view, and an empty one is a tab that does not appear.
    */
-  const houseListings = (listings ?? []).filter(
-    (listing) => listing.seller === undefined,
-  )
-  const managerListings = (listings ?? []).filter(
+  const houseListings = live.filter((listing) => listing.seller === undefined)
+  const managerListings = live.filter(
     (listing) => listing.seller !== undefined && listing.seller.id !== user?.id,
   )
-  const ownListings = ownListingsOf(listings, user?.id)
+  const ownListings = ownListingsOf(live, user?.id)
   /* The cut itself, applied **after** the three-way split and never to the
      hooks above: those are keyed by the whole payload, so narrowing to one
      position changes what is drawn and not what is fetched — switching chips
@@ -309,7 +335,7 @@ export function MarketPage() {
   /* The same count the [shell's notice](../components/layout/OfferNotice.tsx)
      announces, from the same function — the badge on this bar and the row
      under the header are two views of one figure and must not disagree. */
-  const received = offersReceived(listings, user?.id).length
+  const received = offersReceived(live, user?.id).length
 
   /* What the `#offer:` hash names, resolved against the listings you can
      actually bid on — Kickbase's and the league's. A stale URL naming a player
@@ -573,6 +599,9 @@ export function MarketPage() {
                     now={now}
                     onOffer={() => {
                       offer.open(listing.id)
+                    }}
+                    onExpired={() => {
+                      depart(listing.id)
                     }}
                   />
                 ))}

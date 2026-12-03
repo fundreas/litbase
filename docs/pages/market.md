@@ -557,6 +557,37 @@ sixty seconds while the thing being watched quietly ended. The switch happens
 thirty seconds *before* the seconds appear, so the first one drawn is right
 rather than `2:51` where `3:00` belonged.
 
+### A listing that has run out leaves the list
+
+At zero the auction is over: Kickbase settles it to whatever stood at that
+instant, and no bid, no change of bid and no second look is possible any more.
+But the list is only re-read every thirty seconds, so until the next poll the
+payload still carries the closed auction — and the row sat there showing
+`abgelaufen`, a price, and a *Bieten* button that would have been refused.
+
+**So the row goes at zero rather than at the refetch.** It **blurs out** over
+420ms — opacity, a 6px blur and a hair of scale, no movement — and is then
+dropped from the list, which takes it out of its group, the budget's committed
+sum and the tab bar's counts along with it. The blur is the point: nothing on
+the page moved to make this happen, the moment to act simply passed, and a row
+that slid away would claim a movement that did not occur.
+
+The row is `inert` for those 420ms, so a tap landing mid-blur cannot open a bid
+dialog onto an auction that has closed.
+
+It is [`MarketRow`](../../src/components/market/MarketRow.tsx) that notices —
+it already holds the expiry and the page's clock — and the page that drops the
+row, when the animation reports itself finished. **The remembered ids are never
+pruned**, because the filter asks the payload rather than the set: a player
+Kickbase lists again arrives with a new expiry in the future and is shown
+whether or not his id is still remembered.
+
+Only Kickbase's listings can reach this. A manager's has no expiry to run out,
+and one's own stands until it is withdrawn.
+
+Under `prefers-reduced-motion` the global rule cuts every animation to 0.01ms,
+so the row is simply gone at zero — which is the right answer there too.
+
 The market query also **polls every 30 seconds**, the only polled query in the
 app: this is a page you leave open while a listing runs out, and nothing else
 would take the settled ones off it. React Query pauses the interval while the

@@ -95,6 +95,7 @@ export function MarketRow({
   statusReason,
   now,
   onOffer,
+  onExpired,
 }: {
   listing: MarketListing
   leagueId: string
@@ -167,8 +168,33 @@ export function MarketRow({
    */
   now: number
   onOffer: () => void
+  /**
+   * The row's clock has run out **and it has finished blurring away** — the
+   * list drops it here. Optional, because a list of manager listings has no
+   * expiry to run out and nothing to drop; see {@link hasExpired}.
+   */
+  onExpired?: () => void
 }) {
   const { ownOffer, seller, price, marketValue } = listing
+
+  /**
+   * **The auction is over.** Kickbase settles the listing at this instant and
+   * the next poll will not return it, but the next poll is up to half a
+   * minute away — and until it lands the row sits there showing `abgelaufen`,
+   * a price nobody can bid and a *Bieten* button that would be refused.
+   *
+   * So the row leaves at zero rather than at the refetch: it **blurs out**,
+   * the way a thing goes out of focus, and tells the list when it has gone.
+   * Nothing moved on the page to make it happen — the deadline simply passed
+   * — and a slide would claim a movement that is not what occurred.
+   *
+   * Only Kickbase's listings can get here. A manager's stands until he
+   * withdraws it and carries no `expiresAt` at all.
+   */
+  const hasExpired =
+    seller === undefined &&
+    listing.expiresAt !== undefined &&
+    now >= listing.expiresAt
 
   /* Flush portrait, matching the squad row: the Kickbase cutouts are
      transparent PNGs, so a wash grounds the figure and the inner edge is
@@ -202,6 +228,13 @@ export function MarketRow({
 
   return (
     <li
+      // The row is on its way out and must not be bid into on the way: a tap
+      // landing mid-blur would open a dialog onto a closed auction.
+      inert={hasExpired ? true : undefined}
+      onAnimationEnd={(event) => {
+        // Only this row's own exit — the badges inside it animate too.
+        if (hasExpired && event.target === event.currentTarget) onExpired?.()
+      }}
       className={cn(
         // `min-h-19` — 76px against the 52 this row used to be, and a **floor**
         // rather than a fixed height. The tallest column is the matchday
@@ -218,6 +251,7 @@ export function MarketRow({
         // the next row was part of the same group, and the hairline answers it
         // for free.
         'flex min-h-19 items-stretch overflow-hidden bg-surface',
+        hasExpired && 'animate-listing-expire',
         // **The edge and the ground say the row concerns you**, and the
         // colour says how — the same idea as the outline the squad page uses
         // for a player marked for sale, in the notation a flush list allows.
