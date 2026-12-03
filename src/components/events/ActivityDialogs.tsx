@@ -1,11 +1,12 @@
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowRightLeft,
   ChevronRight,
   SendHorizontal,
   Trophy,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 
 import { useAchievement } from '@/api/hooks/useAchievements'
@@ -19,6 +20,7 @@ import { usePlayerOffers } from '@/api/hooks/usePlayerOffers'
 import {
   marketValueAt,
   saleLedger,
+  type ActivityFlip,
   type LeagueActivity,
   type MarketValueDay,
   type RankedManager,
@@ -36,6 +38,7 @@ import {
   money,
   moneyDelta,
   relativeTime,
+  time,
   weekdayDate,
 } from '@/lib/format'
 
@@ -260,6 +263,136 @@ export function SaleDialog({
 }
 
 /**
+ * What a **flip** opens: the two halves of the round trip side by side, and
+ * what the manager made on it.
+ *
+ * The row this comes from is two feed entries merged — see
+ * [`mergeFlips`](../../api/models.ts) — and both of them are already on it, so
+ * **the sheet costs no request at all** beyond the threads. There is no ledger
+ * to dig out of the transfer history the way a [sale](#SaleDialog) needs one:
+ * the purchase it would go looking for is the row's own other half.
+ *
+ * Nor is there a market value on it. A flip is judged against what the manager
+ * paid an hour earlier, not against a valuation that has not moved since —
+ * Kickbase recalculates at ten in the evening, so for nearly every flip the
+ * two halves stand against the *same* figure and quoting it twice would say
+ * nothing.
+ *
+ * The thread is the sale's, with the purchase's comments folded in — see
+ * {@link ActivityCommentThread}.
+ */
+export function FlipDialog({
+  leagueId,
+  flip,
+  manager,
+  onClose,
+}: {
+  leagueId: string
+  flip: ActivityFlip
+  /** The dealing manager from the standings, when the name still resolves. */
+  manager: RankedManager | undefined
+  onClose: () => void
+}) {
+  const isGain = flip.margin > 0
+
+  return (
+    <InfoDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      title="Hin und zurück"
+    >
+      <PlayerLink
+        leagueId={leagueId}
+        playerId={flip.playerId}
+        name={flip.playerName}
+        image={flip.playerImage}
+        detail={`${held(flip.heldMs)} im Kader`}
+      />
+
+      <DealerRow
+        name={flip.managerName}
+        image={manager?.image}
+        direction="traded"
+      />
+
+      <dl className="rounded-card border border-line bg-surface-2/40 px-3 py-2.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="min-w-0">
+            <span className="block truncate text-sm text-muted">
+              Gekauft für
+            </span>
+            <span className="block truncate text-xs text-faint">
+              {weekdayDate(flip.buy.at)} · {time(flip.buy.at)}
+            </span>
+          </dt>
+          <dd className="nums shrink-0 text-sm font-semibold text-ink">
+            {money(flip.buyPrice)}
+          </dd>
+        </div>
+
+        <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-line pt-2">
+          <dt className="min-w-0">
+            <span className="block truncate text-sm text-muted">
+              Verkauft für
+            </span>
+            <span className="block truncate text-xs text-faint">
+              {weekdayDate(flip.sell.at)} · {time(flip.sell.at)}
+            </span>
+          </dt>
+          <dd className="nums shrink-0 text-sm font-semibold text-ink">
+            {money(flip.sellPrice)}
+          </dd>
+        </div>
+
+        <div className="mt-2 flex items-baseline justify-between gap-3 border-t border-line pt-2">
+          <dt className="min-w-0 truncate text-sm text-muted">
+            {flip.margin === 0
+              ? 'Null auf null'
+              : isGain
+                ? 'Gewinn'
+                : 'Verlust'}
+          </dt>
+          <dd
+            className={cn(
+              'nums shrink-0 text-base font-semibold',
+              flip.margin === 0 && 'text-faint',
+              flip.margin !== 0 && (isGain ? 'text-positive' : 'text-negative'),
+            )}
+          >
+            {moneyDelta(flip.margin)}
+          </dd>
+        </div>
+      </dl>
+
+      {/* The sale is where a new comment goes, because the sale is where the
+          row sits; the purchase's own thread is read alongside it. */}
+      <ActivityCommentThread
+        leagueId={leagueId}
+        activityId={flip.sell.id}
+        commentCount={flip.sell.commentCount}
+        also={{ id: flip.buy.id, commentCount: flip.buy.commentCount }}
+      />
+    </InfoDialog>
+  )
+}
+
+/**
+ * `45 Min.`, `6 Std.` — how long a flipped player stayed, which by definition
+ * is under a day.
+ *
+ * [`duration`](../../lib/format.ts) is the market countdown's and spells its
+ * last three minutes as a clock (`2:45`), which is right for a listing about
+ * to settle and wrong for a spell in a squad.
+ */
+function held(ms: number): string {
+  const minutes = Math.round(ms / 60_000)
+  if (minutes < 60) return `${String(Math.max(minutes, 1))} Min.`
+  return `${String(Math.round(minutes / 60))} Std.`
+}
+
+/**
  * The other end of the spell: **what he had cost the seller, when, and what
  * the sale therefore settled.**
  *
@@ -387,7 +520,8 @@ function PlayerLink({
 /**
  * Who dealt, and which way the player went — the feed row's arrow, at sheet
  * size: green and rightwards into the squad on a purchase, red and leftwards
- * out of it on a sale.
+ * out of it on a sale, and **both ways in the accent** on a flip, where he
+ * went in and came back out again.
  */
 function DealerRow({
   name,
@@ -396,25 +530,22 @@ function DealerRow({
 }: {
   name: string
   image?: string
-  direction: 'bought' | 'sold'
+  direction: 'bought' | 'sold' | 'traded'
 }) {
-  const isBuy = direction === 'bought'
-  const Arrow = isBuy ? ArrowRight : ArrowLeft
+  const { Arrow, tone, label } = {
+    bought: { Arrow: ArrowRight, tone: 'text-positive', label: 'gekauft' },
+    sold: { Arrow: ArrowLeft, tone: 'text-negative', label: 'verkauft' },
+    traded: { Arrow: ArrowRightLeft, tone: 'text-accent', label: 'gehandelt' },
+  }[direction]
 
   return (
     <div className="flex items-center gap-2 rounded-card border border-line bg-surface-2/40 px-3 py-2.5">
-      <Arrow
-        size={16}
-        aria-hidden="true"
-        className={isBuy ? 'text-positive' : 'text-negative'}
-      />
+      <Arrow size={16} aria-hidden="true" className={tone} />
       <Avatar src={image} name={name} size={28} />
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
         {name}
       </span>
-      <span className="shrink-0 text-xs text-faint">
-        {isBuy ? 'gekauft' : 'verkauft'}
-      </span>
+      <span className="shrink-0 text-xs text-faint">{label}</span>
     </div>
   )
 }
@@ -535,31 +666,82 @@ function DealFigures({
  * guesses at this API's own vocabulary. A guess that misses costs a missing
  * line, not a broken sheet, and the note below says so when it happens rather
  * than leaving a row mysteriously blank. The first real comment settles it.
+ *
+ * ## Two entries, one thread
+ *
+ * A [flip](../../api/models.ts) is one row made of two feed entries, and both
+ * of them can have been commented on — the purchase while the player was still
+ * in the squad, the sale afterwards. So the sheet passes `also`, the second
+ * entry's id and count: both threads are read, shown **interleaved by time**,
+ * and a new comment goes to the entry the row sits at, which is the sale.
+ * Kickbase has no notion of a merged thread, so nothing is written anywhere
+ * that would have to be undone.
  */
 function ActivityCommentThread({
   leagueId,
   activityId,
   commentCount,
+  also,
 }: {
   leagueId: string
+  /** Where a new comment is posted — see above. */
   activityId: string
   commentCount: number
+  /** A second entry whose comments belong in this thread too. */
+  also?: { id: string; commentCount: number }
 }) {
   const [draft, setDraft] = useState('')
   // Written one this session? Then there is a thread to read even if the entry
   // arrived saying there was none.
   const [hasPosted, setHasPosted] = useState(false)
 
+  const isAsked = commentCount > 0 || hasPosted
+  const isAlsoAsked = (also?.commentCount ?? 0) > 0
+
   const comments = useActivityComments(leagueId, activityId, {
-    enabled: commentCount > 0 || hasPosted,
+    enabled: isAsked,
   })
+  // Unconditional, as a hook must be: without a second entry it is asked for
+  // `undefined`, which the hook answers by not fetching at all.
+  const alsoComments = useActivityComments(leagueId, also?.id, {
+    enabled: isAlsoAsked,
+  })
+
   const postComment = usePostActivityComment(leagueId, activityId)
 
-  const rows = comments.data ?? []
+  // A query that was never enabled stays `pending` for good, so each half's
+  // spinner is gated on that half having been asked for at all.
+  const isPending =
+    (isAsked && comments.isPending) || (isAlsoAsked && alsoComments.isPending)
+  /* Keyed by the entry they belong to: the mapper falls back to a comment's
+     *index* where the payload carries no id, so two threads would otherwise
+     collide on `"0"`. */
+  const rows = useMemo(() => {
+    const own = (comments.data ?? []).map((comment) => ({
+      comment,
+      key: `${activityId}:${comment.id}`,
+      at: comment.at === undefined ? NaN : Date.parse(comment.at),
+    }))
+    if (also === undefined) return own
+    const other = (alsoComments.data ?? []).map((comment) => ({
+      comment,
+      key: `${also.id}:${comment.id}`,
+      at: comment.at === undefined ? NaN : Date.parse(comment.at),
+    }))
+    // Oldest first, as a chat reads. A comment whose time could not be made
+    // out sinks to the end rather than claiming a place in the order; the sort
+    // is stable, so each thread keeps its own sequence among those.
+    return [...own, ...other].sort(
+      (a, b) =>
+        (Number.isNaN(a.at) ? Infinity : a.at) -
+        (Number.isNaN(b.at) ? Infinity : b.at),
+    )
+  }, [comments.data, alsoComments.data, activityId, also])
+
   /* Rows arrived but none of them had text under any name this knows: the
      guess missed, and saying so is more use than a column of empty lines. */
   const isUnreadable =
-    rows.length > 0 && rows.every((r) => r.text === undefined)
+    rows.length > 0 && rows.every((r) => r.comment.text === undefined)
 
   const submit = () => {
     const text = draft.trim()
@@ -574,7 +756,7 @@ function ActivityCommentThread({
 
   return (
     <section className="flex flex-col gap-2 border-t border-line pt-3">
-      {comments.isPending && (commentCount > 0 || hasPosted) ? (
+      {isPending ? (
         <Skeleton className="h-10" />
       ) : isUnreadable ? (
         <p className="text-xs text-muted">
@@ -583,8 +765,8 @@ function ActivityCommentThread({
           die App noch nicht lesen kann.
         </p>
       ) : (
-        rows.map((comment) => (
-          <div key={comment.id} className="flex items-start gap-2">
+        rows.map(({ comment, key }) => (
+          <div key={key} className="flex items-start gap-2">
             <Avatar
               src={comment.authorImage}
               name={comment.authorName ?? '?'}

@@ -135,6 +135,11 @@ export function toActivity(item: ActivityItem): LeagueActivity {
         teamId: transfer.tid,
         direction: isSale ? 'sold' : 'bought',
         managerName: (isSale ? transfer.slr : transfer.byr) ?? '',
+        // Carried through as they arrive, missing side and all: the side the
+        // payload leaves out *is* Kickbase, and that is what tells a flip
+        // from a deal with another manager.
+        buyerName: transfer.byr,
+        sellerName: transfer.slr,
         price: transfer.trp,
         playerImage: transfer.pim,
         teamImage: transfer.tim,

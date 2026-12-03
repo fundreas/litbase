@@ -600,6 +600,16 @@ export type LeagueActivity =
       direction: 'bought' | 'sold'
       /** Whoever acted — the buyer or the seller. */
       managerName: string
+      /**
+       * The two ends of the deal, by display name, each **absent when that
+       * side was Kickbase** — which is the only way the feed says so. A buy
+       * off the market carries `byr` and no `slr`, a sale back to it `slr` and
+       * no `byr`; a manager-to-manager deal has never been observed and would
+       * presumably carry both. {@link mergeFlips} is the one reader that needs
+       * the distinction, because a flip is a round trip through *Kickbase*.
+       */
+      buyerName?: string
+      sellerName?: string
       price: number
       playerImage?: string
       teamImage?: string
@@ -628,6 +638,188 @@ export type LeagueActivity =
   | (ActivityBase & { kind: 'bonus'; amount: number; day: number })
   | (ActivityBase & { kind: 'founded'; leagueName: string })
   | (ActivityBase & { kind: 'unknown'; type: number })
+
+/** One transfer entry of the feed — the half of {@link LeagueActivity} a
+ * flip is made of. */
+export type TransferActivity = Extract<LeagueActivity, { kind: 'transfer' }>
+
+/**
+ * **A player bought from Kickbase and sold straight back** — two feed entries
+ * that are really one move, shown as one row.
+ *
+ * Not a {@link LeagueActivity}: nothing like it comes off the wire, and the
+ * API is never told about it. It exists from the moment the feed is drawn to
+ * the moment it is thrown away, which is why the two entries it was made of
+ * are kept whole on it — the sheet, the thread and the comment count all read
+ * them back.
+ */
+export interface ActivityFlip {
+  kind: 'flip'
+  /**
+   * **The sale's id**, because the sale is where the row sits and where a new
+   * comment belongs. The purchase's id survives on {@link buy}, which is what
+   * lets a link to the vanished purchase row still open this one.
+   */
+  id: string
+  /** The sale's moment, ISO 8601 — a flip is logged when it closes. */
+  at: string
+  /** Both entries' threads, added up, because the row shows both. */
+  commentCount: number
+  managerName: string
+  playerId: string
+  playerName: string
+  teamId: string
+  playerImage?: string
+  teamImage?: string
+  buyPrice: number
+  sellPrice: number
+  /** {@link sellPrice} less {@link buyPrice}: what the round trip made. */
+  margin: number
+  /** Milliseconds between the two, always `0 … FLIP_WINDOW_MS`. */
+  heldMs: number
+  buy: TransferActivity
+  sell: TransferActivity
+}
+
+/** A row of the drawn feed: an entry, or two entries merged into a flip. */
+export type FeedRow = LeagueActivity | ActivityFlip
+
+/**
+ * How long after the purchase a sale still counts as a flip — **24 hours**.
+ *
+ * Which is the rule as it is stated, not a measurement: Kickbase imposes no
+ * holding period, so the window is a reading of intent — a player bought and
+ * let go inside a day was never meant for the squad.
+ */
+export const FLIP_WINDOW_MS = 24 * 60 * 60 * 1000
+
+/**
+ * **Collapse buy-then-sell-back pairs into single rows.**
+ *
+ * Managers trade against Kickbase for the margin: buy a player the market has
+ * underpriced, sell him back within the day, keep the difference. The feed logs
+ * that as two rows the length of the list apart, and a reader has to hold the
+ * purchase in their head until the sale scrolls past. One row says it better.
+ *
+ * A pair is a flip when **the same manager** moved **the same player**, the
+ * purchase was **off the market and the sale back to it** — neither entry
+ * naming a second manager — and the sale came **no more than
+ * {@link FLIP_WINDOW_MS}** after the purchase.
+ *
+ * ## How the two are paired
+ *
+ * Sales are walked **oldest first** and each takes **the nearest purchase
+ * before it that is still free**. That is what makes a player flipped twice
+ * inside a day come out as two flips rather than one flip and two strays: the
+ * earlier sale claims the earlier purchase before the later sale can reach
+ * past its own.
+ *
+ * ## It runs over everything loaded, every time
+ *
+ * The feed is paged, so **a purchase and its sale can land on different
+ * pages** — and the sale, being newer, arrives first. This takes the whole
+ * loaded list and re-pairs it from scratch whenever a page is added, which
+ * costs one pass and spares any notion of incremental state. A sale whose
+ * purchase has not been fetched yet simply stays a sale; it becomes a flip the
+ * moment the page carrying its purchase arrives. **Nothing here fetches** — a
+ * feed that paged itself forward hunting for partners would walk to the
+ * league's founding on a single unmatched sale.
+ *
+ * Order is the feed's own, newest first: each sale becomes the flip row in
+ * place, each paired purchase drops out.
+ */
+export function mergeFlips(activities: readonly LeagueActivity[]): FeedRow[] {
+  // A purchase off the market, or a sale back to it: one manager on the entry
+  // and Kickbase, unnamed, on the other end. A manager-to-manager deal — which
+  // the API has never shown, but which would name both — is neither.
+  const isFlippable = (activity: LeagueActivity, side: 'bought' | 'sold') =>
+    activity.kind === 'transfer' &&
+    activity.direction === side &&
+    (side === 'bought'
+      ? activity.sellerName === undefined
+      : activity.buyerName === undefined)
+
+  const at = (activity: LeagueActivity) => Date.parse(activity.at)
+
+  // Keyed by manager and player, because that is what a pair has in common;
+  // oldest first within each key, so "the nearest free purchase before this
+  // sale" is a backwards walk from the end.
+  const buys = new Map<string, TransferActivity[]>()
+  const key = (transfer: TransferActivity) =>
+    `${transfer.managerName} ${transfer.playerId}`
+
+  for (const activity of activities) {
+    if (!isFlippable(activity, 'bought') || Number.isNaN(at(activity))) continue
+    const transfer = activity as TransferActivity
+    const group = buys.get(key(transfer))
+    if (group === undefined) buys.set(key(transfer), [transfer])
+    else group.push(transfer)
+  }
+  for (const group of buys.values()) {
+    group.sort((a, b) => at(a) - at(b))
+  }
+
+  const sells = activities
+    .filter(
+      (activity): activity is TransferActivity =>
+        isFlippable(activity, 'sold') && !Number.isNaN(at(activity)),
+    )
+    .sort((a, b) => at(a) - at(b))
+
+  /** Sale id → the purchase it took. */
+  const paired = new Map<string, TransferActivity>()
+  const taken = new Set<string>()
+
+  for (const sell of sells) {
+    const group = buys.get(key(sell)) ?? []
+    const sold = at(sell)
+    // Backwards from the newest purchase: the first free one inside the window
+    // is the nearest, and anything older than the window is older still, so the
+    // walk can stop there.
+    for (let index = group.length - 1; index >= 0; index -= 1) {
+      const buy = group[index] as TransferActivity
+      const gap = sold - at(buy)
+      if (gap < 0) continue
+      if (gap > FLIP_WINDOW_MS) break
+      if (taken.has(buy.id)) continue
+      taken.add(buy.id)
+      paired.set(sell.id, buy)
+      break
+    }
+  }
+
+  if (paired.size === 0) return [...activities]
+
+  return activities.flatMap<FeedRow>((activity) => {
+    if (taken.has(activity.id)) return []
+    const buy = paired.get(activity.id)
+    if (buy === undefined || activity.kind !== 'transfer') return [activity]
+    return [toFlip(buy, activity)]
+  })
+}
+
+function toFlip(buy: TransferActivity, sell: TransferActivity): ActivityFlip {
+  return {
+    kind: 'flip',
+    id: sell.id,
+    at: sell.at,
+    commentCount: buy.commentCount + sell.commentCount,
+    managerName: sell.managerName,
+    playerId: sell.playerId,
+    playerName: sell.playerName,
+    teamId: sell.teamId,
+    // The two entries carry the same pictures, but a sale has been seen
+    // without a crest where the purchase had one — so either may supply it.
+    playerImage: sell.playerImage ?? buy.playerImage,
+    teamImage: sell.teamImage ?? buy.teamImage,
+    buyPrice: buy.price,
+    sellPrice: sell.price,
+    margin: sell.price - buy.price,
+    heldMs: Date.parse(sell.at) - Date.parse(buy.at),
+    buy,
+    sell,
+  }
+}
 
 /**
  * A player's market state as it concerns the viewer — above all **what they

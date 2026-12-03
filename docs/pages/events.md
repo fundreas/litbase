@@ -71,6 +71,7 @@ a row or by the sheet it opens.
 | Type | Row | Detail line | Leading | Tap |
 | ---- | --- | ----------- | ------- | --- |
 | Transfer | **Adeline** | Fee | The player's cutout, flush, as on the [market](market.md); on the right the dealing manager's avatar behind an arrow — **green, rightwards** on a buy, **red, leftwards** on a sale | A sheet, either way — a different one per direction, see below |
+| **Flip** | **Adeline** | `2,4 Mio. € → 2,9 Mio. €` and the margin, signed and coloured | The same portrait; on the right the manager behind a **both-ways arrow**, in the margin's colour | A sheet with the two halves dated, the margin, and both entries' comments |
 | Joined / left | **Marvin** ist der Liga beigetreten · hat die Liga verlassen | — | Avatar, or a person icon | the **name** opens that [manager](manager-detail.md) — the one kind of entry that carries a manager's id |
 | Matchday | **Spieltag 2** ist beendet | *Du wurdest 1.* — when you took part | **The manager who won the matchday, in a crown.** Flag until it lands | A sheet with the matchday's manager ranking, in **every** league — see below |
 | Achievement | **Tormaschine** | `+250.000 €` in green, when it paid anything | Trophy, accent | A sheet: description, reward, how often earned |
@@ -94,6 +95,57 @@ threads and this app has no view for them, so the badge says a thing is being
 talked about rather than offering to open it. It is absent at zero, which is
 what all 620 entries across two leagues have read — see
 [the API note](../api/leagues.md#get-v4leaguesleagueidactivitiesfeed).
+
+### Two rows that are one move
+
+Managers trade against Kickbase for the margin: buy a player the market has
+underpriced, sell him back inside the day, keep the difference. The feed logs
+that as **two rows** — a buy and a sell of the same player — often far apart in
+the list, and a reader has to hold the purchase in their head until the sale
+scrolls past.
+
+So the two are drawn as the one move they were. A pair is a **flip** when
+
+- it is the **same manager** and the **same player**,
+- the purchase was **off the market and the sale back to it** — neither entry
+  names a second manager,
+- and the sale came **no more than 24 hours** after the purchase.
+
+The merged row sits at the **sale's** timestamp and the purchase row
+disappears. It carries both prices and the margin between them, green on a gain
+and red on a loss, the same way every other gain and loss in the app is
+coloured; `#activity:` still resolves the vanished purchase's id, onto the flip
+it became.
+
+> **Kickbase is named by *not* being named.** A transfer entry carries `byr`
+> *or* `slr`, never both — the side the payload leaves out is Kickbase (see
+> [the API note](../api/leagues.md#get-v4leaguesleagueidactivitiesfeed)). So
+> "no other manager on either side" is read as *the buy has no seller and the
+> sale has no buyer*, which is the only statement the feed makes about it. A
+> manager-to-manager deal has never been observed and would presumably carry
+> both names; if one ever arrives it is excluded by the same test, without a
+> change here.
+
+[`mergeFlips`](../../src/api/models.ts) does the pairing, and is covered by
+[unit tests](../../src/api/mergeFlips.test.ts) — it is the one part of this
+that can be wrong invisibly, a mis-paired double flip reading as a plausible
+row with the wrong margin.
+
+**Sales are walked oldest first, each taking the nearest free purchase before
+it.** That is what makes a player flipped *twice* inside a day come out as two
+flips rather than one flip and two strays: the earlier sale claims the earlier
+purchase before the later sale can reach past its own.
+
+**It re-pairs the whole loaded list whenever a page arrives**, because a
+purchase and its sale can land on different pages — and the sale, being newer,
+comes first. A sale whose purchase has not been fetched yet simply stays a
+plain sale and becomes a flip when the page carrying its purchase lands.
+**Nothing fetches on its account**: a feed that paged itself forward hunting
+for partners would walk to the league's founding on one unmatched sale.
+
+The merge is **display only**. Nothing about it is stored or sent — the two
+entries are kept whole on the row, which is what the sheet, the comment counts
+and the thread read back.
 
 ### What a transfer row knows, and what it does not
 
@@ -253,6 +305,13 @@ says so in a line instead of drawing an empty panel.
 Kickbase's feed carries a chat thread per entry and the app has never shown one.
 Both transfer sheets do now — a purchase and a sale alike: the comments, and a
 box that posts on Enter.
+
+**A flip's thread is both entries' threads.** A purchase can have been
+commented on while the player was still in the squad, and the sale afterwards;
+the merged row shows both, interleaved by time, and the row's comment count is
+the two added up. **A new comment goes to the sale**, which is where the row
+sits. Nothing is merged on Kickbase's side — the two threads stay two threads
+there.
 
 **It is fetched only when the entry says it has comments.** `coc` reads `0` on
 all 620 entries across both probed leagues, so fetching on open would be one

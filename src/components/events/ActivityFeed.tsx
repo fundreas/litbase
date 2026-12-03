@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowRightLeft,
   Crown,
   Flag,
   Gift,
@@ -18,10 +19,17 @@ import { useAchievement } from '@/api/hooks/useAchievements'
 import { useActivities } from '@/api/hooks/useActivities'
 import { useMatchdayStandings } from '@/api/hooks/useDuels'
 import { useRanking } from '@/api/hooks/useRanking'
-import type { LeagueActivity, RankedManager } from '@/api/models'
+import {
+  mergeFlips,
+  type ActivityFlip,
+  type FeedRow,
+  type LeagueActivity,
+  type RankedManager,
+} from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import {
   AchievementDialog,
+  FlipDialog,
   MatchdayDialog,
   SaleDialog,
   TransferDialog,
@@ -140,16 +148,38 @@ export function ActivityFeed({
     [ranking.data],
   )
 
-  const activities = (query.data ?? []).filter(
-    (activity) =>
-      activity.kind !== 'unknown' &&
-      activity.kind !== 'listed' &&
-      (manager === undefined || isAbout(activity, manager)),
+  /**
+   * The rows as drawn: the loaded entries, narrowed, with buy-and-sell-back
+   * pairs collapsed into one.
+   *
+   * **The filter runs first.** A flip is one manager's round trip, so both
+   * halves survive a manager filter or neither does, and pairing the narrowed
+   * list is the same answer over fewer entries. Memoised on the pages
+   * themselves, so a page arriving re-pairs everything — a purchase and its
+   * sale can sit on different pages, and the sale is the one that comes
+   * first.
+   */
+  const rows = useMemo(
+    () =>
+      mergeFlips(
+        (query.data ?? []).filter(
+          (activity) =>
+            activity.kind !== 'unknown' &&
+            activity.kind !== 'listed' &&
+            (manager === undefined || isAbout(activity, manager)),
+        ),
+      ),
+    [query.data, manager],
   )
 
-  const openActivity = activities.find((activity) => activity.id === sheet.id)
-  const openSheet = (activity: LeagueActivity) => {
-    sheet.open(activity.id)
+  /* `#activity:<id>` still resolves when the entry it names has been merged
+     away: a link to the purchase opens the flip it became. */
+  const openRow = rows.find(
+    (row) =>
+      row.id === sheet.id || (row.kind === 'flip' && row.buy.id === sheet.id),
+  )
+  const openSheet = (row: FeedRow) => {
+    sheet.open(row.id)
   }
 
   return (
@@ -171,7 +201,7 @@ export function ActivityFeed({
             void query.refetch()
           }}
         />
-      ) : activities.length === 0 && query.hasNextPage ? (
+      ) : rows.length === 0 && query.hasNextPage ? (
         /* Nothing matched *yet*. With a manager filter that is the normal
            opening state — the first pages of a busy league can be all
            transfers between other people — so the sentinel stays and keeps
@@ -184,7 +214,7 @@ export function ActivityFeed({
             void query.fetchNextPage()
           }}
         />
-      ) : activities.length === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState
           className="py-8"
           title={
@@ -199,10 +229,10 @@ export function ActivityFeed({
       ) : (
         <>
           <ul className="divide-y divide-line">
-            {activities.map((activity) => (
+            {rows.map((row) => (
               <ActivityRow
-                key={activity.id}
-                activity={activity}
+                key={row.id}
+                row={row}
                 leagueId={leagueId}
                 now={now}
                 managersByName={managersByName}
@@ -221,36 +251,44 @@ export function ActivityFeed({
         </>
       )}
 
-      {openActivity?.kind === 'transfer' &&
-        (openActivity.direction === 'bought' ? (
+      {openRow?.kind === 'flip' && (
+        <FlipDialog
+          leagueId={leagueId}
+          flip={openRow}
+          manager={managersByName.get(openRow.managerName)}
+          onClose={sheet.close}
+        />
+      )}
+      {openRow?.kind === 'transfer' &&
+        (openRow.direction === 'bought' ? (
           <TransferDialog
             leagueId={leagueId}
-            activity={openActivity}
-            manager={managersByName.get(openActivity.managerName)}
+            activity={openRow}
+            manager={managersByName.get(openRow.managerName)}
             onClose={sheet.close}
           />
         ) : (
           <SaleDialog
             leagueId={leagueId}
-            activity={openActivity}
-            manager={managersByName.get(openActivity.managerName)}
+            activity={openRow}
+            manager={managersByName.get(openRow.managerName)}
             onClose={sheet.close}
           />
         ))}
-      {openActivity?.kind === 'achievement' && (
+      {openRow?.kind === 'achievement' && (
         <AchievementDialog
           leagueId={leagueId}
-          achievementType={openActivity.achievementType}
-          title={openActivity.title}
-          description={openActivity.description}
+          achievementType={openRow.achievementType}
+          title={openRow.title}
+          description={openRow.description}
           onClose={sheet.close}
         />
       )}
-      {openActivity?.kind === 'matchday' && (
+      {openRow?.kind === 'matchday' && (
         <MatchdayDialog
           leagueId={leagueId}
-          day={openActivity.day}
-          label={openActivity.label}
+          day={openRow.day}
+          label={openRow.label}
           viewerId={user?.id}
           isDuelMode={ranking.data?.isDuelMode === true}
           onClose={sheet.close}
@@ -370,18 +408,19 @@ function LoadMore({
 /* -------------------------------------------------------------------------- */
 
 function ActivityRow({
-  activity,
+  row,
   leagueId,
   now,
   managersByName,
   onOpen,
 }: {
-  activity: LeagueActivity
+  row: FeedRow
   leagueId: string
   now: number
   managersByName: Map<string, RankedManager>
-  onOpen: (activity: LeagueActivity) => void
+  onOpen: (row: FeedRow) => void
 }) {
+  const activity = row
   /**
    * The right-hand end of every row: how many people have commented on the
    * entry, then when it happened. The count is a Kickbase feature the app does
@@ -407,6 +446,15 @@ function ActivityRow({
   )
 
   switch (activity.kind) {
+    case 'flip':
+      return (
+        <FlipRow
+          flip={activity}
+          manager={managersByName.get(activity.managerName)}
+          when={when}
+          onOpen={onOpen}
+        />
+      )
     case 'transfer':
       return (
         <TransferRow
@@ -547,7 +595,7 @@ function MatchdayRow({
   activity: Extract<LeagueActivity, { kind: 'matchday' }>
   leagueId: string
   when: ReactNode
-  onOpen: (activity: LeagueActivity) => void
+  onOpen: (row: FeedRow) => void
 }) {
   const { user } = useAuth()
 
@@ -624,6 +672,112 @@ function MatchdayRow({
 }
 
 /**
+ * **A flip**: one manager bought a player from Kickbase and sold him straight
+ * back, and the two feed entries that says are drawn as the one move they
+ * were — see [`mergeFlips`](../../api/models.ts).
+ *
+ * It is the transfer row's shape, because it *is* a transfer row, with three
+ * things changed:
+ *
+ *  - the arrow goes **both ways** and is drawn in the margin's colour rather
+ *    than the direction's, since a flip has no direction — what it has is an
+ *    outcome;
+ *  - the fee line becomes the **round trip**, `2,4 Mio. € → 2,9 Mio. €`, so
+ *    both prices are on the row and neither needs the sheet;
+ *  - the margin itself sits where it is read with them, signed, green on a
+ *    gain and red on a loss, the way every other gain and loss in the app is
+ *    coloured.
+ *
+ * The row says *gehandelt* rather than *gekauft* or *verkauft* — to a screen
+ * reader too, which is the only place the whole sentence is spelled out.
+ *
+ * Tapping opens [the flip sheet](./ActivityDialogs.tsx): the two halves dated,
+ * what he made, and both entries' comments in one thread.
+ */
+function FlipRow({
+  flip,
+  manager,
+  when,
+  onOpen,
+}: {
+  flip: ActivityFlip
+  /** The dealing manager from the standings, when the name still resolves. */
+  manager: RankedManager | undefined
+  when: ReactNode
+  onOpen: (row: FeedRow) => void
+}) {
+  const isGain = flip.margin > 0
+  const dealt = `${flip.managerName} hat ${flip.playerName} gehandelt`
+
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => {
+          onOpen(flip)
+        }}
+        className="flex w-full items-stretch text-left transition-colors hover:bg-surface-2"
+      >
+        {/* The transfer row's flush portrait, unchanged — a flip is a transfer
+            to look at, and a second treatment for it would read as a second
+            kind of thing. */}
+        <span className="flex w-14 shrink-0 self-stretch">
+          <Avatar
+            src={flip.playerImage}
+            name={flip.playerName}
+            fill
+            className={cn(
+              'w-full self-stretch bg-transparent',
+              'bg-linear-to-t from-surface-2/60 to-transparent to-70%',
+              '[mask-image:linear-gradient(to_right,#000_65%,transparent)]',
+            )}
+          />
+        </span>
+
+        <span className="flex min-w-0 flex-1 items-center gap-3 py-3 pr-4 pl-1">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-ink">
+              {flip.playerName}
+            </span>
+            <span className="nums mt-0.5 flex items-baseline gap-1.5 text-xs">
+              <span className="truncate text-muted">
+                {money(flip.buyPrice)} → {money(flip.sellPrice)}
+              </span>
+              <span
+                className={cn(
+                  'shrink-0 font-semibold',
+                  flip.margin === 0 && 'text-faint',
+                  flip.margin !== 0 &&
+                    (isGain ? 'text-positive' : 'text-negative'),
+                )}
+              >
+                {moneyDelta(flip.margin)}
+              </span>
+            </span>
+          </span>
+
+          <span className="flex shrink-0 items-center gap-1" title={dealt}>
+            <ArrowRightLeft
+              size={16}
+              aria-hidden="true"
+              className={cn(
+                flip.margin === 0 && 'text-faint',
+                flip.margin !== 0 &&
+                  (isGain ? 'text-positive' : 'text-negative'),
+              )}
+            />
+            <Avatar src={manager?.image} name={flip.managerName} size={28} />
+            <span className="sr-only">{dealt}</span>
+          </span>
+
+          {when}
+        </span>
+      </button>
+    </li>
+  )
+}
+
+/**
  * A transfer, drawn like a market listing: the player's cutout flush on the
  * left, his name over the fee, and on the right the manager who dealt — with
  * an arrow that says which way the player went. **Green and rightwards** into
@@ -650,7 +804,7 @@ function TransferRow({
   /** The dealing manager from the standings, when the name still resolves. */
   manager: RankedManager | undefined
   when: ReactNode
-  onOpen: (activity: LeagueActivity) => void
+  onOpen: (row: FeedRow) => void
 }) {
   const isBuy = activity.direction === 'bought'
   const Arrow = isBuy ? ArrowRight : ArrowLeft
@@ -732,7 +886,7 @@ function AchievementRow({
   activity: Extract<LeagueActivity, { kind: 'achievement' }>
   leagueId: string
   when: ReactNode
-  onOpen: (activity: LeagueActivity) => void
+  onOpen: (row: FeedRow) => void
 }) {
   const detail = useAchievement(leagueId, activity.achievementType)
   const reward = detail.data?.reward ?? 0

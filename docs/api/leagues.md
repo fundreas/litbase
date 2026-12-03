@@ -780,6 +780,13 @@ the same here.
 A **manager-to-manager** sale has not been observed (**✗**) — presumably both
 names on one entry.
 
+**The missing name is how Kickbase is identified.** Nothing on the entry says
+"Kickbase" in words: the counterparty is *the side that is absent*. The
+[feed's flip merging](../pages/events.md#two-rows-that-are-one-move) is the one
+reader that depends on it — it requires a buy with no `slr` and a sale with no
+`byr` — so a manager-to-manager entry, whenever one turns up, falls out of it
+by the same test.
+
 **`5` — a manager joined** · **`13` — a manager left**
 
 | Field | Type | Description |
