@@ -84,6 +84,66 @@ cache entries [the 24-hour move](#the-24-hour-change-costs-a-fan-out) has
 already fetched for every listing. The expected points are one static file per
 competition and matchday, the same one the Kader reads.
 
+### The red mark — verletzt, angeschlagen, gesperrt
+
+The one fact on a row that can make the whole listing not worth bidding on,
+and the market was the last list in the app without it: a buyer who misses it
+pays the market value for a player who will not kick a ball this weekend.
+
+It is drawn **against the name**, where [the Kader](squad.md) already puts it
+and immediately before the scout mark — the same
+[`PlayerStatusBadge`](../../src/components/squad/PlayerStatusBadge.tsx) the
+squad, the expected eleven and every club page use, so a player met on the
+market and the same player met in the Kader need one vocabulary:
+
+- a **white cross in a red disc** for an injury, a knock or a rehab —
+  the first-aid mark, which needs no legend;
+- a **red card** for a suspension (`st: 8`).
+
+Three shades of red for three kinds of unavailability would be a legend nobody
+reads: they differ in severity but not in what the reader has to do about it.
+The specifics ride in the tooltip, in Kickbase's own words.
+
+**It costs the page nothing to know.** The market payload already carries `st`
+on every listing, so the mark is drawn on the first render, before any lookup
+lands. Only the **reason** has to be fetched — `stxt` lives on the player
+detail and nowhere else — and only for the listings that are actually marked
+([`useStatusReasons`](../../src/api/hooks/useStatusReasons.ts)). A market of
+twenty fit players costs zero requests; the handful it does ask for are the
+very cache entries the [24-hour change](#the-24-hour-change-costs-a-fan-out)
+has already fetched for every listing, so the market page pays for none of it
+twice. A reason that never arrives leaves the badge on the code's own label.
+
+**It is not the probability badge**, which sits a line below it on the
+matchday line, and the two must not be confused: *verletzt* is a fact, *starts
+with probability 2* is somebody's estimate, and an injured player often
+carries no `prob` at all.
+
+### The position filter
+
+Five chips over both buying lists — *Alle · TW · ABW · MF · ANG* — in the
+query string as `?pos=`, so *Stürmer auf dem Markt* can be linked to and
+survives a refresh. It is the same control, in the same place and from the
+same labels, as [the player ranking's](ranking.md); the market is simply the
+one list you read looking for a *slot* rather than for a player, and twenty
+rows of mixed positions make "who is cheap at the back" a scan rather than a
+glance.
+
+The cut is applied to what is **drawn**, never to what is fetched: every hook
+on the page is keyed by the whole payload, so switching chips costs no request
+and nothing on screen reloads. The bottom bar keeps counting the *unfiltered*
+lists, so a filter that empties a side does not take its tab away under the
+thumb about to use it — the view says so itself instead, in its own words,
+with the chip row directly above as the way out.
+
+`?pos=` rides along when the bar switches between *Markt* and *Manager*: the
+question "who is available at the back" does not change because the seller
+does. The chips write with `replace`, so twenty taps leave one history entry
+and *back* means "off the market" rather than "the previous chip". *Alle* is
+not written to the URL at all — a parameter naming the absence of a filter is
+noise in a link somebody shares. **Not on *Gebote***: those are your own
+players, and you know what they play.
+
 ### The scout mark
 
 A player on the viewer's [scout list](../api/players.md#the-scout-list) marks
@@ -804,8 +864,13 @@ player behind a two-second hold.
 
 ## Not built yet
 
-**Filters.** Position and price band are the obvious next ones; twenty-odd
-rows do not need them yet.
+**A price-band filter.** The position chips are built
+([above](#the-position-filter)); a band would be the other obvious cut, and
+twenty-odd rows do not need it yet.
+
+**A "nur fitte Spieler" cut.** Now that the rows say who is injured, hiding
+them is one chip away — but an injured player with three weeks to go is still
+worth buying cheap, so the mark may well be the whole of what was needed.
 
 **Filtering the *Manager* tab by seller.** With three managers selling four
 players each it would earn its keep; a solo test league produces nothing to

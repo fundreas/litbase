@@ -3,7 +3,6 @@ import { useMemo } from 'react'
 
 import { get } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
-import type { SquadMember } from '@/api/models'
 import { qk } from '@/api/queryKeys'
 import type { PlayerDetailResponse } from '@/api/types'
 
@@ -34,7 +33,9 @@ const STALE_MS = 30 * 60_000
  */
 export function useStatusReasons(
   leagueId: string | undefined,
-  squad: SquadMember[] | undefined,
+  // Structural rather than `SquadMember`, so the market's listings — which
+  // carry the same `st` on a different model — can ask the same question.
+  squad: Array<{ id: string; status: number }> | undefined,
 ): Map<string, string> {
   const unavailable = useMemo(
     () =>

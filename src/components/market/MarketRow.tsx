@@ -12,6 +12,7 @@ import { ClubWatermark } from '@/components/player/ClubWatermark'
 import { ScoutMark } from '@/components/player/ScoutMark'
 import { ExpectedPointsBadge } from '@/components/squad/ExpectedPointsBadge'
 import { FixtureBadge } from '@/components/squad/FixtureBadge'
+import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
 import { StartProbabilityBadge } from '@/components/squad/StartProbabilityBadge'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
@@ -91,6 +92,7 @@ export function MarketRow({
   startProbability,
   expectedPoints,
   isScouted,
+  statusReason,
   now,
   onOffer,
 }: {
@@ -151,6 +153,14 @@ export function MarketRow({
    * the price and the clock, which are what the page is for.
    */
   isScouted: boolean
+  /**
+   * Why he is unavailable, in Kickbase's own words (`stxt`) — the badge's
+   * tooltip. `undefined` is the usual case: a fit player has no reason to
+   * give, a suspension carries no text, and the lookup lands a moment after
+   * the row does. The badge then falls back to the code's own label; see
+   * [`useStatusReasons`](../../api/hooks/useStatusReasons.ts).
+   */
+  statusReason?: string
   /**
    * The page's shared clock, in epoch millis. Only read by the countdown, so a
    * list of manager listings — which have none — can pass anything.
@@ -268,6 +278,23 @@ export function MarketRow({
                 It is the half of the mark that survives a bid: when both are
                 true the edge and the ground go to the bid, and this badge is
                 what still says you were watching him. */}
+            {/* **Verletzt, angeschlagen, gesperrt** — against the name, where
+                the squad list already puts it, and *before* the scout mark:
+                it is the one fact on the row that can make the whole listing
+                not worth bidding on, and a buyer who misses it pays market
+                value for a player who will not play. The same red cross and
+                red card as everywhere else, so a player met on the market and
+                the same player met in the Kader need one vocabulary. The
+                reason rides in the tooltip when Kickbase gives one.
+
+                It takes the width the name would have truncated at, and only
+                on the handful of rows that carry it — `st: 0` renders
+                nothing, so no guard is needed here. */}
+            <PlayerStatusBadge
+              status={listing.status}
+              reason={statusReason}
+              size={13}
+            />
             {isScouted && <ScoutMark />}
           </span>
 

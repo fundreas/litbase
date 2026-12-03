@@ -59,6 +59,7 @@ export function ManagerListingsTab({
   startProbabilities,
   expected,
   scouted,
+  statusReasons,
   onOffer,
 }: {
   /** Other managers' listings, in any order — this view imposes its own. */
@@ -84,6 +85,12 @@ export function ManagerListingsTab({
    * [`useScoutedPlayers`](../../api/hooks/useScoutedPlayers.ts).
    */
   scouted: Set<string>
+  /**
+   * Why each unavailable player is unavailable, for the tooltip on the red
+   * mark beside his name — filled once for the whole payload, shared with the
+   * *Markt* list. See [`useStatusReasons`](../../api/hooks/useStatusReasons.ts).
+   */
+  statusReasons: Map<string, string>
   onOffer: (playerId: string) => void
 }) {
   if (listings.length === 0) {
@@ -122,6 +129,7 @@ export function ManagerListingsTab({
               startProbability={startProbabilities.get(listing.id)}
               expectedPoints={expected.entry(listing.id)}
               isScouted={scouted.has(listing.id)}
+              statusReason={statusReasons.get(listing.id)}
               // No 24-hour move and no countdown: on a manager's listing the
               // row prints the premium under the price and his face at the
               // end, so neither the overnight figure nor the clock is read.

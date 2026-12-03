@@ -7,7 +7,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Fragment, useEffect, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 
 import { useTeamDirectory } from '@/api/hooks/useCompetition'
 import { useLeagueDetails } from '@/api/hooks/useLeague'
@@ -16,12 +16,16 @@ import { useMarketValueChanges } from '@/api/hooks/useMarketValueChanges'
 import { useScoutedSet } from '@/api/hooks/useScoutedPlayers'
 import { useCurrentMatchday, useSeasonFixtures } from '@/api/hooks/useMatchday'
 import { useStartProbabilities } from '@/api/hooks/useStartProbabilities'
+import { useStatusReasons } from '@/api/hooks/useStatusReasons'
 import {
   fixtureAfter,
   offersReceived,
   ownListingsOf,
+  POSITION_LABEL,
+  POSITION_NAME,
   type Market,
   type MarketListing,
+  type PositionKey,
   type ScheduledMatchday,
   type TeamFixture,
 } from '@/api/models'
@@ -34,6 +38,7 @@ import { OwnListingsTab } from '@/components/market/OwnListingsTab'
 import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
 import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
 import { Card } from '@/components/ui/Card'
+import { CHIP_ROW, FilterChip } from '@/components/ui/FilterChip'
 import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
@@ -74,6 +79,34 @@ const VIEWS = {
 } as const
 
 type View = (typeof VIEWS)[keyof typeof VIEWS]
+
+/**
+ * The position chips, left to right. `undefined` is *Alle* — the whole market
+ * — and the four that follow are in the order a lineup is read in, which is
+ * the order every other list in the app puts them in. The labels come from
+ * [`POSITION_LABEL`](../api/models.ts) rather than being spelled out again:
+ * *TW ABW MF ANG* is the app's vocabulary, and a market using a second one
+ * would be the same four positions under different names.
+ */
+const POSITION_FILTERS: { key: PositionKey | undefined; label: string }[] = [
+  { key: undefined, label: 'Alle' },
+  { key: 'gk', label: POSITION_LABEL.gk },
+  { key: 'def', label: POSITION_LABEL.def },
+  { key: 'mid', label: POSITION_LABEL.mid },
+  { key: 'fwd', label: POSITION_LABEL.fwd },
+]
+
+/**
+ * `?pos=` → the position both buying lists are cut to, or `undefined` for the
+ * whole market. Anything else in the slot — a typo, an old link — falls back
+ * to *Alle* rather than erroring, the rule every other `?pos=` on the app
+ * follows.
+ */
+function toPositionFilter(raw: string | null): PositionKey | undefined {
+  return raw !== null && raw in POSITION_LABEL
+    ? (raw as PositionKey)
+    : undefined
+}
 
 /**
  * The page's shared clock. One interval for the whole list — see `MarketRow`.
@@ -190,6 +223,22 @@ export function MarketPage() {
      the list already right. A failure draws no marks and says nothing: the
      page is about what is for sale, not about this. */
   const scouted = useScoutedSet(leagueId)
+  /* **Why an unavailable player is unavailable**, in Kickbase's own words —
+     the tooltip on the red mark the rows now carry. The market payload says
+     *that* someone is out (`st`) and never why, so the reason comes off the
+     player detail, and only for the listings that are actually marked: a
+     market of twenty fit players costs zero requests, and the handful it does
+     fetch are the very cache entries the 24-hour move has already asked for. */
+  const statusReasons = useStatusReasons(leagueId, listings)
+
+  /* **Which position the two buying lists are cut to**, in the query string
+     rather than in component state — the rule the ranking, the season list
+     and the matchday all follow. *Stürmer auf dem Markt* is a thing worth
+     linking to, it survives a refresh, and it rides along when the bottom bar
+     switches between *Markt* and *Manager*: the question "who is available at
+     the back" does not change because the seller does. */
+  const [searchParams, setSearchParams] = useSearchParams()
+  const position = toPositionFilter(searchParams.get('pos'))
 
   // The list is sorted by expiry, so the first listing that has one is the
   // soonest — no scan needed. Everything speeds up together: one interval
@@ -249,6 +298,14 @@ export function MarketPage() {
     (listing) => listing.seller !== undefined && listing.seller.id !== user?.id,
   )
   const ownListings = ownListingsOf(listings, user?.id)
+  /* The cut itself, applied **after** the three-way split and never to the
+     hooks above: those are keyed by the whole payload, so narrowing to one
+     position changes what is drawn and not what is fetched — switching chips
+     costs no request and nothing on screen reloads. The tabs keep counting
+     the unfiltered lists, so a filter that empties a side does not take its
+     tab away under the thumb that is about to use it. */
+  const shownHouse = atPosition(houseListings, position)
+  const shownManager = atPosition(managerListings, position)
   /* The same count the [shell's notice](../components/layout/OfferNotice.tsx)
      announces, from the same function — the badge on this bar and the row
      under the header are two views of one figure and must not disagree. */
@@ -296,6 +353,54 @@ export function MarketPage() {
         ]
       : []),
   ]
+  /**
+   * **The position chips**, over whichever buying list is on screen.
+   *
+   * The market is the one list in the app you read looking for a *slot* — the
+   * question is almost never "who is cheap" but "who is cheap **at the
+   * back**", and twenty rows of mixed positions make that a scan rather than
+   * a glance. One row of five chips answers it, and it is the same control,
+   * in the same place, as the [player
+   * ranking's](../components/ranking/PlayerRankingTab.tsx).
+   *
+   * **Not on *Gebote***: those are your own players, you already know what
+   * they play, and the tab is about the bids standing on them rather than
+   * about finding somebody.
+   *
+   * It scrolls sideways with [`CHIP_ROW`](../components/ui/FilterChip.tsx) —
+   * five short labels fit a phone, but the class list is what keeps the
+   * gesture off the app's back-navigation if they ever do not.
+   */
+  const chips =
+    view === VIEWS.offers ? null : (
+      <div className={CHIP_ROW} role="group" aria-label="Position">
+        {POSITION_FILTERS.map((filter) => (
+          <FilterChip
+            key={filter.key ?? 'all'}
+            isActive={position === filter.key}
+            onClick={() => {
+              setSearchParams(
+                (params) => {
+                  // *Alle* is the page's own state and is **not** written to
+                  // the URL: a parameter naming the absence of a filter is
+                  // noise in a link somebody shares.
+                  if (filter.key === undefined) params.delete('pos')
+                  else params.set('pos', filter.key)
+                  return params
+                },
+                // The chips are a filter, not a destination: twenty taps
+                // through them should leave one entry behind, so that `back`
+                // means "off the market" rather than "the previous chip".
+                { replace: true },
+              )
+            }}
+          >
+            {filter.label}
+          </FilterChip>
+        ))}
+      </div>
+    )
+
   const bar =
     tabs.length > 1 ? (
       <BottomTabBar tabs={tabs} active={view} ariaLabel="Marktansicht" />
@@ -385,26 +490,43 @@ export function MarketPage() {
      evaluated. Both are the buying side and both hand their rows to the
      `#offer:` dialog below: a bid on a manager's listing is the same bid,
      seeded the same way and counted against the same ceiling. */
-  const buying =
-    view === VIEWS.managers ? (
-      <ManagerListingsTab
-        listings={managerListings}
-        leagueId={leagueId}
-        matchdays={seasonFixtures.data}
-        teams={teams.data}
-        startProbabilities={startProbabilities}
-        expected={expected}
-        scouted={scouted}
-        onOffer={offer.open}
-      />
-    ) : houseListings.length === 0 ? (
-      <EmptyState
-        icon={<Store size={22} />}
-        title="Keine Spieler auf dem Markt"
-        description="Kickbase stellt laufend neue Spieler ein — schau später wieder vorbei."
-      />
-    ) : (
-      /* **A card per group, rows flush inside it** — the shape the
+  const emptied =
+    position !== undefined &&
+    (view === VIEWS.managers
+      ? managerListings.length > 0 && shownManager.length === 0
+      : houseListings.length > 0 && shownHouse.length === 0)
+
+  const buying = emptied ? (
+    /* **The filter emptied the list, and the list was not empty.** Said in
+       its own words rather than with the "Kickbase stellt laufend neue Spieler
+       ein" below it, which would be an answer to a question nobody asked: the
+       market is full, it simply holds nobody at this position, and the way
+       out is the chip row directly above. */
+    <EmptyState
+      icon={<Store size={22} />}
+      title={`Kein ${POSITION_NAME[position]} im Angebot`}
+      description="Auf dieser Position steht gerade niemand zum Verkauf — tippe auf Alle, um den ganzen Markt zu sehen."
+    />
+  ) : view === VIEWS.managers ? (
+    <ManagerListingsTab
+      listings={shownManager}
+      leagueId={leagueId}
+      matchdays={seasonFixtures.data}
+      teams={teams.data}
+      startProbabilities={startProbabilities}
+      expected={expected}
+      scouted={scouted}
+      statusReasons={statusReasons}
+      onOffer={offer.open}
+    />
+  ) : houseListings.length === 0 ? (
+    <EmptyState
+      icon={<Store size={22} />}
+      title="Keine Spieler auf dem Markt"
+      description="Kickbase stellt laufend neue Spieler ein — schau später wieder vorbei."
+    />
+  ) : (
+    /* **A card per group, rows flush inside it** — the shape the
          [activity feed](../components/events/ActivityFeed.tsx) has, cut where
          the clock cuts the market. Inside a card a hairline between neighbours
          replaces the 8px of page that used to show through; between two cards
@@ -421,49 +543,52 @@ export function MarketPage() {
          `overflow-hidden` on the card, not the rows: the first and last rows
          are clipped to its corners, which is what lets a row carry a
          full-bleed portrait and no rounding of its own. */
-      <div className="flex flex-col gap-2">
-        {groupByMilestone(data, houseListings, now).map((group) => (
-          <Fragment
-            key={
-              group.milestone === undefined
-                ? 'open'
-                : `${group.milestone.label}-${String(group.milestone.at)}`
-            }
-          >
-            {group.milestone !== undefined && (
-              <Milestone milestone={group.milestone} />
-            )}
-            {group.listings.length > 0 && (
-              <Card className="overflow-hidden">
-                <ul className="divide-y divide-line">
-                  {group.listings.map((listing) => (
-                    <MarketRow
-                      key={listing.id}
-                      listing={listing}
-                      leagueId={leagueId}
-                      {...fixtureFor(seasonFixtures.data, listing, now)}
-                      team={teams.data?.get(listing.teamId)}
-                      marketValueChange={marketValueChanges.get(listing.id)}
-                      startProbability={startProbabilities.get(listing.id)}
-                      expectedPoints={expected.entry(listing.id)}
-                      isScouted={scouted.has(listing.id)}
-                      now={now}
-                      onOffer={() => {
-                        offer.open(listing.id)
-                      }}
-                    />
-                  ))}
-                </ul>
-              </Card>
-            )}
-          </Fragment>
-        ))}
-      </div>
-    )
+    <div className="flex flex-col gap-2">
+      {groupByMilestone(data, shownHouse, now).map((group) => (
+        <Fragment
+          key={
+            group.milestone === undefined
+              ? 'open'
+              : `${group.milestone.label}-${String(group.milestone.at)}`
+          }
+        >
+          {group.milestone !== undefined && (
+            <Milestone milestone={group.milestone} />
+          )}
+          {group.listings.length > 0 && (
+            <Card className="overflow-hidden">
+              <ul className="divide-y divide-line">
+                {group.listings.map((listing) => (
+                  <MarketRow
+                    key={listing.id}
+                    listing={listing}
+                    leagueId={leagueId}
+                    {...fixtureFor(seasonFixtures.data, listing, now)}
+                    team={teams.data?.get(listing.teamId)}
+                    marketValueChange={marketValueChanges.get(listing.id)}
+                    startProbability={startProbabilities.get(listing.id)}
+                    expectedPoints={expected.entry(listing.id)}
+                    isScouted={scouted.has(listing.id)}
+                    statusReason={statusReasons.get(listing.id)}
+                    now={now}
+                    onOffer={() => {
+                      offer.open(listing.id)
+                    }}
+                  />
+                ))}
+              </ul>
+            </Card>
+          )}
+        </Fragment>
+      ))}
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-4">
       {heading}
+
+      {chips}
 
       {buying}
 
@@ -712,4 +837,21 @@ function Milestone({ milestone }: { milestone: Milestone }) {
       <span className="h-px flex-1 bg-line" />
     </div>
   )
+}
+
+/**
+ * One position's worth of a list, or the whole of it when nothing is
+ * selected.
+ *
+ * Applied to the already-split lists rather than to the payload, so the three
+ * sides of the market keep counting themselves honestly: a filter is about
+ * what is *drawn*, and a tab that vanished because no goalkeeper happened to
+ * be on the market would be the page losing a view over a chip.
+ */
+function atPosition(
+  listings: MarketListing[],
+  position: PositionKey | undefined,
+): MarketListing[] {
+  if (position === undefined) return listings
+  return listings.filter((listing) => listing.position === position)
 }
