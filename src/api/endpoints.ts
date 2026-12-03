@@ -422,7 +422,18 @@ export const endpoints = {
      * One feed entry with the **fuller payload** the list omits — the whole
      * matchday table on a result, the buyer as an object on a transfer, the
      * player's stats on a listing. Achievement (`26`), founding (`28`) and
-     * type-`16` entries answer `500 NotFound` here. Unused so far.
+     * type-`16` entries answer `500 NotFound` here.
+     *
+     * **This is where a beaten bid of the viewer's lives**, as `data.do`, and
+     * it is the only place in the API that keeps one: once a listing settles,
+     * {@link playerOffers} answers `ofs: []` with no `uop`, whoever won.
+     * Established on 2026-12-03 against a real account in league `4127831`:
+     * of the 111 purchases in the feed's last ten days, **18 carried `do` and
+     * 93 did not**; every one that carried it was won by another manager and
+     * sat below that entry's `trp`, and not one purchase the viewer won
+     * carried it. The number matched the bid the viewer remembered placing.
+     * The list entry for the same transfer carries no `do` at all, so this
+     * request is the only way to it.
      */
     activity: (leagueId: string, activityId: string) =>
       `/v4/leagues/${leagueId}/activitiesFeed/${activityId}`,

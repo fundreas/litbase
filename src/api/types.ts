@@ -2291,6 +2291,51 @@ export interface ActivityTransferData {
   tim?: string
 }
 
+/**
+ * `GET /v4/leagues/{leagueId}/activitiesFeed/{activityId}` for a `TRANSFER`
+ * entry — the single-entry read, which carries **more than the list does**.
+ */
+export interface ActivityDetailResponse {
+  /** ISO 8601, the same instant the list entry carries. */
+  dt: string
+  /** Event type — see {@link ACTIVITY_TYPE}. */
+  t: number
+  data?: Record<string, unknown>
+}
+
+/**
+ * `data` on a `TRANSFER` entry **read singly**. Not the list's shape: the
+ * name comes split, the buyer comes as an object, and the market value and
+ * the viewer's beaten bid are here and nowhere else.
+ */
+export interface ActivityTransferDetailData {
+  /** Player id. */
+  pi: string
+  /** First name. */
+  fn?: string
+  /** Last name. */
+  ln: string
+  /** Club id. */
+  tid: string
+  /** Fee paid, in €. */
+  trp: number
+  /** Market value at the time of the deal, in €. */
+  mv?: number
+  /**
+   * **What the viewer bid and lost with**, in €. Absent on every transfer
+   * they did not bid on and on every one they won — see
+   * [`activity`](../endpoints.ts) for how it was established.
+   */
+  do?: number
+  /** The buyer, as an object — the list gives the name only. */
+  byr?: { i: string; n: string; uim?: string }
+  /** The seller, likewise. */
+  slr?: { i: string; n: string; uim?: string }
+  /** Direction flag. `true` on buys, `false` on sales — not an offer flag. */
+  isop?: boolean
+  pim?: string
+}
+
 /** `data` on a `MANAGER_JOINED` or `MANAGER_LEFT` entry. */
 export interface ActivityManagerData {
   /** User id. */

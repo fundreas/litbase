@@ -858,7 +858,7 @@ all.
 | `t` | What the single entry adds |
 | --- | -------------------------- |
 | `3` | The player's stats — `tp`, `ap`, `pos`, `st`, `shn`, `tfhmvt` (the 24-hour market-value change), `smc`/`ismc`/`smdc` (**✗**) — and `mv` as it stands **now**, not at listing |
-| `15` | `byr` / `slr` become objects `{ i, n }`, plus `fn`, `ln`, and **`mv` frozen at the deal** — see below. `isop` is **`true` on every buy and `false` on every sale** (9 and 19) — it tracks the direction, not the viewer's involvement; it is *not* "the viewer bid on this" |
+| `15` | `byr` / `slr` become objects `{ i, n, uim }`, plus `fn`, `ln`, **`mv` frozen at the deal** — see below — and **`do`, the bid the viewer lost with**, on the purchases where there was one. `isop` is **`true` on every buy and `false` on every sale** (9 and 19) — it tracks the direction, not the viewer's involvement; it is *not* "the viewer bid on this" |
 | `17` | **The whole matchday table**: `us[]` of `{ i, n, pl, p }` — every manager's placement and points — and `fp` (**✗**, empty). Note it listed **four of the five** members; the one missing had joined the day before the matchday (**?**) |
 | `5` | `uc` (**✗** `5`), `spld` (**?** `1` — starting players dealt), `ibun` (**✗** the name again) |
 | `13` | `uc`, `ds` (**✗** `1`) |
@@ -912,11 +912,27 @@ which is the previous day's stamp until the evening's run has gone through.
 same instant; which of them Kickbase holds to once the clocks go back is
 untested, and an hour of winter evenings is what hangs on it.
 
+### `do` — the bid the viewer was outbid with
+
+On a `15` purchase, and **only** there, the payload carries one more number
+than the list entry does:
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `do` | number | **What the viewer bid on this player**, in €, when another manager won him. Absent on every purchase they did not bid on and on every one they won. Always below that entry's `trp` |
+
+This is the only place a *losing* bid survives — see
+[Where a bid of your own can be read back](#where-a-bid-of-your-own-can-be-read-back)
+for the measurement.
+
 ### Used by
 
-Nothing yet. The `17` reading is what a "matchday result" row would expand into;
-the [events page](../pages/events.md) reads `/ranking?dayNumber=`
-for that instead, which has avatars.
+[`useActivityTransferDetail`](../../src/api/hooks/useActivityDetail.ts) →
+the [events page](../pages/events.md)'s purchase sheet, for `do`. Asked when
+the sheet opens, one request per sheet.
+
+The `17` reading is what a "matchday result" row would expand into; the events
+page reads `/ranking?dayNumber=` for that instead, which has avatars.
 
 ### Where a bid of your own can be read back
 
@@ -925,22 +941,24 @@ for that instead, which has avatars.
 > **and — when the viewer bid on that player and lost — the losing bid, marked
 > as exceeded.** Which request produces that number?
 >
-> **There is no third endpoint.** All 149 paths in the published spec were
+> **Answered, on 2026-12-03: `data.do` on the
+> [transfer detail](#get-v4leaguesleagueidactivitiesfeedactivityid).**
+>
+> There is no third endpoint. All 149 paths in the published spec were
 > enumerated on 2026-09-08 and only two can carry a bid at all: this section's
-> `/players/{playerId}/transfers`, and the
-> [transfer detail](#get-v4leaguesleagueidactivitiesfeedactivityid) itself.
+> `/players/{playerId}/transfers`, and the transfer detail itself.
 > `…/activitiesFeed/{id}/offers`, `/offer`, `/bids`, `/transfers` and `/detail`
 > are all `404`. No activity type announces an exceeded bid either: 652 feed
 > entries across two leagues carry only types `3`, `5`, `13`, `15`, `17`, `26`
 > and `28`.
 >
-> So the app's transfer sheet is **two requests keyed by `data.pi`** — the
-> detail for the deal, `/players/{pi}/transfers` for the viewer's own bid —
-> which is exactly the shape the [events page](../pages/events.md) already
-> uses. **Which of the two carries a *losing* bid is the one thing still
-> open**, and it needs a rival manager to outbid this account; see the box at
-> the end of this section for the protocol and for why the attempt on
-> 2026-09-08 produced nothing.
+> Of those two, **the detail is the one that keeps a losing bid** and this
+> section's endpoint is the one that keeps a *standing* one. They do not
+> overlap: once a listing settles, `/players/{pi}/transfers` answers `ofs: []`
+> with no `uop` whoever won it. So the app's transfer sheet is **two requests
+> for a settled deal** — the detail by `activityId`, the offers by `data.pi` —
+> and it shows the standing bid when there is one and the beaten bid
+> otherwise.
 
 **Not from the feed list.** Neither the list entry nor the single-entry detail
 names anyone but the parties to the deal, and `isop` on the detail looks like
@@ -991,40 +1009,37 @@ by listing a player of the test account's and withdrawing him again:
 > seller panel is built on it and renders an empty list as "none Kickbase is
 > showing you".
 
-> **Whether a *losing* bid survives the sale is still unresolved** (**?**).
-> Every completed transfer probed answered `ofs: []` — but the account had bid
-> on none of them. The [events page](../pages/events.md) asks anyway and
-> renders the answer when there is one.
+> **A *losing* bid does not survive the sale here — it survives on the feed
+> entry.** Settled on **2026-12-03** against a real account (`Danger`, uid
+> `3212306`) in league `4127831`, which had been outbid on Ndiaye (`pi`
+> `12314`, bought by `GOATstaller` for 3 752 680 € on 3 December). Read within
+> the day, this endpoint answered
 >
-> An attempt on 2026-09-08 came up empty for a reason worth recording. Minimum
-> bids (`mv + 1`) were placed on two Kickbase listings due to expire in seven
-> minutes — Koch at 24 413 363 and Bellingham at 18 267 264 — both accepted,
-> both readable in `ofs[]` while they stood. At expiry **neither settled**: no
-> `15` entry in the feed, budget unmoved to the euro, squad unchanged, and both
-> players left the market **unowned**. `mv + 1` is a winning bid on this market
-> (Ebnoutalib went for exactly that), so what blocked it was the squad: the
-> account sat at **16 of `mppu: 16`**.
->
-> So **an offer from a full squad is accepted by the API and then silently
-> discarded at settlement** — no error, no notification, no trace. Which also
-> means a full squad is the *safe* way to run this experiment: such an account
-> can lose an auction but cannot win one, so the bids cost nothing and risk
-> nothing. What is still needed is a rival manager actually outbidding one,
-> and that cannot be manufactured from a single account.
->
-> **To finish it**, from an account at the squad cap: bid `mv + 1` on a handful
-> of listings a rival would plausibly want, wait out `exs`, and when one of them
-> settles to *somebody else* — a `15` entry naming another `byr` — read both
-> candidates for that `pi` straight away:
->
-> ```
-> GET /v4/leagues/{lid}/activitiesFeed/{activityId}   → an extra field on data?
-> GET /v4/leagues/{lid}/players/{pi}/transfers        → ofs[] / uop still set?
+> ```json
+> { "n": "Ndiaye", "oui": "3276626", "iposl": false, "iotm": false,
+>   "mv": 2672779, "prc": 0, "ipl": false, "ofs": [], "mi": "12235" }
 > ```
 >
-> Read them **promptly**: if the losing bid is kept at all, it may well be
-> swept with the listing rather than kept for good. The two outcomes are
-> mutually exclusive and either one settles the question.
+> — `ofs` empty and no `uop`, exactly as for a transfer nobody from this
+> account bid on. The bid itself was on the
+> [transfer detail](#get-v4leaguesleagueidactivitiesfeedactivityid) as
+> `data.do`, 3 532 779 €, which the account's owner confirmed was the figure
+> they had bid.
 >
-> The state to restore afterwards is nothing — bids from a capped squad never
-> debit. The 2026-09-08 run left the budget unchanged to the euro.
+> **It is not swept with time.** Every `15` purchase in the feed's last ten
+> days was read singly — 111 entries — and **18 carried `do`**, the oldest
+> dated 25 November, nine days back and the oldest purchase of any kind in the
+> window but one day. All 18 were won by another manager and every `do` sat
+> below that entry's `trp`; none of the purchases this account won carried one.
+>
+> The 2026-09-08 attempt that produced nothing is still worth recording,
+> because it explains an API behaviour nothing else documents. Minimum bids
+> (`mv + 1`) were placed from the test account on two Kickbase listings due to
+> expire in seven minutes — Koch at 24 413 363 and Bellingham at 18 267 264 —
+> both accepted, both readable in `ofs[]` while they stood. At expiry
+> **neither settled**: no `15` entry in the feed, budget unmoved to the euro,
+> squad unchanged, and both players left the market **unowned**. The account
+> sat at **16 of `mppu: 16`**, so **an offer from a full squad is accepted by
+> the API and then silently discarded at settlement** — no error, no
+> notification, no trace. Which also makes a capped squad the safe way to run
+> such an experiment: it can lose an auction but cannot win one.

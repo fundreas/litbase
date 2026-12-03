@@ -14,6 +14,7 @@ import {
   useActivityComments,
   usePostActivityComment,
 } from '@/api/hooks/useActivityComments'
+import { useActivityTransferDetail } from '@/api/hooks/useActivityDetail'
 import { useMatchdayStandings } from '@/api/hooks/useDuels'
 import { usePlayerMarketValue, usePlayerTransfers } from '@/api/hooks/usePlayer'
 import { usePlayerOffers } from '@/api/hooks/usePlayerOffers'
@@ -56,10 +57,17 @@ import {
  *    shares its query key with the player page's market tab, so a reader who
  *    goes on to open the player pays for it once.
  *
- * Whether Kickbase keeps a *losing* bid once the listing settles is not
- * established — see [`playerOffers`](../../api/endpoints.ts). So the line is
- * rendered when the answer has one and silently absent when it does not,
- * rather than the sheet claiming you did not bid.
+ * **A bid that lost is read from a third place**, because Kickbase sweeps it
+ * out of the player's offers the moment the listing settles: the feed entry's
+ * own single-entry read keeps it as `data.do` — see
+ * [`useActivityTransferDetail`](../../api/hooks/useActivityDetail.ts). It is
+ * the same request pattern as the other two, one per sheet and none per row.
+ *
+ * So the sheet shows at most one bid line: the **standing** bid while there
+ * is one, otherwise the **beaten** one. Neither answer is ever manufactured —
+ * when no endpoint has a number the line is absent, because the API does not
+ * distinguish "you did not bid" from "no longer kept" and the sheet must not
+ * claim the first.
  */
 export function TransferDialog({
   leagueId,
@@ -75,6 +83,12 @@ export function TransferDialog({
 }) {
   const offers = usePlayerOffers(leagueId, activity.playerId)
   const ownOffer = offers.data?.ownOffer
+
+  // Only a purchase can have been contested: a sale goes back to Kickbase.
+  const detail = useActivityTransferDetail(leagueId, activity.id, {
+    enabled: activity.direction === 'bought',
+  })
+  const outbidOffer = detail.data?.outbidOffer
 
   const history = usePlayerMarketValue(leagueId, activity.playerId)
   const standing = marketValueAt(history.data, activity.at)
@@ -119,11 +133,12 @@ export function TransferDialog({
         </p>
       ) : null}
 
-      {/* Your own bid, when there was one. A skeleton while it loads, nothing
-          at all when the answer is that there is none — an explicit "du hast
-          nicht geboten" would be a claim the API cannot support for a
-          settled transfer. */}
-      {offers.isPending ? (
+      {/* Your own bid, when there was one — standing if it still is, beaten
+          otherwise, and the beaten one says so next to the fee that took the
+          player. A skeleton while either source loads, nothing at all when
+          neither answers: an explicit "du hast nicht geboten" would be a
+          claim the API cannot support for a settled transfer. */}
+      {offers.isPending || detail.isPending ? (
         <Skeleton className="h-12" />
       ) : ownOffer !== undefined ? (
         <div
@@ -135,6 +150,23 @@ export function TransferDialog({
           <span className="text-sm text-muted">Dein Gebot</span>
           <span className="nums text-sm font-semibold text-accent">
             {money(ownOffer)}
+          </span>
+        </div>
+      ) : outbidOffer !== undefined ? (
+        <div
+          className={cn(
+            'flex items-center justify-between gap-3 rounded-card px-3 py-2.5',
+            'border border-line bg-surface-2',
+          )}
+        >
+          <span className="flex items-center gap-2 text-sm text-muted">
+            Dein Gebot
+            <span className="rounded-full bg-negative/10 px-2 py-0.5 text-[0.6875rem] font-semibold tracking-wide text-negative uppercase">
+              überboten
+            </span>
+          </span>
+          <span className="nums text-sm font-semibold text-ink">
+            {money(outbidOffer)}
           </span>
         </div>
       ) : null}

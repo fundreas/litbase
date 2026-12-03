@@ -14,12 +14,15 @@
  */
 
 import {
+  ACTIVITY_TYPE,
   GAME_PLAY_MODE,
   MARKET_VALUE_TREND,
   MATCH_EVENT,
   PLAYER_AVAILABILITY,
   PLAYER_POSITION,
   TRANSFER_TYPE,
+  type ActivityDetailResponse,
+  type ActivityTransferDetailData,
   type PlayerTransferItem,
 } from '@/api/types'
 import { nowMs } from '@/lib/clock'
@@ -3674,6 +3677,47 @@ export function saleLedger(
       ? 0
       : Math.max(0, Math.floor((sold - bought) / 86_400_000)),
   }
+}
+
+/**
+ * What the **single-entry read** of a transfer adds to the feed row — which
+ * is one number worth having: **the bid the viewer lost with**.
+ *
+ * A bid that is still standing is read per player by
+ * [`usePlayerOffers`](./hooks/usePlayerOffers.ts); a bid that *lost* is gone
+ * from there the moment the listing settles, and survives only here. The two
+ * are therefore separate fields rather than one: the sheet says different
+ * things about them, and a settled transfer can carry the beaten one while
+ * the player's offer state has nothing at all.
+ */
+export interface TransferDetail {
+  /**
+   * `data.do`, in €: what the viewer bid on a transfer **another manager
+   * won**. `undefined` on every transfer they did not bid on, on every one
+   * they won, and — the case the sheet must respect — whenever the API simply
+   * does not answer. Never inferred from anything else.
+   */
+  outbidOffer?: number
+}
+
+/**
+ * Map the single-entry read of a feed entry.
+ *
+ * Deliberately total and deliberately narrow: anything that is not a
+ * transfer, and any `do` that is not a positive, finite number, maps to an
+ * empty detail rather than to a guess. "No answer" and "you did not bid" are
+ * the same rendering — an absent line — because the API does not distinguish
+ * them either.
+ */
+export function transferDetail(
+  response: ActivityDetailResponse | undefined,
+): TransferDetail {
+  if (response?.t !== ACTIVITY_TYPE.TRANSFER) return {}
+  const data = response.data as ActivityTransferDetailData | undefined
+  const offer = data?.do
+  return typeof offer === 'number' && Number.isFinite(offer) && offer > 0
+    ? { outbidOffer: offer }
+    : {}
 }
 
 /**

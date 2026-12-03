@@ -59,11 +59,12 @@ is.
 | [`useRanking(leagueId)`](../../src/api/hooks/useRanking.ts) | Manager avatars for the transfer rows, by name; and whether the league plays duels |
 | [`useAchievement(leagueId, type)`](../../src/api/hooks/useAchievements.ts) | Per achievement row: what it paid, how often it was earned |
 | [`useMatchdayStandings(leagueId, day)`](../../src/api/hooks/useDuels.ts) | The ranking sheet a matchday row opens |
-| [`usePlayerOffers(leagueId, playerId)`](../../src/api/hooks/usePlayerOffers.ts) | Your own bid, when a purchase sheet is opened |
+| [`usePlayerOffers(leagueId, playerId)`](../../src/api/hooks/usePlayerOffers.ts) | Your own **standing** bid, when a purchase sheet is opened |
+| [`useActivityTransferDetail(leagueId, activityId)`](../../src/api/hooks/useActivityDetail.ts) | Your own **beaten** bid on the same sheet — the one field the feed list does not carry |
 | [`usePlayerMarketValue(leagueId, playerId)`](../../src/api/hooks/usePlayer.ts) | The market value on the day of the transfer — the same year of history the [player page](player-detail.md)'s market tab draws, from the same cache entry |
 | [`usePlayerTransfers(leagueId, playerId)`](../../src/api/hooks/usePlayer.ts) | Every hand the player has passed through, when a **sale** sheet is opened — which is where the price the seller once paid is written down |
 
-Only the first two load with the page. The other five are opened on demand, by
+Only the first two load with the page. The other six are opened on demand, by
 a row or by the sheet it opens.
 
 ## The rows
@@ -155,7 +156,7 @@ has since left keeps initials. A sale is always *to Kickbase* — the API has
 never shown a manager-to-manager sale — so there is one manager per row.
 
 **A purchase opens a sheet** with the player, the fee, the manager who won him,
-**what he was worth that day**, **what you bid** when the API still knows, and
+**what he was worth that day**, **what you bid** — standing or beaten — and
 **the comment thread**. The bid is why the sheet exists: it is the only thing
 about a transfer that is not already on the row, and the question a feed of
 other people's purchases raises.
@@ -171,22 +172,43 @@ player.
 nothing has nothing to dismiss: tapping outside closes it, so does Escape, so
 does the back gesture.
 
-The bid comes from
-[`usePlayerOffers`](../../src/api/hooks/usePlayerOffers.ts) reading
-`/players/{id}/transfers` — **note the spelling**, a different endpoint to the
-`transferHistory` the player page uses. It is the only place a bid is exposed
-per player: `uop` is what you offered. Established on 2026-09-07 by placing an
-offer on the test account and withdrawing it again, since with no bid the
-response carries `ofs: []` and no `uop` at all.
+**A bid that still stands and a bid that lost come from different places**,
+and the sheet asks both.
 
-The request is made **when the sheet opens**, not per row — it is one per
-player, and a feed of transfers would otherwise fan out over every one of them.
+| The bid | Read from | Field |
+| ------- | --------- | ----- |
+| **Standing** — the listing has not settled | [`usePlayerOffers`](../../src/api/hooks/usePlayerOffers.ts) on `/players/{id}/transfers` — **note the spelling**, a different endpoint to the `transferHistory` the player page uses | `uop` |
+| **Beaten** — another manager won him | [`useActivityTransferDetail`](../../src/api/hooks/useActivityDetail.ts) on `/activitiesFeed/{activityId}`, the feed entry read singly | `data.do` |
 
-> **Whether a *losing* bid survives the sale is unverified.** Every completed
-> transfer probed answered `ofs: []`, but the account had bid on none of them,
-> and producing a lost bid takes a listing's full run. So the line renders when
-> there is an answer and is silently absent otherwise — the sheet never claims
-> you did not bid.
+The first was established on 2026-09-07 by placing an offer on the test account
+and withdrawing it again: with no bid the response carries `ofs: []` and no
+`uop` at all.
+
+The second was established on **2026-12-03** on a real account that had been
+outbid, because the test accounts could not produce a lost bid. **The player
+endpoint sweeps a losing bid the moment the sale settles** — it answered
+`ofs: []` with no `uop` for a player bought away from the viewer hours earlier
+— while the feed entry's own detail still carried `do`, the exact figure the
+account's owner remembered bidding. It is not time-limited either: of the 111
+purchases in that league's last ten days, **18 carried `do`**, the oldest nine
+days back, every one of them won by another manager and every one below that
+entry's fee. Not one purchase the viewer won carried it. The measurement is
+written up under
+[Where a bid of your own can be read back](../api/leagues.md#where-a-bid-of-your-own-can-be-read-back).
+
+So the sheet shows **at most one bid line**: the standing bid while there is
+one, the beaten bid — labelled **überboten**, against the fee that took the
+player — otherwise.
+
+> **The sheet never claims you did not bid.** When neither endpoint answers,
+> the line is simply absent. The API does not distinguish "you did not bid"
+> from "no longer kept", so neither does the sheet, and nothing is
+> reconstructed from the app's own state.
+
+Both requests are made **when the sheet opens**, not per row — one per sheet,
+and a feed of transfers would otherwise fan out over every row on screen. The
+detail is asked only for a **purchase**: a sale goes back to Kickbase, so there
+was no contest and there is no bid of yours to show.
 
 ### What a sale is worth to the manager who made it
 

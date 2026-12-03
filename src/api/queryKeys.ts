@@ -178,6 +178,13 @@ export const qk = {
    */
   activityComments: (leagueId: string, activityId: string) =>
     [...qk.activities(leagueId), activityId, 'comments'] as const,
+  /**
+   * One feed entry read singly — the fuller payload, and the only place the
+   * viewer's beaten bid on a transfer survives. Hung under {@link activities}
+   * like the comment threads, so refreshing the feed drops the details too.
+   */
+  activityDetail: (leagueId: string, activityId: string) =>
+    [...qk.activities(leagueId), activityId, 'detail'] as const,
   /** One of the viewer's achievements in this league, by type code. */
   achievement: (leagueId: string, type: number) =>
     [...qk.league(leagueId), 'achievement', type] as const,
