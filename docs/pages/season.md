@@ -397,17 +397,24 @@ the same control [Spieltag](matchday.md) heads its two views with, in the
 **The picker is the `h1`.** It took the page's own *Saison* title with it, for
 the reason that page gives: a title above a control reading *bis 4. Spieltag*
 is the smaller type carrying the useful half. The title stays on the Tabelle,
-which has no matchday to name. With nothing to pick from the pane falls back
+which has no matchday to name. With nothing to pick from the view falls back
 to a plain *Rangliste* heading.
 
 **The list turns with a swipe**, as on [Spieltag](matchday.md#swipe-to-turn-the-matchday): the
-picker sits at the top of the screen and a thumb does not, so dragging the page
+picker sits at the top of the screen and a thumb does not, so dragging the list
 sideways steps to the matchday either side of it, with that matchday coming in
 under the finger as a real pane rather than a placeholder. The arrows and the
 gesture read the same narrowed schedule, so neither can reach a matchday the
 other cannot. It never takes the gesture off the position chips, which scroll
 sideways themselves — see
 [`SwipePager`](../../src/components/ui/SwipePager.tsx).
+
+**The heading stays where it is** and only the list below it slides, which is
+why the picker is a sibling of the pager rather than part of the pane it
+turns. Its arrows and its drawer run the same slide a finished swipe does —
+a pick four matchdays back comes in from the left — and the label changes the
+moment the turn is decided rather than when the slide lands. Same mechanics,
+same reasoning as [Spieltag](matchday.md#swipe-to-turn-the-matchday).
 
 **It reads *bis 4. Spieltag*, not *4. Spieltag*.** The selection is a stopping
 point rather than a subject, and a control naming one matchday over a table of

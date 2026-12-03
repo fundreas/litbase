@@ -1,5 +1,5 @@
 import { CalendarDays, ListOrdered, Swords } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 
 import { useTeamDirectory } from '@/api/hooks/useCompetition'
@@ -20,7 +20,7 @@ import { MatchdayPicker } from '@/components/MatchdayPicker'
 import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
 import { Card } from '@/components/ui/Card'
 import { SkeletonList } from '@/components/ui/Skeleton'
-import { SwipePager } from '@/components/ui/SwipePager'
+import { SwipePager, type SwipePagerHandle } from '@/components/ui/SwipePager'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useAuth } from '@/auth/useAuth'
 import { useActiveLeague } from '@/league/useActiveLeague'
@@ -96,6 +96,9 @@ export function MatchdayPage() {
   const { leagueId, competitionId } = useActiveLeague()
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
+  /* The heading sits above the pager rather than inside it, so its arrows and
+     its drawer reach the slide through this rather than by being dragged. */
+  const pager = useRef<SwipePagerHandle>(null)
 
   const view: ViewValue = location.pathname.endsWith(`/${VIEWS.ranking}`)
     ? VIEWS.ranking
@@ -181,6 +184,33 @@ export function MatchdayPage() {
   const previousDay = step('previous')
   const nextDay = step('next')
 
+  /**
+   * **Go to a matchday the way a finished swipe does** — the heading's two
+   * arrows, and every row of its drawer.
+   *
+   * The pager slides the content and the `?day=` write happens at once, so the
+   * heading names the matchday you asked for while the list under it is still
+   * on its way. The direction is simply which way the number went, which is
+   * what lets the drawer jump four matchdays and still slide.
+   *
+   * Without a pager to ask — before the schedule has landed, or when the
+   * matchday picked is the one already shown — it is a plain write.
+   */
+  const goToDay = (day: number) => {
+    const commit = () => {
+      patchParams('day', String(day))
+    }
+    if (
+      pager.current === null ||
+      pickerDay === undefined ||
+      day === pickerDay
+    ) {
+      commit()
+      return
+    }
+    pager.current.turn(day > pickerDay ? 'next' : 'previous', commit)
+  }
+
   if (schedule.isPending) {
     return (
       <div className="flex flex-col gap-4">
@@ -241,9 +271,7 @@ export function MatchdayPage() {
       schedule={schedule.data}
       position={rankingPosition}
       isPeek={isPeek}
-      onSelectDay={(next) => {
-        patchParams('day', String(next))
-      }}
+      onSelectDay={goToDay}
       onPositionChange={(next) => {
         patchParams('pos', next)
       }}
@@ -252,6 +280,35 @@ export function MatchdayPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* **The picker is the page heading**, on both views and on the one
+          `?day=`. Everything either view shows is about one selected matchday,
+          so a title reading *Spieltag* above a control reading *2. Spieltag*
+          was the same word twice with the useful half in the smaller type. The
+          rule under it does the separating a heading's whitespace used to.
+
+          It sits **outside the pager**, so a drag turns the content and
+          leaves the heading where it is. The title used to slide off with the
+          list, which read as the whole app moving rather than as one page
+          turning, and took with it the one thing on screen naming where you
+          were headed. Its arrows and its drawer run the same slide the gesture
+          does, through `goToDay`.
+
+          The two views hand it **different matchdays to offer**: the fixtures
+          exist for all 34, a ranking only from kick-off onwards. */}
+      {pickerDay === undefined ? (
+        // Before the season's first kick-off there is no matchday to pick and
+        // no ranking to show. A picker over an empty range would be a heading
+        // reading "undefined. Spieltag".
+        <h1 className="text-xl font-bold tracking-tight text-ink">Rangliste</h1>
+      ) : (
+        <MatchdayPicker
+          variant="heading"
+          schedule={offered ?? schedule.data}
+          selectedDay={pickerDay}
+          onSelect={goToDay}
+        />
+      )}
+
       {/* **Drag the page sideways to the matchday either side of it** — the
           picker's two arrows, reachable from where a thumb actually is. The
           neighbour comes in under the finger as a real page: its own skeleton
@@ -260,6 +317,7 @@ export function MatchdayPage() {
           gesture back to anything that already scrolls sideways — the position
           chips below, above all. */}
       <SwipePager
+        ref={pager}
         previous={
           previousDay === undefined ? undefined : pane(previousDay.day, true)
         }
@@ -281,9 +339,14 @@ export function MatchdayPage() {
 }
 
 /**
- * **One matchday of the page** — the heading and whichever view is open —
- * rendered the same whether it is the matchday you are looking at or the one
- * being dragged in from the side.
+ * **One matchday of the page** — whichever view is open, and nothing above it
+ * — rendered the same whether it is the matchday you are looking at or the
+ * one being dragged in from the side.
+ *
+ * The picker that heads the page is **not** part of this: it belongs to the
+ * page, outside the [pager](../components/ui/SwipePager.tsx), so a drag turns
+ * the content and leaves the heading standing. What is left here is only what
+ * is allowed to move sideways.
  *
  * It owns its own data, so a peek is a real page rather than a mock of one:
  * the fixtures' skeleton while they load, the fixtures themselves the moment
@@ -391,117 +454,93 @@ function MatchdayPane({
   const latestRankedDay = offered.matchdays.at(-1)?.day
 
   return (
-    <>
-      {/* **The picker is the page heading**, on both views and on the one
-          `?day=`. Everything either view shows is about one selected matchday,
-          so a title reading *Spieltag* above a control reading *2. Spieltag*
-          was the same word twice with the useful half in the smaller type. The
-          rule under it does the separating a heading's whitespace used to.
-
-          The two views hand it **different matchdays to offer**: the fixtures
-          exist for all 34, a ranking only from kick-off onwards. */}
-      {day === undefined ? (
-        // Before the season's first kick-off there is no matchday to pick and
-        // no ranking to show. A picker over an empty range would be a heading
-        // reading "undefined. Spieltag".
-        <h1 className="text-xl font-bold tracking-tight text-ink">Rangliste</h1>
-      ) : (
-        <MatchdayPicker
-          variant="heading"
-          schedule={offered}
-          selectedDay={day}
-          onSelect={onSelectDay}
-        />
-      )}
-
-      <div className="flex flex-col">
-        {view === VIEWS.ranking ? (
-          day === undefined ? (
-            <EmptyState
-              icon={<ListOrdered size={22} />}
-              title="Noch kein Spieltag gespielt"
-              description="Sobald der erste Spieltag angepfiffen ist, steht hier die Wertung."
-            />
-          ) : ranking.isError ? (
-            <ErrorState error={ranking.error} onRetry={ranking.refetch} />
-          ) : ranking.isMissing ? (
-            /* Not an error and not an empty list: pointcast simply has no
+    <div className="flex flex-col">
+      {view === VIEWS.ranking ? (
+        day === undefined ? (
+          <EmptyState
+            icon={<ListOrdered size={22} />}
+            title="Noch kein Spieltag gespielt"
+            description="Sobald der erste Spieltag angepfiffen ist, steht hier die Wertung."
+          />
+        ) : ranking.isError ? (
+          <ErrorState error={ranking.error} onRetry={ranking.refetch} />
+        ) : ranking.isMissing ? (
+          /* Not an error and not an empty list: pointcast simply has no
                file for this matchday. It publishes nightly, so the matchday
                that has just finished can be in this state for a few hours —
                and a competition it does not cover never leaves it. Either way
                the sentence says what is missing rather than offering a retry
                that cannot help. */
-            <EmptyState
-              icon={<ListOrdered size={22} />}
-              title="Noch keine Rangliste"
-              description={`Für Spieltag ${String(day)} ist noch keine Rangliste veröffentlicht. Kickbase liefert nur Spieltag ${String(schedule.currentDay)}; ältere kommen von litbase-pointcast, das einmal pro Nacht neu rechnet.`}
-              action={
-                latestRankedDay === undefined ? undefined : (
-                  <button
-                    type="button"
-                    className="mt-1 rounded-lg px-3 py-1.5 text-sm font-medium text-accent hover:bg-surface-2"
-                    onClick={() => {
-                      onSelectDay(latestRankedDay)
-                    }}
-                  >
-                    Zu Spieltag {latestRankedDay}
-                  </button>
-                )
-              }
-            />
-          ) : (
-            <PlayerRankingTab
-              data={ranking.data}
-              teams={teams.data}
-              leagueId={leagueId}
-              viewerId={user?.id}
-              isPending={ranking.isPending}
-              scope="matchday"
-              source={ranking.source}
-              position={position}
-              onPositionChange={onPositionChange}
-            />
-          )
-        ) : matches.isPending ? (
-          // Inside a card, the shape the fixtures will land in.
-          <Card className="p-3">
-            <SkeletonList rows={9} />
-          </Card>
-        ) : days.length === 0 ? (
           <EmptyState
-            icon={<CalendarDays size={22} />}
-            title="Keine Spiele"
-            description="Für diesen Spieltag hat Kickbase keine Begegnungen."
+            icon={<ListOrdered size={22} />}
+            title="Noch keine Rangliste"
+            description={`Für Spieltag ${String(day)} ist noch keine Rangliste veröffentlicht. Kickbase liefert nur Spieltag ${String(schedule.currentDay)}; ältere kommen von litbase-pointcast, das einmal pro Nacht neu rechnet.`}
+            action={
+              latestRankedDay === undefined ? undefined : (
+                <button
+                  type="button"
+                  className="mt-1 rounded-lg px-3 py-1.5 text-sm font-medium text-accent hover:bg-surface-2"
+                  onClick={() => {
+                    onSelectDay(latestRankedDay)
+                  }}
+                >
+                  Zu Spieltag {latestRankedDay}
+                </button>
+              )
+            }
           />
         ) : (
-          <div className="flex flex-col gap-4">
-            {days.map(([key, group]) => (
-              /* A card per day, fixtures flush inside it — the
+          <PlayerRankingTab
+            data={ranking.data}
+            teams={teams.data}
+            leagueId={leagueId}
+            viewerId={user?.id}
+            isPending={ranking.isPending}
+            scope="matchday"
+            source={ranking.source}
+            position={position}
+            onPositionChange={onPositionChange}
+          />
+        )
+      ) : matches.isPending ? (
+        // Inside a card, the shape the fixtures will land in.
+        <Card className="p-3">
+          <SkeletonList rows={9} />
+        </Card>
+      ) : days.length === 0 ? (
+        <EmptyState
+          icon={<CalendarDays size={22} />}
+          title="Keine Spiele"
+          description="Für diesen Spieltag hat Kickbase keine Begegnungen."
+        />
+      ) : (
+        <div className="flex flex-col gap-4">
+          {days.map(([key, group]) => (
+            /* A card per day, fixtures flush inside it — the
                  [list idiom](../../docs/infrastructure.md#the-list-idiom). The
                  heading names the day and sits outside the card, so a day is
                  an independent block that opens and closes rather than a
                  section of one long list. */
-              <section key={key} className="flex flex-col gap-2">
-                <h2 className="nums px-0.5 text-xs font-medium tracking-wide text-faint uppercase">
-                  {weekdayDate(group[0]?.kickoff)}
-                </h2>
-                <Card className="overflow-hidden">
-                  <ul className="divide-y divide-line">
-                    {group.map((match) => (
-                      <MatchCard
-                        key={match.matchId}
-                        match={match}
-                        live={liveByMatchId.get(match.matchId)}
-                        to={`/leagues/${leagueId}/matchday/${match.matchId}`}
-                      />
-                    ))}
-                  </ul>
-                </Card>
-              </section>
-            ))}
-          </div>
-        )}
-      </div>
-    </>
+            <section key={key} className="flex flex-col gap-2">
+              <h2 className="nums px-0.5 text-xs font-medium tracking-wide text-faint uppercase">
+                {weekdayDate(group[0]?.kickoff)}
+              </h2>
+              <Card className="overflow-hidden">
+                <ul className="divide-y divide-line">
+                  {group.map((match) => (
+                    <MatchCard
+                      key={match.matchId}
+                      match={match}
+                      live={liveByMatchId.get(match.matchId)}
+                      to={`/leagues/${leagueId}/matchday/${match.matchId}`}
+                    />
+                  ))}
+                </ul>
+              </Card>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

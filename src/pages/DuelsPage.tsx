@@ -1,5 +1,5 @@
 import { ListOrdered, Swords } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { Navigate, useLocation, useSearchParams } from 'react-router'
 
 import { useMatchdayPlayerCounts } from '@/api/hooks/useMatchdayPlayerCounts'
@@ -18,7 +18,7 @@ import { MatchdayPicker } from '@/components/MatchdayPicker'
 import { ManagerRankingTab } from '@/components/ranking/ManagerRankingTab'
 import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
 import { SkeletonList } from '@/components/ui/Skeleton'
-import { SwipePager } from '@/components/ui/SwipePager'
+import { SwipePager, type SwipePagerHandle } from '@/components/ui/SwipePager'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { placement } from '@/lib/format'
@@ -78,6 +78,9 @@ export function DuelsPage() {
   const { leagueId, competitionId } = useActiveLeague()
   const [searchParams, setSearchParams] = useSearchParams()
   const location = useLocation()
+  /* The heading sits above the pager rather than inside it, so its arrows and
+     its drawer reach the slide through this rather than by being dragged. */
+  const pager = useRef<SwipePagerHandle>(null)
 
   const view: ViewValue = location.pathname.endsWith(`/${VIEWS.ranking}`)
     ? VIEWS.ranking
@@ -148,6 +151,30 @@ export function DuelsPage() {
       : neighbourMatchday(offered, pickerDay, direction)
   const previousDay = step('previous')
   const nextDay = step('next')
+
+  /**
+   * **Go to a matchday the way a finished swipe does** — the heading's two
+   * arrows, and every row of its drawer.
+   *
+   * The pager slides the content and the `?day=` write happens at once, so the
+   * heading names the matchday you asked for while the duels under it are
+   * still on their way. The direction is simply which way the number went,
+   * which is what lets the drawer jump four matchdays and still slide. The
+   * same arrangement [Spieltag](./MatchdayPage.tsx) has.
+   */
+  const goToDay = (day: number) => {
+    if (
+      pager.current === null ||
+      pickerDay === undefined ||
+      day === pickerDay
+    ) {
+      selectDay(day)
+      return
+    }
+    pager.current.turn(day > pickerDay ? 'next' : 'previous', () => {
+      selectDay(day)
+    })
+  }
 
   /*
    * **The duel-mode gate**, and the only thing the shell asks the API for.
@@ -230,24 +257,41 @@ export function DuelsPage() {
   ]
 
   const pane = (day: number | undefined, isPeek: boolean) => (
-    <DuelsPane
-      view={view}
-      day={day}
-      offered={offered ?? schedule.data}
-      schedule={schedule.data}
-      onSelectDay={selectDay}
-      isPeek={isPeek}
-    />
+    <DuelsPane view={view} day={day} schedule={schedule.data} isPeek={isPeek} />
   )
 
   return (
     <div className="flex flex-col gap-4">
+      {/* **The picker is the page heading**, on both views and on the one
+          `?day=` — everything either view shows is about the one selected
+          matchday. The two hand it different matchdays to offer: pairings
+          exist for the whole season, a ranking only from kick-off onwards.
+
+          It sits **outside the pager**, so a drag turns the duels and leaves
+          the heading where it is — the title sliding off with the content read
+          as the whole app moving rather than as one list turning a page. Its
+          arrows and its drawer run the same slide through `goToDay`. */}
+      {pickerDay === undefined ? (
+        // Before the season's first kick-off there is no matchday to pick and
+        // no ranking to show. A picker over an empty range would be a heading
+        // reading "undefined. Spieltag".
+        <h1 className="text-xl font-bold tracking-tight text-ink">Rangliste</h1>
+      ) : (
+        <MatchdayPicker
+          variant="heading"
+          schedule={offered ?? schedule.data}
+          selectedDay={pickerDay}
+          onSelect={goToDay}
+        />
+      )}
+
       {/* **Drag the page sideways to the matchday either side of it** — the
           picker's two arrows, reachable from where a thumb actually is. The
           neighbour comes in under the finger as a real page: its own skeleton
           while it loads, and the matchday itself the moment it is cached. See
           [`SwipePager`](../components/ui/SwipePager.tsx). */}
       <SwipePager
+        ref={pager}
         previous={
           previousDay === undefined ? undefined : pane(previousDay.day, true)
         }
@@ -269,9 +313,14 @@ export function DuelsPage() {
 }
 
 /**
- * **One matchday of the page** — the heading and whichever view is open —
- * rendered the same whether it is the matchday you are looking at or the one
- * being dragged in from the side.
+ * **One matchday of the page** — whichever view is open, and nothing above it
+ * — rendered the same whether it is the matchday you are looking at or the
+ * one being dragged in from the side.
+ *
+ * The picker that heads the page is **not** part of this: it belongs to the
+ * page, outside the [pager](../components/ui/SwipePager.tsx), so a drag turns
+ * the content and leaves the heading standing. What is left here is only what
+ * is allowed to move sideways.
  *
  * It owns its own data, so a peek is a real page rather than a mock of one: a
  * skeleton while the ranking loads, the duels themselves the moment they are
@@ -287,19 +336,14 @@ export function DuelsPage() {
 function DuelsPane({
   view,
   day,
-  offered,
   schedule,
-  onSelectDay,
   isPeek,
 }: {
   view: ViewValue
   /** The matchday this pane is about; `undefined` only before kick-off one. */
   day: number | undefined
-  /** The matchdays the picker offers, which the Rangliste narrows. */
-  offered: SeasonSchedule
   /** The full fixture list, for this matchday's state. */
   schedule: SeasonSchedule
-  onSelectDay: (day: number) => void
   /** Is this the page being dragged in, rather than the one on screen? */
   isPeek: boolean
 }) {
@@ -371,24 +415,6 @@ function DuelsPane({
 
   return (
     <>
-      {/* **The picker is the page heading**, on both views and on the one
-          `?day=` — everything either view shows is about the one selected
-          matchday. The two hand it different matchdays to offer: pairings
-          exist for the whole season, a ranking only from kick-off onwards. */}
-      {day === undefined ? (
-        // Before the season's first kick-off there is no matchday to pick and
-        // no ranking to show. A picker over an empty range would be a heading
-        // reading "undefined. Spieltag".
-        <h1 className="text-xl font-bold tracking-tight text-ink">Rangliste</h1>
-      ) : (
-        <MatchdayPicker
-          variant="heading"
-          schedule={offered}
-          selectedDay={day}
-          onSelect={onSelectDay}
-        />
-      )}
-
       {day === undefined ? (
         <EmptyState
           icon={<ListOrdered size={22} />}

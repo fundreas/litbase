@@ -271,7 +271,7 @@ identical problem.
 
 ### Swipe to turn the matchday
 
-**Drag the page sideways and the neighbouring matchday comes in under your
+**Drag the content sideways and the neighbouring matchday comes in under your
 thumb** — left for the next one, right for the previous, on both views, Duelle and Rangliste alike.
 
 It is the same step the arrows take: both read the schedule the current view
@@ -281,6 +281,31 @@ what is reachable. The arrows stay, because a gesture with no visible control
 is not something a page may rely on. The reason for the gesture is that the
 picker is the page *heading*: its steps sit at the top of the screen, which is
 the one place a thumb holding a phone cannot reach.
+
+**The heading stays put; only the content below it moves.** It used to travel
+with the list, picker and all, which read as the whole app sliding rather than
+as one page turning — and took off screen the one thing naming where you were
+headed. So the picker is a sibling of the pager rather than part of its pane,
+and a swipe that starts on the heading turns nothing. That is accepted: the
+heading is one row of a phone screen, and it carries two arrows that do the
+same job.
+
+**The arrows and the drawer animate the same turn.** Tapping *next* slides the
+content exactly as a finished swipe does, which is how the buttons teach that
+the gesture is there at all; picking the eleventh matchday out of the drawer
+slides the eleventh in — from the left if it is behind you — rather than the
+one next door. So what slides in is not always a neighbour.
+
+**The label changes the moment the turn is decided**, not when the slide ends:
+on the tap, on the pick, or on the thumb lifting past the threshold. The pager
+holds the page you are leaving in place while it slides away, so the heading
+can be a turn ahead of the content without the content jumping. During a drag
+that has not been released the heading still reads the matchday you are on —
+nothing has been decided yet.
+
+**Nothing is ever queued.** A tap that arrives while a slide is still running
+finishes it where it stands and goes straight to the new matchday without
+animating.
 
 **The content follows the finger from the first millimetre.** That is the
 point of it. A page that merely jumps to the next matchday on a completed
@@ -323,8 +348,8 @@ what it refuses to do:
   drag across a page is a text selection and a trackpad's two-finger swipe is
   the browser's own history gesture.
 - **Animate for a reader who asked it not to.** Under
-  `prefers-reduced-motion` nothing follows the finger; a swipe past the
-  threshold simply turns the page.
+  `prefers-reduced-motion` nothing follows the finger, and an arrow, a drawer
+  row or a swipe past the threshold simply turns the page.
 
 The [bottom tab bar](../../src/components/ui/BottomTabBar.tsx) stays outside
 the pager: it is `fixed`, and a transformed ancestor would make it a

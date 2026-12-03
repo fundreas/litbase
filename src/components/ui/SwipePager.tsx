@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react'
 
 import { cn } from '@/lib/cn'
 import { useMediaQuery } from '@/lib/useMediaQuery'
@@ -24,8 +31,26 @@ type Direction = 'previous' | 'next'
 type Phase = 'idle' | 'dragging' | 'settling'
 
 /**
- * **A page you can drag sideways to the next one of its kind**, with the next
- * one visible under your thumb while you do it.
+ * What the page heading above the pager uses to turn the page itself.
+ *
+ * The arrows and the matchday list are the same page turn the swipe is, and
+ * they animate as one — otherwise the buttons never teach that the gesture is
+ * there, which is the whole reason the gesture is animated at all.
+ */
+export type SwipePagerHandle = {
+  /**
+   * Turn the page in `direction`, running `commit` **now** and sliding after.
+   *
+   * `commit` is whatever makes the new page the current one — on every caller
+   * so far, a write to `?day=`. See *Decided, then landed* below for why it
+   * runs first, and {@link SwipePager} for what a second call mid-slide does.
+   */
+  turn: (direction: Direction, commit: () => void) => void
+}
+
+/**
+ * **A page whose content you can drag sideways to the next one of its kind**,
+ * with the next one visible under your thumb while you do it.
  *
  * The [matchday pages](../../pages/MatchdayPage.tsx) put their picker in the
  * page heading, which is the one place on a phone a thumb cannot reach. This
@@ -35,6 +60,49 @@ type Phase = 'idle' | 'dragging' | 'settling'
  * screen suggests the swipe would do anything. So the content follows the
  * finger from the first millimetre and the neighbouring page comes in behind
  * it, which is the whole of the affordance.
+ *
+ * ## The heading stays, the content slides
+ *
+ * **The heading is not inside the pager.** It used to be — picker and view
+ * were one pane, and a drag carried the title off the screen with the list.
+ * That read as the whole app sliding rather than as one list turning a page,
+ * and it left nothing on screen saying *which* matchday you were now pulling
+ * towards. So the pages render the picker above this, as a sibling, and only
+ * the content below it moves.
+ *
+ * The cost is that a swipe starting on the heading no longer turns the page,
+ * which is accepted: the heading is one row of a phone screen and it carries
+ * two arrows that do the same thing.
+ *
+ * ## Decided, then landed
+ *
+ * The heading has to name the new matchday the instant the turn is decided —
+ * on the tap, on the pick, or on the thumb lifting past the threshold — and
+ * not a fifth of a second later when the slide stops. Waiting for the settle
+ * would make every arrow tap feel like a dropped frame.
+ *
+ * But the content cannot change at that moment: it is still sliding *out*.
+ * So the commit runs first and the pager **holds the page it is leaving** —
+ * the children as they were at the moment of the decision — in the flow,
+ * while the children it has been handed since (already the new matchday) come
+ * in from the side. When the slide lands the hold is released, the new page
+ * drops into the flow exactly where it already was, and the one being left
+ * unmounts. Nothing ever animates towards content it has not got yet.
+ *
+ * That is also why the thing sliding in is **not** necessarily a neighbour.
+ * Picking the eleventh matchday from the drawer slides the eleventh in, not
+ * the tenth, because what slides in is simply whatever the page is showing
+ * now. `previous` and `next` are only needed for the drag, where no commit
+ * has happened yet and there is nothing else to put under the thumb.
+ *
+ * ## A tap mid-slide
+ *
+ * It finishes the running slide where it stands and goes straight to the new
+ * page without animating. Somebody stepping through five matchdays is asking
+ * for the fifth, not for five slides, and a queue of them would have the
+ * heading five turns ahead of the content.
+ *
+ * ## The peek
  *
  * `previous` and `next` are the neighbouring pages, **mounted only once a drag
  * has committed to the horizontal axis** — a pane that renders its own queries
@@ -69,8 +137,9 @@ type Phase = 'idle' | 'dragging' | 'settling'
  * instead, which is why the listeners are attached by hand rather than as React
  * props.
  *
- * **Reduced motion gets no animation**, only the outcome: no pane follows the
- * finger, and a swipe past the threshold turns the page outright.
+ * **Reduced motion gets no animation**, only the outcome — for the arrows and
+ * the drawer as much as for the thumb: nothing follows the finger, and a
+ * decided turn commits outright with nothing sliding anywhere.
  *
  * Touch events only. A mouse drag across a page is a text selection and a
  * trackpad's two-finger swipe is the browser's own history gesture; this is
@@ -80,14 +149,17 @@ export function SwipePager({
   previous,
   next,
   onCommit,
+  ref,
   children,
 }: {
   /** The page one step back, or `undefined` at the start of the season. */
   previous?: ReactNode
   /** The page one step on, or `undefined` at the end of it. */
   next?: ReactNode
-  /** The drag landed: go there. */
+  /** The drag landed: go there. Fires *before* the slide, not after. */
   onCommit: (direction: Direction) => void
+  /** The handle the page heading turns the page with. */
+  ref?: Ref<SwipePagerHandle>
   children: ReactNode
 }) {
   const root = useRef<HTMLDivElement | null>(null)
@@ -98,6 +170,12 @@ export function SwipePager({
    * pane does not vanish mid-settle — it is the one animating into place.
    */
   const [direction, setDirection] = useState<Direction | null>(null)
+  /**
+   * The page being left, kept in the flow for as long as it takes to slide
+   * away — see *Decided, then landed*. Boxed rather than bare, so "nothing is
+   * being left" stays distinguishable from a page that renders to nothing.
+   */
+  const [held, setHeld] = useState<{ node: ReactNode } | null>(null)
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 
   /*
@@ -117,12 +195,42 @@ export function SwipePager({
    * `touchmove` every frame of a drag would drop frames, and a listener
    * closed over the first render would commit to yesterday's matchday.
    */
-  const latest = useRef({ previous, next, onCommit, reducedMotion, phase })
+  const latest = useRef({
+    previous,
+    next,
+    onCommit,
+    reducedMotion,
+    phase,
+    children,
+  })
   useEffect(() => {
-    latest.current = { previous, next, onCommit, reducedMotion, phase }
+    latest.current = {
+      previous,
+      next,
+      onCommit,
+      reducedMotion,
+      phase,
+      children,
+    }
   })
 
   const timer = useRef<number | undefined>(undefined)
+
+  /*
+   * The turn, as the effect below builds it. The heading reaches it through
+   * the handle; the touch listeners reach it directly. One implementation, so
+   * an arrow and a thumb cannot drift apart.
+   */
+  const turn = useRef<SwipePagerHandle['turn']>(() => undefined)
+  useImperativeHandle(
+    ref,
+    () => ({
+      turn: (towards, commit) => {
+        turn.current(towards, commit)
+      },
+    }),
+    [],
+  )
 
   /**
    * A horizontal drag that ends on a link must not also *follow* it.
@@ -137,26 +245,51 @@ export function SwipePager({
     const node = root.current
     if (node === null) return
 
-    const settle = (to: number, after?: () => void) => {
+    const settle = (to: number) => {
       setPhase('settling')
       setOffset(to)
-      timer.current = window.setTimeout(() => {
-        after?.()
-        reset()
-      }, SETTLE_MS)
+      timer.current = window.setTimeout(reset, SETTLE_MS)
     }
 
     const reset = () => {
       setPhase('idle')
       setOffset(0)
       setDirection(null)
+      setHeld(null)
+    }
+
+    turn.current = (towards, commit) => {
+      /*
+       * A tap that arrives mid-slide. The slide ends where it stands and the
+       * new page is simply there: five taps are a request for the fifth
+       * matchday, not for five animations, and queueing them would leave the
+       * heading turns ahead of what is on screen.
+       */
+      if (latest.current.phase !== 'idle') {
+        window.clearTimeout(timer.current)
+        reset()
+        commit()
+        return
+      }
+
+      if (latest.current.reducedMotion) {
+        commit()
+        return
+      }
+
+      // The order is the point: hold what is on screen, *then* commit, so the
+      // children the commit produces are the ones sliding in.
+      setHeld({ node: latest.current.children })
+      setDirection(towards)
+      commit()
+      settle(towards === 'next' ? -node.offsetWidth : node.offsetWidth)
     }
 
     const onTouchStart = (event: TouchEvent) => {
       drag.current = null
       swallowClick.current = false
       // Mid-settle the page is already on its way somewhere; a second drag
-      // would be racing the commit it has not made yet.
+      // would be racing a page turn that has not landed yet.
       if (latest.current.phase === 'settling') return
       const touch = event.touches[0]
       if (event.touches.length !== 1 || touch === undefined) return
@@ -244,13 +377,14 @@ export function SwipePager({
       }
 
       /*
-       * All the way out, *then* the commit — so the pane the thumb pulled in
-       * is already where the new page will be drawn, and the swap is a
-       * re-render of content that is already in position rather than a jump.
+       * The commit the moment the thumb lifts, so the heading names the new
+       * matchday while the content is still on its way — and the page being
+       * left is held in the flow until it has finished leaving. The pane the
+       * thumb pulled in becomes the real one in place, rather than jumping.
        */
-      settle(goes === 'next' ? -from.width : from.width, () => {
-        latest.current.onCommit(goes)
-      })
+      setHeld({ node: latest.current.children })
+      latest.current.onCommit(goes)
+      settle(goes === 'next' ? -from.width : from.width)
     }
 
     const onClickCapture = (event: MouseEvent) => {
@@ -280,8 +414,19 @@ export function SwipePager({
     }
   }, [])
 
-  const peek =
-    direction === null ? undefined : direction === 'previous' ? previous : next
+  /*
+   * What comes in from the side. Before the turn is decided that can only be
+   * a neighbour, because nothing has been committed to yet; once it is
+   * decided it is the page itself, which the commit has already made current.
+   */
+  const incoming =
+    held !== null
+      ? children
+      : direction === null
+        ? undefined
+        : direction === 'previous'
+          ? previous
+          : next
   const isMoving = phase !== 'idle'
 
   return (
@@ -301,10 +446,10 @@ export function SwipePager({
             : undefined
         }
       >
-        {children}
+        {held === null ? children : held.node}
 
-        {isMoving && peek !== undefined && (
-          /* The neighbouring page, exactly one screen to the side — `100%` of
+        {isMoving && incoming !== undefined && (
+          /* The page coming in, exactly one screen to the side — `100%` of
              this box, which bleeds to both screen edges, is one screen. It is
              `inert` because it is scenery: nothing in it should be tabbable,
              readable by a screen reader, or tappable while it slides past. */
@@ -314,7 +459,7 @@ export function SwipePager({
             className="absolute top-0 flex w-full flex-col gap-4 px-3"
             style={direction === 'next' ? { left: '100%' } : { right: '100%' }}
           >
-            {peek}
+            {incoming}
           </div>
         )}
       </div>

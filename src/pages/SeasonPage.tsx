@@ -1,5 +1,5 @@
 import { ListOrdered, Sigma, Table2, Trophy } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 
 import {
@@ -22,7 +22,6 @@ import {
   POSITION_LABEL,
   type ClubStanding,
   type PositionKey,
-  type SeasonSchedule,
   type StandingsMode,
   type TeamFixture,
   type TeamSeasonFixture,
@@ -41,7 +40,7 @@ import { Card } from '@/components/ui/Card'
 import { PairToggle } from '@/components/ui/PairToggle'
 import { PlacementChange } from '@/components/ui/PlacementChange'
 import { SkeletonList } from '@/components/ui/Skeleton'
-import { SwipePager } from '@/components/ui/SwipePager'
+import { SwipePager, type SwipePagerHandle } from '@/components/ui/SwipePager'
 import { ErrorState } from '@/components/ui/States'
 import { useAuth } from '@/auth/useAuth'
 import { useActiveLeague } from '@/league/useActiveLeague'
@@ -118,6 +117,9 @@ export function SeasonPage() {
   const { user } = useAuth()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
+  /* The Rangliste's heading sits above the pager rather than inside it, so
+     its arrows and its drawer reach the slide through this. */
+  const pager = useRef<SwipePagerHandle>(null)
 
   const view: ViewValue = location.pathname.endsWith(`/${VIEWS.ranking}`)
     ? VIEWS.ranking
@@ -253,6 +255,35 @@ export function SeasonPage() {
     setSearchParams(params, { replace: true })
   }
 
+  /**
+   * **Go to a matchday the way a finished swipe does** — the heading's two
+   * arrows, and every row of its drawer.
+   *
+   * The pager slides the list and the `?day=` write happens at once, so the
+   * heading names the matchday you asked for while the totals under it are
+   * still on their way. The direction is simply which way the number went,
+   * which is what lets the drawer jump four matchdays and still slide.
+   *
+   * The newest matchday is written out like any other. It is the same list
+   * either way, and a URL that names the matchday it is showing can be shared
+   * — where dropping the parameter would quietly re-point at *now* the next
+   * time it is opened.
+   */
+  const goToDay = (day: number) => {
+    const commit = () => {
+      patchParams('day', String(day))
+    }
+    if (
+      pager.current === null ||
+      pickerDay === undefined ||
+      day === pickerDay
+    ) {
+      commit()
+      return
+    }
+    pager.current.turn(day > pickerDay ? 'next' : 'previous', commit)
+  }
+
   const base = `/leagues/${leagueId}/${VIEWS.table}`
   // `?pos=` and `?day=` ride along, so a trip to the table and back comes
   // home to the list you were reading rather than to the default one.
@@ -273,36 +304,24 @@ export function SeasonPage() {
   ]
 
   /**
-   * One matchday of the ranking — its heading and its list — rendered the same
-   * whether it is the pane you are looking at or one being dragged in from the
-   * side. It owns its own query, so a peek is a real page rather than a mock
-   * of one.
+   * One matchday of the ranking — the list alone, the picker that heads it
+   * being the page's rather than the pane's — rendered the same whether it is
+   * the pane you are looking at or one being dragged in from the side. It owns
+   * its own query, so a peek is a real page rather than a mock of one.
    *
-   * `queryDay` is what the list is fetched for and `shownDay` what the picker
-   * names; they differ only on the centre pane before a `?day=` has ever been
-   * written, where `current.json` is the right request and the index's newest
-   * matchday is the right label.
+   * `queryDay` is what the list is fetched for, and `undefined` is not "no
+   * matchday" but `current.json`: on a cold load that is the right request,
+   * where resolving the default to the index's newest matchday would fetch
+   * `current.json` and then `season/{n}.json` for the identical list.
    */
-  const rankingPane = (
-    queryDay: number | undefined,
-    shownDay: number | undefined = queryDay,
-  ) => (
+  const rankingPane = (queryDay: number | undefined) => (
     <RankingPane
       competitionId={rankingId}
       queryDay={queryDay}
-      shownDay={shownDay}
-      pickerSchedule={pickerSchedule}
       leagueId={leagueId}
       viewerId={user?.id}
       position={rankingPosition}
       ownership={rankingOwnership}
-      onSelectDay={(day) => {
-        /* The newest matchday is written out like any other. It is the same
-           list either way, and a URL that names the matchday it is showing
-           can be shared — where dropping the parameter would quietly re-point
-           at *now* the next time it is opened. */
-        patchParams('day', String(day))
-      }}
       onPositionChange={(next) => {
         patchParams('pos', next)
       }}
@@ -349,10 +368,10 @@ export function SeasonPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* The ranking's heading is the picker itself and travels with the pane
-          that is being dragged, so the page's own title belongs to the table
-          alone — see `RankingPane`. */}
-      {view === VIEWS.table && (
+      {/* The ranking's heading is the picker itself, so the page's own title
+          belongs to the table alone. Both stay put: the heading is outside the
+          pager and only the list below it slides. */}
+      {view === VIEWS.table ? (
         <PageHeading
           title="Saison"
           subtitle={
@@ -368,6 +387,27 @@ export function SeasonPage() {
             />
           }
         />
+      ) : pickerSchedule === undefined || pickerDay === undefined ? (
+        /* **Absent until there is something to pick from** — a competition
+           pointcast does not publish for, or a season before its first file.
+           A control with one option and no dates would be furniture. */
+        <h1 className="text-xl font-bold tracking-tight text-ink">Rangliste</h1>
+      ) : (
+        /* **The picker is this view's heading**, the same arrangement
+           [Spieltag](./MatchdayPage.tsx) has and for the reason that page
+           gives: a title reading *Saison* above a control reading *bis 4.
+           Spieltag* is the smaller type carrying the useful half.
+
+           It keeps `through`: this list is a cumulative total, so the
+           selection means *up to and including*, and the label says *bis* so
+           the control is not naming the wrong thing. */
+        <MatchdayPicker
+          variant="heading"
+          schedule={pickerSchedule}
+          selectedDay={pickerDay}
+          through
+          onSelect={goToDay}
+        />
       )}
 
       {view === VIEWS.ranking ? (
@@ -380,6 +420,7 @@ export function SeasonPage() {
            gesture back to anything that already scrolls sideways — the
            position chips below, above all. */
         <SwipePager
+          ref={pager}
           previous={
             previousDay === undefined ? undefined : rankingPane(previousDay.day)
           }
@@ -392,7 +433,7 @@ export function SeasonPage() {
           {/* The centre pane keeps `rankingDay` — `undefined` until a `?day=`
               is written — so a cold load still asks for `current.json` rather
               than for the numbered file holding the identical list. */}
-          {rankingPane(rankingDay, pickerDay)}
+          {rankingPane(rankingDay)}
         </SwipePager>
       ) : (
         <div className="flex flex-col gap-1">
@@ -435,8 +476,7 @@ export function SeasonPage() {
 /* -------------------------------------------------------------------------- */
 
 /**
- * **One matchday of the Rangliste** — the picker that heads it and the list
- * under it.
+ * **One matchday of the Rangliste** — the list alone.
  *
  * Its own component, and its own queries, because it is rendered three times
  * over: the pane on screen, and the two the [swipe](../components/ui/SwipePager.tsx)
@@ -445,50 +485,29 @@ export function SeasonPage() {
  * moment they are cached, and has the request in flight by the time the
  * gesture lands otherwise.
  *
- * ## The picker is this pane's heading
- *
- * The same arrangement [Spieltag](./MatchdayPage.tsx) has, and for the reason
- * that page gives: a title reading *Saison* above a control reading *bis 4.
- * Spieltag* is the smaller type carrying the useful half. The
- * [picker](../components/MatchdayPicker.tsx) takes the `h1`'s size and weight
- * and a rule under the row does the separating.
- *
- * It keeps `through`, which the heading variant has nothing to say about
- * either way: this list is a cumulative total, so the selection means *up to
- * and including*, and the label says *bis* so the control is not naming the
- * wrong thing.
- *
- * It is **absent until there is something to pick from** — a competition
- * pointcast does not publish for, or a season before its first file — and the
- * pane then falls back to a plain `h1`, as the matchday page does before the
- * season's first kick-off. A control with one option and no dates would be
- * furniture.
+ * The picker that heads the view is **not** part of this. It used to be, and
+ * a drag then carried the heading off the screen with the list — which read
+ * as the whole app sliding rather than as one list turning a page. It belongs
+ * to the page now, outside the pager, and what is left here is only what is
+ * allowed to move sideways.
  */
 function RankingPane({
   competitionId,
   queryDay,
-  shownDay,
-  pickerSchedule,
   leagueId,
   viewerId,
   position,
   ownership,
-  onSelectDay,
   onPositionChange,
   onOwnershipChange,
 }: {
   competitionId: string | undefined
   /** The matchday the totals are counted through, or `undefined` for *now*. */
   queryDay: number | undefined
-  /** What the picker names — see `rankingPane` for when the two differ. */
-  shownDay: number | undefined
-  /** The matchdays that have a published file, or `undefined` for none. */
-  pickerSchedule: SeasonSchedule | undefined
   leagueId: string
   viewerId: string | undefined
   position: PositionKey | undefined
   ownership: OwnershipFilter
-  onSelectDay: (day: number) => void
   onPositionChange: (position: PositionKey | undefined) => void
   onOwnershipChange: (ownership: OwnershipFilter) => void
 }) {
@@ -505,18 +524,6 @@ function RankingPane({
 
   return (
     <>
-      {pickerSchedule === undefined || shownDay === undefined ? (
-        <h1 className="text-xl font-bold tracking-tight text-ink">Rangliste</h1>
-      ) : (
-        <MatchdayPicker
-          variant="heading"
-          schedule={pickerSchedule}
-          selectedDay={shownDay}
-          through
-          onSelect={onSelectDay}
-        />
-      )}
-
       {ranking.isError ? (
         <ErrorState
           error={ranking.error}
