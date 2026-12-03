@@ -379,7 +379,7 @@ the app's only league switcher.
 **`UserMenu`** is the avatar dropdown. Its **head row — the avatar, name and
 email — is a link to the reader's own [manager page](pages/manager-detail.md)**,
 the same page a row of the standings opens; below it,
-[*Einstellungen*](pages/preferences.md), *Neu laden*,
+[*Einstellungen*](pages/preferences.md),
 [*Ticket erstellen*](#the-footer-a-ticket-and-the-way-out) and *Abmelden*, plus
 a footnote showing when the session expires and whether it renews
 automatically.
@@ -387,7 +387,9 @@ It is everything about **the reader** rather than about the league — which is
 why the settings page is reached from here and has no entry in the drawer or
 in the dots sheet, both of which list the league's pages. It deliberately has
 **no** "switch league" entry — `/leagues` forwards straight into a league, so
-such an item would bounce right back.
+such an item would bounce right back. It no longer carries *Neu laden*
+either: every query refetches on its own schedule and the market polls, so the
+row was the browser's own reload button spelled out in German.
 
 ### The notification row
 
@@ -628,6 +630,8 @@ is small and translucent.
 
 ```
 ┌──────────────┐
+│ 👤 Andreas   │   ← your own manager page, first and nearest the thumb
+├──────────────┤
 │ Aktivitäten  │
 │ Mannschaft   │   ← thumb slides up; the row under it fills, the phone ticks
 │ Transfermarkt│
@@ -686,8 +690,20 @@ Three implementation notes, each of which the gesture does not work without:
   the tap's own target, the page gets nothing, and nothing is decided until the
   finger comes off — the rule the gesture follows too.
 
-The sheet lists **the pages**, from the same `navigation.ts` with the same
-active-entry rules, *Duelle* included only where the league plays them. It
+The sheet's **first row is the reader's own
+[manager page](pages/manager-detail.md)**, wearing their own avatar instead of
+a glyph and separated from what follows by a hairline. It is the row nearest
+the thumb because it is the page most often wanted mid-game and the one the
+app had no short way to — everywhere else it is reached through the standings,
+or from behind the avatar in the far top corner, which is the reach the dots
+exist to remove. A portrait rather than an icon, because it is the picture the
+standings and the duels have already taught, and because the one row here that
+is about *you* should not look like the ones about the league. It carries
+`data-nav-more-to` like any other row, so the press-and-slide gesture lands on
+it the same way; signed out, it is simply absent.
+
+Under it the sheet lists **the pages**, from the same `navigation.ts` with the
+same active-entry rules, *Duelle* included only where the league plays them. It
 deliberately leaves out the rest of the drawer — the league card, *Liga
 beitreten*, *Ticket erstellen*, *Abmelden*: none of them is what a thumb
 reaches for mid-game, and every extra row pushes the top ones out of reach. The drawer stays the complete

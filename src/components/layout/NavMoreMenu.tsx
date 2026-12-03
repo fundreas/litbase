@@ -4,7 +4,9 @@ import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { useRanking } from '@/api/hooks/useRanking'
+import { useAuth } from '@/auth/useAuth'
 import { isNavItemActive, NAV_ITEMS } from '@/components/layout/navigation'
+import { Avatar } from '@/components/ui/Avatar'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
 
@@ -124,12 +126,21 @@ function tick(): void {
  *
  * ## What is in it
  *
- * The pages, in the same order as the drawer and with the same active-entry
- * rules — one list, [`navigation.ts`](./navigation.ts), *Duelle* included only
- * where the league plays them. Deliberately **not** everything the drawer has:
- * the league card, *Liga beitreten* and *Abmelden* are not what a thumb
- * reaches for mid-game, and every row added pushes the top ones out of reach.
- * The drawer remains the complete surface.
+ * **The reader's own manager page leads**, wearing their own face instead of
+ * a glyph — the row nearest the thumb, because it is the page most often
+ * wanted mid-game and the one the app had no short way to: everywhere else it
+ * is reached through the standings, or from behind the avatar in the far top
+ * corner. A portrait rather than an icon because it is the picture the
+ * standings and the duels have already taught, and because the one row in
+ * this sheet that is about *you* should not look like the rows that are about
+ * the league. A hairline separates it from them.
+ *
+ * Then the pages, in the same order as the drawer and with the same
+ * active-entry rules — one list, [`navigation.ts`](./navigation.ts), *Duelle*
+ * included only where the league plays them. Deliberately **not** everything
+ * the drawer has: the league card, *Liga beitreten* and *Abmelden* are not
+ * what a thumb reaches for mid-game, and every row added pushes the top ones
+ * out of reach. The drawer remains the complete surface.
  */
 export function NavMoreMenu({
   isOpen,
@@ -154,6 +165,7 @@ export function NavMoreMenu({
   triggerClassName: string
 }) {
   const { leagueId } = useActiveLeague()
+  const { user } = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   // Both wrappers are mounted at once on a page that docks a bar — the
@@ -166,6 +178,9 @@ export function NavMoreMenu({
   const items = NAV_ITEMS.filter(
     (item) => item.requiresDuelMode !== true || ranking?.isDuelMode === true,
   )
+  /** The reader's own manager page — the sheet's first row, when signed in. */
+  const ownPage =
+    user === null ? undefined : `/leagues/${leagueId}/managers/${user.id}`
 
   /** The row the thumb is over, as a path. `null` while it is over neither. */
   const [highlighted, setHighlighted] = useState<string | null>(null)
@@ -334,6 +349,41 @@ export function NavMoreMenu({
             'overscroll-contain',
           )}
         >
+          {/* The reader's own page, first and under the thumb. It is a real
+              `Link` carrying {@link ITEM_ATTR} exactly like the rows below,
+              so the press-and-slide gesture lands on it the same way — the
+              hit test knows nothing about what a row means, only where it
+              goes. Signed out there is nobody to link to and the sheet is
+              simply the pages, which is what it was. */}
+          {user !== null && (
+            <>
+              <Link
+                to={ownPage ?? ''}
+                onClick={close}
+                aria-current={pathname === ownPage ? 'page' : undefined}
+                data-nav-more-to={ownPage}
+                className={cn(
+                  'flex h-11 items-center gap-3 rounded-xl px-3',
+                  'text-sm font-medium transition-colors duration-100',
+                  highlighted === ownPage
+                    ? 'bg-accent text-accent-ink'
+                    : pathname === ownPage
+                      ? 'bg-accent/10 text-accent'
+                      : 'text-muted',
+                )}
+              >
+                {/* 20px, the size the icons beside it draw at, so the column
+                    of glyphs down the sheet stays one column. */}
+                <Avatar src={user.avatar} name={user.name} size={20} />
+                <span className="min-w-0 flex-1 truncate">{user.name}</span>
+              </Link>
+              {/* A hairline rather than a gap: the pages below are the
+                  league's and this row is not, and a sheet whose rows all look
+                  alike would make that a thing to work out. */}
+              <span className="mx-2 my-1 block h-px bg-line" />
+            </>
+          )}
+
           {items.map((item) => {
             const { to, label, icon: Icon } = item
             const path = `/leagues/${leagueId}/${to}`

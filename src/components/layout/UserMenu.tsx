@@ -1,10 +1,4 @@
-import {
-  ChevronRight,
-  ExternalLink,
-  LogOut,
-  RefreshCw,
-  Settings,
-} from 'lucide-react'
+import { ChevronRight, ExternalLink, LogOut, Settings } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { useAuth } from '@/auth/useAuth'
@@ -89,16 +83,12 @@ export function UserMenu() {
 
         {/* Switching leagues lives in the header's LeagueSwitcher — /leagues
             now forwards straight into a league, so a menu entry pointing there
-            would bounce right back. */}
-        <DropdownMenuItem
-          onSelect={() => {
-            window.location.reload()
-          }}
-        >
-          <RefreshCw size={18} className="text-faint" />
-          Neu laden
-        </DropdownMenuItem>
+            would bounce right back.
 
+            *Neu laden* used to sit here and does not any more: every query in
+            the app refetches on its own schedule and the market polls, so the
+            row was the browser's own reload button spelled out in German,
+            offering nothing the app could not already do for itself. */}
         {/* **The way to report a bug or ask for something**, beside the
             navigation's own entry — the two spellings of this link come from
             [one constant](./navigation.ts) so they cannot point at different
