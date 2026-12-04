@@ -1246,8 +1246,9 @@ export const formkurve: PageBuilder = (input) => {
  *
  * The honours are tried in order of how much they are worth, and a manager
  * already holding one is skipped — otherwise the matchday winner would collect
- * four of them and three managers would get nothing. The last line is for
- * whoever is left over, which is deliberately the gentlest joke on the page.
+ * four of them and three managers would get nothing. The *Rote Laterne* is
+ * the exception to the order: it means last place, so the manager who finished
+ * last always carries it. Whoever is left over is listed by placement.
  */
 export const siegerehrung: PageBuilder = (input) => {
   const played = activeManagers(input)
@@ -1283,6 +1284,13 @@ export const siegerehrung: PageBuilder = (input) => {
     'Spieltagssieger',
     winner === undefined ? '' : pointsLabel(winner.points),
   )
+
+  // The *Rote Laterne* is last place and nothing else, so it goes out second:
+  // exactly one manager carries it, and no other honour can take it off them.
+  const last = byPoints.at(-1)
+  if (last !== undefined && byPoints.length > 1) {
+    award(last, 'Rote Laterne', `Letzter · ${pointsLabel(last.points)}`)
+  }
 
   const benchKing = [...played].sort(
     (a, b) => benchPoints(input, b.id) - benchPoints(input, a.id),
@@ -1339,10 +1347,16 @@ export const siegerehrung: PageBuilder = (input) => {
   if (keeperOwner !== undefined)
     award(keeperOwner, 'Rückhalt', 'Sein Torwart hielt')
 
-  // Whoever is still without a title: the wooden spoon, by matchday points.
-  for (const manager of [...byPoints].reverse()) {
-    award(manager, 'Rote Laterne', pointsLabel(manager.points))
-  }
+  // Whoever is still without a title is named by where they finished. The
+  // *Rote Laterne* was handed to all of them once, which made three last
+  // places out of one.
+  byPoints.forEach((manager, index) => {
+    award(
+      manager,
+      'Mittelfeld',
+      `${String(index + 1)}. Platz · ${pointsLabel(manager.points)}`,
+    )
+  })
 
   if (titles.length === 0) return null
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   duellTabelle,
-  dominator,
   klatsche,
   krimi,
   losglueck,
@@ -743,6 +742,29 @@ describe('siegerehrung', () => {
     expect(page.titles[0]?.title).toBe('Spieltagssieger')
   })
 
+  it('hands the Rote Laterne to the last manager and to nobody else', () => {
+    const managers = [400, 300, 200, 100, 50].map((points, index) =>
+      manager({ name: `M${String(index)}`, points }),
+    )
+    const page = siegerehrung(
+      league({
+        managers,
+        squads: Object.fromEntries(
+          managers.map((entry) => [entry.id, { fielded: eleven(entry.id, 5) }]),
+        ),
+      }),
+    )
+
+    if (page?.shape !== 'finale') throw new Error('expected a finale')
+    const lanterns = page.titles.filter(
+      (entry) => entry.title === 'Rote Laterne',
+    )
+    expect(lanterns.map((entry) => entry.managerId)).toEqual([
+      managers.at(-1)?.id,
+    ])
+    expect(page.titles).toHaveLength(5)
+  })
+
   it('leaves out managers who did not field anybody', () => {
     const a = manager({ name: 'Da', points: 300 })
     const ghost = manager({ name: 'Weg', points: 0, fieldedCount: 0 })
@@ -844,13 +866,6 @@ describe('the duel pages', () => {
         }),
       ),
     ).toBeNull()
-  })
-
-  it('names the manager the whole field would have lost to', () => {
-    const page = dominator(build()) as StatPage | null
-    expect(page?.face?.name).toBe('Walze')
-    expect(page?.figure.value).toBe(3)
-    expect(page?.kicker).toBe('Hätte jeden geschlagen')
   })
 
   /**

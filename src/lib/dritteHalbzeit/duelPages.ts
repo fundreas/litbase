@@ -89,16 +89,6 @@ export function duelsOf(input: ReportInput): DuelPair[] {
   return duels
 }
 
-/** How many of the other managers this one would have beaten on points. */
-function beats(
-  manager: ReportManager,
-  field: readonly ReportManager[],
-): number {
-  return field.filter(
-    (other) => other.id !== manager.id && manager.points > other.points,
-  ).length
-}
-
 /* -------------------------------------------------------------------------- */
 /* Klatsche des Spieltags                                                     */
 /* -------------------------------------------------------------------------- */
@@ -138,57 +128,6 @@ export const klatsche: PageBuilder = (input) => {
     },
     middle: `${fmtPoints(worst.margin)} Pkt Unterschied`,
     lines: [],
-  }
-}
-
-/* -------------------------------------------------------------------------- */
-/* Dominator                                                                  */
-/* -------------------------------------------------------------------------- */
-
-/** The manager this matchday's whole field would have lost to. */
-export const dominator: PageBuilder = (input) => {
-  const field = activeManagers(input)
-  if (field.length < 3) return null
-
-  const ranked = [...field].sort(
-    (a, b) => beats(b, field) - beats(a, field) || b.points - a.points,
-  )
-  const top = ranked[0]
-  if (top === undefined) return null
-
-  const beaten = beats(top, field)
-  if (beaten === 0) return null
-
-  const opponent = input.managers.find(
-    (manager) => manager.id === top.duel?.opponentId,
-  )
-  const sweeps = beaten === field.length - 1
-
-  return {
-    id: 'duell-dominator',
-    shape: 'stat',
-    scope: 'league',
-    tone: 'night',
-    priority: 64 + (sweeps ? 10 : 0) + (top.isViewer ? 8 : 0),
-    kicker: sweeps ? 'Hätte jeden geschlagen' : 'Hätte die meisten geschlagen',
-    title: 'Dominator',
-    face: managerFace(top, pointsLabel(top.points)),
-    figure: {
-      value: beaten,
-      format: 'plain',
-      caption: `von ${String(field.length - 1)} Gegnern geschlagen`,
-      animate: true,
-    },
-    lines:
-      opponent === undefined
-        ? []
-        : [
-            {
-              label: `Gegen ${opponent.name}`,
-              value: `${fmtPoints(top.points - opponent.points)} Pkt Vorsprung`,
-              tone: top.points >= opponent.points ? 'positive' : 'negative',
-            },
-          ],
   }
 }
 
@@ -460,7 +399,6 @@ export const duellTabelle: PageBuilder = (input) => {
 export const DUEL_PAGE_BUILDERS: readonly PageBuilder[] = [
   klatsche,
   krimi,
-  dominator,
   losglueck,
   serie,
   duellTabelle,

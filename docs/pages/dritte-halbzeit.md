@@ -118,7 +118,7 @@ next.
 | **Spiel des Spieltags** | League | The real fixture that paid the league the most | no squad named a fixture |
 | **Glückspilz und Pechvogel** | League | The narrowest gap in the matchday table | fewer than three managers played, **or the league plays duels** |
 | **Form-Kurve** | Me | This matchday against the viewer's own season | before matchday 3, or fewer than three played |
-| **Siegerehrung** | League | One honour per manager — Spieltagssieger, Bankdrücker, Kartenkönig, Holzfäller, Sparfuchs, Lückenbüßer, Torjäger, Rückhalt, Rote Laterne | never |
+| **Siegerehrung** | League | One honour per manager — Spieltagssieger, Bankdrücker, Kartenkönig, Holzfäller, Sparfuchs, Lückenbüßer, Torjäger, Rückhalt. The **Rote Laterne** goes to the manager who finished last, and only to them; anyone left without a title is listed as *Mittelfeld* with their place | never |
 
 Two rules run through all of them:
 
@@ -137,7 +137,6 @@ the opening page leads with the reader's own duel instead of their place.
 | ---- | ------------- | -------------- |
 | **Klatsche des Spieltags** | The biggest margin of the round, winner and loser face to face | no duels |
 | **Krimi** | The closest duel, and the lowest-scoring starter of the winner's eleven whose points still covered the margin — the man whose absence would actually have flipped it | the closest margin is over 25 points |
-| **Dominator** | The manager who would have beaten every other manager (or the most of them), and his margin over his actual opponent | fewer than three managers played |
 | **Losglück und Lospech** | Winners most of the field outscored, and losers who beat most of the field | neither happened |
 | **Serien** | Running winning and losing streaks after this matchday | fewer than three matchdays played |
 | **Was sich bewegt hat** | The duel table's movement, `hhpl` of `N-1` → `N` | no previous matchday |
