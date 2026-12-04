@@ -863,9 +863,11 @@ function FlipRow({
  *  - a **purchase** shows what the buyer paid **over or under the market
  *    value standing that day**, red on an *Aufpreis* because it is an instant
  *    paper loss on the squad it lands in, green on a bargain;
- *  - a **sale** shows the spell whole, `2,4 Mio. € → 2,9 Mio. €`, and **what
- *    the manager made on the player in the end** — the purchase price dug out
- *    of the league's transfer history, green on a profit and red on a loss.
+ *  - a **sale** shows **what the manager made on the player in the end** —
+ *    measured against the purchase price dug out of the league's transfer
+ *    history, green on a profit and red on a loss. Only the difference: a
+ *    flip row can afford both ends of the round trip because it has no other
+ *    fee to print, a sale row cannot.
  *
  * Each costs **one small request per row**, which is a cost the feed used to
  * refuse: both figures lived in the sheet, and a reader had to open every row
@@ -1029,8 +1031,15 @@ function PurchaseFee({
 }
 
 /**
- * **What the manager made on the player in the end** — the spell drawn as
- * `gekauft für → verkauft für`, and the difference beside it.
+ * **What the manager made on the player in the end** — the sale fee, and the
+ * difference beside it.
+ *
+ * The purchase price is *not* on the row, though it is what the difference is
+ * measured from. A row is one line of a list read on a phone: the fee, the
+ * verdict, the player's name and the manager all have to fit, and
+ * `2,4 Mio. € → 2,9 Mio. €` ahead of the verdict pushes the name into an
+ * ellipsis. The number a reader wants at a glance is what the deal *made*; the
+ * price he paid is on the row's `title` and spelled out in the sheet.
  *
  * The feed's sale entry names the fee and stops, so the other end comes from
  * the league's transfer history for that player — one request, shared with
@@ -1075,9 +1084,7 @@ function SaleFee({
 
   return (
     <>
-      <span className="truncate text-muted">
-        {money(cost)} → {money(activity.price)}
-      </span>
+      <span className="truncate text-muted">{money(activity.price)}</span>
       <span
         className={cn(
           'shrink-0 font-semibold',

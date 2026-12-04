@@ -75,7 +75,7 @@ The others are opened by the sheet a row opens.
 | Type | Row | Detail line | Leading | Tap |
 | ---- | --- | ----------- | ------- | --- |
 | Transfer — **buy** | **Adeline** | Fee, and the **Aufpreis or Abschlag** against the market value of the day, signed and coloured | The player's cutout, flush, as on the [market](market.md); on the right the dealing manager's avatar behind an arrow — **green, rightwards** | A sheet, see below |
-| Transfer — **sale** | **Adeline** | `2,4 Mio. € → 2,9 Mio. €` — what the seller paid, what he got — and the **Gewinn or Verlust**, signed and coloured | The same portrait; the arrow **red, leftwards** | A sheet, see below |
+| Transfer — **sale** | **Adeline** | Fee, and the **Gewinn or Verlust** against what the seller once paid, signed and coloured | The same portrait; the arrow **red, leftwards** | A sheet, see below |
 | **Flip** | **Adeline** | `2,4 Mio. € → 2,9 Mio. €` and the margin, signed and coloured | The same portrait; on the right the manager behind a **both-ways arrow**, in the margin's colour | A sheet with the two halves dated, the margin, and both entries' comments |
 | Joined / left | **Marvin** ist der Liga beigetreten · hat die Liga verlassen | — | Avatar, or a person icon | the **name** opens that [manager](manager-detail.md) — the one kind of entry that carries a manager's id |
 | Matchday | **Spieltag 2** ist beendet | *Du wurdest 1.* — when you took part | **The manager who won the matchday, in a crown.** Flag until it lands | A sheet with the matchday's manager ranking, in **every** league — see below |
@@ -169,7 +169,7 @@ from the dealing manager's side.
 | Row | Shows | Read from | Red / green |
 | --- | ----- | --------- | ----------- |
 | **Buy** | The fee, then `+1,08 Mio. €` — what the buyer paid over or under the market value standing that day | `data.mv` on [`useActivityTransferDetail`](../../src/api/hooks/useActivityDetail.ts), the feed entry read singly | An **Aufpreis is red** — paying over the market value is a paper loss the moment he lands in the squad — a **discount green** |
-| **Sale** | `gekauft für → verkauft für`, then the difference | The purchase, dug out of [`usePlayerTransfers`](../../src/api/hooks/usePlayer.ts) and paired to this spell by [`saleLedger`](../../src/api/models.ts) | **Gewinn green, Verlust red** |
+| **Sale** | The fee, then `+480 Tsd. €` — what the player made his manager in the end | The purchase, dug out of [`usePlayerTransfers`](../../src/api/hooks/usePlayer.ts) and paired to this spell by [`saleLedger`](../../src/api/models.ts) | **Gewinn green, Verlust red** |
 
 Both figures used to live in the sheet alone, on the reasoning that a feed of
 transfers would otherwise fan out into one request per row. It now does fan
@@ -177,6 +177,12 @@ out, deliberately: the whole point of a feed is to be read *down*, and a reader
 had to open every row to learn which of the day's deals were any good. Each is
 one small response, held for five minutes, and the sale's is the same cache
 entry the player page's Transfers tab and the sale sheet already use.
+
+**Only the difference is printed, never both ends.** A flip row can afford
+`2,4 Mio. € → 2,9 Mio. €` because it has no other fee to show; a sale row has
+its own fee already, and a second price ahead of the verdict pushes the
+player's name into an ellipsis on a phone. The purchase price is on the row's
+`title` and spelled out in the sheet.
 
 The buy's premium is measured against **Kickbase's own `mv` for the deal**
 rather than a value looked up in the player's series: it is exact, it is one
