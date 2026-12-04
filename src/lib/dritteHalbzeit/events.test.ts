@@ -19,7 +19,7 @@ describe('categoryOf', () => {
     expect(categoryOf('Goal conceded')).toBe('goalConceded')
     expect(categoryOf('Tackle won')).toBe('tackleWon')
     expect(categoryOf('Foul')).toBe('foul')
-    expect(categoryOf('Shot Assist')).toBe('assist')
+    expect(categoryOf('Shot Assist')).toBe('shotAssist')
     expect(categoryOf('Corner won')).toBe('cornerWon')
     expect(categoryOf('Shot saved (GK)')).toBe('save')
     expect(categoryOf('Offside')).toBe('offside')
@@ -83,7 +83,7 @@ describe('categoryOf', () => {
     expect(categoryOf('Eigentor')).toBe('ownGoal')
     expect(categoryOf('Tor')).toBe('goal')
     expect(categoryOf('Tor (Stürmer)')).toBe('goal')
-    expect(categoryOf('Torschussvorlage')).toBe('assist')
+    expect(categoryOf('Torschussvorlage')).toBe('shotAssist')
     expect(categoryOf('Gelbe Karte')).toBe('yellow')
     expect(categoryOf('Gelb-Rote Karte')).toBe('secondYellow')
     expect(categoryOf('Rote Karte')).toBe('red')
@@ -115,6 +115,42 @@ describe('categoryOf', () => {
     expect(categoryOf('Torschussvorlage')).not.toBe('goal')
     expect(categoryOf('Fehler vor dem Gegentor')).not.toBe('goal')
     expect(categoryOf('Elfmetertor')).toBe('penaltyScored')
+  })
+
+  /**
+   * Five titles the **captured catalogue** has that the first pass got wrong.
+   * Every one of them is a trap of the same shape: a word that means one thing
+   * in isolation and the opposite inside a compound.
+   */
+  it('reads the traps the real catalogue contains', () => {
+    // A goal *set up* is an assist, and it is the word "goal" that hid it.
+    expect(categoryOf('Goal Set up (Striker)')).toBe('assist')
+    // "Team Goal" is the club scoring, credited to the whole eleven.
+    expect(categoryOf('Team Goal')).toBe('teamGoal')
+    // Forcing an opponent into an own goal is a credit, not an own goal.
+    expect(categoryOf('Own Goal forced')).toBe('ownGoalForced')
+    expect(categoryOf('own goal')).toBe('ownGoal')
+    // The woodwork is spelt three ways and only one of them is "Post".
+    expect(categoryOf('Left Post')).toBe('post')
+    expect(categoryOf('Right Post')).toBe('post')
+    expect(categoryOf('Post "3 Play"')).toBe('post')
+    // Being fouled is not committing one.
+    expect(categoryOf('Fouled last third')).toBe('fouled')
+    expect(categoryOf("Fouled in the opponent's half")).toBe('fouled')
+    expect(categoryOf('Foul')).toBe('foul')
+    expect(categoryOf('Cleared off the Line  "1-on-1"')).toBe('clearedOnLine')
+  })
+
+  /**
+   * A pass that led to a shot is not an assist. It is the commonest creative
+   * entry in the catalogue, and counting it as one would leave almost nobody
+   * eligible for [Fleißbienchen](./insightPages.ts).
+   */
+  it('keeps a shot assist apart from an assist', () => {
+    expect(categoryOf('Shot Assist')).toBe('shotAssist')
+    expect(categoryOf('Assist')).toBe('assist')
+    expect(categoryOf('Secondary Assist (Midfielder)')).toBe('assist')
+    expect(categoryOf('Woodwork Assist')).toBe('assist')
   })
 
   it('leaves the structural entries alone', () => {

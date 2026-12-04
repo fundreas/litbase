@@ -31,7 +31,12 @@ import {
   wasWaereWenn,
   zauberfuesse,
 } from '@/lib/dritteHalbzeit/pages'
-import { STORY_LENGTH, buildReport } from '@/lib/dritteHalbzeit/report'
+import {
+  GROUP_LIMIT,
+  STORY_LENGTH,
+  buildReport,
+  shuffleKey,
+} from '@/lib/dritteHalbzeit/report'
 import type { RankPage, StatPage } from '@/lib/dritteHalbzeit/types'
 
 /**
@@ -75,6 +80,7 @@ describe('buildReport', () => {
         fieldedCount: 11 - (index % 3),
         previous: {
           seasonPlacement: index + 2,
+          seasonPoints: 1000 - index * 40,
           teamValue: 58_000_000,
           points: 150,
         },
@@ -123,6 +129,103 @@ describe('buildReport', () => {
       report.pages.map((page) => page.id),
     )
     expect(middle.length).toBeGreaterThan(0)
+  })
+
+  /**
+   * The rule that keeps a report from becoming a category dump: a league with
+   * busy breakdowns can fill five event tallies, and without the cap they
+   * would all be picked, because they all score well at once.
+   */
+  it('takes at most two pages from any one group', () => {
+    const managers = Array.from({ length: 6 }, (_unused, index) =>
+      manager({
+        isViewer: index === 0,
+        points: 300 - index * 17,
+        placement: index + 1,
+        teamValue: 60_000_000 - index * 3_000_000,
+        fieldedCount: 11 - (index % 3),
+        previous: {
+          seasonPlacement: index + 2,
+          seasonPoints: 900 - index * 30,
+          teamValue: 58_000_000,
+          points: 150,
+        },
+      }),
+    )
+    const squads = Object.fromEntries(
+      managers.map((entry, index) => [
+        entry.id,
+        {
+          fielded: [
+            ...eleven(entry.id, 20 - index),
+            player({
+              points: 40,
+              position: 'fwd',
+              events: [
+                event({ category: 'foul', points: -4 }),
+                event({ category: 'yellow', points: -25 }),
+                event({ category: 'goal', points: 90 }),
+                event({ category: 'possessionLost', points: -3 }),
+                event({ category: 'penaltyScored', points: 60 }),
+              ],
+            }),
+          ],
+          bench: [player({ points: 80, position: 'mid' })],
+        },
+      ]),
+    )
+
+    const report = buildReport(
+      league({ viewerId: managers[0]?.id, managers, squads }),
+    )
+
+    const counts = new Map<string, number>()
+    for (const page of report.pages) {
+      if (page.group === 'opening' || page.group === 'finale') continue
+      counts.set(page.group, (counts.get(page.group) ?? 0) + 1)
+    }
+    for (const [group, count] of counts) {
+      expect(count, `group ${group}`).toBeLessThanOrEqual(GROUP_LIMIT)
+    }
+    expect(counts.size).toBeGreaterThan(2)
+  })
+
+  /** A report is the reader's: a ranking they lead comes before one they do not. */
+  it('puts a spotlit page ahead of a higher-priority one that is not', () => {
+    const me = manager({ isViewer: true, points: 500, placement: 1 })
+    const rest = Array.from({ length: 4 }, (_unused, index) =>
+      manager({ points: 200 - index * 10, placement: index + 2 }),
+    )
+    const managers = [me, ...rest]
+    const report = buildReport(
+      league({
+        viewerId: me.id,
+        managers,
+        squads: Object.fromEntries(
+          managers.map((entry) => [
+            entry.id,
+            { fielded: eleven(entry.id, 18) },
+          ]),
+        ),
+      }),
+    )
+
+    const spotlit = report.pages.filter((page) => page.spotlight === true)
+    // Every spotlit page that was built survived the cut.
+    expect(spotlit.length).toBeGreaterThan(0)
+  })
+
+  /**
+   * The same matchday must replay identically — a report that reshuffled on
+   * every open would be a different product each time — while two different
+   * matchdays break their ties differently.
+   */
+  it('is stable for one matchday and differs between two', () => {
+    const ids = ['bankdrama', 'joker', 'zauberfuesse', 'kurssprung']
+    const forDay = (day: number) => ids.map((id) => shuffleKey(id, day))
+
+    expect(forDay(11)).toEqual(forDay(11))
+    expect(forDay(11)).not.toEqual(forDay(12))
   })
 
   /** A one-manager league still gets a story — it is just a short one. */

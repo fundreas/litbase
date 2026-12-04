@@ -33,17 +33,20 @@ export function event({
   category,
   minute = 42,
   name = 'Aktion',
+  isFullTime = false,
 }: {
   points?: number
   category?: EventCategory
   minute?: number
   name?: string
+  isFullTime?: boolean
 } = {}): ReportEvent {
   return {
     id: id('e'),
     name,
     points,
     minute,
+    isFullTime,
     ...(category === undefined ? {} : { category }),
   }
 }
@@ -59,6 +62,11 @@ export function player({
   name,
   matchId,
   hasBreakdown = true,
+  didPlay = true,
+  didStart = true,
+  cameOnAsSub = false,
+  leftAtMinute,
+  valueAfter,
 }: Partial<ReportPlayer> = {}): ReportPlayer {
   return {
     id: id('p'),
@@ -69,6 +77,11 @@ export function player({
     wasFielded,
     events,
     hasBreakdown,
+    didPlay,
+    didStart,
+    cameOnAsSub,
+    ...(leftAtMinute === undefined ? {} : { leftAtMinute }),
+    ...(valueAfter === undefined ? {} : { valueAfter }),
     ...(position === undefined ? {} : { position }),
     ...(marketValue === undefined ? {} : { marketValue }),
     ...(matchId === undefined ? {} : { matchId }),
@@ -120,6 +133,10 @@ export function league({
   scorers,
   duelHistory,
   viewerMatchdays,
+  seasonByManagerId = {},
+  halfTimeByMatchId = {},
+  transfers = [],
+  transferWindow,
 }: {
   day?: number
   viewerId?: string
@@ -133,6 +150,10 @@ export function league({
   scorers?: ReportInput['scorers']
   duelHistory?: ReportInput['duelHistory']
   viewerMatchdays?: ReportInput['viewerMatchdays']
+  seasonByManagerId?: Record<string, Array<{ day: number; points: number }>>
+  halfTimeByMatchId?: Record<string, number>
+  transfers?: ReportInput['transfers']
+  transferWindow?: ReportInput['transferWindow']
 } = {}): ReportInput {
   const bySquad = new Map<
     string,
@@ -163,7 +184,11 @@ export function league({
       ['t2', { id: 't2', name: 'SV Zwei' }],
     ]),
     fixtures,
+    seasonByManagerId: new Map(Object.entries(seasonByManagerId)),
+    halfTimeByMatchId: new Map(Object.entries(halfTimeByMatchId)),
+    transfers,
   }
+  if (transferWindow !== undefined) input.transferWindow = transferWindow
   if (viewerId !== undefined) input.viewerId = viewerId
   if (scorers !== undefined) input.scorers = scorers
   if (duelHistory !== undefined) input.duelHistory = duelHistory

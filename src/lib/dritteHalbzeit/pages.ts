@@ -27,10 +27,10 @@ import {
 } from '@/lib/dritteHalbzeit/helpers'
 import type {
   Face,
+  PageBuilder,
   RankRow,
   ReportInput,
   ReportManager,
-  ReportPage,
   ReportPlayer,
   StatLine,
   TallyGroup,
@@ -59,8 +59,7 @@ import { PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
  *    in the middle, and this report is theirs.
  */
 
-/** Every builder, in storyline order. `anpfiff` and `siegerehrung` are fixed. */
-export type PageBuilder = (input: ReportInput) => ReportPage | null
+export type { PageBuilder } from '@/lib/dritteHalbzeit/types'
 
 /* -------------------------------------------------------------------------- */
 /* 1 — Anpfiff                                                                */
@@ -124,6 +123,8 @@ export const anpfiff: PageBuilder = (input) => {
     id: 'anpfiff',
     shape: 'stat',
     scope: 'me',
+    group: 'opening',
+    emoji: '⚽️',
     tone: 'grass',
     priority: 100,
     kicker: `${String(input.day)}. Spieltag`,
@@ -179,6 +180,8 @@ export const heldUndDepp: PageBuilder = (input) => {
     id: 'held-und-depp',
     shape: 'duo',
     scope: 'me',
+    group: 'squad',
+    emoji: '🦸',
     tone: 'grass',
     priority: 86 + Math.min(10, Math.round(spread / 30)),
     kicker: 'Deine Elf',
@@ -241,6 +244,8 @@ export const einMannShow: PageBuilder = (input) => {
     id: 'ein-mann-show',
     shape: 'rank',
     scope: 'league',
+    group: 'squad',
+    emoji: '🎪',
     tone: 'night',
     priority: 62 + Math.round(leader.share * 20) + viewerEdge(rows),
     kicker: 'Wer trug wen',
@@ -324,6 +329,8 @@ export const bankdrama: PageBuilder = (input) => {
     id: 'bankdrama',
     shape: 'rank',
     scope: 'league',
+    group: 'lineup',
+    emoji: '🪑',
     tone: 'rust',
     priority: 58 + Math.min(20, Math.round(max / 20)) + viewerEdge(rows),
     kicker: 'Was draußen blieb',
@@ -359,6 +366,8 @@ export const wasWaereWenn: PageBuilder = (input) => {
     id: 'was-waere-wenn',
     shape: 'stat',
     scope: 'me',
+    group: 'lineup',
+    emoji: '🔮',
     tone: 'grass',
     priority: 64 + Math.min(20, Math.round(gained / 15)),
     kicker: 'Die perfekte Elf aus deinem Kader',
@@ -423,6 +432,8 @@ export const lueckenbuesser: PageBuilder = (input) => {
     id: 'lueckenbuesser',
     shape: 'rank',
     scope: 'league',
+    group: 'lineup',
+    emoji: '🕳️',
     tone: 'rust',
     priority: 55 + Math.min(20, guilty.length * 4) + viewerEdgeOf(guilty),
     kicker: `${String(PENALTY_PER_EMPTY_SLOT)} Punkte pro leerem Platz`,
@@ -478,6 +489,8 @@ export const protzkader: PageBuilder = (input) => {
     id: 'protzkader',
     shape: 'rank',
     scope: 'league',
+    group: 'money',
+    emoji: '💎',
     tone: 'lager',
     priority: 48 + viewerEdgeOf(played),
     kicker: 'Kaderwert beim Anpfiff',
@@ -529,6 +542,8 @@ export const kursrakete: PageBuilder = (input) => {
     id: 'kursrakete',
     shape: 'rank',
     scope: 'league',
+    group: 'money',
+    emoji: '🚀',
     tone: 'lager',
     priority:
       46 +
@@ -579,6 +594,8 @@ export const schnaeppchen: PageBuilder = (input) => {
     id: 'schnaeppchen',
     shape: 'rank',
     scope: 'league',
+    group: 'market',
+    emoji: '🏷️',
     tone: 'lager',
     priority:
       44 +
@@ -632,6 +649,8 @@ export const verkauft: PageBuilder = (input) => {
     id: 'verkauft',
     shape: 'rank',
     scope: 'league',
+    group: 'market',
+    emoji: '💸',
     tone: 'rust',
     priority: 42 + Math.min(18, Math.round((top?.points ?? 0) / 20)),
     kicker: `Seit dem ${String(input.day - 1)}. Spieltag abgegeben`,
@@ -679,6 +698,8 @@ export const derEntkam: PageBuilder = (input) => {
     id: 'der-entkam',
     shape: 'rank',
     scope: 'league',
+    group: 'squad',
+    emoji: '🎣',
     tone: 'night',
     priority: 40 + Math.min(18, Math.round((best?.points ?? 0) / 20)),
     kicker: 'Keinem in der Liga gehört',
@@ -742,6 +763,8 @@ export const joker: PageBuilder = (input) => {
     id: 'joker',
     shape: 'duo',
     scope: 'league',
+    group: 'money',
+    emoji: '🃏',
     tone: 'lager',
     priority:
       44 +
@@ -789,6 +812,7 @@ export const joker: PageBuilder = (input) => {
 function tallyPage({
   id,
   title,
+  emoji,
   kicker,
   tone,
   categories,
@@ -798,6 +822,7 @@ function tallyPage({
 }: {
   id: string
   title: string
+  emoji: string
   kicker: string
   tone: 'rust' | 'night' | 'grass'
   categories: EventCategory[]
@@ -855,6 +880,8 @@ function tallyPage({
       id,
       shape: 'tally',
       scope: 'league',
+      group: 'anatomy',
+      emoji,
       tone,
       priority: priority + Math.min(14, Math.round(total / 8)),
       kicker,
@@ -880,6 +907,7 @@ function tallyPage({
 /** Fouls, cards, handballs, penalties given away. */
 export const suenderkartei = tallyPage({
   id: 'suenderkartei',
+  emoji: '🟨',
   title: 'Sünderkartei',
   kicker: 'Was die Aufgestellten sich geleistet haben',
   tone: 'rust',
@@ -898,6 +926,7 @@ export const suenderkartei = tallyPage({
 /** Everything given away: chances, the woodwork, the ball. */
 export const chancentod = tallyPage({
   id: 'chancentod',
+  emoji: '🙈',
   title: 'Chancentod und Ballverlierer',
   kicker: 'Was nicht ankam',
   tone: 'rust',
@@ -916,6 +945,7 @@ export const chancentod = tallyPage({
 /** The good half of the same ledger. */
 export const zauberfuesse = tallyPage({
   id: 'zauberfuesse',
+  emoji: '✨',
   title: 'Zauberfüße',
   kicker: 'Was die Liga zustande brachte',
   tone: 'grass',
@@ -927,6 +957,7 @@ export const zauberfuesse = tallyPage({
 /** The spot. */
 export const elfmeterkrimi = tallyPage({
   id: 'elfmeterkrimi',
+  emoji: '🎯',
   title: 'Elfmeterkrimi',
   kicker: 'Vom Punkt',
   tone: 'night',
@@ -965,6 +996,8 @@ export const dieWand: PageBuilder = (input) => {
     id: 'die-wand',
     shape: 'rank',
     scope: 'league',
+    group: 'anatomy',
+    emoji: '🧤',
     tone: 'night',
     priority: 38 + Math.min(14, max * 2),
     kicker: 'Zwischen den Pfosten',
@@ -1035,6 +1068,8 @@ export const vereinsbrille: PageBuilder = (input) => {
     id: 'vereinsbrille',
     shape: 'stat',
     scope: 'league',
+    group: 'lineup',
+    emoji: '🔭',
     tone: 'night',
     priority: 36 + best.count * 2 + (best.manager.isViewer ? 6 : 0),
     kicker: best.manager.name,
@@ -1089,6 +1124,8 @@ export const spielDesSpieltags: PageBuilder = (input) => {
     id: 'spiel-des-spieltags',
     shape: 'stat',
     scope: 'league',
+    group: 'fixtures',
+    emoji: '🏟️',
     tone: 'night',
     priority: 34 + Math.min(16, Math.round(top[1].points / 60)),
     kicker: 'Das Spiel, das der Liga am meisten brachte',
@@ -1150,6 +1187,8 @@ export const glueckspilz: PageBuilder = (input) => {
     id: 'glueckspilz',
     shape: 'duo',
     scope: 'league',
+    group: 'standings',
+    emoji: '🍀',
     tone: 'night',
     priority:
       38 +
@@ -1207,6 +1246,8 @@ export const formkurve: PageBuilder = (input) => {
     id: 'formkurve',
     shape: 'stat',
     scope: 'me',
+    group: 'season',
+    emoji: '📈',
     tone: 'grass',
     priority: 52 + Math.min(16, Math.round(Math.abs(gap) / 20)),
     kicker: 'Dein Spieltag gegen deine Saison',
@@ -1308,9 +1349,13 @@ export const siegerehrung: PageBuilder = (input) => {
     )
   }
 
-  const cardKing = mostOf(input, played, 'yellow')
-  if (cardKing !== undefined && cardKing.count > 0) {
-    award(cardKing.manager, 'Kartenkönig', `${String(cardKing.count)}× Gelb`)
+  /* **Every card, not only the yellow ones.** It counted `yellow` alone until
+     Andreas caught it: a manager whose starter was sent off collected the
+     heaviest card of the weekend and was not even a candidate. A red is worth
+     three bookings in the count, which is roughly what it costs. */
+  const cardKing = mostByCards(input, played)
+  if (cardKing !== undefined && cardKing.weight > 0) {
+    award(cardKing.manager, 'Kartenkönig', cardKing.detail)
   }
 
   const fouler = mostOf(input, played, 'foul')
@@ -1360,6 +1405,8 @@ export const siegerehrung: PageBuilder = (input) => {
     id: 'siegerehrung',
     shape: 'finale',
     scope: 'league',
+    group: 'finale',
+    emoji: '🏆',
     tone: 'lager',
     priority: 100,
     kicker: `${String(input.day)}. Spieltag`,
@@ -1374,6 +1421,36 @@ function benchPoints(input: ReportInput, managerId: string): number {
     (sum, player) => sum + Math.max(0, player.points),
     0,
   )
+}
+
+/**
+ * The manager whose starters collected the most cards, with a red weighted
+ * as three bookings — so one sending-off outranks two yellows, which is the
+ * order a reader would put them in.
+ */
+function mostByCards(
+  input: ReportInput,
+  managers: readonly ReportManager[],
+): { manager: ReportManager; weight: number; detail: string } | undefined {
+  let best:
+    { manager: ReportManager; weight: number; detail: string } | undefined
+  for (const manager of managers) {
+    const own = fieldedOf(input, manager.id)
+    const yellow = countCategory(own, 'yellow')
+    const second = countCategory(own, 'secondYellow')
+    const red = countCategory(own, 'red')
+    const weight = yellow + second * 2 + red * 3
+    if (weight === 0) continue
+    const parts = [
+      ...(yellow > 0 ? [`${String(yellow)}× Gelb`] : []),
+      ...(second > 0 ? [`${String(second)}× Gelb-Rot`] : []),
+      ...(red > 0 ? [`${String(red)}× Rot`] : []),
+    ]
+    if (best === undefined || weight > best.weight) {
+      best = { manager, weight, detail: parts.join(' · ') }
+    }
+  }
+  return best
 }
 
 function mostOf(

@@ -22,14 +22,7 @@ import type { DuoSide, ReportPage } from '@/lib/dritteHalbzeit/types'
  * body fills whatever is left. On a tall phone the body is anchored to the
  * bottom of that space, which puts the figure where the thumb is not.
  */
-export function StoryPage({
-  page,
-  bottomInset = false,
-}: {
-  page: ReportPage
-  /** Leave room at the foot for the player's *Nochmal* button. */
-  bottomInset?: boolean
-}) {
+export function StoryPage({ page }: { page: ReportPage }) {
   return (
     <article
       data-dh-tone={page.tone}
@@ -53,8 +46,40 @@ export function StoryPage({
         }}
       />
 
+      {/* The field's own texture: faint diagonal rules, like mown stripes on a
+          pitch seen from the stand. Three degrees off vertical so they never
+          line up with anything the layout does, and faint enough to read as
+          paper rather than as a pattern. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(93deg, var(--dh-ink) 0 1px, transparent 1px 22px)',
+          opacity: 0.05,
+        }}
+      />
+
       <div className="relative flex min-h-0 flex-1 flex-col px-5 pt-4">
         <header className="shrink-0">
+          {page.emoji !== undefined && (
+            <span
+              aria-hidden="true"
+              className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl text-2xl"
+              style={{
+                /* The glyph sits on an ink tile rather than on the field, so
+                   it keeps its own contrast whichever field it lands on — and
+                   the tile is what gives each page a badge recognisable at a
+                   glance while scrubbing the segments. Tipped four degrees,
+                   because a sticker is never put on straight. */
+                backgroundColor: 'var(--dh-ink)',
+                boxShadow: '0 6px 18px rgb(0 0 0 / 0.25)',
+                rotate: '-4deg',
+              }}
+            >
+              {page.emoji}
+            </span>
+          )}
           {page.kicker !== undefined && (
             <p
               className="text-sm font-medium"
@@ -69,6 +94,15 @@ export function StoryPage({
           >
             {page.title}
           </h2>
+          {/* A short rule under the title, in the page's accent — the one bit
+              of chrome marking where the heading ends and the figures begin.
+              It is what makes the block read as a poster's masthead rather
+              than as a paragraph. */}
+          <span
+            aria-hidden="true"
+            className="mt-3 block h-1 w-12 rounded-full"
+            style={{ backgroundColor: 'var(--dh-accent)' }}
+          />
         </header>
 
         <div className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto py-5">
@@ -83,11 +117,14 @@ export function StoryPage({
             {page.note}
           </p>
         )}
-        <div className={cn('pb-safe', bottomInset && 'pb-20')} />
+        <div className="pb-safe" />
       </div>
     </article>
   )
 }
+
+/** The podium, for the first three honours of the closing page. */
+const MEDALS = ['🥇', '🥈', '🥉'] as const
 
 function Body({ page }: { page: ReportPage }) {
   switch (page.shape) {
@@ -111,12 +148,7 @@ function Body({ page }: { page: ReportPage }) {
         <div className="flex flex-col gap-5">
           <div className="flex items-start gap-3">
             <Side side={page.left} />
-            <div
-              className="mt-10 shrink-0 text-center text-xs font-semibold"
-              style={{ color: 'var(--dh-dim)' }}
-            >
-              <span className="block text-lg leading-none opacity-50">/</span>
-            </div>
+            <VersusMark />
             <Side side={page.right} />
           </div>
           {page.middle !== undefined && (
@@ -205,12 +237,23 @@ function Body({ page }: { page: ReportPage }) {
     case 'finale':
       return (
         <ul className="flex flex-col gap-3">
-          {page.titles.map((entry) => (
+          {page.titles.map((entry, index) => (
             <li
               key={entry.managerId}
               className="flex items-center gap-3 border-t pt-3"
               style={{ borderColor: 'var(--dh-line)' }}
             >
+              {/* The honours are already handed out in order of what they are
+                  worth, so the first three get the podium's own glyphs — the
+                  one place in the report where a rank is drawn rather than
+                  spelled. Below third there is no medal, because there is no
+                  fourth medal. */}
+              <span
+                aria-hidden="true"
+                className="w-5 shrink-0 text-center text-base"
+              >
+                {MEDALS[index] ?? ''}
+              </span>
               <FaceBlock face={entry.face} size={40} />
               <span className="ml-auto min-w-0 shrink-0 text-right">
                 <span
@@ -231,6 +274,84 @@ function Body({ page }: { page: ReportPage }) {
         </ul>
       )
   }
+}
+
+/**
+ * **The mark between two sides.**
+ *
+ * It was a slash, which read as a fraction rather than as a fixture. This is
+ * the thing a matchday poster puts between two names: a struck **VS** on a
+ * disc, with a hairline running out to either side so the two faces read as
+ * being held apart rather than merely listed next to each other.
+ *
+ * Drawn in SVG rather than set as text so the strike-through stays centred on
+ * the letterforms at any size, and so the rules can bleed past the disc
+ * without a second element to position. `aria-hidden`: a screen reader is
+ * given the two sides and the margin between them in words, and "VS" adds
+ * nothing to that.
+ */
+function VersusMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="relative mt-11 flex shrink-0 items-center justify-center"
+      style={{ width: 40, height: 40 }}
+    >
+      {/* The rules, running out to the faces either side. */}
+      <span
+        className="absolute top-1/2 -left-3 h-px w-3"
+        style={{ backgroundColor: 'var(--dh-line)' }}
+      />
+      <span
+        className="absolute top-1/2 -right-3 h-px w-3"
+        style={{ backgroundColor: 'var(--dh-line)' }}
+      />
+      <svg viewBox="0 0 40 40" width={40} height={40}>
+        <circle
+          cx={20}
+          cy={20}
+          r={18}
+          fill="none"
+          stroke="var(--dh-line)"
+          strokeWidth={1}
+        />
+        <circle
+          cx={20}
+          cy={20}
+          r={18}
+          fill="none"
+          stroke="var(--dh-accent)"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          /* An arc rather than a ring: a closed circle reads as a button, and
+             the gap is what makes it look drawn on. */
+          strokeDasharray="34 79"
+          transform="rotate(-70 20 20)"
+        />
+        <text
+          x={20}
+          y={21}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fontSize={14}
+          fontWeight={900}
+          letterSpacing={-0.5}
+          fill="var(--dh-ink)"
+        >
+          VS
+        </text>
+        <line
+          x1={7}
+          y1={25}
+          x2={33}
+          y2={15}
+          stroke="var(--dh-accent)"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
+  )
 }
 
 function Side({ side }: { side: DuoSide }) {

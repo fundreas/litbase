@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { RotateCcw, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { StoryPage } from '@/components/dritte/StoryPage'
@@ -30,8 +30,10 @@ import type { ReportPage } from '@/lib/dritteHalbzeit/types'
  * the numbers on these pages take longer to take in than a photograph. The
  * segments therefore show *where you are*, not a timer running out.
  *
- * The last page offers *Nochmal*, because the second read is where you notice
- * the page you tapped past.
+ * **There is no replay button.** The last page used to offer *Nochmal*; it
+ * floated over the honours, which are the one page a reader actually stops on,
+ * and the way back is the segments — any of which jumps straight to its page.
+ * A reader who wants the whole thing again taps the first segment.
  *
  * ## Why the body is a component of its own
  *
@@ -81,7 +83,6 @@ function Story({ pages }: { pages: ReportPage[] }) {
   const drag = useRef<{ x: number; y: number } | null>(null)
 
   const last = pages.length - 1
-  const atEnd = index >= last
 
   const go = (to: number) => {
     setIndex(Math.max(0, Math.min(last, to)))
@@ -132,7 +133,7 @@ function Story({ pages }: { pages: ReportPage[] }) {
       {/* The page fills the layer; the chrome floats over it, so a page's own
           field colour runs edge to edge behind the segments. */}
       <div className="absolute inset-0">
-        <StoryPage key={page.id} page={page} bottomInset={atEnd} />
+        <StoryPage key={page.id} page={page} />
       </div>
 
       {/* Tap zones. Under the chrome in the stack so the ✗ and the segments
@@ -191,21 +192,6 @@ function Story({ pages }: { pages: ReportPage[] }) {
           </Dialog.Close>
         </div>
       </div>
-
-      {atEnd && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center pb-safe">
-          <button
-            type="button"
-            onClick={() => {
-              go(0)
-            }}
-            className="pointer-events-auto m-4 inline-flex h-11 items-center gap-2 rounded-xl bg-black/35 px-5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-black/55"
-          >
-            <RotateCcw size={16} aria-hidden="true" />
-            Nochmal
-          </button>
-        </div>
-      )}
     </div>
   )
 }

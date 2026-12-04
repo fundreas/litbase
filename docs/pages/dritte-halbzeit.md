@@ -87,13 +87,30 @@ story is the opening page plus the honours.
 
 ## The pages
 
-The catalogue is **longer than the story on purpose** — around thirty builders
-for about ten slots. The first and last page are fixed; everything else
-competes on a `priority` each builder sets for itself, raising it when its
-numbers are striking or when **the viewer** is at one end of its ranking. What
-survives is then replayed in **catalogue order**, so the story always runs from
-the reader outwards and does not reshuffle itself from one matchday to the
-next.
+The catalogue is **far longer than the story on purpose** — around forty
+builders for about ten slots. Four rules settle the running order:
+
+1. **The first and last page are fixed** — the reader's own matchday, and the
+   honours. Neither competes and neither counts against a group.
+2. **Spotlit pages come first.** A builder sets `spotlight` when *the reader*
+   is at one end of its ranking. A league-wide table they sit in the middle of
+   is the page they tap past.
+3. **Then priority**, which each builder raises for itself when its numbers are
+   striking.
+4. **At most two pages from any one group.** Without this a league with busy
+   breakdowns produces five event tallies in a row — the same question with a
+   different number on it, five times.
+
+What survives is then replayed in **catalogue order**, so the story always runs
+from the reader outwards to the league.
+
+**Two matchdays do not look the same** for three reasons: the drop rules (a
+weekend with no red card has no card page), the priorities (computed from that
+weekend's numbers), and a tie-break seeded by the matchday. The last one
+matters more than it sounds — a mid-table reader in a quiet league can leave a
+dozen pages on identical priorities, and a stable sort would then serve the
+same ten every week. The seed is deterministic, so one matchday always replays
+the same story.
 
 | Page | Scope | What it shows | Drops out when |
 | ---- | ----- | ------------- | -------------- |
@@ -118,6 +135,23 @@ next.
 | **Spiel des Spieltags** | League | The real fixture that paid the league the most | no squad named a fixture |
 | **Glückspilz und Pechvogel** | League | The narrowest gap in the matchday table | fewer than three managers played, **or the league plays duels** |
 | **Form-Kurve** | Me | This matchday against the viewer's own season | before matchday 3, or fewer than three played |
+| **Halbzeitmeister** ⏱️ | League | The table as it stood at half-time of every fixture, against the final one — who led at the break and who gained or lost most after it | fewer than two managers played, no breakdowns, **or the second half changed no places** |
+| **Nachspielzeit-Helden** ⏰ | League | Points from actions after the 85th minute, per manager, plus the player who scored most of them | nothing arrived late |
+| **Früh geduscht** 🚿 | League | The starter who left the pitch earliest — substituted or sent off | nobody started and left, or the earliest exit was after the hour |
+| **Punkte-Anatomie** 🧬 | Me | The viewer's score split into Angriff, Spielaufbau, Abwehr, Tor, Boni and Minuspunkte — six buckets that add up to it exactly | any starter has no breakdown, or the six do not reconcile with the score |
+| **Fleißbienchen** 🐝 | League | The highest-scoring player with no goal and no assist | nobody qualifies |
+| **Minuspunkte-König** 📉 | League | The manager whose starters lost the most points, and what the cards alone cost | nobody lost a point |
+| **Abwehrbollwerk und Sturmflaute** 🧱 | League | Points per line for every manager, with the league's strongest and weakest line named | fewer than two managers, or more than 30 % of positions unknown |
+| **Joker stechen** 🎭 | League | Goals by players who came off their **club's** bench | no substitute scored |
+| **Tribünengäste** 🪧 | League | Starters whose club never put them on, per manager | everybody played |
+| **Teuerster Flop** 💔 | League | Euros per point — the dearest starter who returned the least | fewer than three starters over 2 Mio. €, or the dearest one delivered |
+| **Eigenbeschuss** 🤦 | League | A manager's attacker scored in a fixture where he had also fielded the opposing keeper or a defender | it did not happen, or positions are unknown |
+| **Lieblingsverein der Liga** ❤️ | League | The Bundesliga club whose players paid the league's managers the most | fewer than three clubs represented |
+| **Rekordjagd** 🥇 | Me / League | A new personal best for the viewer, or the league's highest matchday score of the season | neither record was set |
+| **Abstand zur Spitze** 🔭 | Me | How the gap to the leader and to the table neighbours moved, and the player who made the difference | no previous matchday, or fewer than three managers |
+| **Siegesserien** 🔥 | League | Running streaks of matchday wins, or of top-three finishes | nobody is on a run; the podium half needs more than three managers |
+| **Transferfieber** 🤝 | League | Who dealt most and spent most since the previous matchday, and the best quick flip of that window | nobody made two deals |
+| **Kurssprung nach Abpfiff** 📊 | League | The fielded player whose market value rose most in the days after the matchday | fewer than two daily values after the last kick-off, or fewer than three players have any |
 | **Siegerehrung** | League | At most one honour per manager — Spieltagssieger, Bankdrücker, Kartenkönig, Holzfäller, Sparfuchs, Lückenbüßer, Torjäger, Rückhalt. The **Rote Laterne** goes to the manager who finished last, and only to them. A manager who tops no ranking is **left off the page** — see below | never |
 
 Two rules run through all of them:
@@ -181,10 +215,18 @@ For matchday `N` in a league of `M` managers, all `GET`, all read-only:
 | 6 | `/v4/leagues/{l}/activitiesFeed?filter=15&max=1000` | 1 | transfer fees |
 | 7 | pointcast `/v1/rankings/matchday/N.json` | 1 | every Bundesliga scorer, with positions |
 | 8 | `/v4/live/eventtypes` | cached | the event catalogue |
-| 9 | `/v4/competitions/1/table`, `/v4/leagues/{l}/squad`, `/v4/leagues/{l}/managers/{me}/performance` | 3 | club names and crests, the viewer's positions, the viewer's season |
-| 10 | `/v4/leagues/{l}/ranking?dayNumber=…` per earlier matchday | `N` | duel streaks — **duel leagues only** |
+| 9 | `/v4/competitions/1/table`, `/v4/leagues/{l}/squad` | 2 | club names and crests, the viewer's positions |
+| 10 | `/v4/leagues/{l}/managers/{u}/performance` — **one per manager** | M | every manager's points per matchday: the season pages |
+| 11 | `/v4/leagues/{l}/ranking?dayNumber=…` per earlier matchday | `N` | duel streaks — **duel leagues only** |
 
-A ten-manager league is roughly 250 requests. They run through a
+Row 10 is the **only request the second wave of pages added**; everything else
+they need was already being fetched. Two routes were available for it — one
+`/ranking?dayNumber=` per matchday played (`N`, and growing all season) or one
+`/performance` per manager (`M`, and not) — and the second wins by matchday 11
+in a ten-manager league, is the same cache entry the manager page fills, and
+carries Kickbase's own `tw` "won the matchday" flag.
+
+A ten-manager league is roughly 260 requests. They run through a
 [concurrency limit of six](../../src/lib/limiter.ts) — probed as safe: 43
 breakdowns at six in parallel finished in half a second with no throttling.
 A larger league is **untested**.
@@ -223,6 +265,33 @@ and both are right: that one tells three specific full-time awards apart, where
 three ids are easier to pin than three titles a translation pass could move.
 Here the question is *which of 25 kinds of thing is this*, and no list of ids
 survives that.
+
+### What the captured catalogue corrected
+
+The classifier was first written against the plan's prose. Checking it title by
+title against the catalogue in
+[`test-data/eventtypes/`](../../test-data/eventtypes/README.md) — 169 distinct
+titles — found five mistakes, every one of them silent:
+
+| Title | Was | Is |
+| ----- | --- | -- |
+| `Goal Set up (Striker)` | a goal | an assist |
+| `Team Goal` | a goal | the club scoring, credited to the whole eleven |
+| `Own Goal forced` | an own goal | forcing one, which is a credit |
+| `Left Post` / `Right Post` | unclassified | the woodwork |
+| `Fouled last third` | a foul committed | being fouled |
+
+`Shot Assist` is now its own category rather than an assist: it is a pass that
+led to a *shot*, it is the commonest creative entry in the catalogue, and
+counting it would have left almost nobody eligible for *Fleißbienchen*.
+
+The same catalogue is where the **structural** entries come from — `Auf Bank`,
+`Eingewechselt`, `Ausgewechselt`, `Starting 11`, `Erste Halbzeit des Spiels
+beendet`. They carry `p: 0`, so `toPlayerMatchBreakdown` throws them away and
+the report reads them off the raw payload first. They are what *Früh geduscht*,
+*Tribünengäste*, *Joker stechen* and the half-time cut are built on, and
+several of them are **German in an otherwise English catalogue** — which is the
+clearest evidence yet that nothing may assume one language.
 
 > **Where the plan and the API disagreed.** The hand-over this feature was
 > built from recorded `ti` as English "regardless of app language". It is not:
@@ -273,6 +342,21 @@ reads at a glance where a six-category bar chart does not, and above 25 it gives
 up and prints the figure, because forty strokes is a texture rather than a
 count. Lost balls get there most weekends.
 
+Four things carry the playfulness, and each one does a job as well:
+
+- **An emoji on an ink tile** above every title, tipped four degrees. Ten
+  full-screen pages are hard to tell apart at a glance, and a glyph is the
+  fastest thing on a page to recognise — it is what a reader scrubbing the
+  segments navigates by. The tile is ink rather than the field, so the glyph
+  keeps its contrast on all four.
+- **A struck `VS` disc** between the two sides of a head-to-head, with
+  hairlines running out to each face. It was a slash, which read as a fraction
+  rather than as a fixture.
+- **Mown stripes** across the field at 93°, at 5 % opacity — paper texture, not
+  a pattern, and never parallel to anything the layout does.
+- **Medals on the honours.** The first three titles of the closing page get
+  🥇🥈🥉; below third there is no medal, because there is no fourth medal.
+
 **One piece of motion per page**: the big figure counts up, through the
 existing [`useCountUp`](../../src/components/matchday/useCountUp.ts). Nothing
 auto-advances — a report about your own weekend is read at your own speed, so
@@ -288,10 +372,14 @@ the segments show *where you are*, not a timer running out.
 | → / ← | forward / back |
 | Escape, or ✗ | leave |
 | A segment | jump to that page |
-| **Nochmal**, on the last page | start again |
 
 The tap split is uneven on purpose: forward is what almost every tap means, so
 it gets the thumb's natural landing zone.
+
+**There is no replay button.** The last page used to float a *Nochmal* over the
+honours — the one page a reader actually stops on — and the segments already do
+the job: any of them jumps straight to its page, and the first one restarts the
+story.
 
 ## `&play=1`
 
@@ -328,6 +416,16 @@ different report.
   correct them, and
   [`events.test.ts`](../../src/lib/dritteHalbzeit/events.test.ts) is where the
   answer goes.
+- **Nothing in the second wave has been run against the live API.** The token
+  in the agent container expired on 2026-09-10 and was still expired when
+  these pages were built, so every one of them was written against the
+  captured catalogue and the fixtures, not against a weekend. The half-time
+  cut, the substitution facts and the structural titles are the parts most
+  worth checking first.
+- **`Penalty saved` without the `(GK)` suffix** is ambiguous: it is probably
+  the *taker's* penalty being saved, which would make it a miss rather than a
+  save. It is currently counted as a save. One live matchday with a saved
+  penalty settles it.
 - **Leagues above five managers, and matchdays older than 92 days**, are
   untested. The market-value series is fetched over 365 days (the app's
   existing window), so an old matchday should resolve, but it has not been

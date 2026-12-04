@@ -5,7 +5,7 @@ import { get } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
 import { useTeamDirectory } from '@/api/hooks/useCompetition'
 import { rankingDayQueryOptions } from '@/api/hooks/useDuels'
-import { useManagerPerformance } from '@/api/hooks/useManagerPerformance'
+import { toManagerHistory } from '@/api/hooks/useManagerPerformance'
 import { useMatchdayMatches } from '@/api/hooks/useMatchday'
 import { mapMarketValue, playerMarketValueQuery } from '@/api/hooks/usePlayer'
 import {
@@ -27,6 +27,7 @@ import { qk } from '@/api/queryKeys'
 import type {
   ActivitiesFeedResponse,
   ActivityTransferData,
+  ManagerPerformanceResponse,
   PlayerCenterResponse,
   PlayerMarketValueResponse,
   RankingResponse,
@@ -34,7 +35,7 @@ import type {
   TeamcenterResponse,
 } from '@/api/types'
 import { ACTIVITY_TYPE } from '@/api/types'
-import { categoriesByTypeId } from '@/lib/dritteHalbzeit/events'
+import { categoriesByTypeId, structuralOf } from '@/lib/dritteHalbzeit/events'
 import type { EventCategory } from '@/lib/dritteHalbzeit/events'
 import type {
   DuelHistoryDay,
@@ -42,6 +43,7 @@ import type {
   ReportInput,
   ReportManager,
   ReportPlayer,
+  ReportTransfer,
 } from '@/lib/dritteHalbzeit/types'
 import { Limiter } from '@/lib/limiter'
 
@@ -291,10 +293,35 @@ export function useDritteHalbzeitData({
   const fixtures = useMatchdayMatches(on ? competitionId : undefined, day)
   const scorers = usePointcastMatchday(on ? competitionId : undefined, day)
   const ownSquad = useSquad(on ? leagueId : undefined)
-  const performance = useManagerPerformance(
-    on ? leagueId : undefined,
-    on ? viewerId : undefined,
-  )
+
+  /**
+   * **Every manager's season, one request each.**
+   *
+   * The season pages — a personal best, the league's record score, a run of
+   * matchday wins — need per-matchday points for the whole league, and the
+   * standings carry none: `sp` is cumulative and `mdp` is one matchday.
+   *
+   * Two routes were available. One `/ranking?dayNumber=` per matchday played
+   * is `N` requests and grows all season; one `/managers/{id}/performance` per
+   * manager is `M` and does not. By matchday 11 a ten-manager league is
+   * already ahead on the second, it is the same entry the
+   * [manager page](../../pages/ManagerDetailPage.tsx) fills, and it carries
+   * `tw` — Kickbase's own "won the matchday" flag — which the ranking route
+   * would have made the report derive. So: one per manager.
+   */
+  const seasons = useQueries({
+    queries: managerIds.map((managerId) => ({
+      queryKey: qk.managerPerformance(leagueId ?? 'none', managerId),
+      enabled: on,
+      ...FOREVER,
+      queryFn: () =>
+        limiter.run(() =>
+          get<ManagerPerformanceResponse>(
+            endpoints.leagues.managerPerformance(leagueId as string, managerId),
+          ),
+        ),
+    })),
+  })
 
   const transfers = useQuery({
     queryKey: [...qk.activities(leagueId ?? 'none'), 'transfers', FEED_MAX],
@@ -343,12 +370,12 @@ export function useDritteHalbzeitData({
     ...breakdowns,
     ...values,
     ...duelQueries,
+    ...seasons,
     names,
     teams,
     fixtures,
     scorers,
     ownSquad,
-    performance,
     transfers,
   ]
 
@@ -385,8 +412,22 @@ export function useDritteHalbzeitData({
 
   const settled = on && !isPending && current !== undefined && day !== undefined
 
-  /** Read out here so the memo below depends on the array, not on its owner. */
-  const viewerSeason = performance.data?.current?.matchdays
+  /** The ids the season fan-out was asked for, in the order it answered. */
+  const seasonIds = managerIds
+
+  /**
+   * The matchday itself and the one before it, out of the schedule — the
+   * window a transfer had to fall in to have shaped this weekend, and the
+   * last kick-off, which is where "after the matchday" starts for a market
+   * value.
+   */
+  const matchday = schedule?.matchdays.find((entry) => entry.day === day)
+  const beforeMatchday = schedule?.matchdays.find(
+    (entry) => entry.day === (day ?? 0) - 1,
+  )
+  const windowFrom = beforeMatchday?.end
+  const windowTo = matchday?.start
+  const lastKickoff = matchday?.end
 
   /**
    * The builders' input, assembled **once**, in the render where the last
@@ -439,13 +480,18 @@ export function useDritteHalbzeitData({
       ownSquadPositions: new Map(
         (ownSquad.data ?? []).map((member) => [member.id, member.position]),
       ),
-      viewerMatchdays: (viewerSeason ?? []).map((matchday) => ({
-        day: matchday.day,
-        points: matchday.points,
-      })),
       transfers: transfers.data,
       duelDays,
       duelData,
+      seasonData: seasonIds.map((managerId) =>
+        queryClient.getQueryData<ManagerPerformanceResponse>(
+          qk.managerPerformance(leagueId ?? 'none', managerId),
+        ),
+      ),
+      seasonIds,
+      windowFrom,
+      windowTo,
+      lastKickoff,
     })
   }, [
     settled,
@@ -466,8 +512,11 @@ export function useDritteHalbzeitData({
     fixtures.data,
     scorers.data,
     ownSquad.data,
-    viewerSeason,
     transfers.data,
+    seasonIds,
+    windowFrom,
+    windowTo,
+    lastKickoff,
   ])
 
   return {
@@ -519,10 +568,16 @@ interface AssembleArgs {
     | null
     | undefined
   ownSquadPositions: Map<string, PositionKey>
-  viewerMatchdays: Array<{ day: number; points: number }>
   transfers: ActivitiesFeedResponse | undefined
   duelDays: number[]
   duelData: Array<RankingResponse | undefined>
+  seasonIds: string[]
+  seasonData: Array<ManagerPerformanceResponse | undefined>
+  /** The transfer window: previous matchday's last kick-off → this one's first. */
+  windowFrom: string | undefined
+  windowTo: string | undefined
+  /** This matchday's last kick-off, where "after the matchday" begins. */
+  lastKickoff: string | undefined
 }
 
 function assemble(args: AssembleArgs): ReportInput {
@@ -603,6 +658,7 @@ function assemble(args: AssembleArgs): ReportInput {
     if (before !== undefined) {
       manager.previous = {
         seasonPlacement: before.seasonPlacement,
+        seasonPoints: before.seasonPoints,
         teamValue: before.teamValue,
         points: before.matchdayPoints,
       }
@@ -620,6 +676,9 @@ function assemble(args: AssembleArgs): ReportInput {
 
   /* -- players ------------------------------------------------------------ */
 
+  /** Filled as the players are mapped — see {@link readStructural}. */
+  const halfTimeByMatchId = new Map<string, number>()
+
   const toPlayer = (
     wire: TeamcenterPlayer,
     managerId: string,
@@ -636,6 +695,39 @@ function assemble(args: AssembleArgs): ReportInput {
     const history = valueByPlayerId.get(wire.i)
     const value = marketValueAt(history, wire.md ?? firstKickoff)
 
+    const structural = readStructural(breakdown, eventNames)
+    if (structural.halfTime !== undefined && wire.mi !== undefined) {
+      halfTimeByMatchId.set(String(wire.mi), structural.halfTime)
+    }
+
+    const events = (mapped?.events ?? []).map((event) => ({
+      id: event.id,
+      name: event.name,
+      points: event.points,
+      minute: event.minute,
+      isFullTime: event.kind === 'fulltime',
+      ...(event.typeId === undefined
+        ? {}
+        : categories.has(event.typeId)
+          ? { category: categories.get(event.typeId) }
+          : {}),
+    }))
+
+    /* Sent off counts as leaving the pitch, and it may be earlier than any
+       substitution entry — a red card in the 20th minute is the one the
+       [Früh geduscht](../../lib/dritteHalbzeit/insightPages.ts) page is
+       actually about. */
+    const sentOff = events
+      .filter(
+        (event) =>
+          event.category === 'red' || event.category === 'secondYellow',
+      )
+      .map((event) => event.minute)
+    const leftAt = [
+      ...(structural.offMinute === undefined ? [] : [structural.offMinute]),
+      ...sentOff,
+    ]
+
     const player: ReportPlayer = {
       id: wire.i,
       name: wire.n,
@@ -643,19 +735,15 @@ function assemble(args: AssembleArgs): ReportInput {
       managerId,
       points: wire.p ?? 0,
       wasFielded,
-      events: (mapped?.events ?? []).map((event) => ({
-        id: event.id,
-        name: event.name,
-        points: event.points,
-        minute: event.minute,
-        ...(event.typeId === undefined
-          ? {}
-          : categories.has(event.typeId)
-            ? { category: categories.get(event.typeId) }
-            : {}),
-      })),
+      events,
       hasBreakdown: mapped !== undefined,
+      didPlay: structural.started || structural.cameOn,
+      didStart: structural.started,
+      cameOnAsSub: structural.cameOn,
+      ...(leftAt.length === 0 ? {} : { leftAtMinute: Math.min(...leftAt) }),
     }
+    const after = valueAfterMatchday(history, args.lastKickoff)
+    if (after !== undefined) player.valueAfter = after
     const position =
       wire.pos === undefined ? positions.get(wire.i) : toPosition(wire.pos)
     if (position !== undefined) player.position = position
@@ -715,6 +803,9 @@ function assemble(args: AssembleArgs): ReportInput {
         wasFielded: false,
         events: [],
         hasBreakdown: mapped !== undefined,
+        didPlay: (breakdown?.events ?? []).length > 0,
+        didStart: false,
+        cameOnAsSub: false,
       }
       const position = positions.get(wire.i)
       if (position !== undefined) player.position = position
@@ -740,6 +831,63 @@ function assemble(args: AssembleArgs): ReportInput {
     // that brought him in.
     if (!fees.has(data.pi)) fees.set(data.pi, data.trp)
   }
+
+  /* -- the transfers of the window ---------------------------------------- */
+
+  /**
+   * Every deal between the previous matchday and this one's first kick-off.
+   *
+   * The feed names the two ends of a transfer by **display name only** — it
+   * carries no manager ids — so each is matched against the standings the same
+   * way the [events page](../../components/events/ActivityFeed.tsx) does. A
+   * manager who has since left the league keeps their name and loses their id,
+   * which is what `managerId` being optional is for.
+   */
+  const managerIdByName = new Map(
+    (current.us ?? []).map((user) => [user.n, user.i]),
+  )
+  const windowTransfers: ReportTransfer[] = []
+  for (const item of transfers?.af ?? []) {
+    if (item.t !== ACTIVITY_TYPE.TRANSFER) continue
+    const data = item.data as unknown as ActivityTransferData | undefined
+    if (data === undefined) continue
+    if (args.windowFrom !== undefined && item.dt <= args.windowFrom) continue
+    if (args.windowTo !== undefined && item.dt > args.windowTo) continue
+    const isSale = data.t === 2
+    const managerName = (isSale ? data.slr : data.byr) ?? ''
+    if (managerName === '') continue
+    const managerId = managerIdByName.get(managerName)
+    windowTransfers.push({
+      playerId: data.pi,
+      playerName: data.pn,
+      managerName,
+      direction: isSale ? 'sold' : 'bought',
+      price: data.trp,
+      at: item.dt,
+      ...(managerId === undefined ? {} : { managerId }),
+    })
+  }
+  // Oldest first, so a buy always precedes the sale it may be flipped into.
+  windowTransfers.sort((left, right) => left.at.localeCompare(right.at))
+
+  /* -- every manager's season --------------------------------------------- */
+
+  const seasonByManagerId = new Map<
+    string,
+    Array<{ day: number; points: number }>
+  >()
+  args.seasonIds.forEach((managerId, index) => {
+    const raw = args.seasonData[index]
+    if (raw === undefined) return
+    const history = toManagerHistory(raw)
+    seasonByManagerId.set(
+      managerId,
+      (history.current?.matchdays ?? []).map((entry) => ({
+        day: entry.day,
+        points: entry.points,
+      })),
+    )
+  })
 
   /* -- fixtures ----------------------------------------------------------- */
 
@@ -792,8 +940,16 @@ function assemble(args: AssembleArgs): ReportInput {
     fees,
     teams: args.teams ?? new Map(),
     fixtures,
-    viewerMatchdays: args.viewerMatchdays,
+    seasonByManagerId,
+    halfTimeByMatchId,
+    transfers: windowTransfers,
   }
+  if (args.windowFrom !== undefined && args.windowTo !== undefined) {
+    input.transferWindow = { from: args.windowFrom, to: args.windowTo }
+  }
+  const viewerSeason =
+    viewerId === undefined ? undefined : seasonByManagerId.get(viewerId)
+  if (viewerSeason !== undefined) input.viewerMatchdays = viewerSeason
   if (viewerId !== undefined) input.viewerId = viewerId
   if (scorers != null) {
     input.scorers = Object.values(scorers.byPosition)
@@ -808,4 +964,83 @@ function assemble(args: AssembleArgs): ReportInput {
   }
   if (duelHistory !== undefined) input.duelHistory = duelHistory
   return input
+}
+
+/* -------------------------------------------------------------------------- */
+/* The structural entries, read before they are filtered away                 */
+/* -------------------------------------------------------------------------- */
+
+/** What the zero-point entries of one breakdown say about the afternoon. */
+interface Structural {
+  started: boolean
+  cameOn: boolean
+  /** The minute he was substituted off. */
+  offMinute?: number
+  /** When the first half ended for this fixture, added time included. */
+  halfTime?: number
+}
+
+/**
+ * **Who started, who came on, who went off, and when half-time was.**
+ *
+ * [`toPlayerMatchBreakdown`](./usePlayerMatchEvents.ts) drops every `p: 0`
+ * entry, which is right for a score breakdown and throws all of this away —
+ * so it is read here off the raw payload, before that mapper runs. See
+ * [`structuralOf`](../../lib/dritteHalbzeit/events.ts) for the titles, which
+ * were taken out of the catalogue captured in `test-data/eventtypes/`.
+ */
+function readStructural(
+  data: PlayerCenterResponse | undefined,
+  names: Map<number, string> | undefined,
+): Structural {
+  const result: Structural = { started: false, cameOn: false }
+  if (data === undefined) return result
+
+  for (const event of data.events ?? []) {
+    const title = event.eti === undefined ? undefined : names?.get(event.eti)
+    if (title === undefined) continue
+    switch (structuralOf(title)) {
+      case 'started':
+        result.started = true
+        break
+      case 'cameOn':
+        result.cameOn = true
+        break
+      case 'cameOff':
+        if (event.mt !== undefined) result.offMinute = event.mt
+        break
+      case 'firstHalfEnd':
+        // The latest such stamp wins: added time only ever runs the clock on.
+        if (event.mt !== undefined && event.mt > (result.halfTime ?? 0)) {
+          result.halfTime = event.mt
+        }
+        break
+      default:
+        break
+    }
+  }
+  return result
+}
+
+/**
+ * **What a player's market value did after the final whistle.**
+ *
+ * Kickbase stamps a value a day, in force from 20:00 UTC — so "after the
+ * matchday" is every stamp dated after the day of its last kick-off. Returns
+ * the move from the first of those to the last, and how many there were, so
+ * the page can drop out when the matchday is too fresh to have any.
+ */
+function valueAfterMatchday(
+  history: ReturnType<typeof mapMarketValue> | undefined,
+  lastKickoff: string | undefined,
+): { change: number; days: number } | undefined {
+  if (history === undefined || lastKickoff === undefined) return undefined
+  const cutoff = lastKickoff.slice(0, 10)
+  const after = history.days.filter(
+    (entry) => entry.date > cutoff && entry.isForecast !== true,
+  )
+  const first = after[0]
+  const last = after.at(-1)
+  if (first === undefined || last === undefined) return undefined
+  return { change: last.value - first.value, days: after.length }
 }

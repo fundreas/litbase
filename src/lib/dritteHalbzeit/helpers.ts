@@ -1,5 +1,9 @@
 import { FORMATIONS, LINEUP_SIZE, PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
-import type { EventCategory } from '@/lib/dritteHalbzeit/events'
+import {
+  bucketOf,
+  type EventCategory,
+  type PointBucket,
+} from '@/lib/dritteHalbzeit/events'
 import type {
   Face,
   ReportInput,
@@ -234,4 +238,142 @@ export function average(values: readonly number[]): number | undefined {
   return Math.round(
     values.reduce((sum, value) => sum + value, 0) / values.length,
   )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Timing                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/** When the first half ended in this fixture; 45 where nothing said. */
+function halfTimeOf(input: ReportInput, matchId: string | undefined): number {
+  if (matchId === undefined) return 45
+  return input.halfTimeByMatchId.get(matchId) ?? 45
+}
+
+/**
+ * **What a manager's starters had scored by half-time.**
+ *
+ * Each player is cut at *his own* fixture's break, which is why the minute is
+ * looked up per match rather than fixed at 45: added time is part of the first
+ * half and it differs by a few minutes from match to match.
+ *
+ * Full-time awards are excluded — their minute is the whistle, not a minute of
+ * play, which is what `isFullTime` on an event records.
+ */
+export function firstHalfPoints(input: ReportInput, managerId: string): number {
+  let total = 0
+  for (const player of fieldedOf(input, managerId)) {
+    const break_ = halfTimeOf(input, player.matchId)
+    for (const event of player.events) {
+      if (event.isFullTime) continue
+      if (event.minute <= break_) total += event.points
+    }
+  }
+  return total
+}
+
+/** Points from actions after `from`, full-time awards excluded. */
+export function lateePoints(
+  players: readonly ReportPlayer[],
+  from: number,
+): number {
+  let total = 0
+  for (const player of players) {
+    for (const event of player.events) {
+      if (event.isFullTime) continue
+      if (event.minute >= from) total += event.points
+    }
+  }
+  return total
+}
+
+/* -------------------------------------------------------------------------- */
+/* Anatomy                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/** Every bucket's net total over a set of players — see [`bucketOf`](./events.ts). */
+export function bucketTotals(
+  players: readonly ReportPlayer[],
+): Record<PointBucket, number> {
+  const totals: Record<PointBucket, number> = {
+    attack: 0,
+    defence: 0,
+    passing: 0,
+    keeper: 0,
+    bonus: 0,
+    minus: 0,
+  }
+  for (const player of players) {
+    for (const event of player.events) {
+      totals[bucketOf(event.name, event.points)] += event.points
+    }
+  }
+  return totals
+}
+
+/* -------------------------------------------------------------------------- */
+/* Season                                                                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **Where every manager finished on every matchday**, derived rather than
+ * fetched.
+ *
+ * Kickbase serves a manager's points per matchday but not their place in it,
+ * so the places are computed: group every manager's season by matchday, sort
+ * that day's scores, and hand out positions with **ties sharing a place** —
+ * two managers level on the best score are both first, and nobody is second.
+ *
+ * Returns `day → (managerId → placement)`.
+ */
+export function seasonPlacements(
+  input: ReportInput,
+): Map<number, Map<string, number>> {
+  const byDay = new Map<number, Array<{ id: string; points: number }>>()
+  for (const [managerId, season] of input.seasonByManagerId) {
+    for (const entry of season) {
+      const list = byDay.get(entry.day) ?? []
+      list.push({ id: managerId, points: entry.points })
+      byDay.set(entry.day, list)
+    }
+  }
+
+  const result = new Map<number, Map<string, number>>()
+  for (const [day, list] of byDay) {
+    list.sort((left, right) => right.points - left.points)
+    const places = new Map<string, number>()
+    let place = 0
+    let previous: number | undefined
+    list.forEach((entry, index) => {
+      if (previous === undefined || entry.points !== previous) {
+        place = index + 1
+        previous = entry.points
+      }
+      places.set(entry.id, place)
+    })
+    result.set(day, places)
+  }
+  return result
+}
+
+/**
+ * How many matchdays in a row, counting back from `day`, this manager finished
+ * at `within` or better. `0` breaks the run immediately.
+ *
+ * A matchday the manager has no entry for ends the run rather than being
+ * skipped: they did not play it, so the streak is not still going.
+ */
+export function streakOf(
+  placements: ReadonlyMap<number, ReadonlyMap<string, number>>,
+  managerId: string,
+  day: number,
+  within: number,
+): number {
+  let run = 0
+  for (let current = day; current >= 1; current -= 1) {
+    const place = placements.get(current)?.get(managerId)
+    if (place === undefined || place > within) break
+    run += 1
+  }
+  return run
 }

@@ -27,6 +27,16 @@ export interface ReportEvent {
   minute: number
   /** `undefined` for the structural entries the report has no question about. */
   category?: EventCategory
+  /**
+   * Awarded at the whistle rather than in the match — `att: 2`, the
+   * playing-time and result bonuses.
+   *
+   * Their `minute` is whatever the clock read when the match ended, **not a
+   * minute of play**, so anything that cuts the match in two has to put them
+   * on one side deliberately. [Halbzeitmeister](./insightPages.ts) counts
+   * them in the second half, which is where they were actually earned.
+   */
+  isFullTime: boolean
 }
 
 /** One player, as one matchday saw him. */
@@ -50,6 +60,27 @@ export interface ReportPlayer {
   events: ReportEvent[]
   /** A breakdown was fetched and answered — tells "none" from "not asked". */
   hasBreakdown: boolean
+  /**
+   * He was on the pitch at some point — started, or came on.
+   *
+   * Read off the **structural** zero-point entries, which carry this and
+   * nothing else does: a manager's own lineup says who he picked, not whether
+   * the club then used him. `false` with `wasFielded` true is a
+   * [Tribünengast](./insightPages.ts).
+   */
+  didPlay: boolean
+  /** He started his club's match. */
+  didStart: boolean
+  /** He came on during it. */
+  cameOnAsSub: boolean
+  /** The minute he left the pitch — substituted off, or sent off. */
+  leftAtMinute?: number
+  /**
+   * What his market value did in the days **after** the matchday, and over how
+   * many daily stamps. Absent where the series has nothing after the last
+   * whistle yet.
+   */
+  valueAfter?: { change: number; days: number }
 }
 
 /** One manager, on the matchday and the one before it. */
@@ -71,6 +102,8 @@ export interface ReportManager {
   /** The same manager one matchday earlier, where there was one. */
   previous?: {
     seasonPlacement: number
+    /** `sp` of `N-1`: the season total **through** the previous matchday. */
+    seasonPoints: number
     teamValue: number
     points: number
   }
@@ -82,6 +115,20 @@ export interface ReportManager {
     placement?: number
     previousPlacement?: number
   }
+}
+
+/** One transfer of the window between two matchdays. */
+export interface ReportTransfer {
+  playerId: string
+  playerName: string
+  /** The manager who acted, by display name — all the feed carries. */
+  managerName: string
+  /** Resolved against the standings, where the name matched one. */
+  managerId?: string
+  direction: 'bought' | 'sold'
+  price: number
+  /** ISO 8601. */
+  at: string
 }
 
 /** One real fixture of the matchday. */
@@ -139,6 +186,25 @@ export interface ReportInput {
   viewerMatchdays?: Array<{ day: number; points: number }>
   /** Finished matchdays up to and including `N`. Duel leagues only. */
   duelHistory?: DuelHistoryDay[]
+  /**
+   * **Every manager's season, matchday by matchday**, oldest first and played
+   * matchdays only — one `/managers/{id}/performance` call each.
+   *
+   * It is what the season pages are built on: a personal best, the league's
+   * record score, and the run of matchday wins a manager is on. Placements are
+   * **not** on the wire for a past matchday, so they are derived by ranking
+   * each day's points across this map.
+   */
+  seasonByManagerId: ReadonlyMap<string, Array<{ day: number; points: number }>>
+  /**
+   * Half-time, by fixture — the minute the first half actually ended, added
+   * time included, off the structural entries. `45` where no entry said.
+   */
+  halfTimeByMatchId: ReadonlyMap<string, number>
+  /** Transfers between the previous matchday and this one's first kick-off. */
+  transfers: ReportTransfer[]
+  /** That window, for the page that reports on it. ISO 8601. */
+  transferWindow?: { from: string; to: string }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -190,16 +256,74 @@ export interface StatLine {
   tone?: 'positive' | 'negative'
 }
 
+/**
+ * **What a page is about**, which is what keeps a report varied.
+ *
+ * The catalogue is long enough that a greedy pick by priority can produce ten
+ * pages that are all the same question with a different number on it — five
+ * event tallies in a row, say. The selection therefore takes **at most two
+ * pages from any one group**; see [`buildReport`](./report.ts).
+ */
+export type PageGroup =
+  /** The fixed first page. */
+  | 'opening'
+  /** The reader's own eleven. */
+  | 'squad'
+  /** Who played whom and who was left out. */
+  | 'lineup'
+  /** When in the match the points arrived. */
+  | 'timing'
+  /** What the points were made of. */
+  | 'anatomy'
+  /** Euros. */
+  | 'money'
+  /** Buying and selling. */
+  | 'market'
+  /** The matchday table. */
+  | 'standings'
+  /** The real Bundesliga fixtures. */
+  | 'fixtures'
+  /** The season around this matchday. */
+  | 'season'
+  /** Duel leagues only. */
+  | 'duel'
+  /** The fixed last page. */
+  | 'finale'
+
 export interface PageBase {
   /** Stable across rebuilds — the React key, and what the tests assert on. */
   id: string
   title: string
+  /**
+   * **One emoji, over the title.**
+   *
+   * Asked for by Andreas, and it earns its place beyond decoration: ten
+   * full-screen pages in a row are hard to tell apart at a glance, and a glyph
+   * is the fastest thing on a page to recognise — it says *which* page this is
+   * before a word has been read, and it is what a reader scrubbing back
+   * through the segments navigates by.
+   *
+   * Exactly one, and never inside the title text, so a page without one looks
+   * deliberate rather than broken.
+   */
+  emoji?: string
   /** One short line above the title. */
   kicker?: string
   /** One short line at the foot of the page, for a caveat or a punchline. */
   note?: string
   tone: PageTone
   scope: 'me' | 'league'
+  group: PageGroup
+  /**
+   * **The reader is at one end of this page's ranking** — top or bottom, hero
+   * or culprit.
+   *
+   * Selection puts every spotlit page ahead of every other one, whatever the
+   * priorities say. A report is the reader's, and a ranking they lead or prop
+   * up is the page they will actually read; a league-wide table they sit in
+   * the middle of is the page they will tap past.
+   */
+  spotlight?: boolean
   /**
    * How badly this page wants to be in the story.
    *
@@ -284,6 +408,15 @@ export interface FinalePage extends PageBase {
 }
 
 export type ReportPage = StatPage | DuoPage | RankPage | TallyPage | FinalePage
+
+/**
+ * **One page of the story, or nothing.**
+ *
+ * The whole contract of the feature: a builder either fills its page or
+ * declines it. Lives here rather than beside the builders because three files
+ * implement it and all of them already import this one.
+ */
+export type PageBuilder = (input: ReportInput) => ReportPage | null
 
 /** The finished story. */
 export interface Report {

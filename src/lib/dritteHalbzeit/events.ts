@@ -53,8 +53,11 @@
 export type EventCategory =
   | 'goal'
   | 'ownGoal'
+  | 'ownGoalForced'
+  | 'teamGoal'
   | 'goalConceded'
   | 'assist'
+  | 'shotAssist'
   | 'deadlyPass'
   | 'bigChanceCreated'
   | 'bigChanceMissed'
@@ -70,6 +73,7 @@ export type EventCategory =
   | 'secondYellow'
   | 'red'
   | 'foul'
+  | 'fouled'
   | 'tackleWon'
   | 'cornerWon'
   | 'penaltyScored'
@@ -101,8 +105,22 @@ function startsWithWord(haystack: string, needle: string): boolean {
 }
 
 const RULES: readonly Rule[] = [
-  // Everything that contains "goal" / "tor" but is not one.
+  // Everything that contains "goal" / "tor" but is not one. The catalogue
+  // captured in `test-data/eventtypes/` is what this list was checked
+  // against, title by title — five of its entries carry the word *goal* and
+  // mean something other than scoring one.
+  //
+  // "Own Goal forced" is the opposite of an own goal: the player forced an
+  // opponent into one, which is a credit. It has to come first or the next
+  // rule claims it.
+  {
+    category: 'ownGoalForced',
+    needles: ['own goal forced', 'eigentor erzwungen'],
+  },
   { category: 'ownGoal', needles: ['own goal', 'eigentor'] },
+  // "Team Goal" is *the club* scoring, credited to everyone on the pitch. It
+  // is not this player's goal and must never be counted as one.
+  { category: 'teamGoal', needles: ['team goal', 'mannschaftstor'] },
   // Before `goalConceded`: in German the mistake is named *for* the goal it
   // led to — "Fehler vor dem Gegentor" — so it contains the other rule's
   // whole needle. In English the two share nothing and the order is free.
@@ -136,9 +154,22 @@ const RULES: readonly Rule[] = [
     ],
   },
   { category: 'penaltyWon', needles: ['penalty won', 'elfmeter herausgeholt'] },
-  // Before the goal rules: "Torschussvorlage" is an assist that begins with
-  // the German word for goal.
-  { category: 'assist', needles: ['assist', 'vorlage'] },
+  // **Before the goal rules**, and in this order:
+  //
+  //  - "Shot Assist" is a pass that led to a *shot*, not to a goal. It is by
+  //    far the commonest creative entry and counting it as an assist would
+  //    make [Fleißbienchen](./insightPages.ts) impossible — almost nobody
+  //    would qualify as having "no assist".
+  //  - "Goal Set up (Striker)" and friends *are* assists and contain the word
+  //    *goal*, so without a rule of their own they would be scored as goals.
+  {
+    category: 'shotAssist',
+    needles: ['shot assist', 'torschussvorlage', 'schussvorlage'],
+  },
+  {
+    category: 'assist',
+    needles: ['assist', 'goal set up', 'vorlage', 'torvorbereitung'],
+  },
   { category: 'goal', needles: ['goal'] },
   // `word`, so "Tor" and "Tor (Stürmer)" match and no longer compound does.
   { category: 'goal', needles: ['tor'], how: 'word' },
@@ -165,14 +196,17 @@ const RULES: readonly Rule[] = [
   { category: 'save', needles: ['shot saved', 'schuss gehalten', 'parade'] },
   {
     category: 'clearedOnLine',
-    needles: ['cleared on the line', 'auf der linie'],
+    // The catalogue has both "on the Line" and "off the Line".
+    needles: ['cleared on the line', 'cleared off the line', 'auf der linie'],
   },
   {
     category: 'possessionLost',
     needles: ['possession lost', 'ballverlust'],
   },
   { category: 'offside', needles: ['offside', 'abseits'] },
-  { category: 'post', needles: ['post', 'pfosten', 'latte'], how: 'word' },
+  // `includes`, not `word`: the catalogue spells the woodwork "Left Post" and
+  // "Right Post" as well as "Post", and nothing else in it contains *post*.
+  { category: 'post', needles: ['post', 'pfosten', 'latte', 'querlatte'] },
   { category: 'handBall', needles: ['hand ball', 'handball', 'handspiel'] },
   // Before the plain yellow: a second booking contains the word in both
   // languages ("2nd Yellow", "Gelb-Rote Karte").
@@ -182,6 +216,14 @@ const RULES: readonly Rule[] = [
   },
   { category: 'yellow', needles: ['yellow', 'gelbe karte'] },
   { category: 'red', needles: ['red card', 'rote karte'] },
+  // **Before `foul`**: "Fouled in the opponent's half" and "Fouled last third"
+  // are the player *being* fouled, which is a credit, and the plain `foul`
+  // needle swallows both. Counting them in the Sünderkartei would book a
+  // striker for being kicked.
+  {
+    category: 'fouled',
+    needles: ['fouled', 'gefoult', 'foul gezogen'],
+  },
   { category: 'foul', needles: ['foul'] },
   {
     category: 'tackleWon',
@@ -234,8 +276,11 @@ export function categoriesByTypeId(
 export const CATEGORY_LABEL: Record<EventCategory, string> = {
   goal: 'Tore',
   ownGoal: 'Eigentore',
+  ownGoalForced: 'Eigentore erzwungen',
+  teamGoal: 'Tore der Mannschaft',
   goalConceded: 'Gegentore',
   assist: 'Vorlagen',
+  shotAssist: 'Schussvorlagen',
   deadlyPass: 'Tödliche Pässe',
   bigChanceCreated: 'Große Chancen aufgelegt',
   bigChanceMissed: 'Große Chancen vergeben',
@@ -251,6 +296,7 @@ export const CATEGORY_LABEL: Record<EventCategory, string> = {
   secondYellow: 'Gelb-Rot',
   red: 'Rote Karten',
   foul: 'Fouls',
+  fouled: 'Gefoult worden',
   tackleWon: 'Zweikämpfe gewonnen',
   cornerWon: 'Ecken herausgeholt',
   penaltyScored: 'Elfmeter verwandelt',
@@ -264,8 +310,11 @@ export const CATEGORY_LABEL: Record<EventCategory, string> = {
 export const CATEGORY_SINGULAR: Record<EventCategory, string> = {
   goal: 'Tor',
   ownGoal: 'Eigentor',
+  ownGoalForced: 'erzwungenes Eigentor',
+  teamGoal: 'Tor der Mannschaft',
   goalConceded: 'Gegentor',
   assist: 'Vorlage',
+  shotAssist: 'Schussvorlage',
   deadlyPass: 'tödlicher Pass',
   bigChanceCreated: 'große Chance aufgelegt',
   bigChanceMissed: 'große Chance vergeben',
@@ -281,6 +330,7 @@ export const CATEGORY_SINGULAR: Record<EventCategory, string> = {
   secondYellow: 'Gelb-Rot',
   red: 'Rote Karte',
   foul: 'Foul',
+  fouled: 'Foul gezogen',
   tackleWon: 'gewonnener Zweikampf',
   cornerWon: 'Ecke',
   penaltyScored: 'verwandelter Elfmeter',
@@ -288,4 +338,227 @@ export const CATEGORY_SINGULAR: Record<EventCategory, string> = {
   penaltySaved: 'gehaltener Elfmeter',
   penaltyConceded: 'verschuldeter Elfmeter',
   penaltyWon: 'herausgeholter Elfmeter',
+}
+
+/* -------------------------------------------------------------------------- */
+/* The structural entries                                                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **What the zero-point entries say about a player's afternoon.**
+ *
+ * [`toPlayerMatchBreakdown`](../../api/hooks/usePlayerMatchEvents.ts) throws
+ * every `p: 0` entry away, and it is right to: they are worth nothing to a
+ * score breakdown. But they are the *only* record of whether a player started,
+ * came on, went off or sat there — which is three pages of this report. So the
+ * fan-out reads them off the raw payload before that filter runs.
+ *
+ * The titles below are real, out of the catalogue captured in
+ * [`test-data/eventtypes/`](../../../test-data/eventtypes/README.md). Note
+ * that several of them are **German in an otherwise English catalogue**
+ * (*Auf Bank*, *Ausgewechselt*, *Eingewechselt*, *Von Anfang an gespielt*),
+ * which is the clearest evidence yet that nothing may assume one language —
+ * so both spellings are listed throughout.
+ */
+export type StructuralEvent =
+  /** Named in his club's starting eleven. */
+  | 'started'
+  /** Named on his club's bench. On its own: he never came on. */
+  | 'onBench'
+  /** Came on during the match. */
+  | 'cameOn'
+  /** Went off during the match. */
+  | 'cameOff'
+  /** The first half ended — its `mt` is **half-time, added time included**. */
+  | 'firstHalfEnd'
+  /** The second half ended. */
+  | 'secondHalfEnd'
+
+const STRUCTURAL: ReadonlyArray<readonly [StructuralEvent, readonly string[]]> =
+  [
+    ['cameOn', ['subbed on', 'eingewechselt', 'substitute on']],
+    ['cameOff', ['subbed off', 'ausgewechselt', 'substitute off']],
+    ['onBench', ['auf bank', 'auf der bank', 'on the bench', 'benched']],
+    [
+      'started',
+      ['starting 11', 'starting 6', 'von anfang an', 'in der startelf'],
+    ],
+    [
+      'firstHalfEnd',
+      ['erste halbzeit des spiels beendet', 'first half', 'half time'],
+    ],
+    [
+      'secondHalfEnd',
+      ['zweite halbzeit des spiels beendet', 'second half', 'full time'],
+    ],
+  ]
+
+/** One catalogue title → the structural fact it records, if any. */
+export function structuralOf(title: string): StructuralEvent | undefined {
+  const haystack = title.toLowerCase()
+  for (const [kind, needles] of STRUCTURAL) {
+    if (needles.some((needle) => haystack.includes(needle))) return kind
+  }
+  return undefined
+}
+
+/* -------------------------------------------------------------------------- */
+/* Where a point came from                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **The six buckets [Punkte-Anatomie](./insightPages.ts) splits a score into.**
+ *
+ * Five say where points were *earned*; `minus` is everything that cost points.
+ * The split is therefore **by sign first**: an event worth less than nothing
+ * goes to `minus` whatever it was about, and only a positive one is sorted by
+ * what kind of football it was.
+ *
+ * That is the reading of "attack, defence, passing, goalkeeping, bonuses and
+ * minus points" that actually adds up for a reader: *this is what I earned,
+ * and this is what it cost me*. Sorting a goal conceded into `defence`
+ * instead would hide a −30 inside a bucket labelled as a strength, and the
+ * negative numbers are the half of a Kickbase score nobody keeps track of.
+ *
+ * Every event lands in exactly one bucket and the six sum to the score with no
+ * remainder — the page asserts it and drops out rather than show a total that
+ * does not reconcile.
+ */
+export type PointBucket =
+  'attack' | 'defence' | 'passing' | 'keeper' | 'bonus' | 'minus'
+
+export const BUCKET_LABEL: Record<PointBucket, string> = {
+  attack: 'Angriff',
+  defence: 'Abwehr',
+  passing: 'Spielaufbau',
+  keeper: 'Tor',
+  bonus: 'Boni',
+  minus: 'Minuspunkte',
+}
+
+/**
+ * The positive half of the catalogue, by bucket. Checked title by title
+ * against the captured catalogue; order matters only where one needle is a
+ * substring of another, and `keeper` comes first because `(GK)` is the one
+ * marker that overrides everything else about an action.
+ */
+const BUCKETS: ReadonlyArray<readonly [PointBucket, readonly string[]]> = [
+  [
+    'keeper',
+    [
+      '(gk)',
+      '(tw)',
+      '(torwart)',
+      'keeper',
+      'torwart',
+      'punched ball',
+      'dive catch',
+      'dive save',
+      'standing saved',
+      'parade',
+    ],
+  ],
+  // **Creating a goal is passing, not attacking**, and it has to be asked
+  // before the attack list or "Goal Set up (Striker)", "Shot Assist" and
+  // "Woodwork Assist" all land under *Angriff* on the word they happen to
+  // contain. Every one of those is a pass.
+  [
+    'passing',
+    [
+      'assist',
+      'vorlage',
+      'goal set up',
+      'torvorbereitung',
+      'deadly pass',
+      'tödlicher pass',
+      'big chance created',
+      'chance herausgespielt',
+    ],
+  ],
+  // "Team Goal" is the club scoring, credited to the whole eleven — a bonus
+  // that arrives for something the player may not have touched.
+  ['bonus', ['team goal', 'mannschaftstor', 'bonus:', 'played minutes']],
+  [
+    'attack',
+    [
+      'goal',
+      'tor',
+      'shot',
+      'schuss',
+      'penalty',
+      'elfmeter',
+      'post',
+      'pfosten',
+      'latte',
+      'one-on-one',
+      'big chance missed',
+      'chance vergeben',
+      'offside',
+      'abseits',
+      'corner',
+      'ecke',
+      'fouled',
+      'gefoult',
+      'long range',
+      'distanz',
+    ],
+  ],
+  [
+    'defence',
+    [
+      'tackle',
+      'zweikampf',
+      'intercept',
+      'abgefangen',
+      'cleared',
+      'geklärt',
+      'clean sheet',
+      'zu null',
+      'blocked',
+      'geblockt',
+      'aerial',
+      'kopfball',
+      'contest',
+      'challenge',
+      'last man',
+      'covered',
+    ],
+  ],
+  [
+    'passing',
+    [
+      'pass',
+      'assist',
+      'vorlage',
+      'cross',
+      'flanke',
+      'throw',
+      'einwurf',
+      'play-in',
+      'big chance created',
+      'chance herausgespielt',
+      'possession lost',
+      'ballverlust',
+      'overrun',
+      'long ball',
+    ],
+  ],
+]
+
+/**
+ * One event → its bucket.
+ *
+ * `points` decides first: anything negative is a cost, and the label on the
+ * page says so. A positive event with a title the lists above do not know
+ * falls to `bonus`, which is why that bucket is drawn as *Boni* rather than as
+ * a claim about what kind of football it was — the catalogue is 169 titles
+ * long and Kickbase adds to it.
+ */
+export function bucketOf(title: string, points: number): PointBucket {
+  if (points < 0) return 'minus'
+  const haystack = title.toLowerCase()
+  for (const [bucket, needles] of BUCKETS) {
+    if (needles.some((needle) => haystack.includes(needle))) return bucket
+  }
+  return 'bonus'
 }

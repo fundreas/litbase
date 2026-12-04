@@ -107,6 +107,8 @@ export const klatsche: PageBuilder = (input) => {
     id: 'duell-klatsche',
     shape: 'duo',
     scope: 'league',
+    group: 'duel',
+    emoji: '💥',
     tone: 'rust',
     priority:
       70 +
@@ -166,6 +168,8 @@ export const krimi: PageBuilder = (input) => {
     id: 'duell-krimi',
     shape: 'duo',
     scope: 'league',
+    group: 'duel',
+    emoji: '😰',
     tone: 'grass',
     priority:
       66 +
@@ -261,6 +265,8 @@ export const losglueck: PageBuilder = (input) => {
     id: 'duell-losglueck',
     shape: 'rank',
     scope: 'league',
+    group: 'duel',
+    emoji: '🎲',
     tone: 'night',
     priority:
       56 +
@@ -316,6 +322,8 @@ export const serie: PageBuilder = (input) => {
     id: 'duell-serie',
     shape: 'rank',
     scope: 'league',
+    group: 'duel',
+    emoji: '🔥',
     tone: 'grass',
     priority:
       50 +
@@ -360,6 +368,8 @@ export const duellTabelle: PageBuilder = (input) => {
     id: 'duell-tabelle',
     shape: 'rank',
     scope: 'league',
+    group: 'duel',
+    emoji: '🪜',
     tone: 'lager',
     priority: 48 + (moved.some((manager) => manager.isViewer) ? 6 : 0),
     kicker: 'Duell-Tabelle',
