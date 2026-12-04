@@ -26,6 +26,7 @@ import {
   SeasonPage,
   SquadPage,
   TeamDetailPage,
+  VorgluehenPage,
   WhatIfPage,
 } from '@/routes/lazyPages'
 
@@ -70,6 +71,7 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *   /leagues/:leagueId/matchday            every fixture of a matchday
  *   /leagues/:leagueId/matchday/ranking    the matchday's 25 best players
  *   /leagues/:leagueId/dritte-halbzeit     the matchday's report, as a story
+ *   /leagues/:leagueId/vorgluehen          the coming matchday, forecast
  *   /leagues/:leagueId/duels               the matchday's duels
  *   /leagues/:leagueId/duels/ranking       the matchday's manager standings
  *   /leagues/:leagueId/matchday/:matchId   one match, three tabs
@@ -228,6 +230,17 @@ export const router = createBrowserRouter(
                 // No sub-routes: the story is a layer over this page rather
                 // than a view of its own, so there is nothing else to address.
                 { path: 'dritte-halbzeit', element: <DritteHalbzeitPage /> },
+                // The **coming** matchday, forecast as the same kind of
+                // story. No `?day=`: there is only ever one matchday it can
+                // be about, the competition's current one, because Kickbase
+                // holds one lineup per manager and it is this weekend's. A
+                // closed matchday reached by URL redirects to its Dritte
+                // Halbzeit, which is the page that can answer for it.
+                //
+                // Unlisted in the drawer on purpose: the *Dritte Halbzeit*
+                // entry leads to the page that carries both cards, and a
+                // second entry would make two features out of one gesture.
+                { path: 'vorgluehen', element: <VorgluehenPage /> },
                 // Duel leagues only. The route is registered unconditionally —
                 // the table is built once, before any league is known — and the
                 // page itself redirects to the events page when the league does

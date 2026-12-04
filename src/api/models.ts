@@ -3914,7 +3914,32 @@ export interface PointcastPrediction {
   startChance: number
   /** `0…1` — the chance he appears at all. */
   playChance: number
+  /**
+   * **How available the model thinks he is** — `fit`, `questionable`,
+   * `injured`, `suspended` or `absent`.
+   *
+   * The file's own word, and the one thing in it Kickbase will not sell at any
+   * price for somebody *else's* squad: `prob` is served for the reader's own
+   * players and
+   * [for nobody else's](../../docs/api/squad-and-lineup.md#a-rivals-squad-carries-his-status-but-not-his-prob).
+   * {@link startChance} is already capped by it.
+   */
+  status?: PointcastStatus
+  /** His club, and the one he faces this matchday. */
+  teamId?: string
+  opponentTeamId?: string
+  isHome?: boolean
+  position?: PositionKey
+  /** Short name, as the file spells it. */
+  name?: string
+  marketValue?: number
+  /** **His own fixture's kick-off**, ISO 8601 — no join against a fixture list. */
+  kickoff?: string
 }
+
+/** The availability words `/v1/matchday/{md}.json` publishes. */
+export type PointcastStatus =
+  'fit' | 'questionable' | 'injured' | 'suspended' | 'absent'
 
 /**
  * One matchday's predictions, as the app holds them.

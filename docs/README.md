@@ -42,6 +42,7 @@ or jump straight to a screen in the [Pages](#pages) table.
 | `/leagues/:leagueId/matchday/ranking` | [Matchday — Rangliste](pages/matchday.md#rangliste) | Implemented |
 | `/leagues/:leagueId/matchday/:matchId` | [Match detail](pages/match-detail.md) | Implemented |
 | `/leagues/:leagueId/dritte-halbzeit` | [Dritte Halbzeit](pages/dritte-halbzeit.md) | Implemented — closed matchdays only |
+| `/leagues/:leagueId/vorgluehen` | [Vorglühen](pages/vorgluehen.md) | Implemented — the current matchday only |
 | `/leagues/:leagueId/market` | [Market](pages/market.md) | Implemented |
 | `/leagues/:leagueId/market/managers` | [Market — Manager](pages/market.md#what-the-league-is-selling--manager) | Implemented — only while the league is selling |
 | `/leagues/:leagueId/market/offers` | [Market — Gebote](pages/market.md#the-selling-side-when-there-is-one--gebote) | Implemented — only with a listing of your own |
@@ -94,6 +95,11 @@ everything about the reader rather than about the league lives.
 *Transfermarkt* the same way. It is reached from the **Durchrechnen** button in
 a bid dialog, is about one purchase rather than a page's worth of them, and
 every way out of it is a back press.
+
+[Vorglühen](pages/vorgluehen.md) is unlisted on the same grounds and lights
+*Dritte Halbzeit*, because that is where its card is: the two are the same
+weekend from opposite sides, and a second drawer entry would make two features
+out of one gesture.
 
 Its sale-only twin at `/squad/whatif` is unlisted for the same reason and
 lights *Mannschaft* instead — not by a special case but because it lives

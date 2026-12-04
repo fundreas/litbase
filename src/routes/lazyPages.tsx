@@ -40,6 +40,10 @@ export const DritteHalbzeitPage = lazy(async () => ({
   default: (await import('@/pages/DritteHalbzeitPage')).DritteHalbzeitPage,
 }))
 
+export const VorgluehenPage = lazy(async () => ({
+  default: (await import('@/pages/VorgluehenPage')).VorgluehenPage,
+}))
+
 export const DuelsPage = lazy(async () => ({
   default: (await import('@/pages/DuelsPage')).DuelsPage,
 }))

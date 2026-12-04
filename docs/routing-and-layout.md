@@ -29,6 +29,9 @@ Defined in [`routes/router.tsx`](../src/routes/router.tsx) using
          │  └─ battles┘ ?battle=<type> — one side competition's standings
          ├─ dritte-halbzeit  ?day=N — the matchday's report, as a story
          │                    &play=1 starts it at once
+         ├─ vorgluehen  the coming matchday, forecast as a story
+         │               &play=1 starts it; no ?day=, and a closed
+         │               matchday redirects to its dritte-halbzeit
          ├─ duels      ?day=N — duel leagues only, else → events
          │  └─ :duelId          both manager ids joined with "-"
          │     └─ ranking       second tab of the same component
@@ -465,6 +468,13 @@ with the matchday already chosen, not from the drawer at all. It has no
 sub-routes: the story is a full-screen layer over the page rather than a view
 of its own, so there is nothing else to address. See
 [Dritte Halbzeit](pages/dritte-halbzeit.md).
+
+**[Vorglühen](pages/vorgluehen.md) has no entry of its own** and lights this
+one. Its card is on the Dritte Halbzeit page — the two are the same weekend
+from opposite sides, and the drawer's prefix match covers `vorgluehen` through
+`alsoMatches`. A second entry would have made two features out of one gesture,
+and would have had to be hidden on a closed matchday, which is a conditional
+entry for no gain.
 
 **Duelle is conditional.** Only leagues played as duels have that page, and
 nothing in the URL says whether this is one — it is read off the standings

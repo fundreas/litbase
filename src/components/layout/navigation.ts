@@ -207,5 +207,13 @@ export const NAV_ITEMS: NavItem[] = [
   // thing you reach for *after* the weekend rather than during it — and
   // because the companion row in the activity feed is how most readers will
   // arrive, with the matchday already chosen.
-  { to: 'dritte-halbzeit', label: 'Dritte Halbzeit', icon: Beer },
+  // `alsoMatches` carries the Vorglühen, which has no entry of its own: its
+  // card is on this page, the two are the same weekend from opposite sides,
+  // and a second entry would have made two features out of one gesture.
+  {
+    to: 'dritte-halbzeit',
+    label: 'Dritte Halbzeit',
+    icon: Beer,
+    alsoMatches: ['vorgluehen'],
+  },
 ]

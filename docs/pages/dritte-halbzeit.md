@@ -67,10 +67,23 @@ happens to have the right shape.
       ↑ tap left third = back, right two thirds = forward
 ```
 
-## Only closed matchdays
+## Only closed matchdays — and the other card for the rest
 
-The button is **disabled for a live or an upcoming matchday** and says when it
-opens: *Ab dem Abpfiff am Sonntag, 23. November*.
+Closed, and only closed, gets a report. A **live or an upcoming** matchday
+instead gets the [Vorglühen](vorgluehen.md)'s card in the same slot: the same
+weekend from the other side, lit in `night` where this one is `grass`, with
+*Vorglühen starten* on it. The report's own line survives underneath — *Der
+Bericht kommt ab dem Abpfiff am Sonntag, 7. Dezember* — so a reader who came
+for the report is still told when it arrives.
+
+That slot used to hold a **disabled** *Bericht starten*, which was a button
+whose whole purpose was to say no. Nothing about the closed case changed.
+
+This page defaults to the competition's **current** matchday, which is the
+upcoming one from the moment the previous has been played — so between a final
+whistle and the next kick-off the Vorglühen card is the landing state, and
+nobody has to turn the picker to find it. There is deliberately **no second
+drawer entry**: *Dritte Halbzeit* leads to the page that carries both cards.
 
 Closed means every fixture of the matchday reports `st: 2`, i.e. the existing
 `matchdayState(...) === 'finished'`. It is **not** Kickbase's Monday scoring

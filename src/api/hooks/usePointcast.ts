@@ -1,6 +1,11 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 
-import type { PointcastMatchday, PointcastPrediction } from '@/api/models'
+import {
+  toPosition,
+  type PointcastMatchday,
+  type PointcastPrediction,
+  type PointcastStatus,
+} from '@/api/models'
 import { qk } from '@/api/queryKeys'
 import { env } from '@/lib/env'
 
@@ -23,7 +28,16 @@ const POINTCAST_COMPETITION_ID = '1'
  */
 const POINTCAST_STALE_MS = 60 * 60_000
 
-/** One entry of `v1/matchday/{md}.json`, as the file writes it. */
+/**
+ * One entry of `v1/matchday/{md}.json`, as the file writes it.
+ *
+ * Twenty-three fields, all of them non-null across the 474 rows probed on
+ * 2026-12-04 — see
+ * [pointcast](../../../docs/pointcast.md#the-matchday-file-carries-far-more-than-the-app-reads).
+ * The `…Raw` twins and `pointsGivenPlay` are deliberately not read: the capped
+ * figures are the ones every screen wants, and a second copy of a number
+ * nobody renders is a field to get wrong later.
+ */
 interface PointcastWirePlayer {
   playerId?: unknown
   xP?: unknown
@@ -32,6 +46,31 @@ interface PointcastWirePlayer {
   p80?: unknown
   pStart?: unknown
   pPlay?: unknown
+  status?: unknown
+  name?: unknown
+  teamId?: unknown
+  opponentTeamId?: unknown
+  isHome?: unknown
+  position?: unknown
+  marketValue?: unknown
+  kickoff?: unknown
+}
+
+/** The five words the file's `status` takes. Anything else is dropped. */
+const STATUS_WORDS = new Set<string>([
+  'fit',
+  'questionable',
+  'injured',
+  'suspended',
+  'absent',
+])
+
+/** `"MID"` → `'mid'`, via the app's own position codes. */
+const POSITION_CODES: Record<string, number> = {
+  GK: 1,
+  DEF: 2,
+  MID: 3,
+  FWD: 4,
 }
 
 /** The file itself. */
@@ -82,6 +121,13 @@ function toPrediction(
     return raw === undefined ? 0 : Math.min(1, Math.max(0, raw))
   }
 
+  const text = (value: unknown): string | undefined =>
+    typeof value === 'string' && value !== '' ? value : undefined
+  const positionCode =
+    typeof entry.position === 'string'
+      ? POSITION_CODES[entry.position]
+      : undefined
+
   return {
     playerId,
     expected: Math.round(expected),
@@ -90,6 +136,26 @@ function toPrediction(
     high: round(entry.p80),
     startChance: chance(entry.pStart),
     playChance: chance(entry.pPlay),
+    ...(typeof entry.status === 'string' && STATUS_WORDS.has(entry.status)
+      ? { status: entry.status as PointcastStatus }
+      : {}),
+    ...(text(entry.name) === undefined ? {} : { name: entry.name as string }),
+    ...(text(entry.teamId) === undefined
+      ? {}
+      : { teamId: entry.teamId as string }),
+    ...(text(entry.opponentTeamId) === undefined
+      ? {}
+      : { opponentTeamId: entry.opponentTeamId as string }),
+    ...(typeof entry.isHome === 'boolean' ? { isHome: entry.isHome } : {}),
+    ...(positionCode === undefined
+      ? {}
+      : { position: toPosition(positionCode) }),
+    ...(finite(entry.marketValue) === undefined
+      ? {}
+      : { marketValue: finite(entry.marketValue) }),
+    ...(text(entry.kickoff) === undefined
+      ? {}
+      : { kickoff: entry.kickoff as string }),
   }
 }
 

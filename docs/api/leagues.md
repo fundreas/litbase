@@ -349,7 +349,7 @@ to clamp to `1…nd` itself.
 | `day` | number | The matchday this response describes — echoes `?dayNumber=` back, nonsense values included. Without the parameter it is the **last scored** matchday, which is *not* the competition's current one |
 | `sn` | string | Season label, e.g. `"26/27"` |
 | `nd` | number | Number of matchdays in the season |
-| `lfmd` | number | **✗ Not the last finished matchday.** Probed 2026-12-03 with eleven matchdays played: it read `2`. Whatever it counts, it is not that. Anything that means "the newest matchday with a result" has to come from the competition's fixtures — see [Dritte Halbzeit](../pages/dritte-halbzeit.md#only-closed-matchdays), which needs exactly that and uses `matchdayState(...)` instead. Without the parameter, `day` *does* read the last scored matchday correctly |
+| `lfmd` | number | **✗ Not the last finished matchday.** Probed 2026-12-03 with eleven matchdays played: it read `2`. Whatever it counts, it is not that. Anything that means "the newest matchday with a result" has to come from the competition's fixtures — see [Dritte Halbzeit](../pages/dritte-halbzeit.md#only-closed-matchdays--and-the-other-card-for-the-rest), which needs exactly that and uses `matchdayState(...)` instead. Without the parameter, `day` *does* read the last scored matchday correctly |
 | `gpm` | number | Game mode — see [Codes](codes.md#game-modes-gpm) |
 | `clpc` | number | **?** Current lineup player count — observed `11` |
 | `shmdn` | number | **✗** |

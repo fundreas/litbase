@@ -1,0 +1,79 @@
+import { selectStory } from '@/lib/story/order'
+import { DUEL_PREVIEW_BUILDERS } from '@/lib/vorgluehen/duelPages'
+import { orakel, orakelDuelle, prognose } from '@/lib/vorgluehen/fixedPages'
+import { PREVIEW_PAGE_BUILDERS } from '@/lib/vorgluehen/pages'
+import type {
+  Preview,
+  PreviewBuilder,
+  PreviewInput,
+  PreviewPage,
+} from '@/lib/vorgluehen/types'
+
+/**
+ * **The whole story, from one matchday that has not been played.**
+ *
+ * Pure: hand it a {@link PreviewInput} and it hands back the pages in the
+ * order they are played. No React, no network, no clock — which is what lets
+ * [the tests](./preview.test.ts) exercise every drop rule against a
+ * hand-written league rather than against a weekend that happens to have the
+ * right shape.
+ *
+ * The running order is [`selectStory`](../story/order.ts), the same four rules
+ * the [Dritte Halbzeit](../dritteHalbzeit/report.ts) settles its own catalogue
+ * with: fixed first and last page, spotlight, then priority, at most two per
+ * group, replayed in catalogue order.
+ *
+ * ## What is fixed
+ *
+ * *Die Prognose* opens and *Das Orakel* closes — in a duel league the Orakel
+ * becomes the five predicted results instead of the predicted table, because
+ * that is what the weekend actually decides there.
+ *
+ * ## When there is nothing to forecast
+ *
+ * A competition the [pointcast](../../../docs/pointcast.md) run does not cover
+ * — anything but Bundesliga — has no `xP` for anybody, and nine of the pages
+ * drop out on their own. The opening page becomes a plain *Dein Spieltag* and
+ * the story runs on what is left. Below {@link MINIMUM_PAGES} the card on the
+ * [Dritte Halbzeit page](../../pages/DritteHalbzeitPage.tsx) says so rather
+ * than opening a story three pages long.
+ */
+
+/**
+ * The fewest pages worth calling a story.
+ *
+ * Four, which is the opening, the closing and two things that are actually
+ * about this weekend. Below it the reader has swiped past the whole thing
+ * before they have worked out what it was.
+ */
+export const MINIMUM_PAGES = 4
+
+export function buildPreview(input: PreviewInput): Preview {
+  const opening = prognose(input)
+  const closing = input.isDuelMode
+    ? (orakelDuelle(input) ?? orakel(input))
+    : orakel(input)
+
+  const catalogue: PreviewBuilder[] = [
+    ...PREVIEW_PAGE_BUILDERS,
+    ...(input.isDuelMode ? DUEL_PREVIEW_BUILDERS : []),
+  ]
+
+  const built = catalogue
+    .map((builder) => builder(input))
+    .filter((page): page is PreviewPage => page !== null)
+
+  const { pages, droppedCount } = selectStory({
+    opening,
+    closing,
+    candidates: built,
+    seed: input.day,
+  })
+
+  return { day: input.day, pages, droppedCount }
+}
+
+/** Is this story worth opening? See {@link MINIMUM_PAGES}. */
+export function isReady(preview: Preview): boolean {
+  return preview.pages.length >= MINIMUM_PAGES
+}

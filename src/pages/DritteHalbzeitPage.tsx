@@ -1,6 +1,6 @@
-import { Beer, Lock, Play } from 'lucide-react'
+import { Beer, Flame, Lock, Play } from 'lucide-react'
 import { useMemo } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 
 import { useDritteHalbzeitData } from '@/api/hooks/useDritteHalbzeit'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
@@ -14,6 +14,7 @@ import { ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { buildReport } from '@/lib/dritteHalbzeit/report'
 import { weekdayDate } from '@/lib/format'
+import { VORGLUEHEN } from '@/lib/story/identity'
 
 /**
  * **Dritte Halbzeit** — one closed matchday of the league, retold as a story.
@@ -43,6 +44,19 @@ import { weekdayDate } from '@/lib/format'
  * market values at kick-off — have no meaning until the last whistle. So the
  * button is disabled for a live or upcoming matchday and says when it opens.
  *
+ * ## …and for the other two, the Vorglühen
+ *
+ * A live or an upcoming matchday has no report and never will have one yet, so
+ * the card that used to sit there disabled is replaced by the
+ * [Vorglühen](../../docs/pages/vorgluehen.md)'s — the same weekend from the
+ * other side. The report's own line stays underneath, saying when it opens, so
+ * the reader is told what is coming rather than losing the card that said so.
+ *
+ * This page defaults to the competition's **current** matchday, which is the
+ * upcoming one once the previous has been played — so between a final whistle
+ * and the next kick-off the Vorglühen card *is* the landing state, and nobody
+ * has to turn the picker to find it.
+ *
  * **Closed means every fixture is finished** (`matchdayState(...) ===
  * 'finished'`), not Kickbase's Monday scoring run: the scores freeze at the
  * whistle and `?dayNumber=N` serves the settled figures from that moment. The
@@ -63,6 +77,7 @@ import { weekdayDate } from '@/lib/format'
 export function DritteHalbzeitPage() {
   const { league, leagueId, competitionId } = useActiveLeague()
   const { user } = useAuth()
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const schedule = useSeasonSchedule(competitionId)
@@ -168,6 +183,9 @@ export function DritteHalbzeitPage() {
           onStart={() => {
             setPlaying(true)
           }}
+          onVorgluehen={() => {
+            void navigate(`/leagues/${leagueId}/vorgluehen?play=1`)
+          }}
         />
       )}
 
@@ -200,12 +218,24 @@ function Start({
   isClosed,
   state,
   onStart,
+  onVorgluehen,
 }: {
   matchday: SeasonMatchday | undefined
   isClosed: boolean
   state: 'upcoming' | 'live' | 'finished' | undefined
   onStart: () => void
+  onVorgluehen: () => void
 }) {
+  if (!isClosed && state !== undefined) {
+    return (
+      <Vorgluehen
+        matchday={matchday}
+        isLive={state === 'live'}
+        onStart={onVorgluehen}
+      />
+    )
+  }
+
   return (
     <Card className="overflow-hidden">
       <div
@@ -259,13 +289,90 @@ function Start({
         </Button>
         {!isClosed && (
           <p className="text-center text-xs text-muted">
-            {state === 'live'
-              ? 'Der Bericht öffnet sich mit dem Abpfiff des letzten Spiels.'
-              : matchday === undefined
-                ? 'Dieser Spieltag ist noch nicht gespielt.'
-                : `Ab dem Abpfiff am ${weekdayDate(matchday.end)}.`}
+            {matchday === undefined
+              ? 'Dieser Spieltag ist noch nicht gespielt.'
+              : `Ab dem Abpfiff am ${weekdayDate(matchday.end)}.`}
           </p>
         )}
+      </div>
+    </Card>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **The other card** — the one a matchday that has not been played gets.
+ *
+ * It took the place of a disabled *Bericht starten*, which was a button whose
+ * whole purpose was to say no. The same slot now opens the
+ * [Vorglühen](../../docs/pages/vorgluehen.md), and the report's line survives
+ * underneath it, because a reader who came here for the report still wants to
+ * know when it arrives.
+ *
+ * The field is `night` against the report's `grass`. That is the one thing
+ * that distinguishes the two cards at a glance, and it is the same rule the
+ * story pages follow: the colour is information, not decoration.
+ */
+function Vorgluehen({
+  matchday,
+  isLive,
+  onStart,
+}: {
+  matchday: SeasonMatchday | undefined
+  isLive: boolean
+  onStart: () => void
+}) {
+  return (
+    <Card className="overflow-hidden">
+      <div
+        data-dh-tone="night"
+        className="relative px-5 py-8"
+        style={{ backgroundColor: 'var(--dh-field)', color: 'var(--dh-ink)' }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(120% 90% at 15% 0%, var(--dh-glow) 0%, transparent 60%)',
+            opacity: 0.55,
+          }}
+        />
+        <div className="relative flex flex-col gap-3">
+          <Flame
+            size={28}
+            aria-hidden="true"
+            style={{ color: 'var(--dh-accent)' }}
+          />
+          <h2 className="max-w-[16ch] text-[clamp(1.75rem,8vw,2.25rem)] leading-[0.98] font-black tracking-[-0.03em]">
+            Der Spieltag, vorweggenommen
+          </h2>
+          <p
+            className="max-w-[46ch] text-sm"
+            style={{ color: 'var(--dh-dim)' }}
+          >
+            {isLive
+              ? 'Der Spieltag läuft. Die Prognosen stehen auf dem Stand vor dem Anpfiff — was deine Elf bringen sollte, wer wackelte, wie das Orakel den Tag sah.'
+              : 'Was deine Elf bringt, wer wackelt, was auf der Bank liegen bleibt — und wie das Orakel den Spieltag sieht.'}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 p-4">
+        <Button
+          size="lg"
+          fullWidth
+          leadingIcon={<Play size={18} aria-hidden="true" />}
+          onClick={onStart}
+        >
+          {VORGLUEHEN.name} starten
+        </Button>
+        <p className="text-center text-xs text-muted">
+          {matchday === undefined
+            ? 'Der Bericht kommt nach dem letzten Abpfiff.'
+            : `Der Bericht kommt ab dem Abpfiff am ${weekdayDate(matchday.end)}.`}
+        </p>
       </div>
     </Card>
   )
