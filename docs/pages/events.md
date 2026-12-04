@@ -60,18 +60,22 @@ is.
 | [`useAchievement(leagueId, type)`](../../src/api/hooks/useAchievements.ts) | Per achievement row: what it paid, how often it was earned |
 | [`useMatchdayStandings(leagueId, day)`](../../src/api/hooks/useDuels.ts) | The ranking sheet a matchday row opens |
 | [`usePlayerOffers(leagueId, playerId)`](../../src/api/hooks/usePlayerOffers.ts) | Your own **standing** bid, when a purchase sheet is opened |
-| [`useActivityTransferDetail(leagueId, activityId)`](../../src/api/hooks/useActivityDetail.ts) | Your own **beaten** bid on the same sheet — the one field the feed list does not carry |
+| [`useActivityTransferDetail(leagueId, activityId)`](../../src/api/hooks/useActivityDetail.ts) | Per **purchase row**: the market value standing when the deal went through (`data.mv`), which is what the row's Aufpreis is measured against. On the sheet, also your own **beaten** bid |
 | [`usePlayerMarketValue(leagueId, playerId)`](../../src/api/hooks/usePlayer.ts) | The market value on the day of the transfer — the same year of history the [player page](player-detail.md)'s market tab draws, from the same cache entry |
-| [`usePlayerTransfers(leagueId, playerId)`](../../src/api/hooks/usePlayer.ts) | Every hand the player has passed through, when a **sale** sheet is opened — which is where the price the seller once paid is written down |
+| [`usePlayerTransfers(leagueId, playerId)`](../../src/api/hooks/usePlayer.ts) | Per **sale row**, and again on the sale sheet: every hand the player has passed through — which is where the price the seller once paid is written down |
 
-Only the first two load with the page. The other six are opened on demand, by
-a row or by the sheet it opens.
+Only the first two load with the page. Of the rest, **two are asked per
+transfer row** — the detail on a purchase, the transfer history on a sale —
+because the figure each carries is what makes a transfer row worth reading;
+see [The fee is not left to speak for itself](#the-fee-is-not-left-to-speak-for-itself).
+The others are opened by the sheet a row opens.
 
 ## The rows
 
 | Type | Row | Detail line | Leading | Tap |
 | ---- | --- | ----------- | ------- | --- |
-| Transfer | **Adeline** | Fee | The player's cutout, flush, as on the [market](market.md); on the right the dealing manager's avatar behind an arrow — **green, rightwards** on a buy, **red, leftwards** on a sale | A sheet, either way — a different one per direction, see below |
+| Transfer — **buy** | **Adeline** | Fee, and the **Aufpreis or Abschlag** against the market value of the day, signed and coloured | The player's cutout, flush, as on the [market](market.md); on the right the dealing manager's avatar behind an arrow — **green, rightwards** | A sheet, see below |
+| Transfer — **sale** | **Adeline** | `2,4 Mio. € → 2,9 Mio. €` — what the seller paid, what he got — and the **Gewinn or Verlust**, signed and coloured | The same portrait; the arrow **red, leftwards** | A sheet, see below |
 | **Flip** | **Adeline** | `2,4 Mio. € → 2,9 Mio. €` and the margin, signed and coloured | The same portrait; on the right the manager behind a **both-ways arrow**, in the margin's colour | A sheet with the two halves dated, the margin, and both entries' comments |
 | Joined / left | **Marvin** ist der Liga beigetreten · hat die Liga verlassen | — | Avatar, or a person icon | the **name** opens that [manager](manager-detail.md) — the one kind of entry that carries a manager's id |
 | Matchday | **Spieltag 2** ist beendet | *Du wurdest 1.* — when you took part | **The manager who won the matchday, in a crown.** Flag until it lands | A sheet with the matchday's manager ranking, in **every** league — see below |
@@ -155,6 +159,39 @@ them, so the row looks the name up in the standings for a face; a manager who
 has since left keeps initials. A sale is always *to Kickbase* — the API has
 never shown a manager-to-manager sale — so there is one manager per row.
 
+#### The fee is not left to speak for itself
+
+A price on its own says nothing: three million is a steal for one player and a
+ruinous overpay for another. So the fee line carries **the judgement beside the
+figure**, the way a flip row always has — and in the same two colours, read
+from the dealing manager's side.
+
+| Row | Shows | Read from | Red / green |
+| --- | ----- | --------- | ----------- |
+| **Buy** | The fee, then `+1,08 Mio. €` — what the buyer paid over or under the market value standing that day | `data.mv` on [`useActivityTransferDetail`](../../src/api/hooks/useActivityDetail.ts), the feed entry read singly | An **Aufpreis is red** — paying over the market value is a paper loss the moment he lands in the squad — a **discount green** |
+| **Sale** | `gekauft für → verkauft für`, then the difference | The purchase, dug out of [`usePlayerTransfers`](../../src/api/hooks/usePlayer.ts) and paired to this spell by [`saleLedger`](../../src/api/models.ts) | **Gewinn green, Verlust red** |
+
+Both figures used to live in the sheet alone, on the reasoning that a feed of
+transfers would otherwise fan out into one request per row. It now does fan
+out, deliberately: the whole point of a feed is to be read *down*, and a reader
+had to open every row to learn which of the day's deals were any good. Each is
+one small response, held for five minutes, and the sale's is the same cache
+entry the player page's Transfers tab and the sale sheet already use.
+
+The buy's premium is measured against **Kickbase's own `mv` for the deal**
+rather than a value looked up in the player's series: it is exact, it is one
+small response instead of a year of daily values, and it is still there for a
+transfer older than the year the market endpoint serves. The exact market value
+sits on the row's `title`, for a reader who wants to check the subtraction.
+
+> **A row that cannot say stays quiet.** No skeleton is held open for either
+> figure and nothing is guessed: while a request is out, and if it never
+> answers, the row shows the fee alone. A **granted** squad player is the one
+> case that is silent by design — he was dealt out at league start and has no
+> purchase price, and the basis Kickbase books instead is the market value of
+> that day, which would cost the row the year of values it is avoiding. That
+> profit is the sale sheet's to state.
+
 **A purchase opens a sheet** with the player, the fee, the manager who won him,
 **what he was worth that day**, **what you bid** — standing or beaten — and
 **the comment thread**. The bid is why the sheet exists: it is the only thing
@@ -205,10 +242,11 @@ player — otherwise.
 > from "no longer kept", so neither does the sheet, and nothing is
 > reconstructed from the app's own state.
 
-Both requests are made **when the sheet opens**, not per row — one per sheet,
-and a feed of transfers would otherwise fan out over every row on screen. The
-detail is asked only for a **purchase**: a sale goes back to Kickbase, so there
-was no contest and there is no bid of yours to show.
+The offers request is made **when the sheet opens**, not per row. The entry's
+own detail is asked a row earlier — it carries the market value the purchase
+row holds its fee against — and either way only for a **purchase**: a sale goes
+back to Kickbase, so there was no contest and there is no bid of yours to
+show.
 
 ### What a sale is worth to the manager who made it
 

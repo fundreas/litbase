@@ -18,13 +18,16 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { useAchievement } from '@/api/hooks/useAchievements'
+import { useActivityTransferDetail } from '@/api/hooks/useActivityDetail'
 import { useActivities } from '@/api/hooks/useActivities'
 import { useMatchdayStandings } from '@/api/hooks/useDuels'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
+import { usePlayerTransfers } from '@/api/hooks/usePlayer'
 import { useRanking } from '@/api/hooks/useRanking'
 import {
   matchdayState,
   mergeFlips,
+  saleLedger,
   type ActivityFlip,
   type FeedRow,
   type LeagueActivity,
@@ -464,6 +467,7 @@ function ActivityRow({
       return (
         <TransferRow
           activity={activity}
+          leagueId={leagueId}
           manager={managersByName.get(activity.managerName)}
           when={when}
           onOpen={onOpen}
@@ -850,24 +854,42 @@ function FlipRow({
  * an arrow that says which way the player went. **Green and rightwards** into
  * the manager's squad on a buy, **red and leftwards** out of it on a sale.
  *
- * **Either direction opens a sheet**, and the two sheets answer the two
- * different questions a transfer raises. A purchase was a contest: somebody
- * won the player, and the reader may have been bidding against them. A sale is
- * to Kickbase, so there was no contest — what it raises instead is whether the
- * seller did well out of him, which needs the price he paid and the day he
- * bought. Neither figure is on the row, and both are a request away.
+ * ## The fee is not left to speak for itself
  *
- * A sale used to navigate to the player's page for that, which left the feed
- * and then left the reader to find this manager's spell among the rows of his
- * transfer tab. The sheet's own head still links there.
+ * A price alone says nothing: three million is a steal for one player and a
+ * ruinous overpay for another. So the fee line carries **the judgement next to
+ * the figure**, the way a [flip](#FlipRow) always has —
+ *
+ *  - a **purchase** shows what the buyer paid **over or under the market
+ *    value standing that day**, red on an *Aufpreis* because it is an instant
+ *    paper loss on the squad it lands in, green on a bargain;
+ *  - a **sale** shows the spell whole, `2,4 Mio. € → 2,9 Mio. €`, and **what
+ *    the manager made on the player in the end** — the purchase price dug out
+ *    of the league's transfer history, green on a profit and red on a loss.
+ *
+ * Each costs **one small request per row**, which is a cost the feed used to
+ * refuse: both figures lived in the sheet, and a reader had to open every row
+ * to learn which of the day's deals were any good. The whole point of a feed
+ * is to be read down, so the number that makes a row worth reading belongs on
+ * it. See [`PurchaseFee`](#PurchaseFee) and [`SaleFee`](#SaleFee) for what
+ * each one asks and what it does when the answer does not come.
+ *
+ * **Either direction still opens a sheet**, and the two sheets answer the two
+ * different questions a transfer raises at length. A purchase was a contest:
+ * somebody won the player, and the reader may have been bidding against them.
+ * A sale is to Kickbase, so there was no contest — what it raises instead is
+ * the spell: the day he was bought, the days he was held, the basis a squad
+ * player was dealt out on.
  */
 function TransferRow({
   activity,
+  leagueId,
   manager,
   when,
   onOpen,
 }: {
   activity: Extract<LeagueActivity, { kind: 'transfer' }>
+  leagueId: string
   /** The dealing manager from the standings, when the name still resolves. */
   manager: RankedManager | undefined
   when: ReactNode
@@ -907,8 +929,16 @@ function TransferRow({
             <span className="block truncate text-sm font-semibold text-ink">
               {activity.playerName}
             </span>
-            <span className="nums mt-0.5 block text-xs text-muted">
-              {money(activity.price)}
+            <span className="nums mt-0.5 flex items-baseline gap-1.5 text-xs">
+              {isBuy ? (
+                <PurchaseFee leagueId={leagueId} activity={activity} />
+              ) : (
+                <SaleFee
+                  leagueId={leagueId}
+                  activity={activity}
+                  sellerId={manager?.id}
+                />
+              )}
             </span>
           </span>
 
@@ -935,6 +965,133 @@ function TransferRow({
         </span>
       </button>
     </li>
+  )
+}
+
+/**
+ * **What a purchase cost over the odds** — the fee, and beside it the distance
+ * to the market value that was standing when the deal went through.
+ *
+ * The figure is Kickbase's own `data.mv` on the single-entry read of the
+ * transfer, not one looked up in the player's series: it is exact, it is a
+ * small response rather than a year of daily values, and it survives for a
+ * transfer older than the year that endpoint serves. See
+ * [`useActivityTransferDetail`](../../api/hooks/useActivityDetail.ts).
+ *
+ * **Colour reads from the buyer's side**, as everywhere else in the app: an
+ * *Aufpreis* is red, because paying over the market value is a paper loss the
+ * moment the player lands in the squad, and a discount is green. The exact
+ * market value is on the row's title, for a reader who wants to check the
+ * subtraction.
+ *
+ * While the request is out, and if it never answers, the row carries the fee
+ * alone. Nothing is guessed and no space is reserved — a skeleton the width of
+ * a number would make every feed flicker on every load for a line that is an
+ * addition to the row, not the row itself.
+ */
+function PurchaseFee({
+  leagueId,
+  activity,
+}: {
+  leagueId: string
+  activity: Extract<LeagueActivity, { kind: 'transfer' }>
+}) {
+  const detail = useActivityTransferDetail(leagueId, activity.id)
+  const marketValue = detail.data?.marketValue
+
+  const fee = (
+    <span className="truncate text-muted">{money(activity.price)}</span>
+  )
+  if (marketValue === undefined) return fee
+
+  const premium = activity.price - marketValue
+
+  return (
+    <>
+      {fee}
+      <span
+        className={cn(
+          'shrink-0 font-semibold',
+          premium === 0 && 'text-faint',
+          // Inverted against a sale's: over the market value is the bad end of
+          // a purchase and the good end of a sale.
+          premium > 0 && 'text-negative',
+          premium < 0 && 'text-positive',
+        )}
+        title={`Marktwert ${money(marketValue)} · ${
+          premium > 0 ? 'Aufpreis' : premium < 0 ? 'Abschlag' : 'zum Marktwert'
+        }`}
+      >
+        {moneyDelta(premium)}
+      </span>
+    </>
+  )
+}
+
+/**
+ * **What the manager made on the player in the end** — the spell drawn as
+ * `gekauft für → verkauft für`, and the difference beside it.
+ *
+ * The feed's sale entry names the fee and stops, so the other end comes from
+ * the league's transfer history for that player — one request, shared with
+ * the player page's Transfers tab and with [the sale
+ * sheet](./ActivityDialogs.tsx), paired to the right spell by
+ * [`saleLedger`](../../api/models.ts).
+ *
+ * **Only a player who was actually bought gets a line.** A squad dealt out at
+ * league start has no purchase price; Kickbase books the market value of that
+ * day as the basis, and reading it needs the player's year of values — a
+ * request this row deliberately does not make. So a `granted` spell shows the
+ * sale fee alone here, and the sheet, which does fetch the values, is where
+ * that profit is stated. The same silence covers a history that has not
+ * arrived, or one that holds no purchase by this manager at all.
+ */
+function SaleFee({
+  leagueId,
+  activity,
+  sellerId,
+}: {
+  leagueId: string
+  activity: Extract<LeagueActivity, { kind: 'transfer' }>
+  /** The seller's id where the standings still resolve the name. */
+  sellerId: string | undefined
+}) {
+  // No market-value history passed: see the note above — a granted basis is
+  // the sheet's to state, not the row's.
+  const transfers = usePlayerTransfers(leagueId, activity.playerId)
+  const ledger = saleLedger(
+    transfers.data,
+    undefined,
+    { id: sellerId, name: activity.managerName },
+    activity.at,
+    activity.price,
+  )
+  const cost = ledger?.basis === 'paid' ? ledger.cost : undefined
+  const profit = cost === undefined ? undefined : ledger?.profit
+
+  if (cost === undefined || profit === undefined) {
+    return <span className="truncate text-muted">{money(activity.price)}</span>
+  }
+
+  return (
+    <>
+      <span className="truncate text-muted">
+        {money(cost)} → {money(activity.price)}
+      </span>
+      <span
+        className={cn(
+          'shrink-0 font-semibold',
+          profit === 0 && 'text-faint',
+          profit > 0 && 'text-positive',
+          profit < 0 && 'text-negative',
+        )}
+        title={`Gekauft für ${money(cost)} · ${
+          profit > 0 ? 'Gewinn' : profit < 0 ? 'Verlust' : 'null auf null'
+        }`}
+      >
+        {moneyDelta(profit)}
+      </span>
+    </>
   )
 }
 

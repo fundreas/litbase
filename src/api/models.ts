@@ -3698,26 +3698,48 @@ export interface TransferDetail {
    * does not answer. Never inferred from anything else.
    */
   outbidOffer?: number
+  /**
+   * `data.mv`, in €: **the market value Kickbase had on the player when the
+   * deal went through** — its own figure for the day, not one looked up in a
+   * series afterwards.
+   *
+   * Which is why the feed reads it rather than
+   * [`marketValueAt`](#marketValueAt): it is exact, it is one small response
+   * instead of a year of daily values, and it is still there for a transfer
+   * older than the year of history the market endpoint serves.
+   *
+   * `undefined` whenever the API does not answer with a positive number —
+   * the row then shows the fee alone rather than a premium measured against
+   * nothing.
+   */
+  marketValue?: number
 }
 
 /**
  * Map the single-entry read of a feed entry.
  *
  * Deliberately total and deliberately narrow: anything that is not a
- * transfer, and any `do` that is not a positive, finite number, maps to an
- * empty detail rather than to a guess. "No answer" and "you did not bid" are
- * the same rendering — an absent line — because the API does not distinguish
- * them either.
+ * transfer, and any figure that is not positive and finite, drops out rather
+ * than becoming a guess. "No answer" and "you did not bid" are the same
+ * rendering — an absent line — because the API does not distinguish them
+ * either.
  */
 export function transferDetail(
   response: ActivityDetailResponse | undefined,
 ): TransferDetail {
   if (response?.t !== ACTIVITY_TYPE.TRANSFER) return {}
   const data = response.data as ActivityTransferDetailData | undefined
-  const offer = data?.do
-  return typeof offer === 'number' && Number.isFinite(offer) && offer > 0
-    ? { outbidOffer: offer }
-    : {}
+  return {
+    outbidOffer: positiveMoney(data?.do),
+    marketValue: positiveMoney(data?.mv),
+  }
+}
+
+/** A money field of the wire, kept only when it is a real, positive figure. */
+function positiveMoney(value: number | undefined): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? value
+    : undefined
 }
 
 /**
