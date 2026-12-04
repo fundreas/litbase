@@ -1,8 +1,7 @@
-import { Store } from 'lucide-react'
-
 import type { PlayerTransfer, TransferParty } from '@/api/models'
 import { Avatar } from '@/components/ui/Avatar'
 import { Card, CardHeader } from '@/components/ui/Card'
+import { KickbaseMark } from '@/components/ui/KickbaseMark'
 import { EmptyState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
 import { money, moneyDelta, time, weekdayDate } from '@/lib/format'
@@ -196,16 +195,4 @@ function premiumTone(kind: PlayerTransfer['kind'], premium: number): string {
 
 function PartyAvatar({ party }: { party: TransferParty }) {
   return <Avatar src={party.image} name={party.name} size={36} />
-}
-
-/** Kickbase itself as a party — the market's own icon, at avatar size. */
-function KickbaseMark() {
-  return (
-    <span
-      aria-hidden="true"
-      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-faint"
-    >
-      <Store size={18} />
-    </span>
-  )
 }

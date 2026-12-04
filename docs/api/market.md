@@ -118,6 +118,45 @@ response would be as stale as the response.
 
 ---
 
+## A listing nobody bought leaves no trace
+
+**There is no signal for it anywhere in the API**, and that was looked for
+before it was given up on. A client that wants to tell *bought by X* from
+*nobody bought him* has only a timeout.
+
+What a **sale** leaves is plain: a type-`15` entry on
+[`/activitiesFeed`](leagues.md#get-v4leaguesleagueidactivitiesfeed) with
+`data.t === 1`, naming the buyer (`byr`), the fee (`trp`) and the player
+(`pi`), landing within about 15 seconds of expiry — verified end to end on
+2026-09-04 (*Da Costa*, expiry `13:26:45Z`, feed entry `13:27:00Z`).
+
+What a listing that did **not** sell leaves is nothing at all:
+
+| Where one might look | What is there |
+| -------------------- | ------------- |
+| `/activitiesFeed` | **nothing.** No `15` entry, and no entry of any other type |
+| `GET /market` | the listing is simply **absent** from the next response, exactly as a sold one is |
+| [`/players/{id}`](players.md) | unowned — which is also what he was while listed |
+| Budget, squad | unmoved, to the euro |
+| A **relisting** | happens hours later, with a fresh `dt` and a fresh `exs`, and is indistinguishable from any other new listing |
+
+Measured on 2026-09-08 against two Kickbase listings due to expire in seven
+minutes, each carrying a minimum bid (`mv + 1`) from a test account whose squad
+sat at the `mppu` cap — see
+[the full-squad note](#a-full-squad-is-not-checked-here--it-is-enforced-by-silence),
+which is the same probe read for a different question. Neither settled, and
+**neither left a mark of any kind**. The `st` field on a listing (listing
+status) is the one candidate that has never been seen at anything but its
+usual value and might in principle carry this; it is **✗** unprobed, because a
+listing's `st` can only be read while the listing still exists.
+
+So [`settlementOf`](../../src/api/settlement.ts) waits **45 seconds** past
+expiry — three times the measured settlement delay — and reads the silence as
+"nobody bought him". If a signal is ever found, that is the function to change
+and this is the section to correct.
+
+---
+
 ## `POST /v4/leagues/{leagueId}/market`
 
 Put one of your own players up **for auction**, at a price you set. Fired by

@@ -6,15 +6,18 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
-import { Fragment, useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 
 import { useTeamDirectory } from '@/api/hooks/useCompetition'
 import { useLeagueDetails } from '@/api/hooks/useLeague'
 import { useMarket } from '@/api/hooks/useMarket'
 import { useMarketValueChanges } from '@/api/hooks/useMarketValueChanges'
+import { useRanking } from '@/api/hooks/useRanking'
 import { useScoutedSet } from '@/api/hooks/useScoutedPlayers'
 import { useCurrentMatchday, useSeasonFixtures } from '@/api/hooks/useMatchday'
+import { useSettledTransfers } from '@/api/hooks/useSettledTransfers'
 import { useStartProbabilities } from '@/api/hooks/useStartProbabilities'
 import { useStatusReasons } from '@/api/hooks/useStatusReasons'
 import {
@@ -29,6 +32,13 @@ import {
   type ScheduledMatchday,
   type TeamFixture,
 } from '@/api/models'
+import { qk } from '@/api/queryKeys'
+import {
+  listingKey,
+  settlementOf,
+  purchaseOf,
+  type Settlement,
+} from '@/api/settlement'
 import { useAuth } from '@/auth/useAuth'
 import { PageHeading } from '@/components/PageHeading'
 import { ManagerListingsTab } from '@/components/market/ManagerListingsTab'
@@ -65,6 +75,36 @@ const TICK_FAST_MS = 1_000
  * otherwise show `2:51` where `3:00` belonged.
  */
 const FAST_FROM_SECONDS = COUNTDOWN_SECONDS_FROM + 30
+
+/**
+ * **How stale an expired listing may be and still get a reveal.**
+ *
+ * The page keeps a settling listing on screen because the reader *watched* its
+ * clock reach zero. A listing that was already over when the page mounted —
+ * opened from a link, come back to after lunch, a response that sat in the
+ * cache — was watched by nobody, and resolving it with an animation would be
+ * telling a story about something that happened while the screen was dark. So
+ * anything more than a minute past zero is simply dropped, which is what the
+ * page did with every expired listing before.
+ */
+const SETTLE_CAPTURE_MS = 60_000
+
+/**
+ * One listing the page is holding on screen past its own expiry — a copy of
+ * the listing as it stood at zero, under the key that identifies the auction
+ * rather than the player.
+ *
+ * It satisfies [`SettlingListing`](../api/settlement.ts) structurally, so it
+ * is handed straight to the matcher.
+ */
+interface SettlingRow {
+  key: string
+  /** The player, so the matcher can read it as a `SettlingListing`. */
+  id: string
+  /** Epoch ms, and definitely a number: nothing without one is captured. */
+  expiresAt: number
+  listing: MarketListing
+}
 
 /**
  * The page's three views, as path segments.
@@ -240,6 +280,23 @@ export function MarketPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const position = toPositionFilter(searchParams.get('pos'))
 
+  /**
+   * **Listings whose clock has run out and whose row has not left yet.**
+   *
+   * A snapshot, not a filter over the payload, and that is the whole trick.
+   * Kickbase settles a listing at zero and the market is re-read every thirty
+   * seconds, so the settled listing is simply **absent** from the next
+   * response — a row driven by the payload would vanish in the middle of its
+   * own reveal. The page therefore copies the listing out the moment its
+   * countdown reaches zero and renders *that* until the row says it has gone.
+   *
+   * Keyed by player **and expiry** ({@link listingKey}): a player Kickbase
+   * lists again while his last auction is still resolving arrives with a new
+   * expiry, and that is a new listing, shown as a live row beside the
+   * departing one.
+   */
+  const [settling, setSettling] = useState<SettlingRow[]>([])
+
   // The list is sorted by expiry, so the first listing that has one is the
   // soonest — no scan needed. Everything speeds up together: one interval
   // serves the page, and only the closing row is changing anyway.
@@ -247,8 +304,12 @@ export function MarketPage() {
     (listing) => listing.expiresAt !== undefined,
   )?.expiresAt
   const isClosing =
-    soonestExpiry !== undefined &&
-    soonestExpiry - nowMs() < FAST_FROM_SECONDS * 1000
+    (soonestExpiry !== undefined &&
+      soonestExpiry - nowMs() < FAST_FROM_SECONDS * 1000) ||
+    // A row that has reached zero is on the second hand too: the capture
+    // below and the settlement timeout are both measured against this clock,
+    // and at ten seconds a reveal would arrive whenever it felt like it.
+    settling.length > 0
   // Only Kickbase's list counts down: the other two views hold listings with
   // no expiry at all, and a clock nothing reads is a re-render a second.
   const now = useTick(
@@ -269,32 +330,121 @@ export function MarketPage() {
   const offer = useHashModal('offer')
 
   /**
-   * **Listings whose clock has run out and whose row has finished leaving.**
-   *
-   * Kickbase settles a listing the instant its countdown hits zero, but the
-   * list is only re-read every half minute, so between the two the payload
-   * still carries a closed auction. The row blurs itself away at zero — see
-   * [`MarketRow`](../components/market/MarketRow.tsx) — and names itself here
-   * when it has gone, which is what takes it out of the groups, the counts
-   * and the tab bar rather than leaving a hole where it used to be.
-   *
-   * **Ids are never pruned and do not need to be.** The filter asks the
-   * payload, not the set: a player Kickbase lists again arrives with a new
-   * `expiresAt` in the future and is shown, whether or not his id is still
-   * remembered from an auction that ended hours ago.
+   * **Auctions whose row has already left.** Keys, never pruned — a departed
+   * listing may still be in the payload for up to half a minute, and without
+   * this it would be captured straight back into {@link settling}. A
+   * relisting is a different key and is unaffected.
    */
   const [departed, setDeparted] = useState<ReadonlySet<string>>(new Set())
+
+  /**
+   * **The live market**: everything whose clock is still running, plus every
+   * listing that has no clock at all.
+   *
+   * The cut is at **zero, not at the row's departure**. From the instant a
+   * countdown reaches zero the listing is settled — no bid, no change of bid
+   * and no second look is possible — so it stops counting towards the
+   * position counts, the tab bar and the "nach Geboten" total immediately,
+   * while its row is still on screen resolving.
+   */
   const live = (listings ?? []).filter(
-    (listing) =>
-      !(
-        departed.has(listing.id) &&
-        listing.expiresAt !== undefined &&
-        listing.expiresAt <= now
-      ),
+    (listing) => listing.expiresAt === undefined || listing.expiresAt > now,
   )
-  const depart = (id: string) => {
-    setDeparted((gone) => (gone.has(id) ? gone : new Set(gone).add(id)))
+
+  /* **The capture**, and it happens during the render that first sees the
+     clock at zero rather than in an effect afterwards. The listing is only
+     *in* this render's payload — the next poll will not carry it — so copying
+     it here is what makes the snapshot possible at all, and React's own
+     adjust-state-while-rendering is the shape for exactly this: a value
+     derived from props that has to outlive them. It settles in one extra
+     render, because the keys it just took are what the guard reads.
+
+     Nothing is removed here — a row leaves by saying so, below — and nothing
+     is captured twice, nor captured back after it has left. */
+  const captured = (listings ?? []).filter(
+    (listing) =>
+      listing.seller === undefined &&
+      listing.expiresAt !== undefined &&
+      listing.expiresAt <= now &&
+      now - listing.expiresAt < SETTLE_CAPTURE_MS &&
+      !departed.has(listingKey(listing)) &&
+      !settling.some((row) => row.key === listingKey(listing)),
+  )
+  if (captured.length > 0) {
+    setSettling([
+      ...settling,
+      ...captured.map((listing) => ({
+        key: listingKey(listing),
+        id: listing.id,
+        expiresAt: listing.expiresAt as number,
+        listing,
+      })),
+    ])
   }
+
+  /* **Who won them.** One query for the whole page, polled every three seconds
+     and only while something is actually settling — see
+     [`useSettledTransfers`](../api/hooks/useSettledTransfers.ts). Every row
+     reads the same answer, so four listings closing together cost one
+     request. */
+  const settled = useSettledTransfers(leagueId, {
+    enabled: settling.length > 0,
+  })
+  const transfers = settled.data
+
+  /* The standings, for the buyer's face and for the viewer's own name — the
+     feed names managers by display name and carries no picture, exactly as on
+     the [activity feed](../components/events/ActivityFeed.tsx), which resolves
+     them the same way. Held back until something is about to settle: the
+     market page has no other use for the table, and `enabled` leaves whatever
+     is already cached in place. Warming it from `isClosing` rather than from
+     the first expiry means the faces are there when the reveal needs them. */
+  const ranking = useRanking(leagueId, { enabled: isClosing })
+  const managersByName = useMemo(
+    () => new Map((ranking.data?.managers ?? []).map((m) => [m.name, m])),
+    [ranking.data],
+  )
+  const viewerName = ranking.data?.managers.find((m) => m.id === user?.id)?.name
+
+  const settlements = new Map<string, Settlement>(
+    settling.map((row) => [row.key, settlementOf(row, transfers ?? [], now)]),
+  )
+
+  const depart = (key: string) => {
+    setDeparted((gone) => (gone.has(key) ? gone : new Set(gone).add(key)))
+    setSettling((rows) => rows.filter((row) => row.key !== key))
+  }
+
+  /* **A settled transfer is news the rest of the app has not heard.** The feed
+     has just gained an entry nobody asked it to refetch, and if the winner was
+     the viewer, their budget is lighter and their squad a player heavier —
+     both read from queries that would otherwise sit on a two-minute
+     staleTime. Keyed on the winners themselves, so each one is announced once;
+     `transfers` is structurally shared by React Query, so an unchanged poll
+     does not re-run this. */
+  const winners = useMemo(
+    () =>
+      settling
+        .map((row) => ({
+          key: row.key,
+          purchase: purchaseOf(row, transfers ?? []),
+        }))
+        .filter((won) => won.purchase !== undefined),
+    [settling, transfers],
+  )
+  const queryClient = useQueryClient()
+  const announced = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    for (const won of winners) {
+      if (announced.current.has(won.key)) continue
+      announced.current.add(won.key)
+      void queryClient.invalidateQueries({ queryKey: qk.activities(leagueId) })
+      if (won.purchase?.buyerName === viewerName && viewerName !== undefined) {
+        void queryClient.invalidateQueries({ queryKey: qk.leagueMe(leagueId) })
+        void queryClient.invalidateQueries({ queryKey: qk.squad(leagueId) })
+      }
+    }
+  }, [winners, queryClient, leagueId, viewerName])
 
   // What every standing bid would cost together, if every one of them won.
   const committed = live.reduce(
@@ -330,7 +480,20 @@ export function MarketPage() {
      costs no request and nothing on screen reloads. The tabs keep counting
      the unfiltered lists, so a filter that empties a side does not take its
      tab away under the thumb that is about to use it. */
-  const shownHouse = atPosition(houseListings, position)
+  /* **The rows the Markt view draws**: what is still running, and above it
+     what is settling. The list is ordered by expiry and a settled listing's
+     expiry is in the past, so sorting is all it takes to put each resolving
+     row back where its reader last saw it — at the top of the first group,
+     which is where the soonest listing has always been. The position filter
+     applies to both, or a chip would make a row disappear mid-reveal. */
+  const shownHouse = atPosition(
+    [...settling.map((row) => row.listing), ...houseListings].sort(
+      (a, b) =>
+        (a.expiresAt ?? Number.POSITIVE_INFINITY) -
+        (b.expiresAt ?? Number.POSITIVE_INFINITY),
+    ),
+    position,
+  )
   const shownManager = atPosition(managerListings, position)
   /* The same count the [shell's notice](../components/layout/OfferNotice.tsx)
      announces, from the same function — the badge on this bar and the row
@@ -520,7 +683,7 @@ export function MarketPage() {
     position !== undefined &&
     (view === VIEWS.managers
       ? managerListings.length > 0 && shownManager.length === 0
-      : houseListings.length > 0 && shownHouse.length === 0)
+      : houseListings.length + settling.length > 0 && shownHouse.length === 0)
 
   const buying = emptied ? (
     /* **The filter emptied the list, and the list was not empty.** Said in
@@ -545,7 +708,7 @@ export function MarketPage() {
       statusReasons={statusReasons}
       onOffer={offer.open}
     />
-  ) : houseListings.length === 0 ? (
+  ) : shownHouse.length === 0 ? (
     <EmptyState
       icon={<Store size={22} />}
       title="Keine Spieler auf dem Markt"
@@ -584,27 +747,48 @@ export function MarketPage() {
           {group.listings.length > 0 && (
             <Card className="overflow-hidden">
               <ul className="divide-y divide-line">
-                {group.listings.map((listing) => (
-                  <MarketRow
-                    key={listing.id}
-                    listing={listing}
-                    leagueId={leagueId}
-                    {...fixtureFor(seasonFixtures.data, listing, now)}
-                    team={teams.data?.get(listing.teamId)}
-                    marketValueChange={marketValueChanges.get(listing.id)}
-                    startProbability={startProbabilities.get(listing.id)}
-                    expectedPoints={expected.entry(listing.id)}
-                    isScouted={scouted.has(listing.id)}
-                    statusReason={statusReasons.get(listing.id)}
-                    now={now}
-                    onOffer={() => {
-                      offer.open(listing.id)
-                    }}
-                    onExpired={() => {
-                      depart(listing.id)
-                    }}
-                  />
-                ))}
+                {group.listings.map((listing) => {
+                  /* Keyed by the auction rather than the player, so the row
+                     resolving a settled listing and a fresh listing of the
+                     same man can stand side by side without React reusing
+                     one for the other. */
+                  const key = listingKey(listing)
+                  const settlement = settlements.get(key)
+                  const buyerName =
+                    settlement?.status === 'bought'
+                      ? settlement.buyerName
+                      : undefined
+                  return (
+                    <MarketRow
+                      key={key}
+                      listing={listing}
+                      leagueId={leagueId}
+                      {...fixtureFor(seasonFixtures.data, listing, now)}
+                      team={teams.data?.get(listing.teamId)}
+                      marketValueChange={marketValueChanges.get(listing.id)}
+                      startProbability={startProbabilities.get(listing.id)}
+                      expectedPoints={expected.entry(listing.id)}
+                      isScouted={scouted.has(listing.id)}
+                      statusReason={statusReasons.get(listing.id)}
+                      now={now}
+                      settlement={settlement}
+                      buyer={
+                        buyerName === undefined
+                          ? undefined
+                          : managersByName.get(buyerName)
+                      }
+                      isViewerBuyer={
+                        buyerName !== undefined && buyerName === viewerName
+                      }
+                      onOffer={() => {
+                        offer.open(listing.id)
+                      }}
+                      onLeft={() => {
+                        depart(key)
+                      }}
+                    />
+                  )
+                })}
               </ul>
             </Card>
           )}

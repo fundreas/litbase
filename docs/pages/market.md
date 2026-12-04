@@ -557,7 +557,7 @@ sixty seconds while the thing being watched quietly ended. The switch happens
 thirty seconds *before* the seconds appear, so the first one drawn is right
 rather than `2:51` where `3:00` belonged.
 
-### A listing that has run out leaves the list
+### A listing that has run out resolves, then leaves
 
 At zero the auction is over: Kickbase settles it to whatever stood at that
 instant, and no bid, no change of bid and no second look is possible any more.
@@ -565,28 +565,107 @@ But the list is only re-read every thirty seconds, so until the next poll the
 payload still carries the closed auction — and the row sat there showing
 `abgelaufen`, a price, and a *Bieten* button that would have been refused.
 
-**So the row goes at zero rather than at the refetch.** It **blurs out** over
-420ms — opacity, a 6px blur and a hair of scale, no movement — and is then
-dropped from the list, which takes it out of its group, the budget's committed
-sum and the tab bar's counts along with it. The blur is the point: nothing on
-the page moved to make this happen, the moment to act simply passed, and a row
-that slid away would claim a movement that did not occur.
+The row used to simply blur away at zero, and that answered the wrong half of
+the question. The moment to act had passed, yes — **but nobody was ever told
+who got the player.** A page whose whole argument is the clock ended every
+countdown by deleting the row.
 
-The row is `inert` for those 420ms, so a tap landing mid-blur cannot open a bid
-dialog onto an auction that has closed.
+**So the row stays at zero and resolves in three beats.**
 
-It is [`MarketRow`](../../src/components/market/MarketRow.tsx) that notices —
-it already holds the expiry and the page's clock — and the page that drops the
-row, when the animation reports itself finished. **The remembered ids are never
-pruned**, because the filter asks the payload rather than the set: a player
-Kickbase lists again arrives with a new expiry in the future and is shown
-whether or not his id is still remembered.
+1. **Settling.** The row goes `inert` — bid button gone, portrait link with it
+   — and the countdown panel becomes a quiet, slowly pulsing *wird vergeben …*.
+   Everything else on the row is untouched: the name, the position, the market
+   value and the marks all stand, because nothing about them has changed yet.
+2. **Reveal.** Either the buyer's **face pops into the panel** where the clock
+   was, his name at the end of the player's own line, the **fee** where the
+   price stood and, under it, how far that fee sat over or under the market
+   value — the same wording and the same colours [the feed's transfer
+   row](events.md#the-fee-is-not-left-to-speak-for-itself) uses, because it is the
+   same event and two accounts of it would be one too many. If the signed-in
+   manager won, the row says **Gehört dir!** in green, takes a green edge and
+   rings his face. If he was *bidding* and lost, the line under the fee says by
+   how much the winner cleared him — a figure that exists nowhere else, since
+   the market payload forgets a losing bid the moment the listing settles.
+   Or, where nobody bought him, a **Kickbase mark** in the panel and *zurück an
+   Kickbase* on the matchday line, muted and with no fee at all.
+3. **Leave.** The old **blur** — opacity, a 6px blur and a hair of scale over
+   420ms, no movement — and the row is dropped. The blur is still the point:
+   nothing on the page moved to make this happen, and a row that slid away
+   would claim a movement that did not occur.
 
-Only Kickbase's listings can reach this. A manager's has no expiry to run out,
-and one's own stands until it is withdrawn.
+The reveal is held about **three seconds** for a sale and **two** for a listing
+nobody bought: there is more to read on a sale, and it is the outcome somebody
+watching the clock was waiting for. The holds are plain timers, so under
+`prefers-reduced-motion` — where the global rule cuts every animation to
+0.01ms — the three states still each get their moment and simply swap without
+movement. A reader who asked for no motion did not ask to be told less.
 
-Under `prefers-reduced-motion` the global rule cuts every animation to 0.01ms,
-so the row is simply gone at zero — which is the right answer there too.
+**Nothing moves the rows around it.** Every state fits the row's existing
+three-line, four-column shape — the outcome takes the room the name was going
+to truncate at, the fee takes the price's place, the two deltas take the
+overnight move's line — so a list settling four listings in the same minute
+stays still until each row actually leaves.
+
+#### Who won, and where that comes from
+
+The market payload never names a buyer. The league's event log does, as a
+type-`15` entry about fifteen seconds after expiry, so
+[`useSettledTransfers`](../../src/api/hooks/useSettledTransfers.ts) asks
+`/activitiesFeed` for a short page of **transfers only**, every three seconds,
+**and only while at least one row is settling**. One query for the page, so
+four rows closing together cost one request, and it stops the moment the last
+of them has resolved. It is deliberately *not* the events page's infinite
+query: a poll pointed at that cache entry would drop a reader's loaded pages
+under them every three seconds. Only the mapper is shared.
+
+The matching is a pure function,
+[`settlementOf`](../../src/api/settlement.ts), with
+[tests](../../src/api/settlement.test.ts) — both ways of being wrong are
+invisible on screen. A feed entry settles this listing when it is a **purchase
+of this player** dated **no earlier than thirty seconds before the listing's
+expiry**; the time bound is what keeps a purchase of the same man two days ago,
+sitting in the same feed, from being read as this auction's. Where no entry has
+appeared **forty-five seconds** after expiry, the silence is read as *nobody
+bought him* — which is a timeout and not a signal, because [there is no
+signal](../api/market.md#a-listing-nobody-bought-leaves-no-trace).
+
+The buyer arrives as a display name and no picture, so he is matched against
+the standings for a face exactly as [the feed](events.md) does it, and falls
+back to initials for a manager who has since left. The standings are only
+fetched once a listing is inside its last few minutes — the page has no other
+use for them.
+
+When a winner is found the **activities feed is invalidated**, and if the
+winner was the signed-in manager, his **budget and squad** with it: he is a
+player heavier and a fee lighter, on two queries that would otherwise sit on a
+two-minute staleTime.
+
+#### The snapshot, and why the page needs one
+
+The market is re-polled every thirty seconds and **a settled listing is not in
+the next payload**. A row driven by the payload alone would therefore vanish in
+the middle of its own reveal. So the page copies the listing out of the
+response in the render that first sees its clock at zero, keyed by **player id
+plus expiry**, and renders that copy in its old position in its milestone group
+until the row says it has left. Keyed by the auction rather than the player,
+because Kickbase may list the same man again while the last one is still
+resolving — that is a new listing, with a future expiry, and it shows as a live
+row beside the departing one.
+
+**The counts stop at zero, not when the row leaves.** From the instant a
+countdown reaches zero the listing stops counting towards the position counts,
+the tab bar and the *nach Geboten* total, while its row is still on screen
+resolving: it is settled, and nothing about it is yours to spend any more. The
+row's own accent edge goes with it, for the same reason — a bid that has been
+beaten is not standing.
+
+**A listing already more than a minute past zero when the page mounts is simply
+dropped**, with no reveal. The reader watched nothing, and resolving it with an
+animation would be telling a story about something that happened while the
+screen was dark.
+
+Only Kickbase's listings can reach any of this. A manager's has no expiry to
+run out, and one's own stands until it is withdrawn.
 
 The market query also **polls every 30 seconds**, the only polled query in the
 app: this is a page you leave open while a listing runs out, and nothing else

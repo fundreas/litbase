@@ -1,13 +1,16 @@
 import { TrendingDown, TrendingUp } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { TeamSummary } from '@/api/hooks/useCompetition'
 import {
   POSITION_LABEL,
   type MarketListing,
+  type RankedManager,
   type StartProbability,
   type TeamFixture,
 } from '@/api/models'
+import type { Settlement } from '@/api/settlement'
 import { ClubWatermark } from '@/components/player/ClubWatermark'
 import { ScoutMark } from '@/components/player/ScoutMark'
 import { ExpectedPointsBadge } from '@/components/squad/ExpectedPointsBadge'
@@ -15,6 +18,7 @@ import { FixtureBadge } from '@/components/squad/FixtureBadge'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
 import { StartProbabilityBadge } from '@/components/squad/StartProbabilityBadge'
 import { Avatar } from '@/components/ui/Avatar'
+import { KickbaseMark } from '@/components/ui/KickbaseMark'
 import { cn } from '@/lib/cn'
 import type { ExpectedPointsEntry } from '@/lib/expectedPoints'
 import {
@@ -22,6 +26,7 @@ import {
   money,
   moneyDelta,
   moneyDeltaExact,
+  moneyExact,
   time,
 } from '@/lib/format'
 
@@ -81,6 +86,13 @@ import {
  * `now` is passed in rather than read here so every row on the page counts down
  * against the same instant — twenty rows each holding their own interval would
  * drift apart visibly and re-render the list twenty times a second.
+ *
+ * ## What happens at zero
+ *
+ * The row does not leave at zero any more — it **resolves** there, in three
+ * beats, and only then leaves. See {@link settlement} for the data behind it
+ * and [`MarketPage`](../../pages/MarketPage.tsx) for who keeps the row alive
+ * once the payload has dropped it.
  */
 export function MarketRow({
   listing,
@@ -94,8 +106,11 @@ export function MarketRow({
   isScouted,
   statusReason,
   now,
+  settlement,
+  buyer,
+  isViewerBuyer = false,
   onOffer,
-  onExpired,
+  onLeft,
 }: {
   listing: MarketListing
   leagueId: string
@@ -167,34 +182,73 @@ export function MarketRow({
    * list of manager listings — which have none — can pass anything.
    */
   now: number
+  /**
+   * **What became of this listing at zero** — `undefined` for a row whose
+   * clock is still running, which is every row on the page almost all of the
+   * time, and every manager listing always.
+   *
+   * Present, it drives the three beats the row ends on: `pending` is the
+   * *settling* state, where the row has gone inert and the panel says the
+   * player is being awarded; `bought` and `unsold` are the reveal. The page
+   * owns the data — it is the one holding the expired listing and polling the
+   * feed — and the row owns the timing.
+   */
+  settlement?: Settlement
+  /**
+   * The buyer, matched against the standings for a face. The feed names
+   * managers by display name and carries no picture, so this is `undefined`
+   * for somebody who has since left the league, and the avatar then falls
+   * back to initials — the same bargain the
+   * [feed](../events/ActivityFeed.tsx) makes.
+   */
+  buyer?: RankedManager
+  /** Did the signed-in manager win it? The reveal is a different sentence. */
+  isViewerBuyer?: boolean
   onOffer: () => void
   /**
-   * The row's clock has run out **and it has finished blurring away** — the
+   * The row has resolved, held its reveal **and finished blurring away** — the
    * list drops it here. Optional, because a list of manager listings has no
-   * expiry to run out and nothing to drop; see {@link hasExpired}.
+   * expiry to run out and nothing to drop.
    */
-  onExpired?: () => void
+  onLeft?: () => void
 }) {
   const { ownOffer, seller, price, marketValue } = listing
 
   /**
-   * **The auction is over.** Kickbase settles the listing at this instant and
-   * the next poll will not return it, but the next poll is up to half a
-   * minute away — and until it lands the row sits there showing `abgelaufen`,
-   * a price nobody can bid and a *Bieten* button that would be refused.
-   *
-   * So the row leaves at zero rather than at the refetch: it **blurs out**,
-   * the way a thing goes out of focus, and tells the list when it has gone.
-   * Nothing moved on the page to make it happen — the deadline simply passed
-   * — and a slide would claim a movement that is not what occurred.
-   *
-   * Only Kickbase's listings can get here. A manager's stands until he
-   * withdraws it and carries no `expiresAt` at all.
+   * **The reveal, once there is one.** `undefined` while the row is live and
+   * while it is still settling — the two states where the lane shows the
+   * listing rather than its outcome.
    */
-  const hasExpired =
-    seller === undefined &&
-    listing.expiresAt !== undefined &&
-    now >= listing.expiresAt
+  const revealed =
+    settlement !== undefined && settlement.status !== 'pending'
+      ? settlement
+      : undefined
+
+  /**
+   * **The last beat**: the reveal has been held long enough, so the row blurs
+   * out and is dropped.
+   *
+   * The hold is a timer rather than an animation, which is what keeps it
+   * honest under `prefers-reduced-motion`: the global rule cuts every
+   * animation to nothing, so the three states swap without movement — and
+   * they still each get their moment, because a reader who has asked for no
+   * motion has not asked to be told less.
+   */
+  const outcome = settlement?.status
+  const [isLeaving, setIsLeaving] = useState(false)
+
+  useEffect(() => {
+    if (outcome === undefined || outcome === 'pending') return undefined
+    const timer = setTimeout(
+      () => {
+        setIsLeaving(true)
+      },
+      outcome === 'bought' ? HOLD_SOLD_MS : HOLD_UNSOLD_MS,
+    )
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [outcome])
 
   /* Flush portrait, matching the squad row: the Kickbase cutouts are
      transparent PNGs, so a wash grounds the figure and the inner edge is
@@ -228,12 +282,14 @@ export function MarketRow({
 
   return (
     <li
-      // The row is on its way out and must not be bid into on the way: a tap
-      // landing mid-blur would open a dialog onto a closed auction.
-      inert={hasExpired ? true : undefined}
+      // From zero onwards the row is a record of what happened, not an offer:
+      // the auction is settled and a tap landing on it would open a dialog
+      // onto a closed one. `inert` is what takes the whole row out at once —
+      // the bid button and the portrait's link with it.
+      inert={settlement !== undefined ? true : undefined}
       onAnimationEnd={(event) => {
-        // Only this row's own exit — the badges inside it animate too.
-        if (hasExpired && event.target === event.currentTarget) onExpired?.()
+        // Only this row's own exit — the reveal inside it animates too.
+        if (isLeaving && event.target === event.currentTarget) onLeft?.()
       }}
       className={cn(
         // `min-h-19` — 76px against the 52 this row used to be, and a **floor**
@@ -251,7 +307,7 @@ export function MarketRow({
         // the next row was part of the same group, and the hairline answers it
         // for free.
         'flex min-h-19 items-stretch overflow-hidden bg-surface',
-        hasExpired && 'animate-listing-expire',
+        isLeaving && 'animate-listing-expire',
         // **The edge and the ground say the row concerns you**, and the
         // colour says how — the same idea as the outline the squad page uses
         // for a player marked for sale, in the notation a flush list allows.
@@ -264,21 +320,35 @@ export function MarketRow({
         // it is about money. A scouted row you have also bid on keeps its
         // badge beside the name, which is the half of the notation that does
         // not compete for the same pixels.
+        //
+        // **A win of your own takes the edge from everything else**, for the
+        // few seconds the reveal lasts: it is the one thing on this page that
+        // is unambiguously good news, and the row should look like it before
+        // the words are read.
+        //
+        // And a **settled** row no longer carries the accent of a standing
+        // bid: once the auction is over the bid is not standing, it is spent
+        // or beaten. The scout mark outlives it, because it is about the
+        // player and not about this listing.
         'border-l-2',
-        ownOffer !== undefined
-          ? 'border-l-accent bg-accent/5'
-          : isScouted
-            ? 'border-l-gold bg-gold/10'
-            : 'border-l-transparent',
+        revealed !== undefined && isViewerBuyer
+          ? 'border-l-positive bg-positive/10'
+          : ownOffer !== undefined && revealed === undefined
+            ? 'border-l-accent bg-accent/5'
+            : isScouted
+              ? 'border-l-gold bg-gold/10'
+              : 'border-l-transparent',
       )}
     >
       {portrait}
 
-      <button
-        type="button"
-        onClick={onOffer}
-        aria-label={`Für ${listing.lastName}${team === undefined ? '' : ` (${team.name})`} bieten`}
-        className="flex min-w-0 flex-1 items-stretch text-left transition-colors hover:bg-surface-2"
+      {/* A settled row is no longer a target, so the bid button is gone
+          rather than merely disabled — but its box stays exactly as it was,
+          because the row has to resolve without nudging the rows around it. */}
+      <Wrapper
+        isSettled={settlement !== undefined}
+        label={`Für ${listing.lastName}${team === undefined ? '' : ` (${team.name})`} bieten`}
+        onOffer={onOffer}
       >
         {/* **Two lanes, three lines.** Left of every line is him, right of it
             is what he costs, and neither column ever crosses into the other:
@@ -330,37 +400,86 @@ export function MarketRow({
               size={13}
             />
             {isScouted && <ScoutMark />}
+            {/* **The outcome rides on the name's line**, at its right end and
+                in the room the name was going to truncate at. It belongs to
+                *him* — who got him — the way the scout mark and the injury
+                cross do, and the two lines below stay a money column that
+                does not have to make space for a sentence. */}
+            {revealed?.status === 'bought' && (
+              <SettleTag
+                buyerName={revealed.buyerName}
+                isViewerBuyer={isViewerBuyer}
+              />
+            )}
           </span>
 
-          <span className="flex items-baseline justify-between gap-2">
-            {/* The position, and nothing else on this line. Who you would be
+          {/* **The money lines become the deal's**, in place and in the same
+              two lanes: the fee where the price stood, and under it what that
+              fee was against the market value where the overnight move stood.
+              Nothing about the row's geometry changes, which is the whole
+              point — the list may settle four of these in a minute.
+
+              A listing **nobody** bought keeps both lines as they were — the
+              market value is still the market value and no fee was paid —
+              and spends only the matchday line on saying so. */}
+          {revealed?.status === 'bought' ? (
+            <SettleLines
+              settlement={revealed}
+              listing={listing}
+              isViewerBuyer={isViewerBuyer}
+            />
+          ) : (
+            <>
+              <span className="flex items-baseline justify-between gap-2">
+                {/* The position, and nothing else on this line. Who you would be
                 buying *from* is a **face**, in the panel at the end of the row
                 — see {@link SellerPanel}. A name spelled out here was the
                 widest thing on the line and said less than the picture does at
                 a glance; the picture is also the one you already know from the
                 standings. */}
-            <span className="min-w-0 truncate text-xs tracking-wide text-muted uppercase">
-              {POSITION_LABEL[listing.position]}
-            </span>
+                <span className="min-w-0 truncate text-xs tracking-wide text-muted uppercase">
+                  {POSITION_LABEL[listing.position]}
+                </span>
 
-            {/* **One figure, the one that answers the question.** Your own
+                {/* **One figure, the one that answers the question.** Your own
                 offer if you have made one, else what a manager is asking, else
                 the market value — which is what a computer listing charges
                 anyway. Printing all three stacked them into a column the eye
                 had to reconcile, and two of them are usually the same number.
                 The row's outline says when the figure is your own bid. */}
-            <span
-              className={cn(
-                'nums shrink-0 text-sm leading-tight font-semibold',
-                ownOffer === undefined ? 'text-ink' : 'text-accent',
-              )}
-            >
-              {money(ownOffer ?? (seller === undefined ? marketValue : price))}
-            </span>
-          </span>
+                {/* A listing that settled unsold prints the **market value**
+                    in ink, whatever the viewer had bid: the auction is over,
+                    the bid is void, and an accent figure here would read as a
+                    price somebody paid. */}
+                <span
+                  className={cn(
+                    'nums shrink-0 text-sm leading-tight font-semibold',
+                    ownOffer === undefined || revealed !== undefined
+                      ? 'text-ink'
+                      : 'text-accent',
+                  )}
+                >
+                  {money(
+                    revealed !== undefined
+                      ? marketValue
+                      : (ownOffer ??
+                          (seller === undefined ? marketValue : price)),
+                  )}
+                </span>
+              </span>
 
-          <span className="flex items-center justify-between gap-2">
-            {/* **The matchday line.** Will he play, and what will it be worth
+              {/* **Nobody bought him**, and the matchday line is where that
+                  is said: the marks on it were about a match he is no longer
+                  being bought for, and the sentence has the lane to itself
+                  here while the name's line keeps the name. The mark in the
+                  panel says the same thing in a glyph. */}
+              {revealed !== undefined ? (
+                <span className="text-[0.625rem] leading-tight text-muted">
+                  zurück an Kickbase
+                </span>
+              ) : (
+                <span className="flex items-center justify-between gap-2">
+                  {/* **The matchday line.** Will he play, and what will it be worth
                 — one thought, and neither half is worth reading without the
                 other, so they share a line and sit together at its head.
 
@@ -370,29 +489,35 @@ export function MarketRow({
                 its tooltip. Both are absent rather than blank when there is
                 nothing to say — no assessment, no Membership, a competition
                 the model does not cover. */}
-            <span className="flex shrink-0 items-center gap-1.5">
-              {startProbability !== undefined && (
-                <StartProbabilityBadge tier={startProbability} size={13} />
-              )}
-              {expectedPoints !== undefined && (
-                <ExpectedPointsBadge
-                  value={expectedPoints.value}
-                  isForecast={!expectedPoints.isOwn}
-                />
-              )}
-            </span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {startProbability !== undefined && (
+                      <StartProbabilityBadge
+                        tier={startProbability}
+                        size={13}
+                      />
+                    )}
+                    {expectedPoints !== undefined && (
+                      <ExpectedPointsBadge
+                        value={expectedPoints.value}
+                        isForecast={!expectedPoints.isOwn}
+                      />
+                    )}
+                  </span>
 
-            {/* The subtitle says the one thing about the figure above that the
+                  {/* The subtitle says the one thing about the figure above that the
                 figure above does not. On a computer listing that is where the
                 market value has been going, since the price *is* the market
                 value. On a manager's it is how far his own number sits from it
                 — see {@link Premium}. */}
-            {seller === undefined ? (
-              <Change value={marketValueChange} />
-            ) : (
-              <Premium price={price} marketValue={marketValue} />
-            )}
-          </span>
+                  {seller === undefined ? (
+                    <Change value={marketValueChange} />
+                  ) : (
+                    <Premium price={price} marketValue={marketValue} />
+                  )}
+                </span>
+              )}
+            </>
+          )}
         </span>
 
         {/* **Who he plays**, in a column of its own — the one fact on the row
@@ -416,14 +541,299 @@ export function MarketRow({
         {/* The last panel answers the question the listing's kind leaves
             open. Kickbase's: *when does this settle?* A manager's never
             settles by itself — he decides — so it answers the other one you
-            ask before bidding: *whose is it?* See {@link SellerPanel}. */}
-        {seller === undefined ? (
+            ask before bidding: *whose is it?* See {@link SellerPanel}. And
+            once it *has* settled, the same panel answers the question that
+            replaces both: *who got him?* — see {@link SettlePanel}. */}
+        {settlement !== undefined ? (
+          <SettlePanel
+            settlement={settlement}
+            playerName={listing.lastName}
+            buyer={buyer}
+            isViewerBuyer={isViewerBuyer}
+          />
+        ) : seller === undefined ? (
           <Countdown expiresAt={listing.expiresAt} now={now} />
         ) : (
           <SellerPanel seller={seller} />
         )}
-      </button>
+      </Wrapper>
     </li>
+  )
+}
+
+/**
+ * How long the reveal is held before the row blurs away.
+ *
+ * A sale gets longer because there is more to read — a name, a fee and what
+ * that fee was against the market value — and because it is the outcome
+ * somebody watching the clock was waiting for. "Nobody bought him" is one
+ * line and no figures, and holding it longer would only delay the list
+ * tidying itself up.
+ */
+const HOLD_SOLD_MS = 3_000
+const HOLD_UNSOLD_MS = 2_000
+
+/**
+ * The row's one target, or none at all.
+ *
+ * A live row is a bid button from the portrait's right edge to the far side.
+ * A settled one is the same box with the same contents and no behaviour: the
+ * auction is over, so there is nothing to tap, and a disabled button would
+ * still take focus and still look like an offer. Same classes bar the hover,
+ * so the row does not change width or alignment on the way out.
+ */
+function Wrapper({
+  isSettled,
+  label,
+  onOffer,
+  children,
+}: {
+  isSettled: boolean
+  label: string
+  onOffer: () => void
+  children: ReactNode
+}) {
+  if (isSettled) {
+    return (
+      <span className="flex min-w-0 flex-1 items-stretch text-left">
+        {children}
+      </span>
+    )
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onOffer}
+      aria-label={label}
+      className="flex min-w-0 flex-1 items-stretch text-left transition-colors hover:bg-surface-2"
+    >
+      {children}
+    </button>
+  )
+}
+
+/**
+ * **Who got him**, at the end of the player's own line.
+ *
+ * It sits with the scout mark and the injury cross because it is the same
+ * kind of fact — about *him*, not about the coming match — and because the
+ * two lines below are a money column: a sentence sharing a line with a
+ * ten-character fee truncates on every phone narrower than a tablet.
+ *
+ * **Gehört dir!** rather than a name when the viewer won, and in green: the
+ * one unambiguously good outcome this page has, said in the second person and
+ * in two words. A manager's own name is what the other case shows, which is
+ * how the feed names a buyer too — and the face is in the panel beside it.
+ *
+ * A listing **nobody** bought gets no tag: there is no counterparty to name,
+ * and *zurück an Kickbase* is said on the matchday line, where it has the
+ * room for the whole sentence.
+ */
+function SettleTag({
+  buyerName,
+  isViewerBuyer,
+}: {
+  buyerName: string
+  isViewerBuyer: boolean
+}) {
+  return (
+    <span
+      className={cn(
+        'max-w-28 shrink truncate text-[0.6875rem] font-semibold',
+        isViewerBuyer ? 'text-positive' : 'text-ink',
+      )}
+      title={buyerName}
+    >
+      {isViewerBuyer ? 'Gehört dir!' : buyerName}
+    </span>
+  )
+}
+
+/**
+ * **What the two money lines say once a listing has sold.**
+ *
+ * The wording and the colours are the [activity feed's transfer
+ * row](../events/ActivityFeed.tsx), deliberately: this is the same event, and
+ * a reader who watches it settle here and then reads it again in the feed
+ * tonight must not meet two accounts of it. So the fee carries its distance
+ * to the market value beside it, **red on an *Aufpreis*** — paying over the
+ * market value is a paper loss the moment the player lands in a squad — and
+ * green on a discount, whoever won.
+ *
+ * The position keeps the left of the fee's line, exactly as on a live row:
+ * the two lines are a money column and they stay one. What changes under them
+ * is the subtitle — where the overnight move was, there is now what the
+ * winner paid over the odds, and, **when the viewer was bidding and lost**,
+ * how far the winning bid cleared his. That margin is the only figure a
+ * beaten bidder actually wants, and it exists nowhere else: the market
+ * payload forgets a losing bid the moment the listing settles.
+ *
+ * The market value is the listing's own, as it stood when the clock ran out.
+ * That is the figure Kickbase settles against and the figure the feed will
+ * quote back as `data.mv`, and it costs no request: the row already had it.
+ */
+function SettleLines({
+  settlement,
+  listing,
+  isViewerBuyer,
+}: {
+  settlement: Extract<Settlement, { status: 'bought' }>
+  listing: MarketListing
+  isViewerBuyer: boolean
+}) {
+  const { price } = settlement
+  /* How far the winning bid cleared yours — and only when it *was* yours to
+     clear. `ownOffer` is this account's standing bid on the listing, which is
+     the one bid of the field the market payload ever shows. */
+  const beatenBy =
+    !isViewerBuyer && listing.ownOffer !== undefined && price > listing.ownOffer
+      ? price - listing.ownOffer
+      : undefined
+
+  return (
+    <>
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate text-xs tracking-wide text-muted uppercase">
+          {POSITION_LABEL[listing.position]}
+        </span>
+
+        <span className="nums shrink-0 text-sm leading-tight font-semibold text-ink">
+          {money(price)}
+        </span>
+      </span>
+
+      <span className="flex items-center justify-between gap-1.5">
+        {beatenBy === undefined ? (
+          <span />
+        ) : (
+          <span
+            // 10px, the countdown's second line: a whole sentence has to fit
+            // the lane beside a figure, and this is the smallest type the row
+            // already uses rather than a new one.
+            className="nums min-w-0 truncate text-[0.625rem] text-muted"
+            title={`${money(beatenBy)} über deinem Gebot von ${moneyExact(
+              listing.ownOffer ?? 0,
+            )}`}
+          >
+            {money(beatenBy)} über dir
+          </span>
+        )}
+
+        <Paid price={price} marketValue={listing.marketValue} />
+      </span>
+    </>
+  )
+}
+
+/**
+ * **What the winner paid over the odds** — the feed's `PurchaseFee` figure,
+ * in the line the overnight move had.
+ *
+ * Same colours and the same tooltip wording as the feed's, for the reason
+ * given on {@link SettleLines}: red over the market value, green under it,
+ * quiet at it.
+ */
+function Paid({ price, marketValue }: { price: number; marketValue: number }) {
+  const premium = price - marketValue
+
+  return (
+    <span
+      className={cn(
+        // 10px, matching the sentence it shares the line with: both are
+        // subtitles under the fee, and the row has 173 pixels of lane to put
+        // them in on a narrow phone. {@link Change}, which has the line to
+        // itself on a live row, keeps its 11px.
+        'nums shrink-0 text-[0.625rem] font-semibold whitespace-nowrap',
+        premium === 0 && 'text-faint',
+        premium > 0 && 'text-negative',
+        premium < 0 && 'text-positive',
+      )}
+      title={`Marktwert ${money(marketValue)} · ${
+        premium > 0 ? 'Aufpreis' : premium < 0 ? 'Abschlag' : 'zum Marktwert'
+      }`}
+    >
+      {moneyDelta(premium)}
+      <span className="sr-only">
+        {premium > 0
+          ? ' über dem Marktwert'
+          : premium < 0
+            ? ' unter dem Marktwert'
+            : ' zum Marktwert'}
+      </span>
+    </span>
+  )
+}
+
+/**
+ * **The countdown's panel after the countdown** — the three beats of a
+ * settling listing, in the 56 pixels the clock had.
+ *
+ * *Settling* is deliberately quiet: Kickbase has closed the auction and the
+ * feed has not said who won yet, which is a wait of a few seconds and not an
+ * event. Two words and a slow pulse say "this is going somewhere" without
+ * claiming anything.
+ *
+ * The reveal **pops** in, with the app's own {@link pop-in} — the smallest
+ * movement that reads as an arrival, on an element that was empty a moment
+ * ago. Nothing else on the row moves, and the row itself does not move at
+ * all: a list clearing four listings in a minute cannot afford four of them
+ * shuffling their neighbours.
+ */
+function SettlePanel({
+  settlement,
+  playerName,
+  buyer,
+  isViewerBuyer,
+}: {
+  settlement: Settlement
+  playerName: string
+  buyer: RankedManager | undefined
+  isViewerBuyer: boolean
+}) {
+  if (settlement.status === 'pending') {
+    return (
+      // 9px and `px-0.5` against the panel's usual 10px and `px-1`:
+      // *vergeben* is the longest word any panel on this row has to hold, and
+      // without both it is clipped at the panel's edge. It is the smallest
+      // type the app uses anywhere, which is the right weight for a caption
+      // that is only on screen for a few seconds.
+      <span className={cn(PANEL, 'animate-pulse px-0.5')}>
+        <span className="text-[0.5625rem] leading-tight text-muted">
+          {/* The ellipsis is tied to the word it trails, so the two words wrap
+              into the panel's two lines and the dots never land alone. */}
+          {'wird vergeben …'}
+        </span>
+      </span>
+    )
+  }
+
+  if (settlement.status === 'unsold') {
+    return (
+      <span className={PANEL} title={`${playerName} ging zurück an Kickbase`}>
+        <KickbaseMark size={28} className="animate-pop-in" />
+        <span className="sr-only">zurück an Kickbase</span>
+      </span>
+    )
+  }
+
+  const bought = `${settlement.buyerName} hat ${playerName} gekauft`
+
+  return (
+    <span className={PANEL} title={bought}>
+      <Avatar
+        src={buyer?.image}
+        name={settlement.buyerName}
+        size={28}
+        className={cn(
+          'animate-pop-in',
+          // Your own win gets a ring in the colour the row has taken, so the
+          // face is read as the news rather than as one more avatar.
+          isViewerBuyer && 'ring-2 ring-positive',
+        )}
+      />
+      <span className="sr-only">{bought}</span>
+    </span>
   )
 }
 

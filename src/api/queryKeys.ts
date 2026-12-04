@@ -154,6 +154,19 @@ export const qk = {
   eventTypes: () => ['eventTypes'] as const,
   market: (leagueId: string) => [...qk.league(leagueId), 'market'] as const,
   /**
+   * **The last few transfers, for the rows settling on the market page** —
+   * the newest page of the activities feed, transfers only, polled every few
+   * seconds while a listing's clock has run out and stopped the rest of the
+   * time. See [`useSettledTransfers`](./hooks/useSettledTransfers.ts).
+   *
+   * A child of {@link market} rather than of {@link activities}, though it
+   * reads the feed: it belongs to the market page's settlement, it is polled
+   * on a market page's schedule, and invalidating the feed after a winner is
+   * found must not restart the very query that found him.
+   */
+  marketSettlement: (leagueId: string) =>
+    [...qk.market(leagueId), 'settlement'] as const,
+  /**
    * **The scout list** — one entry per league, holding the ids of the players
    * this account has marked there.
    *

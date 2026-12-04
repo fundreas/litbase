@@ -86,10 +86,18 @@ function mapRanking(data: RankingResponse): LeagueRanking {
 
 export function useRanking(
   leagueId: string | undefined,
+  /**
+   * `enabled: false` holds the request back without changing the key, so a
+   * page that only sometimes needs the standings — the market, for the face of
+   * a listing's buyer — keeps reading whatever is already cached. Passing
+   * `undefined` for the league instead would point at a different entry and
+   * lose it.
+   */
+  { enabled = true }: { enabled?: boolean } = {},
 ): UseQueryResult<LeagueRanking> {
   return useQuery({
     queryKey: qk.ranking(leagueId ?? 'none'),
-    enabled: leagueId !== undefined,
+    enabled: enabled && leagueId !== undefined,
     queryFn: async () =>
       mapRanking(
         await get<RankingResponse>(
