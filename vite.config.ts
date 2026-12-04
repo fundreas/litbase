@@ -44,6 +44,15 @@ export default defineConfig(({ mode }) => {
               { name: 'router', test: /node_modules\/react-router/ },
               { name: 'query', test: /node_modules\/@tanstack/ },
               { name: 'radix', test: /node_modules\/@radix-ui/ },
+              // The card exporter, which only the Dritte Halbzeit's share
+              // button ever imports — and only once a report is open. Named
+              // before `vendor` so it is not swept into the chunk every page
+              // loads: the whole point of importing it lazily is that a
+              // reader who never shares a card never downloads it.
+              {
+                name: 'screenshot',
+                test: /node_modules\/modern-screenshot/,
+              },
               { name: 'vendor', test: /node_modules/ },
             ],
           },

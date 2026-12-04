@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
+import { ShareButton } from '@/components/dritte/ShareButton'
 import { StoryPage } from '@/components/dritte/StoryPage'
 import { cn } from '@/lib/cn'
 import type { ReportPage } from '@/lib/dritteHalbzeit/types'
@@ -59,11 +60,14 @@ const BACK_SHARE = 1 / 3
 export function StoryPlayer({
   pages,
   day,
+  leagueName,
   open,
   onOpenChange,
 }: {
   pages: ReportPage[]
   day: number
+  /** Named in the footer of a shared card, so it says which league it is. */
+  leagueName?: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -78,14 +82,22 @@ export function StoryPlayer({
           <Dialog.Title className="sr-only">
             Dritte Halbzeit — {day}. Spieltag
           </Dialog.Title>
-          <Story pages={pages} />
+          <Story pages={pages} day={day} leagueName={leagueName} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   )
 }
 
-function Story({ pages }: { pages: ReportPage[] }) {
+function Story({
+  pages,
+  day,
+  leagueName,
+}: {
+  pages: ReportPage[]
+  day: number
+  leagueName?: string
+}) {
   const [index, setIndex] = useState(0)
   const drag = useRef<{ x: number; y: number } | null>(null)
   /** A touch that travelled is a scroll or a swipe, never a tap. */
@@ -228,6 +240,18 @@ function Story({ pages }: { pages: ReportPage[] }) {
           </Dialog.Close>
         </div>
       </div>
+
+      {/* The share button is chrome too, and for the same reason the ✗ is: a
+          sibling of the tap layer rather than a child of it, so a tap on it
+          hands a card to a group chat instead of turning the page. It is
+          keyed on the page so a turn cancels the export in flight with the
+          card it belonged to. */}
+      <ShareButton
+        key={page.id}
+        page={page}
+        day={day}
+        leagueName={leagueName}
+      />
     </div>
   )
 }

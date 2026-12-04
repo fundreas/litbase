@@ -23,8 +23,53 @@ const DEFAULT_POINTCAST_BASE_URL =
 /** Vite mode of the live-simulation profile — `npm run dev:live`. */
 const LIVE_MODE = 'live'
 
+/** The path the CORS proxy answers Kickbase's REST API on. */
+const API_PROXY_PREFIX = '/kb-api'
+
+/** …and the sibling it answers the image CDN on. */
+const CDN_PROXY_PREFIX = '/kb-cdn'
+
 function trimTrailingSlash(value: string): string {
   return value.replace(/\/+$/, '')
+}
+
+/**
+ * **Where the card exporter fetches images from**, which is not where the app
+ * shows them.
+ *
+ * `kickbase.b-cdn.net` sends no `Access-Control-Allow-Origin` (verified
+ * 2026-12-04). That costs nothing while an `<img>` is merely on screen, and it
+ * is fatal the moment a card is turned into a PNG: the fetch is refused and an
+ * image drawn from it taints the canvas. So the
+ * [share button](../components/dritte/ShareButton.tsx) — and nothing else —
+ * reads its portraits through `/kb-cdn/` on our own proxy, which forwards to
+ * the CDN and does send the header. Normal traffic keeps going straight to the
+ * CDN, so the proxy never carries a megabyte it does not have to.
+ *
+ * The default is **derived**, because in practice there is exactly one proxy
+ * and it serves both prefixes: if the API base ends in `/kb-api`, the CDN one
+ * is the same host with `/kb-cdn` instead. `VITE_CDN_EXPORT_BASE_URL`
+ * overrides that for the case where it is not true. With neither — the
+ * defaults, or a `VITE_API_BASE_URL` pointing somewhere else — it falls back
+ * to the CDN itself, where the export will fail its fetches and every face
+ * falls back to its initials rather than the card failing to render.
+ */
+export function resolveCdnExportBaseUrl({
+  explicit,
+  apiBaseUrl,
+  cdnBaseUrl,
+}: {
+  explicit?: string
+  apiBaseUrl: string
+  cdnBaseUrl: string
+}): string {
+  if (explicit !== undefined && explicit !== '') {
+    return trimTrailingSlash(explicit)
+  }
+  if (apiBaseUrl.endsWith(API_PROXY_PREFIX)) {
+    return apiBaseUrl.slice(0, -API_PROXY_PREFIX.length) + CDN_PROXY_PREFIX
+  }
+  return cdnBaseUrl
 }
 
 /**
@@ -67,13 +112,23 @@ function readDevProfile() {
   }
 }
 
+const apiBaseUrl = trimTrailingSlash(
+  import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL,
+)
+
+const cdnBaseUrl = trimTrailingSlash(
+  import.meta.env.VITE_CDN_BASE_URL || DEFAULT_CDN_BASE_URL,
+)
+
 export const env = {
-  apiBaseUrl: trimTrailingSlash(
-    import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL,
-  ),
-  cdnBaseUrl: trimTrailingSlash(
-    import.meta.env.VITE_CDN_BASE_URL || DEFAULT_CDN_BASE_URL,
-  ),
+  apiBaseUrl,
+  cdnBaseUrl,
+  /** `VITE_CDN_EXPORT_BASE_URL` — see {@link resolveCdnExportBaseUrl}. */
+  cdnExportBaseUrl: resolveCdnExportBaseUrl({
+    explicit: import.meta.env.VITE_CDN_EXPORT_BASE_URL,
+    apiBaseUrl,
+    cdnBaseUrl,
+  }),
   forecastBaseUrl: trimTrailingSlash(
     import.meta.env.VITE_FORECAST_BASE_URL || DEFAULT_FORECAST_BASE_URL,
   ),

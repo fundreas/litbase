@@ -15,6 +15,7 @@
 | Styling | Tailwind CSS v4 | CSS-first config, no `tailwind.config.js` |
 | Components | Radix primitives | Drawer, dropdown and avatar behaviour that is easy to get wrong by hand |
 | Icons | lucide-react | Tree-shakeable, one icon per chunk |
+| Card export | modern-screenshot | DOM → PNG for the [Dritte Halbzeit's share button](pages/dritte-halbzeit.md#teilen); lazily imported, its own 24 kB chunk |
 | Lint | oxlint | Ships with the Vite template, fast |
 | Format | Prettier + `prettier-plugin-tailwindcss` | Also sorts class lists |
 
@@ -64,6 +65,7 @@ runs with no `.env` file at all.
 | -------- | ------- | ------- |
 | `VITE_API_BASE_URL` | `https://api.kickbase.com` | REST base |
 | `VITE_CDN_BASE_URL` | `https://kickbase.b-cdn.net` | Image CDN |
+| `VITE_CDN_EXPORT_BASE_URL` | **derived** — see below | Where the [Dritte Halbzeit's share button](pages/dritte-halbzeit.md#teilen) fetches faces for the PNG |
 | `VITE_FORECAST_BASE_URL` | `https://fundreas.github.io/litbase-foresight` | [Market-value forecast](pages/player-detail.md#the-forecast-on-top) — not Kickbase |
 | `VITE_POINTCAST_BASE_URL` | `https://fundreas.github.io/litbase-pointcast` | [pointcast](pointcast.md) — expected points **and** the player rankings. Not Kickbase |
 | `VITE_USE_DEV_PROXY` | unset | Route API traffic through the Vite dev server |
@@ -96,7 +98,8 @@ for the remaining, optional variables.
 
 The proxy is [`openresty/nginx.conf`](../openresty/nginx.conf): OpenResty
 forwarding `/kb-api/*` to `api.kickbase.com` with the prefix stripped (and
-nothing else — other paths are a 404), answering the CORS preflight itself (GET,
+`/kb-cdn/*` to the image CDN, see below — every other path is a 404),
+answering the CORS preflight itself (GET,
 POST, DELETE; the four request headers the axios instance sets) and adding
 `Access-Control-Allow-Origin` with `always`, so Kickbase's 401 and 403 reach
 the app rather than surfacing as a network error. The allowed origins are a
@@ -108,7 +111,40 @@ local copy of production's hop.
 
 The Vite dev-server proxy (`VITE_USE_DEV_PROXY=true` with
 `VITE_API_BASE_URL=/kb-api`, wired in [`vite.config.ts`](../vite.config.ts))
-remains as an alternative when no container is at hand.
+remains as an alternative when no container is at hand. It forwards `/kb-api`
+only — a card exported while it is in use falls back to initials.
+
+### The CDN goes through the proxy too, for one caller
+
+`kickbase.b-cdn.net` sends **no `Access-Control-Allow-Origin` either** —
+verified 2026-12-04 against a real crest: `HTTP 200`, `image/png`, no CORS
+header of any kind. That costs nothing while a portrait is merely displayed,
+because an `<img>` needs no permission, and it is fatal the moment the
+[Dritte Halbzeit turns a card into a PNG](pages/dritte-halbzeit.md#teilen): the
+`fetch` is refused and an image drawn from it taints the canvas so it cannot be
+read back.
+
+So the same proxy answers a second prefix, **`/kb-cdn/`**, forwarding to the
+CDN with the same CORS treatment as `/kb-api/` and the opposite caching —
+`public, max-age=2592000, immutable`, because those paths are content-hashed
+and a URL that answered once answers the same bytes for ever. It takes `GET`
+and `HEAD` and nothing else, and strips `Authorization` and `Cookie` on the way
+out, since nothing on the CDN is per-user. `scripts/run-proxy --probe` covers
+it: the CDN direct (to show the missing header), through the proxy, the
+preflight, a rejected write, and an unknown origin.
+
+**Only the export uses it.** On screen every avatar still loads straight from
+the CDN, so this route carries a dozen images per shared card rather than every
+face of every session.
+
+`VITE_CDN_EXPORT_BASE_URL` is therefore **derived rather than configured**: a
+`VITE_API_BASE_URL` ending in `/kb-api` means the CDN proxy is its sibling
+`/kb-cdn` on the same host, which is true of every deployment there is. Set the
+variable only if the two ever live apart. With neither — the defaults, or an
+API URL that is not behind the proxy — it falls back to the CDN itself, where
+the export's fetches fail and every face is drawn as initials rather than the
+card failing to render. See
+[`resolveCdnExportBaseUrl`](../src/lib/env.ts).
 
 ## Styling and design tokens
 
@@ -331,7 +367,7 @@ chunk split pay off, are in [Building and deploying](deployment.md).
 | `npm run format:check` | Prettier check |
 | `npm run check` | typecheck + lint + format check |
 | `npm run ligainsider` | Rebuild the [ligainsider link table](ligainsider.md) in `public/` — after a transfer window |
-| `scripts/run-proxy` | The Kickbase CORS proxy from [`openresty/nginx.conf`](../openresty/nginx.conf) in a container on `localhost:3018/kb-api`; `--check`, `--probe`, `-d`, `--stop` |
+| `scripts/run-proxy` | The Kickbase CORS proxy from [`openresty/nginx.conf`](../openresty/nginx.conf) in a container: `localhost:3018/kb-api` for the API, `/kb-cdn` for the image CDN; `--check`, `--probe`, `-d`, `--stop` |
 
 `@/*` resolves to `src/*`, aliased in both `vite.config.ts` and
 `tsconfig.app.json`.

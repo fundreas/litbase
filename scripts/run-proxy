@@ -10,9 +10,13 @@
 #
 # The config is bind-mounted read-only over the image's nginx.conf, so an edit
 # to openresty/nginx.conf is picked up by the next start — no image build.
-# Only /kb-api/* is forwarded to Kickbase, prefix stripped. Point the app at
-# it with VITE_API_BASE_URL=http://localhost:3018/kb-api in .env.development,
-# then `npm run dev`.
+# /kb-api/* is forwarded to the Kickbase API and /kb-cdn/* to its image CDN,
+# both with the prefix stripped; the second exists only so the Dritte
+# Halbzeit's share button can fetch portraits it is allowed to draw on a
+# canvas. Point the app at it with
+# VITE_API_BASE_URL=http://localhost:3018/kb-api in .env.development, then
+# `npm run dev` — the CDN export URL is derived from that and needs no line of
+# its own.
 
 set -euo pipefail
 
@@ -53,6 +57,33 @@ probe() {
   echo
   echo "== outside the prefix: expect 404, nothing forwarded"
   curl -s -o /dev/null -w '%{http_code}\n' "http://localhost:$PORT/v4/competitions"
+  echo
+
+  # The image CDN sends no CORS header of its own, which is why /kb-cdn/
+  # exists: without it the Dritte Halbzeit cannot turn a card with portraits
+  # on it into a PNG. The path below is a real club crest, taken from
+  # test-data/, and is content-hashed — it answers the same bytes for ever.
+  local cdn="http://localhost:$PORT/kb-cdn" \
+        img="content/file/0342913c28ed45b18f310732f9b90b16.png"
+  echo "== CDN direct: expect 200 and NO allow-origin — the problem itself"
+  curl -s -o /dev/null -D - "https://kickbase.b-cdn.net/$img" -H "Origin: $origin" \
+    | grep -i -E '^HTTP|^access-control|^content-type' || true
+  echo
+  echo "== CDN through the proxy: expect 200, allow-origin, image/png, a long max-age"
+  curl -s -o /dev/null -D - "$cdn/$img" -H "Origin: $origin" \
+    | grep -i -E '^HTTP|^access-control|^content-type|^cache-control' || true
+  echo
+  echo "== CDN preflight: expect 204 with allow-origin and GET, HEAD, OPTIONS"
+  curl -s -o /dev/null -D - -X OPTIONS "$cdn/$img" \
+    -H "Origin: $origin" -H "Access-Control-Request-Method: GET" \
+    | grep -i -E '^HTTP|^access-control' || true
+  echo
+  echo "== CDN write: expect 403, this route reads only"
+  curl -s -o /dev/null -w '%{http_code}\n' -X POST "$cdn/$img" -H "Origin: $origin"
+  echo
+  echo "== CDN unknown origin: expect an empty allow-origin"
+  curl -s -o /dev/null -D - "$cdn/$img" -H "Origin: https://evil.example" \
+    | grep -i -E '^HTTP|^access-control' || true
 }
 
 case "${1:-}" in

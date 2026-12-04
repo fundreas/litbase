@@ -215,6 +215,29 @@
   --dh-accent: oklch(0.88 0.16 92);
   --dh-win: oklch(0.86 0.17 148);
   --dh-loss: oklch(0.76 0.16 28);
+
+  /* The three type sizes that scale with the screen, as variables rather than
+     inline in the components — because the shared card has to override them.
+
+     On screen they are `vw`, so a title fills a 390 px phone and a 430 px one
+     alike. The [exported card](../components/dritte/StoryExportCard.tsx) is
+     laid out off-screen, where `vw` is still the *viewport's* width and not
+     the card's: the same card would come out with a 31 px title on a phone
+     and a 40 px one on a desktop, and the whole point of a fixed export width
+     is that two people sharing the same page share the same picture. The
+     export block below therefore pins each one to the top of its own clamp —
+     which is exactly what a wide phone already renders. */
+  --dh-title-size: clamp(1.75rem, 8vw, 2.5rem);
+  --dh-figure-size: clamp(3.5rem, 21vw, 6.5rem);
+  --dh-figure-size-md: clamp(2.25rem, 12vw, 3.5rem);
+  --dh-duo-size: clamp(2rem, 11vw, 3rem);
+}
+
+[data-dh-export] {
+  --dh-title-size: 2.5rem;
+  --dh-figure-size: 6.5rem;
+  --dh-figure-size-md: 3.5rem;
+  --dh-duo-size: 3rem;
 }
 
 [data-dh-tone='grass'] {

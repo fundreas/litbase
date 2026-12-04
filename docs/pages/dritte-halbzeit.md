@@ -390,6 +390,7 @@ Two things had to be true for that to work on a phone, and neither was:
 | → / ← | forward / back |
 | Escape, or ✗ | leave |
 | A segment | jump to that page |
+| The share button, bottom right | [hand this card over as a PNG](#teilen) |
 
 The tap split is uneven on purpose: forward is what almost every tap means, so
 it gets the thumb's natural landing zone.
@@ -398,6 +399,156 @@ it gets the thumb's natural landing zone.
 honours — the one page a reader actually stops on — and the segments already do
 the job: any of them jumps straight to its page, and the first one restarts the
 story.
+
+## Teilen
+
+**Experimental, and in one commit so it can be taken out again in one.** Every
+card carries a share button: one tap turns that card into a PNG and opens the
+phone's native share sheet with it, so a page of the report reaches the
+league's group chat without a screenshot and without the chrome in it.
+
+| | |
+| --- | --- |
+| The button | [`ShareButton.tsx`](../../src/components/dritte/ShareButton.tsx) |
+| The image | [`useCardImage.tsx`](../../src/components/dritte/useCardImage.tsx), [`StoryExportCard.tsx`](../../src/components/dritte/StoryExportCard.tsx) |
+| The faces | [`exportImages.ts`](../../src/components/dritte/exportImages.ts), [`ExportAvatar.tsx`](../../src/components/dritte/ExportAvatar.tsx) |
+| The pure parts | [`share.ts`](../../src/lib/dritteHalbzeit/share.ts), tested in [`share.test.ts`](../../src/lib/dritteHalbzeit/share.test.ts) |
+| The proxy route | `/kb-cdn/` in [`nginx.conf`](../../openresty/nginx.conf) |
+
+### What the image is
+
+The card, and only the card: same field, same type, same numbers — **settled**,
+not caught mid-count. No ✗, no progress segments, no share button, no tap
+zones. A long card scrolls on screen and the image holds all of it, not the
+visible third.
+
+It is **540 × at least 960 CSS pixels at `scale: 2`** — a 1080-wide portrait
+PNG, the shape every chat app expects, and the same picture whichever phone
+made it. One line is added that is not on the card: *Dritte Halbzeit* on the
+left, the league and the matchday on the right, inside the page's own field and
+ink so it reads as part of the card rather than as a watermark.
+
+### A second copy, not a filtered screenshot
+
+The two ways to do this are to snapshot the node already on screen and tell the
+library to skip the chrome, or to render a second copy laid out for a picture.
+**This renders a copy**, and all three reasons are things the first way gets
+wrong:
+
+1. **The live card is clipped.** A long page scrolls inside a fixed-height box,
+   and a snapshot of it is a snapshot of what the reader happened to be looking
+   at.
+2. **The live card is the phone's size.** The type scales with `vw`, so the
+   same page shared from a small phone and a large one would be two different
+   pictures. The three clamped sizes are now CSS variables —
+   `--dh-title-size`, `--dh-figure-size`, `--dh-duo-size` — which
+   `[data-dh-export]` pins to the top of each clamp.
+3. **The live card is mid-animation.** The field is lifting into place and the
+   big figure is counting up. `freezePage` hands the copy figures that do not
+   animate, so nothing has to be timed.
+
+The cost is one extra React render of a few dozen nodes, off-screen, once per
+card. The gain is that the chrome never has to be marked or filtered, because
+it is not in that tree at all.
+
+The copy is parked at `position: fixed; left: -10000px` — **not** `display:
+none` (no layout at all) and not `opacity: 0` (a computed style the clone would
+faithfully copy).
+
+### The library
+
+[`modern-screenshot`](https://github.com/qq15725/modern-screenshot) 4.7,
+imported with `await import(…)` inside the hook, so it is its own 24 kB chunk
+and a reader who never opens a report never downloads it. It was picked over
+`html-to-image` — the same `foreignObject` technique, from which it is a
+rewrite — for `scale`, for `fetchFn`, and for being the one of the two still
+being fixed. Both copy *computed* styles onto the clone, which is what makes
+this app's `oklch()` colours, `var(--dh-*)` variables and radial-gradient
+floodlight survive the trip.
+
+**Fonts are switched off** (`font: false`), and that is correct rather than a
+shortcut: this app ships **no** `@font-face` at all. `--font-sans` is
+`'Inter var', 'Inter', ui-sans-serif, system-ui, …` — Inter where the device
+has it, the system sans otherwise — and a clone inherits exactly that. Left on,
+the library would walk every stylesheet hunting fonts that are not there. **If
+a web font is ever added to the app, this line has to come out**, or shared
+cards will fall back to the system sans.
+
+### The CDN problem
+
+`https://kickbase.b-cdn.net` **sends no `Access-Control-Allow-Origin`** —
+verified 2026-12-04 against a real crest: `HTTP 200`, `content-type: image/png`,
+no CORS header of any kind. That costs nothing while a portrait is merely
+displayed, and it is fatal the moment the card becomes a PNG: the fetch is
+refused and an image drawn from it taints the canvas so it cannot be read back.
+
+So there is a second location on the proxy, `/kb-cdn/`, forwarding to the CDN
+with the same CORS treatment as `/kb-api/` and the opposite caching — `public,
+max-age=2592000, immutable`, because those paths are content-hashed. It takes
+GET and HEAD and nothing else, and it strips `Authorization` and `Cookie` on
+the way out, because nothing there is per-user.
+
+**On screen the faces still come straight from the CDN.** The proxy route is
+used by the export and by nothing else, so it carries a dozen images per shared
+card rather than every avatar of every session. The URL is derived, not
+configured: `VITE_API_BASE_URL` ending in `/kb-api` means the CDN proxy is its
+sibling `/kb-cdn`. `VITE_CDN_EXPORT_BASE_URL` overrides that; see
+[Configuration](../infrastructure.md#configuration).
+
+Every image is fetched **before** the copy is rendered and handed to it as a
+`data:` URL, so the library never fetches anything and there is no cross-origin
+pixel in the tree when the canvas is read. **A face that cannot be fetched is
+not an error**: it is simply missing from the map, and `ExportAvatar` draws the
+initials — the same fallback [`Avatar`](../../src/components/ui/Avatar.tsx)
+uses on screen, spelled out again because Radix's appears on an `error` event,
+a frame or two after the snapshot would have been taken. The card still becomes
+a PNG, with one circle of initials in it.
+
+### Why the image is made before it is asked for
+
+iOS opens a share sheet only inside the **user activation** of the tap that
+asked for it, and that activation does not survive an `await` — which rendering
+a card to a canvas certainly is. So the PNG is made while the reader is still
+looking at the card, 700 ms after it settles, and the tap does nothing but hand
+over a `File` that already exists.
+
+The delay is not about the count-up — `freezePage` has already dealt with that.
+It is that a reader tapping through ten pages to find the one they want would
+otherwise start ten exports, each fetching a dozen portraits.
+
+A tap on a button that is **not** ready does not fail and does not queue: the
+spinner is already saying what is happening, and the share goes on the next
+tap. Queueing would open a sheet seconds after the gesture that asked for
+it — on iOS, not at all.
+
+### The three ways out
+
+| | When | What the reader is told |
+| --- | --- | --- |
+| `navigator.share({ files })` | `navigator.canShare({ files })` says yes | nothing — the sheet is its own feedback |
+| Clipboard | no file sharing, but `ClipboardItem` and `clipboard.write` | *Bild in die Zwischenablage kopiert* |
+| Download | neither | *Bild gespeichert* |
+
+A **cancelled** share sheet is not an error and shows nothing (`AbortError`). A
+sheet that *refuses* the file — some Android builds do, for a type they have no
+target for — falls through to the clipboard and then to the download. A render
+that failed outright says *Bild konnte nicht erstellt werden*, and the next tap
+tries again.
+
+The file is named for what it is:
+`dritte-halbzeit-sunday-league-11-spieltag-held-und-depp.png`. A reader who
+shares three cards of one weekend gets three names, where a phone handed
+`image.png` twice quietly keeps one.
+
+### The button
+
+Bottom right, floating, 48 px, in the player's **chrome** layer. Three
+requirements fall out of that one placement: it is in the same place on every
+page, it is where a thumb already is, and it costs the card no layout — the
+card does not know it is there. Being a *sibling* of the tap layer rather than
+a child of it is what keeps a tap on it from turning the page, and being
+outside the exported copy is why it is not in the picture. Its label is
+`Karte teilen`.
 
 ## `&play=1`
 
@@ -444,6 +595,19 @@ different report.
   the *taker's* penalty being saved, which would make it a miss rather than a
   save. It is currently counted as a save. One live matchday with a saved
   penalty settles it.
+- **Nothing about the share button has been seen on a real phone.** It was
+  built in an agent container with no Docker and no working API token, so the
+  proxy could not be started and no report could be opened. The pure parts are
+  unit-tested and the app typechecks, lints and builds; the picture itself —
+  what the PNG actually looks like, whether the emoji tile survives the
+  `foreignObject` trip, whether iOS opens the sheet from the prepared file —
+  has been reasoned about and not looked at. First things to check: a card
+  with portraits on it, a long card that scrolls, and the sheet on an iPhone.
+- **Emoji in an exported card.** The tile above every title is a system emoji,
+  and a browser rasterising an SVG `foreignObject` does not always render
+  colour emoji the way it does on the page. If they come out blank or
+  monochrome, the fix is to draw the glyph to a canvas and inline it as an
+  image, not to drop the tile.
 - **Leagues above five managers, and matchdays older than 92 days**, are
   untested. The market-value series is fetched over 365 days (the app's
   existing window), so an old matchday should resolve, but it has not been

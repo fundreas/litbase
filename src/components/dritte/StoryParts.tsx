@@ -1,3 +1,5 @@
+import { ExportAvatar } from '@/components/dritte/ExportAvatar'
+import { useExportImages } from '@/components/dritte/exportImages'
 import { useCountUp } from '@/components/matchday/useCountUp'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
@@ -62,11 +64,15 @@ export function BigFigure({
       <div
         className={cn(
           'nums font-black tracking-[-0.045em] tabular-nums',
-          size === 'lg'
-            ? 'text-[clamp(3.5rem,21vw,6.5rem)] leading-[0.86]'
-            : 'text-[clamp(2.25rem,12vw,3.5rem)] leading-[0.9]',
+          size === 'lg' ? 'leading-[0.86]' : 'leading-[0.9]',
         )}
-        style={{ color: 'var(--dh-ink)' }}
+        style={{
+          color: 'var(--dh-ink)',
+          fontSize:
+            size === 'lg'
+              ? 'var(--dh-figure-size)'
+              : 'var(--dh-figure-size-md)',
+        }}
       >
         {figureText(figure, shown)}
       </div>
@@ -92,6 +98,8 @@ export function FaceBlock({
   size?: number
   align?: 'left' | 'center'
 }) {
+  const exportImages = useExportImages()
+
   return (
     <div
       className={cn(
@@ -108,12 +116,27 @@ export function FaceBlock({
               : '0 0 0 1px var(--dh-line)',
         }}
       >
-        <Avatar
-          src={face.image}
-          name={face.name}
-          size={size}
-          square={face.square === true}
-        />
+        {/* On screen, the app's avatar: it loads straight from the CDN and
+            falls back to initials by itself. In the
+            [exported card](./exportImages.ts) the image was already fetched
+            and the fallback already decided, because a snapshot cannot wait
+            for an `error` event. */}
+        {exportImages === null ? (
+          <Avatar
+            src={face.image}
+            name={face.name}
+            size={size}
+            square={face.square === true}
+          />
+        ) : (
+          <ExportAvatar
+            src={face.image}
+            name={face.name}
+            size={size}
+            square={face.square === true}
+            images={exportImages}
+          />
+        )}
       </span>
       <span className="min-w-0">
         <span

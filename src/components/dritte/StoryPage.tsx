@@ -22,15 +22,38 @@ import type { DuoSide, ReportPage } from '@/lib/dritteHalbzeit/types'
  * body fills whatever is left. On a tall phone the body is anchored to the
  * bottom of that space, which puts the figure where the thumb is not.
  */
-export function StoryPage({ page }: { page: ReportPage }) {
+export function StoryPage({
+  page,
+  variant = 'screen',
+}: {
+  page: ReportPage
+  /**
+   * `export` is the same card laid out for
+   * [the shared image](./StoryExportCard.tsx): no viewport to fill and no
+   * scrolling, so the article grows to its content instead of clipping it,
+   * and the arrival animation — which a snapshot would catch mid-flight — is
+   * off. Everything that makes the card *look* like itself is untouched.
+   */
+  variant?: 'screen' | 'export'
+}) {
+  const isExport = variant === 'export'
+
   return (
     <article
       data-dh-tone={page.tone}
-      className="relative flex h-full w-full flex-col overflow-hidden"
+      // On the article rather than on a wrapper, because `[data-dh-tone]`
+      // declares the type sizes and would win back over an inherited value.
+      data-dh-export={isExport ? '' : undefined}
+      className={cn(
+        'relative flex w-full flex-col',
+        isExport ? 'min-h-full' : 'h-full overflow-hidden',
+      )}
       style={{
         backgroundColor: 'var(--dh-field)',
         color: 'var(--dh-ink)',
-        animation: 'dh-page-in 320ms cubic-bezier(0.22, 1, 0.36, 1)',
+        animation: isExport
+          ? undefined
+          : 'dh-page-in 320ms cubic-bezier(0.22, 1, 0.36, 1)',
       }}
     >
       {/* The floodlight. One soft source off the top-left corner, so the page
@@ -89,8 +112,11 @@ export function StoryPage({ page }: { page: ReportPage }) {
             </p>
           )}
           <h2
-            className="mt-1 max-w-[17ch] text-[clamp(1.75rem,8vw,2.5rem)] leading-[0.98] font-black tracking-[-0.03em]"
-            style={{ color: 'var(--dh-ink)' }}
+            className="mt-1 max-w-[17ch] leading-[0.98] font-black tracking-[-0.03em]"
+            style={{
+              color: 'var(--dh-ink)',
+              fontSize: 'var(--dh-title-size)',
+            }}
           >
             {page.title}
           </h2>
@@ -122,9 +148,14 @@ export function StoryPage({ page }: { page: ReportPage }) {
           `touch-action: pan-y` hands vertical drags to the browser and keeps
           horizontal ones for the player's own page turn.
         */}
+        {/* The exported copy has no viewport to overflow: it is as tall as it
+            needs to be, so the scroll box would only ever clip it. */}
         <div
-          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
-          style={{ touchAction: 'pan-y' }}
+          className={cn(
+            'min-h-0 flex-1',
+            !isExport && 'overflow-x-hidden overflow-y-auto overscroll-contain',
+          )}
+          style={isExport ? undefined : { touchAction: 'pan-y' }}
         >
           <div className="flex min-h-full flex-col justify-end py-5">
             <Body page={page} />
@@ -139,7 +170,8 @@ export function StoryPage({ page }: { page: ReportPage }) {
             {page.note}
           </p>
         )}
-        <div className="pb-safe" />
+        {/* The notch, which the shared image does not have. */}
+        {!isExport && <div className="pb-safe" />}
       </div>
     </article>
   )
@@ -382,10 +414,9 @@ function Side({ side }: { side: DuoSide }) {
       <FaceBlock face={side.face} size={44} align="center" />
       <div className="text-center">
         <span
-          className={cn(
-            'nums block text-[clamp(2rem,11vw,3rem)] leading-none font-black tracking-[-0.04em]',
-          )}
+          className="nums block leading-none font-black tracking-[-0.04em]"
           style={{
+            fontSize: 'var(--dh-duo-size)',
             color:
               side.verdict === 'win'
                 ? 'var(--dh-win)'

@@ -61,7 +61,7 @@ import { weekdayDate } from '@/lib/format'
  * Closing the story takes it out again.
  */
 export function DritteHalbzeitPage() {
-  const { leagueId, competitionId } = useActiveLeague()
+  const { league, leagueId, competitionId } = useActiveLeague()
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -175,6 +175,7 @@ export function DritteHalbzeitPage() {
         <StoryPlayer
           pages={report.pages}
           day={startedDay}
+          leagueName={league.name}
           open
           onOpenChange={(next) => {
             if (!next) setPlaying(false)
