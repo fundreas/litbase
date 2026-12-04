@@ -3,7 +3,7 @@ import { useExportImages } from '@/components/dritte/exportImages'
 import { useCountUp } from '@/components/matchday/useCountUp'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
-import type { Face, Figure } from '@/lib/dritteHalbzeit/types'
+import type { Face, Figure } from '@/lib/story/types'
 import { delta, money, placement, points as fmtPoints } from '@/lib/format'
 
 /**

@@ -13,7 +13,8 @@ import {
   pageImageSources,
   shareFileName,
 } from '@/lib/dritteHalbzeit/share'
-import type { ReportPage } from '@/lib/dritteHalbzeit/types'
+import { DRITTE_HALBZEIT, type StoryIdentity } from '@/lib/story/identity'
+import type { AnyStoryPage } from '@/lib/story/types'
 
 /**
  * **The card's PNG, made before it is asked for.**
@@ -74,15 +75,17 @@ export function useCardImage({
   page,
   day,
   leagueName,
+  story = DRITTE_HALBZEIT,
 }: {
-  page: ReportPage
+  page: AnyStoryPage
   day: number
   leagueName?: string
+  story?: StoryIdentity
 }): CardImage {
   const [status, setStatus] = useState<CardImageStatus>('idle')
   const [file, setFile] = useState<File | undefined>(undefined)
   const [staged, setStaged] = useState<
-    { page: ReportPage; images: ExportImages } | undefined
+    { page: AnyStoryPage; images: ExportImages } | undefined
   >(undefined)
 
   const host = useRef<HTMLDivElement | null>(null)
@@ -139,7 +142,12 @@ export function useCardImage({
           setFile(
             new File(
               [blob],
-              shareFileName({ day, leagueName, pageTitle: page.title }),
+              shareFileName({
+                day,
+                leagueName,
+                pageTitle: page.title,
+                story: story.slug,
+              }),
               { type: 'image/png' },
             ),
           )
@@ -160,7 +168,7 @@ export function useCardImage({
       // Anything still in flight belongs to a page that is no longer showing.
       cancelled = true
     }
-  }, [page, day, leagueName, attempt])
+  }, [page, day, leagueName, story.slug, attempt])
 
   return {
     status,
@@ -191,6 +199,7 @@ export function useCardImage({
             images={staged.images}
             day={day}
             leagueName={leagueName}
+            story={story}
           />
         </div>
       ),

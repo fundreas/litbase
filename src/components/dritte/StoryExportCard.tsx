@@ -1,7 +1,8 @@
 import { ExportImagesProvider } from '@/components/dritte/ExportAvatar'
 import type { ExportImages } from '@/components/dritte/exportImages'
 import { StoryPage } from '@/components/dritte/StoryPage'
-import type { ReportPage } from '@/lib/dritteHalbzeit/types'
+import { DRITTE_HALBZEIT, type StoryIdentity } from '@/lib/story/identity'
+import type { AnyStoryPage } from '@/lib/story/types'
 
 /**
  * **The card as it is shared** — a second copy of the page, laid out for a
@@ -54,11 +55,14 @@ export function StoryExportCard({
   leagueName,
   day,
   images,
+  story = DRITTE_HALBZEIT,
 }: {
-  page: ReportPage
+  page: AnyStoryPage
   leagueName?: string
   day: number
   images: ExportImages
+  /** Which story the card came out of — what the footer names on the left. */
+  story?: StoryIdentity
 }) {
   return (
     <ExportImagesProvider images={images}>
@@ -74,7 +78,7 @@ export function StoryExportCard({
         <div className="flex min-h-0 flex-1 flex-col">
           <StoryPage page={page} variant="export" />
         </div>
-        <Footer leagueName={leagueName} day={day} />
+        <Footer leagueName={leagueName} day={day} story={story} />
       </div>
     </ExportImagesProvider>
   )
@@ -87,7 +91,15 @@ export function StoryExportCard({
  * would read as a watermark stuck on afterwards, which is what it would be.
  * The rule above it is the same hairline the card uses everywhere else.
  */
-function Footer({ leagueName, day }: { leagueName?: string; day: number }) {
+function Footer({
+  leagueName,
+  day,
+  story,
+}: {
+  leagueName?: string
+  day: number
+  story: StoryIdentity
+}) {
   return (
     <div
       className="relative flex items-baseline justify-between gap-3 border-t px-5 py-3 text-xs font-medium"
@@ -97,7 +109,7 @@ function Footer({ leagueName, day }: { leagueName?: string; day: number }) {
         color: 'var(--dh-dim)',
       }}
     >
-      <span style={{ color: 'var(--dh-ink)' }}>Dritte Halbzeit</span>
+      <span style={{ color: 'var(--dh-ink)' }}>{story.name}</span>
       <span className="nums min-w-0 truncate text-right">
         {leagueName === undefined ? '' : `${leagueName} · `}
         {day}. Spieltag

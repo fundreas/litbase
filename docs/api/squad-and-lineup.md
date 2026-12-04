@@ -239,6 +239,51 @@ a mistake in the published collection; it is a **user** id.
 | `lpi` | array | Portraits for `lp` — `{ i, pim, ictp }`. Declared as `string[]` in [`types.ts`](../../src/api/types.ts), which the spec's example contradicts; **unresolved**, and unused either way |
 | `pa` | boolean | **✗** `true` for every member observed |
 
+### An unplayed matchday has no lineup, only a squad
+
+Probed 2026-12-04, matchday 12 upcoming. For **another** manager,
+`?dayNumber=12` answers `lp: []` and puts his whole squad — all eleven of his
+players — in `nlp`, each entry reduced to `{ i, n, tid, st, mi, md, mst }`: no
+`pos`, no `p`, no `pim`. `?dayNumber=13` answers the same way with the next
+fixture's `mi`/`md`. The signed-in manager's own request behaves identically,
+`lp: []` and sixteen players in `nlp`.
+
+So this endpoint is **history and nothing else**: a lineup appears in `lp` at
+or after kick-off, which is the same boundary
+[`canUseMatchdaySquad`](../../src/api/models.ts) already draws for the
+[duel roster](../pages/duel-detail.md).
+
+That makes it the **wrong source for a forecast**, and two others are the right
+ones:
+
+| Want | Ask | Cost |
+| ---- | --- | ---- |
+| Every manager's eleven for the coming matchday | [`/ranking?dayNumber=N`](leagues.md#and-for-an-unplayed-matchday-lp-is-the-lineup-as-it-stands-now)'s `lp` | 1 for the league |
+| One manager's squad with positions and values | [`/managers/{id}/squad`](#get-v4leaguesleagueidmanagersuseridsquad)'s `lo` | 1 per manager |
+
+[Vorglühen](../pages/vorgluehen.md) reads the second, because it needs the
+bench and the positions anyway and `lo` carries the eleven for free.
+
+### A rival's squad carries his status but not his `prob`
+
+Probed 2026-12-04 across all four other managers of the league:
+`/managers/{id}/squad` answers with `st` on every row — so an injury or a
+suspension in somebody else's squad is visible — and **`prob` on none of them**,
+where the signed-in manager's own [`/squad`](#get-v4leaguesleagueidsquad)
+carries it for every player.
+
+`prob` is the ligainsider lineup tier
+([Squad](../pages/squad.md#lineup-probability-prob)); the gap-filling route
+[`useStartProbabilities`](../../src/api/hooks/useStartProbabilities.ts) takes —
+one `/players/{id}` per missing player — would be eleven requests per rival, so
+nothing that needs a start probability for the whole league can use it.
+
+The [pointcast](../pointcast.md#the-matchday-file-carries-far-more-than-the-app-reads)
+file answers it instead: `pStart`, `pPlay` and a `status` for all 474 players in
+one unauthenticated request, already capped by the status. That is what
+Vorglühen uses, for rivals and for the reader alike, so one comparison is never
+half model and half ligainsider.
+
 ### `p` is the live score, and it is the cheap one
 
 Confirmed on 2026-09-05 during matchday 2, having been marked **?** here since

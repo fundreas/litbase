@@ -408,6 +408,42 @@ pages for free.
 A matchday from **before the league existed** answers `200` with no `sp`/`mdp`
 at all and `tv: 0` for everyone. That has to produce "no report", not `NaN`.
 
+#### …and for an **unplayed** matchday `lp` is the lineup as it stands now
+
+Probed 2026-12-04, matchday 12 upcoming and 11 the last one played, in the same
+five-manager league. `?dayNumber=12`, `13` and `14` each answer with **every
+manager's `lp` filled** — and all three answer the *same* eleven. For the
+signed-in manager that eleven is, slot for slot, the `lo` order on
+[`/squad`](squad-and-lineup.md#get-v4leaguesleagueidsquad):
+
+    /ranking?dayNumber=12  lp  [2279, 7963, 2065, 2141, 14899, 15262, …]
+    /squad                 lo   2279=0, 7963=1, 2065=2, 2141=3, 14899=4, …
+
+So `lp` on a matchday that has not kicked off is **not a snapshot of anything**
+— Kickbase stores one current lineup per manager, and this field serves it
+under whichever future day number is asked for. That makes it exactly right for
+the matchday about to be played and a lie for any matchday after it, which is
+why [Vorglühen](../pages/vorgluehen.md) is only ever about the current one.
+
+**It is also the whole league's elevens for one request**, rivals included,
+before a ball is kicked. That contradicts what
+[`teamcenter`](squad-and-lineup.md#an-unplayed-matchday-has-no-lineup-only-a-squad)
+does with the same question, and it is the reason the Vorglühen needs no
+"likely eleven" guesswork: there is nothing left to guess.
+
+`tv` tracks the same way — it read 80,676,078 for the upcoming day 12 and `0`
+for days 13 and 14, which is the out-of-range answer. So the *value* stops at
+the current matchday even though the *lineup* does not.
+
+> **Duel pairings before kick-off are unverified.** `hhoui` is what the
+> pairings are read from, and neither league this token reaches plays duels —
+> the same limitation [Dritte Halbzeit](../pages/dritte-halbzeit.md#duel-leagues)
+> records. `?dayNumber=` plainly scopes the rest of the payload to a future
+> matchday, and the [Duels](../pages/duels.md) page already shows upcoming
+> duels from this endpoint, so a pairing is expected to be there; it has not
+> been seen. Every duel page of the Vorglühen therefore drops out on a missing
+> pairing rather than assuming one.
+
 #### Duel ("Duell") mode
 
 Present only in duel leagues, and how the app **detects the mode**: a normal

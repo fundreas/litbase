@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ShareButton } from '@/components/dritte/ShareButton'
 import { StoryPage } from '@/components/dritte/StoryPage'
 import { cn } from '@/lib/cn'
-import type { ReportPage } from '@/lib/dritteHalbzeit/types'
+import { DRITTE_HALBZEIT, type StoryIdentity } from '@/lib/story/identity'
+import type { AnyStoryPage } from '@/lib/story/types'
 
 /**
  * **The story, a page at a time** — the
@@ -61,13 +62,20 @@ export function StoryPlayer({
   pages,
   day,
   leagueName,
+  story = DRITTE_HALBZEIT,
   open,
   onOpenChange,
 }: {
-  pages: ReportPage[]
+  pages: AnyStoryPage[]
   day: number
   /** Named in the footer of a shared card, so it says which league it is. */
   leagueName?: string
+  /**
+   * Which story this is. The player draws pages and never asks what they are
+   * about, so this is the only thing that differs between the two features
+   * that reach for it — see [`identity.ts`](../../lib/story/identity.ts).
+   */
+  story?: StoryIdentity
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -80,9 +88,14 @@ export function StoryPlayer({
           className="fixed inset-0 z-50 flex flex-col bg-black data-[state=open]:animate-fade-in"
         >
           <Dialog.Title className="sr-only">
-            Dritte Halbzeit — {day}. Spieltag
+            {story.name} — {day}. Spieltag
           </Dialog.Title>
-          <Story pages={pages} day={day} leagueName={leagueName} />
+          <Story
+            pages={pages}
+            day={day}
+            leagueName={leagueName}
+            story={story}
+          />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -93,10 +106,12 @@ function Story({
   pages,
   day,
   leagueName,
+  story,
 }: {
-  pages: ReportPage[]
+  pages: AnyStoryPage[]
   day: number
   leagueName?: string
+  story: StoryIdentity
 }) {
   const [index, setIndex] = useState(0)
   const drag = useRef<{ x: number; y: number } | null>(null)
@@ -242,6 +257,7 @@ function Story({
             page={page}
             day={day}
             leagueName={leagueName}
+            story={story}
           />
           <Dialog.Close
             aria-label="Bericht schließen"

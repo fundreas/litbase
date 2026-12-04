@@ -8,7 +8,8 @@ import {
   shareToast,
   type ShareOutcome,
 } from '@/lib/dritteHalbzeit/share'
-import type { ReportPage } from '@/lib/dritteHalbzeit/types'
+import { DRITTE_HALBZEIT, type StoryIdentity } from '@/lib/story/identity'
+import type { AnyStoryPage } from '@/lib/story/types'
 
 /**
  * **Teilen** — one button per card, and the three ways a browser will take an
@@ -120,12 +121,14 @@ export function ShareButton({
   page,
   day,
   leagueName,
+  story = DRITTE_HALBZEIT,
 }: {
-  page: ReportPage
+  page: AnyStoryPage
   day: number
   leagueName?: string
+  story?: StoryIdentity
 }) {
-  const image = useCardImage({ page, day, leagueName })
+  const image = useCardImage({ page, day, leagueName, story })
   const [toast, setToast] = useState<string | undefined>(undefined)
   const [isSharing, setSharing] = useState(false)
 
@@ -154,7 +157,7 @@ export function ShareButton({
     setSharing(true)
     void handOver(
       file,
-      `Dritte Halbzeit — ${page.title}, ${String(day)}. Spieltag`,
+      `${story.name} — ${page.title}, ${String(day)}. Spieltag`,
     )
       .then((outcome) => {
         say(shareToast(outcome))

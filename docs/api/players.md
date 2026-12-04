@@ -83,6 +83,21 @@ is therefore optional and every consumer defaults it.
 | `cs` | number | Clean sheets |
 | `pes` | number | **?** Penalties — but **which side of one is unresolved**: it sits beside `cs` in the goalkeeper group, arguing for "saved", while the name argues for "scored". Every player probed had `0`. Deliberately not rendered |
 
+**`y` is on this payload and on no cheaper one.** Probed 2026-12-04: neither
+[`/squad`](squad-and-lineup.md#get-v4leaguesleagueidsquad) nor
+[`/managers/{id}/squad`](squad-and-lineup.md#get-v4leaguesleagueidmanagersuseridsquad)
+nor the [market](market.md) carries a card count, and the
+[pointcast](../pointcast.md) file carries none either. So a *"one yellow from a
+ban"* warning costs **one `/players/{id}` per player** — eleven requests for an
+eleven, and the whole league's worth for a league page. That is why
+[Vorglühen](../pages/vorgluehen.md) has no suspension-warning page: the
+threshold its plan set was "only if it is on a payload already being fetched",
+and it is not.
+
+A player who is *already* suspended is a different question and is free: the
+pointcast's `status` reads `suspended` for him, and Kickbase's `st` has a code
+for it too — see [Codes](codes.md#availability-st-and-the-entries-of-stl).
+
 #### Market value
 
 | Field | Type | Description |
@@ -470,10 +485,35 @@ another side's fixtures in the earlier entries.
 | `tp` · `ap` · `asp` | number | Season points, average and seconds played **to date**, i.e. after this match |
 | `mdsn` | string | Short matchday label, e.g. `"#1"` |
 
+### Points by opponent, across seasons, from one request
+
+`t1`, `t2` and `pt` together name the **opposition** of every fixture in the
+player's career, and `p` says what he scored in it — so a record against one
+club is a fold over this response and costs nothing else. Probed 2026-12-04 on
+Grifo (`118`): twelve seasons, 34 entries each, 100 kB, and his average against
+club `24` came out of eight meetings.
+
+Two things have to be handled or the fold lies:
+
+- **`pt` is absent for a match the player sat out**, so those entries carry no
+  side and must be skipped rather than guessed. They have no `p` either, which
+  is the same skip.
+- **The club in `t1`/`t2` is the club as it was that season.** A side that was
+  promoted, renamed or relegated keeps the id, so a two-meeting "record" is a
+  record of two meetings and nothing more — which is why
+  [Vorglühen](../pages/vorgluehen.md)'s *Angstgegner* needs three before it
+  will say anything.
+
+It is **one request per player**, which is the constraint that shapes the page:
+affordable for the reader's own eleven, not for a league's worth of squads.
+
 ### Used by
 
 [`usePlayerPerformance`](../../src/api/hooks/usePlayer.ts) →
 [Player detail](../pages/player-detail.md).
+
+[`useVorgluehenData`](../../src/api/hooks/useVorgluehen.ts) →
+[Vorglühen](../pages/vorgluehen.md), for the reader's eleven only.
 
 ---
 

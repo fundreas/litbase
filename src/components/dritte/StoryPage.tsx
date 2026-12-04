@@ -6,7 +6,7 @@ import {
   Tally,
 } from '@/components/dritte/StoryParts'
 import { cn } from '@/lib/cn'
-import type { DuoSide, ReportPage } from '@/lib/dritteHalbzeit/types'
+import type { AnyStoryPage, DuoSide } from '@/lib/story/types'
 
 /**
  * **One page of the story**, drawn from the shape its builder chose.
@@ -26,7 +26,7 @@ export function StoryPage({
   page,
   variant = 'screen',
 }: {
-  page: ReportPage
+  page: AnyStoryPage
   /**
    * `export` is the same card laid out for
    * [the shared image](./StoryExportCard.tsx): no viewport to fill and no
@@ -180,7 +180,7 @@ export function StoryPage({
 /** The podium, for the first three honours of the closing page. */
 const MEDALS = ['🥇', '🥈', '🥉'] as const
 
-function Body({ page }: { page: ReportPage }) {
+function Body({ page }: { page: AnyStoryPage }) {
   switch (page.shape) {
     case 'stat':
       return (

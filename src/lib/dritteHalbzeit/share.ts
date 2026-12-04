@@ -1,4 +1,4 @@
-import type { Face, Figure, ReportPage } from '@/lib/dritteHalbzeit/types'
+import type { AnyStoryPage, Face, Figure } from '@/lib/story/types'
 
 /**
  * **The pure half of sharing a card** — see
@@ -10,6 +10,10 @@ import type { Face, Figure, ReportPage } from '@/lib/dritteHalbzeit/types'
  * impure half — a canvas, a clipboard, a share sheet — lives next to the
  * player in [`components/dritte/`](../../components/dritte/), and this file is
  * what the tests can reach without a browser.
+ *
+ * It takes an {@link AnyStoryPage} rather than a `ReportPage`, because
+ * [Vorglühen](../../../docs/pages/vorgluehen.md) shares its cards through the
+ * same path and a page is a page to all of this.
  */
 
 /* -------------------------------------------------------------------------- */
@@ -49,13 +53,20 @@ export function shareFileName({
   day,
   leagueName,
   pageTitle,
+  story = 'dritte-halbzeit',
 }: {
   day: number
   leagueName?: string
   pageTitle: string
+  /**
+   * Which story the card came out of, as the file name's first word. Defaults
+   * to the report, because it was the only story when this was written and the
+   * name it produces is the one already in people's chats.
+   */
+  story?: string
 }): string {
   const parts = [
-    'dritte-halbzeit',
+    story,
     leagueName === undefined ? '' : slug(leagueName),
     `${String(day)}-spieltag`,
     slug(pageTitle),
@@ -101,7 +112,7 @@ export function exportImageUrl(
 }
 
 /** Every face on a page, in the order they are drawn. */
-function facesOf(page: ReportPage): Face[] {
+function facesOf(page: AnyStoryPage): Face[] {
   switch (page.shape) {
     case 'stat':
       return page.face === undefined ? [] : [page.face]
@@ -120,7 +131,7 @@ function facesOf(page: ReportPage): Face[] {
  * The distinct image references a page needs, so the exporter can fetch each
  * one once. A league's twelve rows routinely name the same crest four times.
  */
-export function pageImageSources(page: ReportPage): string[] {
+export function pageImageSources(page: AnyStoryPage): string[] {
   const seen = new Set<string>()
   for (const face of facesOf(page)) {
     if (face.image !== undefined && face.image !== '') seen.add(face.image)
@@ -147,7 +158,7 @@ function freezeFigure(figure: Figure): Figure {
  *
  * Everything else about the page is untouched, so the image is the card.
  */
-export function freezePage(page: ReportPage): ReportPage {
+export function freezePage<TPage extends AnyStoryPage>(page: TPage): TPage {
   switch (page.shape) {
     case 'stat': {
       const figure = freezeFigure(page.figure)

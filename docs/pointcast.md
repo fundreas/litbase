@@ -61,6 +61,60 @@ from the final whistle to the next night's run. Nothing is cached locally to
 widen it; the pitch simply goes back to drawing plain scores, which is what it
 drew before the model existed.
 
+**Re-probed 2026-12-04**, with matchday 11 played and 12 being predicted:
+`matchday/9`, `10` and `11` all answer `404` and only `12` resolves, under both
+its number and `current`. So the window closes with the night's run and there
+is no archive behind it — which settles the question
+[Vorglühen](pages/vorgluehen.md#phase-2-is-not-buildable) asked of it. A page
+that wants to **mark the forecast against the result** can only be built inside
+that one window or from something the client stored; it cannot be recomputed
+later, because the input is gone.
+
+### The matchday file carries far more than the app reads
+
+[`usePointcast`](../src/api/hooks/usePointcast.ts) maps seven of the
+twenty-three fields on an entry. The rest were probed on 2026-12-04 (matchday
+12, 474 players, **no nulls anywhere**):
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `playerId` · `name` | string | Kickbase's id, and the short name |
+| `teamId` · `teamName` | string | His club |
+| `opponentTeamId` · `isHome` | string · bool | **Who he plays and where** — the fixture, without the fixture list |
+| `position` | string | `GK` · `DEF` · `MID` · `FWD` |
+| `matchday` | int | Echoes the file's own |
+| `xP` · `p20` · `p50` · `p80` | number | The prediction and its band |
+| `pStart` · `pPlay` · `pSquad` | number | `0…1`, **capped by the status**; the `…Raw` twins are the same before the cap |
+| `pointsGivenPlay` | number | The second stage's own output — points if he appears |
+| `status` | string | `fit` · `questionable` · `injured` · `suspended` · `absent` |
+| `marketValue` | int | |
+| `kickoff` | string | His fixture's kick-off, ISO 8601 |
+| `generatedAt` | string | The run's stamp, repeated per entry |
+
+Three of those make [Vorglühen](pages/vorgluehen.md) possible at all:
+
+- **`status` and `pStart` for every player in the competition**, which is the
+  only affordable answer to "is that rival's starter actually going to play"
+  — Kickbase charges one request per player for the equivalent, and
+  [serves a rival no `prob` at all](api/squad-and-lineup.md#a-rivals-squad-carries-his-status-but-not-his-prob).
+- **`kickoff` per player**, which turns "when does your eleven play" into a
+  group-by rather than a join against the fixture list.
+- **`opponentTeamId` and `isHome`**, which do the same for "who does he face".
+
+**The cap is already applied, and `xP` is already discounted.** Matchday 12's
+27 suspended players all read `pStart: 0.0` and `xP: 0.0` against a
+`pStartRaw` of up to `0.468`; the 22 injured read `pStart ≤ 0.02` against a raw
+`0.651`; the 31 questionable are capped at `0.5`. So **nothing may multiply
+`xP` by `pPlay`** — that discounts a discounted figure a second time. The
+`…Raw` twins are the only way to ask what the model thought before the
+availability was known, and nothing in the app asks.
+
+**Not everyone Kickbase knows about is in the file.** One of the sixteen
+players in the probed squad had no entry: a player carrying Kickbase's
+undecoded `st: 128` and no `prob`. Fifteen of sixteen joined cleanly on
+`playerId`. A missing player is a missing default, never an error — the same
+contract the rest of this file has.
+
 ## Expected lineups
 
 **One file per club per matchday**, and only for the matchday the run is
