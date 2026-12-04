@@ -364,6 +364,24 @@ the segments show *where you are*, not a timer running out.
 
 ## Getting through it
 
+Long pages — a league of twelve managers, the honours, a tally with six groups
+— **scroll vertically**. Only the body does: the emoji, the title and the
+footnote stay where they are, so the reader's eye starts in the same place on
+every page.
+
+Two things had to be true for that to work on a phone, and neither was:
+
+- The body was a flex box with `justify-content: flex-end`, which pins content
+  to the bottom when it fits and overflows **upwards past the container's own
+  start edge** when it does not — and nothing can scroll to content above its
+  start. The top rows were simply gone. The bottom-weighting now lives on an
+  inner box with a minimum height instead, so overflow goes downwards.
+- The page turn was two invisible full-screen buttons laid over the page, and a
+  finger landing on one of them could not pan the list underneath, because the
+  list was not the button's scrollable ancestor. The turn now reads the tap's
+  own x-coordinate off the page layer, and the two buttons survive only as
+  `sr-only` controls for keyboard and screen-reader users.
+
 | Gesture | What it does |
 | ------- | ------------ |
 | Tap the right two thirds | forward |

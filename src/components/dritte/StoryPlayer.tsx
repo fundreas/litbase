@@ -16,7 +16,8 @@ import type { ReportPage } from '@/lib/dritteHalbzeit/types'
  *  - **Tap.** The right two-thirds go forward, the left third back. The split
  *    is uneven on purpose: forward is what almost every tap means, so it gets
  *    the thumb's natural landing zone, and back is deliberately the smaller
- *    target.
+ *    target. It is read off the tap's own x-coordinate rather than from two
+ *    invisible buttons over the page — see the note on the page layer below.
  *  - **Swipe.** A horizontal drag over a threshold turns the page. Written
  *    here rather than reached for from
  *    [`SwipePager`](../ui/SwipePager.tsx): that component drags the *content
@@ -48,6 +49,12 @@ const SWIPE_MIN = 48
 
 /** A drag steeper than this is the reader scrolling the body, not turning. */
 const SWIPE_SLOPE = 1
+
+/** Past this much travel a touch stops being a tap. */
+const TAP_SLOP = 8
+
+/** The left share of the page that goes **back**; the rest goes forward. */
+const BACK_SHARE = 1 / 3
 
 export function StoryPlayer({
   pages,
@@ -81,6 +88,8 @@ export function StoryPlayer({
 function Story({ pages }: { pages: ReportPage[] }) {
   const [index, setIndex] = useState(0)
   const drag = useRef<{ x: number; y: number } | null>(null)
+  /** A touch that travelled is a scroll or a swipe, never a tap. */
+  const swallowClick = useRef(false)
 
   const last = pages.length - 1
 
@@ -125,36 +134,44 @@ function Story({ pages }: { pages: ReportPage[] }) {
         if (from === null || touch === undefined) return
         const dx = touch.clientX - from.x
         const dy = touch.clientY - from.y
+        if (Math.abs(dx) > TAP_SLOP || Math.abs(dy) > TAP_SLOP) {
+          swallowClick.current = true
+        }
         if (Math.abs(dx) < SWIPE_MIN) return
         if (Math.abs(dy) > Math.abs(dx) * SWIPE_SLOPE) return
         go(dx < 0 ? index + 1 : index - 1)
       }}
     >
-      {/* The page fills the layer; the chrome floats over it, so a page's own
-          field colour runs edge to edge behind the segments. */}
-      <div className="absolute inset-0">
+      {/*
+        The page fills the layer, and **the turn is a click on the page
+        itself** rather than on a pair of invisible buttons over it.
+
+        Those buttons covered the whole screen, and that made every page with
+        a list unscrollable on a phone: a finger landing on the button could
+        not pan the box underneath it, because the box was not the button's
+        scrollable ancestor. Reading the tap's own x-coordinate costs one
+        comparison and gives the rows their scroll back. The chrome keeps its
+        own taps by being a sibling — a click on the ✗ never reaches here.
+
+        Keyboard and screen-reader users are served by the two controls below
+        and by the segments, so nothing is lost by the overlays going.
+      */}
+      <div
+        className="absolute inset-0"
+        onClick={(event) => {
+          // A drag that scrolled the list ends in a click on some browsers;
+          // turning the page then would be the opposite of what was asked.
+          if (swallowClick.current) {
+            swallowClick.current = false
+            return
+          }
+          const { left, width } = event.currentTarget.getBoundingClientRect()
+          const isBack = event.clientX - left < width * BACK_SHARE
+          go(isBack ? index - 1 : index + 1)
+        }}
+      >
         <StoryPage key={page.id} page={page} />
       </div>
-
-      {/* Tap zones. Under the chrome in the stack so the ✗ and the segments
-          keep their own taps, and above the page so a tap anywhere else turns
-          it. */}
-      <button
-        type="button"
-        aria-label="Zurück"
-        className="absolute inset-y-0 left-0 z-10 w-1/3 cursor-default focus-visible:outline-none"
-        onClick={() => {
-          go(index - 1)
-        }}
-      />
-      <button
-        type="button"
-        aria-label="Weiter"
-        className="absolute inset-y-0 right-0 z-10 w-2/3 cursor-default focus-visible:outline-none"
-        onClick={() => {
-          go(index + 1)
-        }}
-      />
 
       <div className="pointer-events-none relative z-20 flex flex-col pt-safe">
         <div className="flex items-center gap-3 px-3 pt-3">
@@ -184,6 +201,25 @@ function Story({ pages }: { pages: ReportPage[] }) {
               </button>
             ))}
           </div>
+          {/* Off-screen but focusable: the gesture is a tap anywhere on the
+              page, which a keyboard cannot make and a screen reader will not
+              announce. These two are how both reach it. */}
+          <button
+            type="button"
+            aria-label="Zurück"
+            className="sr-only"
+            onClick={() => {
+              go(index - 1)
+            }}
+          />
+          <button
+            type="button"
+            aria-label="Weiter"
+            className="sr-only"
+            onClick={() => {
+              go(index + 1)
+            }}
+          />
           <Dialog.Close
             aria-label="Bericht schließen"
             className="pointer-events-auto -mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white"

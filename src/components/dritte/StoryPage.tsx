@@ -105,8 +105,30 @@ export function StoryPage({ page }: { page: ReportPage }) {
           />
         </header>
 
-        <div className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto py-5">
-          <Body page={page} />
+        {/*
+          **The body scrolls; the masthead and the footnote do not.**
+
+          The scroll lives on this box and the bottom-weighting on an inner one
+          that is `min-h-full`. They look identical when the content fits — it
+          sits at the foot of the space, which is where a poster's figures
+          belong — and they are not the same when it does not.
+          `justify-content: flex-end` directly on a scroll container overflows
+          it **upwards, past its own start edge**, and nothing can scroll to
+          content above its start: a league of twelve managers simply lost its
+          top rows with no way to reach them. Given a minimum height instead,
+          the inner box grows past the viewport and the overflow goes
+          downwards, where scrolling works.
+
+          `touch-action: pan-y` hands vertical drags to the browser and keeps
+          horizontal ones for the player's own page turn.
+        */}
+        <div
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+          style={{ touchAction: 'pan-y' }}
+        >
+          <div className="flex min-h-full flex-col justify-end py-5">
+            <Body page={page} />
+          </div>
         </div>
 
         {page.note !== undefined && (
