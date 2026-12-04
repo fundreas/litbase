@@ -29,13 +29,17 @@ import type { ReportPage } from '@/lib/dritteHalbzeit/types'
  *
  * ## Where it sits
  *
- * Bottom right, floating, in the player's chrome layer rather than on the
- * card. Three things follow from that and all three were requirements: it is
- * in the same place on every page, it is where a thumb already is, and it
- * costs the card no layout — the card does not know it is there. Being a
- * sibling of the tap layer rather than a child of it is also what keeps a tap
- * on it from turning the page, and being outside the
- * [exported copy](./StoryExportCard.tsx) is why it is not in the picture.
+ * Top right, in the player's chrome bar beside the ✗. It began bottom right,
+ * where a thumb already is, but a floating button down there covers the last
+ * line of a card — and the last line is usually the point. Up here it is in
+ * the same place on every page, it costs the card no layout, and the bar was
+ * already reserved space. Being a sibling of the tap layer rather than a
+ * child of it is what keeps a tap on it from turning the page, and being
+ * outside the [exported copy](./StoryExportCard.tsx) is why it is not in the
+ * picture.
+ *
+ * The toast is the one piece that cannot sit in the bar: it is a sentence,
+ * not an icon. It hangs under the bar instead, anchored to the chrome layer.
  */
 
 /** How long the fallback line stays up. */
@@ -163,26 +167,23 @@ export function ShareButton({
   return (
     <>
       {image.stage}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-end gap-2 px-3 pb-safe">
-        {toast !== undefined && (
-          <p
-            role="status"
-            className="pointer-events-none mx-auto max-w-full truncate rounded-full bg-black/75 px-4 py-2 text-sm font-medium text-white backdrop-blur-sm"
-          >
-            {toast}
-          </p>
-        )}
-        <button
-          type="button"
-          aria-label="Karte teilen"
-          aria-busy={isBusy}
-          onClick={onClick}
-          className="pointer-events-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/55"
-          style={{ boxShadow: '0 2px 10px rgb(0 0 0 / 0.35)' }}
+      <button
+        type="button"
+        aria-label="Karte teilen"
+        aria-busy={isBusy}
+        onClick={onClick}
+        className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+      >
+        {isBusy ? <Spinner size={20} /> : <Share2 size={20} />}
+      </button>
+      {toast !== undefined && (
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-x-0 top-full mx-auto mt-2 w-fit max-w-[calc(100%-1.5rem)] truncate rounded-full bg-black/75 px-4 py-2 text-sm font-medium text-white backdrop-blur-sm"
         >
-          {isBusy ? <Spinner size={20} /> : <Share2 size={20} />}
-        </button>
-      </div>
+          {toast}
+        </p>
+      )}
     </>
   )
 }

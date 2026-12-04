@@ -232,6 +232,17 @@ function Story({
               go(index + 1)
             }}
           />
+          {/* The share button is chrome too, and for the same reason the ✗
+              is: a sibling of the tap layer rather than a child of it, so a
+              tap on it hands a card to a group chat instead of turning the
+              page. It is keyed on the page so a turn cancels the export in
+              flight with the card it belonged to. */}
+          <ShareButton
+            key={page.id}
+            page={page}
+            day={day}
+            leagueName={leagueName}
+          />
           <Dialog.Close
             aria-label="Bericht schließen"
             className="pointer-events-auto -mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white"
@@ -240,18 +251,6 @@ function Story({
           </Dialog.Close>
         </div>
       </div>
-
-      {/* The share button is chrome too, and for the same reason the ✗ is: a
-          sibling of the tap layer rather than a child of it, so a tap on it
-          hands a card to a group chat instead of turning the page. It is
-          keyed on the page so a turn cancels the export in flight with the
-          card it belonged to. */}
-      <ShareButton
-        key={page.id}
-        page={page}
-        day={day}
-        leagueName={leagueName}
-      />
     </div>
   )
 }

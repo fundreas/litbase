@@ -390,7 +390,7 @@ Two things had to be true for that to work on a phone, and neither was:
 | → / ← | forward / back |
 | Escape, or ✗ | leave |
 | A segment | jump to that page |
-| The share button, bottom right | [hand this card over as a PNG](#teilen) |
+| The share button, top right | [hand this card over as a PNG](#teilen) |
 
 The tap split is uneven on purpose: forward is what almost every tap means, so
 it gets the thumb's natural landing zone.
@@ -542,13 +542,18 @@ shares three cards of one weekend gets three names, where a phone handed
 
 ### The button
 
-Bottom right, floating, 48 px, in the player's **chrome** layer. Three
-requirements fall out of that one placement: it is in the same place on every
-page, it is where a thumb already is, and it costs the card no layout — the
-card does not know it is there. Being a *sibling* of the tap layer rather than
-a child of it is what keeps a tap on it from turning the page, and being
-outside the exported copy is why it is not in the picture. Its label is
-`Karte teilen`.
+Top right, 44 px, in the player's **chrome** bar, immediately left of the ✗.
+It began bottom right, floating, where a thumb already is — and there it sat
+on top of the last line of the card, which is usually the line the card was
+built around. Up in the bar it is in the same place on every page, it costs
+the card no layout, and the row was already reserved space. Being a *sibling*
+of the tap layer rather than a child of it is what keeps a tap on it from
+turning the page, and being outside the exported copy is why it is not in the
+picture. Its label is `Karte teilen`.
+
+The confirmation line is the one piece that stays floating: it is a sentence,
+not an icon, so it hangs centred just under the chrome bar and fades after a
+couple of seconds.
 
 ## `&play=1`
 
