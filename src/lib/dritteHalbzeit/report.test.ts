@@ -716,7 +716,7 @@ describe('glueckspilz', () => {
 })
 
 describe('siegerehrung', () => {
-  it('gives every manager exactly one title', () => {
+  it('gives a manager at most one title', () => {
     const a = manager({ name: 'Eins', points: 300 })
     const b = manager({ name: 'Zwei', points: 200 })
     const c = manager({ name: 'Drei', points: 100 })
@@ -738,8 +738,43 @@ describe('siegerehrung', () => {
     if (page?.shape !== 'finale') return
     const ids = page.titles.map((entry) => entry.managerId)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(ids).toHaveLength(3)
     expect(page.titles[0]?.title).toBe('Spieltagssieger')
+  })
+
+  /**
+   * The ceremony is not a participation certificate: a manager who topped no
+   * ranking is left off it entirely.
+   */
+  it('leaves out a manager who won nothing', () => {
+    const winner = manager({
+      name: 'Sieger',
+      points: 400,
+      teamValue: 90_000_000,
+    })
+    // Middling on every count: not the best, not the worst, nothing to show.
+    const nobody = manager({
+      name: 'Niemand',
+      points: 200,
+      teamValue: 60_000_000,
+    })
+    const last = manager({ name: 'Letzter', points: 50, teamValue: 10_000_000 })
+
+    const page = siegerehrung(
+      league({
+        managers: [winner, nobody, last],
+        squads: {
+          [winner.id]: { fielded: eleven(winner.id, 36) },
+          [nobody.id]: { fielded: eleven(nobody.id, 18) },
+          [last.id]: { fielded: eleven(last.id, 5) },
+        },
+      }),
+    )
+
+    if (page?.shape !== 'finale') throw new Error('expected a finale')
+    const ids = page.titles.map((entry) => entry.managerId)
+    expect(ids).toContain(winner.id)
+    expect(ids).toContain(last.id)
+    expect(ids).not.toContain(nobody.id)
   })
 
   it('hands the Rote Laterne to the last manager and to nobody else', () => {
@@ -762,7 +797,9 @@ describe('siegerehrung', () => {
     expect(lanterns.map((entry) => entry.managerId)).toEqual([
       managers.at(-1)?.id,
     ])
-    expect(page.titles).toHaveLength(5)
+    // The three in between topped nothing, so only the first and the last of
+    // the five are honoured at all.
+    expect(page.titles).toHaveLength(2)
   })
 
   it('leaves out managers who did not field anybody', () => {

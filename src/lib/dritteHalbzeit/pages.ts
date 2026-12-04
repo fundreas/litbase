@@ -1241,14 +1241,19 @@ export const formkurve: PageBuilder = (input) => {
 /* -------------------------------------------------------------------------- */
 
 /**
- * The closing page: **one honour each**, so nobody leaves the pub without a
- * title.
+ * The closing page: **one honour each — and only for those who earned one.**
  *
  * The honours are tried in order of how much they are worth, and a manager
- * already holding one is skipped — otherwise the matchday winner would collect
- * four of them and three managers would get nothing. The *Rote Laterne* is
- * the exception to the order: it means last place, so the manager who finished
- * last always carries it. Whoever is left over is listed by placement.
+ * already holding one is skipped, so the matchday winner cannot collect four
+ * of them. The *Rote Laterne* is the exception to the order: it means last
+ * place, so the manager who finished last is given it second, before any other
+ * honour can take them off the list.
+ *
+ * **A manager who tops no ranking at all is simply not on the page.** There
+ * was a consolation line for them — their placement, under the invented title
+ * *Mittelfeld* — and Andreas was right that it is worse than nothing: a
+ * ceremony that hands out a certificate for turning up devalues the ones that
+ * were won. An empty-handed manager leaves the pub empty-handed.
  */
 export const siegerehrung: PageBuilder = (input) => {
   const played = activeManagers(input)
@@ -1347,17 +1352,8 @@ export const siegerehrung: PageBuilder = (input) => {
   if (keeperOwner !== undefined)
     award(keeperOwner, 'Rückhalt', 'Sein Torwart hielt')
 
-  // Whoever is still without a title is named by where they finished. The
-  // *Rote Laterne* was handed to all of them once, which made three last
-  // places out of one.
-  byPoints.forEach((manager, index) => {
-    award(
-      manager,
-      'Mittelfeld',
-      `${String(index + 1)}. Platz · ${pointsLabel(manager.points)}`,
-    )
-  })
-
+  // No fallback: whoever is still untitled here topped nothing, and the page
+  // leaves them off rather than inventing an honour for them.
   if (titles.length === 0) return null
 
   return {

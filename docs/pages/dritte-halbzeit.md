@@ -118,7 +118,7 @@ next.
 | **Spiel des Spieltags** | League | The real fixture that paid the league the most | no squad named a fixture |
 | **Glückspilz und Pechvogel** | League | The narrowest gap in the matchday table | fewer than three managers played, **or the league plays duels** |
 | **Form-Kurve** | Me | This matchday against the viewer's own season | before matchday 3, or fewer than three played |
-| **Siegerehrung** | League | One honour per manager — Spieltagssieger, Bankdrücker, Kartenkönig, Holzfäller, Sparfuchs, Lückenbüßer, Torjäger, Rückhalt. The **Rote Laterne** goes to the manager who finished last, and only to them; anyone left without a title is listed as *Mittelfeld* with their place | never |
+| **Siegerehrung** | League | At most one honour per manager — Spieltagssieger, Bankdrücker, Kartenkönig, Holzfäller, Sparfuchs, Lückenbüßer, Torjäger, Rückhalt. The **Rote Laterne** goes to the manager who finished last, and only to them. A manager who tops no ranking is **left off the page** — see below | never |
 
 Two rules run through all of them:
 
@@ -127,6 +127,19 @@ Two rules run through all of them:
   on Bankdrama, because that is the page about them.
 - **The viewer is worth points of priority.** A ranking the reader tops or
   props up is a better page than the same ranking with them in the middle.
+
+### Nobody gets a prize for turning up
+
+The closing page hands out **at most one honour each, and only to managers who
+earned one**. The honours are tried in order of what they are worth and a
+manager already holding one is skipped, so the matchday winner cannot sweep
+four of them; the *Rote Laterne* is given out second, before any other honour
+could take the last-placed manager off the list.
+
+A manager who topped nothing is then simply not on the page. There was a
+consolation line for them — their placement under the invented title
+*Mittelfeld* — and it made the real honours worth less. An empty-handed
+manager leaves the pub empty-handed.
 
 ### Duel leagues
 
