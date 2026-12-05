@@ -1,5 +1,9 @@
+import { ACTIVITY_PAGE_BUILDERS } from '@/lib/dritteHalbzeit/activityPages'
 import { DUEL_PAGE_BUILDERS, duelsOf } from '@/lib/dritteHalbzeit/duelPages'
 import { INSIGHT_PAGE_BUILDERS } from '@/lib/dritteHalbzeit/insightPages'
+import { NONSENSE_PAGE_BUILDERS } from '@/lib/dritteHalbzeit/nonsensePages'
+import { RANKING_PAGE_BUILDERS } from '@/lib/dritteHalbzeit/rankingPages'
+import { serien } from '@/lib/dritteHalbzeit/streakPages'
 import {
   activeManagers,
   average,
@@ -36,11 +40,16 @@ import {
  *
  * ## How the running order is decided
  *
- * The catalogue is **far longer than the story on purpose** — around forty
- * builders for about ten slots. The four rules that settle it — fixed first
- * and last page, spotlight, then priority, at most two per group, replayed in
- * catalogue order — live in [`selectStory`](../story/order.ts), which the
+ * The catalogue is **far longer than the story on purpose** — around fifty
+ * builders for about sixteen slots. The five rules that settle it — fixed
+ * first and last page, a floor for the `fun` group, spotlight, then priority,
+ * at most three per group, replayed in catalogue order — live in
+ * [`selectStory`](../story/order.ts), which the
  * [Vorglühen](../vorgluehen/preview.ts) calls with its own catalogue.
+ *
+ * What it drops is not thrown away: `dropped` is the list *Alle Karten* shows
+ * after the closing page, so every ranking a builder filled is one tap from
+ * the story even when it lost the competition for a slot.
  *
  * ## Why two matchdays do not look the same
  *
@@ -53,9 +62,18 @@ import {
  * ## Duel leagues
  *
  * In a duel league the opening page leads with the reader's own duel, the
- * [six duel pages](./duelPages.ts) join the catalogue, and *Glückspilz und
+ * [duel pages](./duelPages.ts) join the catalogue, and *Glückspilz und
  * Pechvogel* drops out: the narrowest gap in the matchday table is the
  * question a duel league answers with its pairings instead.
+ *
+ * **And the table means something else.** A duel league ranks by duel points,
+ * with Kickbase points only as the tie-break, so every page about places,
+ * gaps, leaders, neighbours or movement goes through
+ * [`compareTable`](../story/standings.ts). Winning the matchday means winning
+ * *your duel*; the highest score of the round is still an honour and no longer
+ * the headline. Pages about scoring itself — points per million, the best
+ * player, bench points, the nonsense tallies — stay on Kickbase points in
+ * both kinds of league.
  */
 
 /**
@@ -74,6 +92,10 @@ export function buildReport(input: ReportInput): Report {
   const catalogue: PageBuilder[] = [
     ...PAGE_BUILDERS,
     ...INSIGHT_PAGE_BUILDERS,
+    ...RANKING_PAGE_BUILDERS,
+    serien,
+    ...NONSENSE_PAGE_BUILDERS,
+    ...ACTIVITY_PAGE_BUILDERS,
     ...(input.isDuelMode ? DUEL_PAGE_BUILDERS : [glueckspilz]),
   ]
 
@@ -81,14 +103,14 @@ export function buildReport(input: ReportInput): Report {
     .map((builder) => builder(input))
     .filter((page): page is ReportPage => page !== null)
 
-  const { pages, droppedCount } = selectStory({
+  const { pages, dropped, droppedCount } = selectStory({
     opening,
     closing,
     candidates: built,
     seed: input.day,
   })
 
-  return { day: input.day, pages, droppedCount }
+  return { day: input.day, pages, dropped, droppedCount }
 }
 
 /**

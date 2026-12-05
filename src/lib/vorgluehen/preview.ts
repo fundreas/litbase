@@ -1,6 +1,7 @@
 import { selectStory } from '@/lib/story/order'
 import { DUEL_PREVIEW_BUILDERS } from '@/lib/vorgluehen/duelPages'
 import { orakel, orakelDuelle, prognose } from '@/lib/vorgluehen/fixedPages'
+import { FUN_PREVIEW_BUILDERS } from '@/lib/vorgluehen/funPages'
 import { PREVIEW_PAGE_BUILDERS } from '@/lib/vorgluehen/pages'
 import type {
   Preview,
@@ -18,10 +19,20 @@ import type {
  * hand-written league rather than against a weekend that happens to have the
  * right shape.
  *
- * The running order is [`selectStory`](../story/order.ts), the same four rules
+ * The running order is [`selectStory`](../story/order.ts), the same five rules
  * the [Dritte Halbzeit](../dritteHalbzeit/report.ts) settles its own catalogue
- * with: fixed first and last page, spotlight, then priority, at most two per
- * group, replayed in catalogue order.
+ * with: fixed first and last page, a floor for the `fun` group, spotlight,
+ * then priority, at most three per group, replayed in catalogue order.
+ *
+ * What it drops is not thrown away: `dropped` is the list *Alle Karten* shows
+ * after the Orakel, so a page that lost the competition for a slot is one tap
+ * from the story.
+ *
+ * **In a duel league the table means duel points**, with Kickbase points as
+ * the tie-break, so every page here about places, gaps, neighbours, form or
+ * favourites goes through [`compareTable`](../story/standings.ts). Pages about
+ * the forecast itself stay on Kickbase points: that is what the model
+ * predicts.
  *
  * ## What is fixed
  *
@@ -56,6 +67,7 @@ export function buildPreview(input: PreviewInput): Preview {
 
   const catalogue: PreviewBuilder[] = [
     ...PREVIEW_PAGE_BUILDERS,
+    ...FUN_PREVIEW_BUILDERS,
     ...(input.isDuelMode ? DUEL_PREVIEW_BUILDERS : []),
   ]
 
@@ -63,14 +75,14 @@ export function buildPreview(input: PreviewInput): Preview {
     .map((builder) => builder(input))
     .filter((page): page is PreviewPage => page !== null)
 
-  const { pages, droppedCount } = selectStory({
+  const { pages, dropped, droppedCount } = selectStory({
     opening,
     closing,
     candidates: built,
     seed: input.day,
   })
 
-  return { day: input.day, pages, droppedCount }
+  return { day: input.day, pages, dropped, droppedCount }
 }
 
 /** Is this story worth opening? See {@link MINIMUM_PAGES}. */

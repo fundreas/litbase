@@ -1,4 +1,5 @@
 import { POSITION_LABEL } from '@/api/models'
+import { activityHonours } from '@/lib/dritteHalbzeit/activityPages'
 import {
   CATEGORY_LABEL,
   CATEGORY_SINGULAR,
@@ -16,7 +17,10 @@ import {
   emptySlotsOf,
   fieldedOf,
   hasBreakdowns,
+  leaguePlacements,
   managerFace,
+  marketValueOf,
+  matchdayWinners,
   moneyLabel,
   perMillionLabel,
   perfectEleven,
@@ -24,6 +28,10 @@ import {
   pointsFromCategory,
   pointsLabel,
   pointsPerMillion,
+  previousPlacements,
+  tableValueLabel,
+  tableValueOf,
+  topScorer,
 } from '@/lib/dritteHalbzeit/helpers'
 import type {
   Face,
@@ -35,6 +43,8 @@ import type {
   StatLine,
   TallyGroup,
 } from '@/lib/dritteHalbzeit/types'
+import { nonsenseLeaders } from '@/lib/dritteHalbzeit/nonsensePages'
+import { streakHonours } from '@/lib/dritteHalbzeit/streakPages'
 import { delta, money, placement, points as fmtPoints } from '@/lib/format'
 import { PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
 
@@ -107,15 +117,25 @@ export const anpfiff: PageBuilder = (input) => {
       value: pointsLabel(best.points - me.points),
     })
   }
-  if (me.previous !== undefined) {
-    const moved = me.previous.seasonPlacement - me.seasonPlacement
+  /* **The table line is the league's own table.** In a duel league that is
+     the duel table — duel points, Kickbase points as the tie-break — because
+     that is the table the reader's place is actually in. See
+     [`compareTable`](../story/standings.ts). */
+  const now = leaguePlacements(input).get(me.id)
+  const was = previousPlacements(input).get(me.id)
+  if (now !== undefined) {
+    const moved = was === undefined ? 0 : was - now
     lines.push({
-      label: 'In der Tabelle',
+      label: input.isDuelMode ? 'In der Duell-Tabelle' : 'In der Tabelle',
       value:
-        moved === 0
-          ? `${placement(me.seasonPlacement)} — unverändert`
-          : `${placement(me.previous.seasonPlacement)} → ${placement(me.seasonPlacement)}`,
+        was === undefined || moved === 0
+          ? `${placement(now)} — unverändert`
+          : `${placement(was)} → ${placement(now)}`,
       tone: moved === 0 ? undefined : moved > 0 ? 'positive' : 'negative',
+    })
+    lines.push({
+      label: input.isDuelMode ? 'Duellpunkte' : 'Saisonpunkte',
+      value: tableValueLabel(input, tableValueOf(input, me)),
     })
   }
 
@@ -505,10 +525,14 @@ export const protzkader: PageBuilder = (input) => {
       bar: barOf(manager.teamValue, max),
       isViewer: manager.isViewer,
     })),
+    /* The *Sparfuchs* line used to live here, dividing by the **whole**
+       squad's value — bench included, which punished a manager for reserves
+       who could not score for him. It is now its own full-league table over
+       the value he actually fielded; see [`rankingPages`](./rankingPages.ts). */
     note:
       thrifty === undefined
         ? undefined
-        : `Sparfuchs: ${thrifty.name} holte ${perMillionLabel(
+        : `Meiste Punkte je Million Kaderwert: ${thrifty.name} mit ${perMillionLabel(
             pointsPerMillion(thrifty.points, thrifty.teamValue),
           )}.`,
   }
@@ -1273,8 +1297,49 @@ export const formkurve: PageBuilder = (input) => {
         label: 'Schwächster Spieltag',
         value: `${String(worst.day)}. Spieltag · ${pointsLabel(worst.points)}`,
       },
+      /* **Form in a duel league is a record, not an average.** The points
+         above are still the reader's own scoring, which is what the page is
+         about — but a manager on 7-3 in duels and under their average this
+         weekend has a story the average alone tells backwards. */
+      ...duelRecordLine(input, me.id),
     ],
   }
+}
+
+/**
+ * The reader's duel record so far this season, as one line — wins, draws and
+ * defeats out of [`duelHistory`](./types.ts), each resolved by comparing the
+ * two `mdp` values.
+ *
+ * Empty in a classic league, and empty before three played duels, where a
+ * record is a list of results.
+ */
+function duelRecordLine(input: ReportInput, managerId: string): StatLine[] {
+  if (!input.isDuelMode || input.duelHistory === undefined) return []
+
+  let won = 0
+  let drawn = 0
+  let lost = 0
+  for (const day of input.duelHistory) {
+    const own = day.byManagerId.get(managerId)
+    if (own?.opponentId === undefined) continue
+    const opponent = day.byManagerId.get(own.opponentId)
+    if (opponent === undefined) continue
+    if (own.points > opponent.points) won += 1
+    else if (own.points < opponent.points) lost += 1
+    else drawn += 1
+  }
+  if (won + drawn + lost < 3) return []
+
+  return [
+    {
+      label: 'Deine Duellbilanz',
+      value: `${String(won)}S ${String(drawn)}U ${String(lost)}N · ${String(
+        won * 3 + drawn,
+      )} Duellpunkte`,
+      tone: won >= lost ? 'positive' : 'negative',
+    },
+  ]
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1290,16 +1355,37 @@ export const formkurve: PageBuilder = (input) => {
  * place, so the manager who finished last is given it second, before any other
  * honour can take them off the list.
  *
- * **A manager who tops no ranking at all is simply not on the page.** There
- * was a consolation line for them — their placement, under the invented title
- * *Mittelfeld* — and Andreas was right that it is worse than nothing: a
- * ceremony that hands out a certificate for turning up devalues the ones that
- * were won. An empty-handed manager leaves the pub empty-handed.
+ * ## Something for everyone, without a consolation prize
+ *
+ * There was a consolation line once — a manager's placement, under the
+ * invented title *Mittelfeld* — and Andreas was right that it was worse than
+ * nothing: a ceremony that hands out a certificate for turning up devalues the
+ * ones that were won. It is still gone, and the rule is unchanged: **a manager
+ * who tops no ranking at all is simply not on the page.**
+ *
+ * What changed is the **pool**. The honours used to come from eight rankings,
+ * all of them serious, so in a league of ten the back half of the table left
+ * empty-handed every week — which is the same complaint from the other end.
+ * The page now draws from everything the report builds: the full-league
+ * tables, every one of the [nonsense statistics](./nonsensePages.ts), the
+ * [streaks](./streakPages.ts) and the [window's activity](./activityPages.ts).
+ * There are far more honours than managers, most of them ridiculous, and the
+ * practical effect is that almost everybody tops *something* — as themselves,
+ * for something they actually did, and not for attending.
+ *
+ * ## Winning the matchday
+ *
+ * In a classic league the top honour is the highest score. In a **duel
+ * league** it is winning your duel, which half the field does — so the duel
+ * winners are honoured as *Duellsieger* with their margin, and the highest
+ * score of the round becomes *Topscorer*: still worth something, no longer the
+ * headline. See [`matchdayWinners`](./helpers.ts).
  */
 export const siegerehrung: PageBuilder = (input) => {
   const played = activeManagers(input)
   if (played.length === 0) return null
 
+  const byId = new Map(input.managers.map((manager) => [manager.id, manager]))
   const taken = new Set<string>()
   const titles: Array<{
     managerId: string
@@ -1324,18 +1410,46 @@ export const siegerehrung: PageBuilder = (input) => {
   }
 
   const byPoints = [...played].sort((a, b) => b.points - a.points)
-  const winner = byPoints[0]
-  award(
-    winner,
-    'Spieltagssieger',
-    winner === undefined ? '' : pointsLabel(winner.points),
-  )
 
-  // The *Rote Laterne* is last place and nothing else, so it goes out second:
+  if (input.isDuelMode) {
+    /* The duel winners first, best margin first so the podium glyphs land on
+       the most convincing wins. Every one of them won the thing the matchday
+       was actually about. */
+    const winners = matchdayWinners(input)
+      .map((manager) => {
+        const opponent = byId.get(manager.duel?.opponentId ?? '')
+        return { manager, margin: manager.points - (opponent?.points ?? 0) }
+      })
+      .sort((left, right) => right.margin - left.margin)
+    for (const { manager, margin } of winners) {
+      award(manager, 'Duellsieger', `${fmtPoints(margin)} Pkt Vorsprung`)
+    }
+    const top = topScorer(input)
+    award(
+      top,
+      'Topscorer des Spieltags',
+      top === undefined ? '' : pointsLabel(top.points),
+    )
+  } else {
+    const winner = byPoints[0]
+    award(
+      winner,
+      'Spieltagssieger',
+      winner === undefined ? '' : pointsLabel(winner.points),
+    )
+  }
+
+  // The *Rote Laterne* is last place and nothing else, so it goes out next:
   // exactly one manager carries it, and no other honour can take it off them.
   const last = byPoints.at(-1)
   if (last !== undefined && byPoints.length > 1) {
     award(last, 'Rote Laterne', `Letzter · ${pointsLabel(last.points)}`)
+  }
+
+  /* The streaks come high: being on a run of four is the one honour a manager
+     cannot have bought this week. */
+  for (const honour of streakHonours(input)) {
+    award(byId.get(honour.managerId), honour.title, honour.detail)
   }
 
   const benchKing = [...played].sort(
@@ -1358,24 +1472,35 @@ export const siegerehrung: PageBuilder = (input) => {
     award(cardKing.manager, 'Kartenkönig', cardKing.detail)
   }
 
-  const fouler = mostOf(input, played, 'foul')
-  if (fouler !== undefined && fouler.count > 0) {
-    award(fouler.manager, 'Holzfäller', `${String(fouler.count)} Fouls`)
+  const thrifty = [...played]
+    .map((manager) => ({
+      manager,
+      rate: pointsPerMillion(
+        manager.points,
+        marketValueOf(fieldedOf(input, manager.id)),
+      ),
+    }))
+    .filter(
+      (entry): entry is { manager: ReportManager; rate: number } =>
+        entry.rate !== undefined,
+    )
+    .sort((a, b) => b.rate - a.rate)[0]
+  if (thrifty !== undefined) {
+    award(thrifty.manager, 'Sparfuchs', perMillionLabel(thrifty.rate))
   }
 
-  const thrifty = [...played]
-    .filter((manager) => manager.teamValue > 0)
-    .sort(
-      (a, b) =>
-        (pointsPerMillion(b.points, b.teamValue) ?? 0) -
-        (pointsPerMillion(a.points, a.teamValue) ?? 0),
-    )[0]
-  if (thrifty !== undefined) {
-    award(
-      thrifty,
-      'Sparfuchs',
-      perMillionLabel(pointsPerMillion(thrifty.points, thrifty.teamValue)),
+  const lavish = [...played]
+    .map((manager) => ({
+      manager,
+      value: marketValueOf(fieldedOf(input, manager.id)),
+    }))
+    .filter(
+      (entry): entry is { manager: ReportManager; value: number } =>
+        entry.value !== undefined,
     )
+    .sort((a, b) => b.value - a.value)[0]
+  if (lavish !== undefined) {
+    award(lavish.manager, 'Luxuself', moneyLabel(lavish.value))
   }
 
   const gaps = [...played].sort((a, b) => emptySlotsOf(b) - emptySlotsOf(a))[0]
@@ -1388,6 +1513,15 @@ export const siegerehrung: PageBuilder = (input) => {
     award(scorer.manager, 'Torjäger', `${String(scorer.count)} Tore in der Elf`)
   }
 
+  const provider = mostOf(input, played, 'assist')
+  if (provider !== undefined && provider.count > 0) {
+    award(
+      provider.manager,
+      'Vorlagengeber',
+      `${String(provider.count)} Vorlagen in der Elf`,
+    )
+  }
+
   const keeperOwner = played.find((manager) =>
     fieldedOf(input, manager.id).some(
       (player) =>
@@ -1397,9 +1531,21 @@ export const siegerehrung: PageBuilder = (input) => {
   if (keeperOwner !== undefined)
     award(keeperOwner, 'Rückhalt', 'Sein Torwart hielt')
 
+  /* The window, and then the ridiculous half. By the time these are reached
+     every manager who did something serious already has a title, so what is
+     left is the back half of the table — and this is where they get theirs. */
+  for (const honour of activityHonours(input)) {
+    award(byId.get(honour.managerId), honour.title, honour.detail)
+  }
+  for (const honour of nonsenseLeaders(input)) {
+    award(byId.get(honour.managerId), honour.title, honour.detail)
+  }
+
   // No fallback: whoever is still untitled here topped nothing, and the page
   // leaves them off rather than inventing an honour for them.
   if (titles.length === 0) return null
+
+  const empty = played.length - titles.length
 
   return {
     id: 'siegerehrung',
@@ -1412,7 +1558,10 @@ export const siegerehrung: PageBuilder = (input) => {
     kicker: `${String(input.day)}. Spieltag`,
     title: 'Siegerehrung',
     titles,
-    note: 'Bis zum nächsten Spieltag.',
+    note:
+      empty > 0
+        ? `${String(empty)} ${empty === 1 ? 'Manager geht' : 'Manager gehen'} leer aus. Bis zum nächsten Spieltag.`
+        : 'Bis zum nächsten Spieltag.',
   }
 }
 
