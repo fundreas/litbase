@@ -1,4 +1,4 @@
-import { Shirt, Trophy } from 'lucide-react'
+import { Scale, Shirt, Trophy } from 'lucide-react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 
 import { useDuelRosters } from '@/api/hooks/useDuelRosters'
@@ -15,6 +15,7 @@ import {
   type DuelSide,
 } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
+import { DuelCompareTab } from '@/components/duels/DuelCompareTab'
 import { DuelLineupTab } from '@/components/duels/DuelLineupTab'
 import { DuelRankingTab } from '@/components/duels/DuelRankingTab'
 import { DuelSwitchBar } from '@/components/duels/DuelSwitchBar'
@@ -26,18 +27,33 @@ import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
 import { points } from '@/lib/format'
 
-/** Tab value ⇄ route segment, following the squad page's convention. */
-const TABS = { lineup: 'lineup', ranking: 'ranking' } as const
+/**
+ * Tab value ⇄ route segment, following the squad page's convention.
+ *
+ * The pitch is the default and has **no** segment of its own; the other two
+ * are the segment they are named by, which is what the tab derivation below
+ * and the switch bar's links both read.
+ */
+const TABS = { lineup: 'lineup', ranking: 'ranking', compare: 'h2h' } as const
 type TabValue = (typeof TABS)[keyof typeof TABS]
 
+/** The path segment a view lives under — nothing at all for the pitch. */
+const SEGMENT: Record<TabValue, string> = {
+  [TABS.lineup]: '',
+  [TABS.ranking]: `/${TABS.ranking}`,
+  [TABS.compare]: `/${TABS.compare}`,
+}
+
 /**
- * One duel, in detail: both elevens, and every player of the two ranked.
+ * One duel, in detail: both elevens, every player of the two ranked, and the
+ * two squads compared.
  *
  *   /leagues/:leagueId/duels/:duelId         → Aufstellung
  *   /leagues/:leagueId/duels/:duelId/ranking → Rangliste
+ *   /leagues/:leagueId/duels/:duelId/h2h     → Vergleich
  *
- * Two routes, one component — the view is read out of the segment, so each is
- * linkable and survives a refresh, and they are switched by a
+ * Three routes, one component — the view is read out of the segment, so each
+ * is linkable and survives a refresh, and they are switched by a
  * [`BottomTabBar`](../components/ui/BottomTabBar.tsx), the app's control for
  * views of one page. The scoreline above them belongs to neither and does not
  * move when the tab changes, exactly as on
@@ -46,8 +62,8 @@ type TabValue = (typeof TABS)[keyof typeof TABS]
  * `duelId` is both manager ids joined with `-`, which is what the list page
  * already uses as a React key — so the URL needs no lookup table and a shared
  * link resolves for anyone in the league. The matchday rides along in `?day=`,
- * exactly as on the list, and **on both tab links**, so switching views cannot
- * quietly drop you onto the current matchday.
+ * exactly as on the list, and **on all three tab links**, so switching views
+ * cannot quietly drop you onto the current matchday.
  *
  * The pairing itself is read from `useDuels`, the same query the list page
  * ran, so arriving here costs nothing extra for the duel — only the rosters
@@ -108,13 +124,15 @@ export function DuelDetailPage() {
 
   const tab: TabValue = location.pathname.endsWith(`/${TABS.ranking}`)
     ? TABS.ranking
-    : TABS.lineup
+    : location.pathname.endsWith(`/${TABS.compare}`)
+      ? TABS.compare
+      : TABS.lineup
 
   const backTo = `/leagues/${leagueId}/duels?day=${String(selectedDay ?? '')}`
 
   /*
-   * The matchday rides along in `?day=` on both tabs, so switching views never
-   * drops it — a tab that landed on the current matchday instead of the one
+   * The matchday rides along in `?day=` on all three tabs, so switching views
+   * never drops it — a tab that landed on the current matchday instead of the one
    * being looked at would be a quiet way to show the wrong duel.
    */
   const base = `/leagues/${leagueId}/duels/${duelId ?? ''}`
@@ -124,13 +142,21 @@ export function DuelDetailPage() {
       value: TABS.lineup,
       label: 'Aufstellung',
       icon: Shirt,
-      to: `${base}${day}`,
+      to: `${base}${SEGMENT[TABS.lineup]}${day}`,
     },
     {
       value: TABS.ranking,
       label: 'Rangliste',
       icon: Trophy,
-      to: `${base}/${TABS.ranking}${day}`,
+      to: `${base}${SEGMENT[TABS.ranking]}${day}`,
+    },
+    /* **Vergleich** — the duel read sideways, a dozen small comparisons of the
+       two squads. See [`DuelCompareTab`](../components/duels/DuelCompareTab.tsx). */
+    {
+      value: TABS.compare,
+      label: 'Vergleich',
+      icon: Scale,
+      to: `${base}${SEGMENT[TABS.compare]}${day}`,
     },
   ]
 
@@ -197,9 +223,7 @@ export function DuelDetailPage() {
           activeDuelId={duel.id}
           hasStarted={hasStarted}
           viewerId={user?.id}
-          to={(id) =>
-            `/leagues/${leagueId}/duels/${id}${tab === TABS.ranking ? `/${TABS.ranking}` : ''}${day}`
-          }
+          to={(id) => `/leagues/${leagueId}/duels/${id}${SEGMENT[tab]}${day}`}
         />
       )}
 
@@ -262,6 +286,18 @@ export function DuelDetailPage() {
             rosters={rosters.data}
             leagueId={leagueId}
             day={selectedDay}
+          />
+        ) : tab === TABS.compare ? (
+          /* The matchdays are what gates the history fan-out, and they are
+             handed over only here — the other two views never pay for it. */
+          <DuelCompareTab
+            rosters={rosters.data}
+            leagueId={leagueId}
+            competitionId={competitionId}
+            day={selectedDay}
+            state={state}
+            matchdays={schedule.data?.matchdays}
+            marketValues={marketValues}
           />
         ) : (
           <DuelLineupTab

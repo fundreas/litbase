@@ -551,7 +551,8 @@ corner](#the-dots-in-the-corner) below.
 Several pages dock a bar **of their own**, which is a different thing:
 [`BottomTabBar`](../src/components/ui/BottomTabBar.tsx) switches between views
 of the page you are already on — Kader ⇄ Aufstellung ⇄ Live, the player page's
-four tabs, the match page's three, the [team page](pages/team.md)'s four, the
+four tabs, the match page's three, the [duel page](pages/duel-detail.md)'s
+Aufstellung ⇄ Rangliste ⇄ Vergleich, the [team page](pages/team.md)'s four, the
 [manager page](pages/manager-detail.md)'s five in a duel league, and
 the [market](pages/market.md#the-bar-and-which-tabs-it-has)'s Markt ⇄ Manager ⇄
 Gebote, the [Rangliste](pages/ranking.md#two-views)'s Rangliste ⇄ Battles —

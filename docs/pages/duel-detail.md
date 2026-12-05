@@ -1,11 +1,12 @@
 # Duel detail — "Duell"
 
 [← Back to index](../README.md) ·
-Routes `/leagues/:leagueId/duels/:duelId?day=N` and `…/:duelId/ranking` ·
+Routes `/leagues/:leagueId/duels/:duelId?day=N`, `…/:duelId/ranking` and
+`…/:duelId/h2h` ·
 [`src/pages/DuelDetailPage.tsx`](../../src/pages/DuelDetailPage.tsx)
 
-One duel from the [Duels](duels.md) list, opened: both elevens and a combined
-player ranking.
+One duel from the [Duels](duels.md) list, opened: both elevens, a combined
+player ranking, and the two squads [compared](#vergleich).
 
 ## Layout
 
@@ -41,8 +42,8 @@ player ranking.
   └───────────────────────┘    └───────────────────────┘
 
   ┌──────────────────────────────────────────┐
-  │      👕                    🏆            │   the bottom tab bar
-  │  Aufstellung            Rangliste        │
+  │     👕            🏆            ⚖        │   the bottom tab bar
+  │ Aufstellung    Rangliste    Vergleich    │
   └──────────────────────────────────────────┘
 ```
 
@@ -334,12 +335,17 @@ tap away. A league of two has only this duel and gets no bar.
 ```
 /leagues/:leagueId/duels/:duelId          → Aufstellung (the pitch)
 /leagues/:leagueId/duels/:duelId/ranking  → Rangliste
+/leagues/:leagueId/duels/:duelId/h2h      → Vergleich
 ```
 
-Two routes, one component, the view derived from the segment — the same
+Three routes, one component, the view derived from the segment — the same
 convention as the [squad page](squad.md), for the same reason: each is linkable
 and survives a refresh. Switching uses `replace`, so back leaves the page
-rather than walking through every visit.
+rather than walking through every visit. The **pitch stays the default** and is
+the one view with no segment of its own; the other two are named by theirs
+([`SEGMENT`](../../src/pages/DuelDetailPage.tsx) is the one table both the tab
+links and the [switch bar](#the-switch-bar) read it out of, so a pairing
+switched on *Vergleich* lands on *Vergleich*).
 
 **The control is a [`BottomTabBar`](../../src/components/ui/BottomTabBar.tsx)**,
 the app's control for views of one page — the same bar the
@@ -355,7 +361,7 @@ The toggle did not disappear so much as move down a level — the
 is the division this page should have had all along: **the bar for where you
 are, a toggle for how it is arranged.**
 
-`?day=` is on **both tab links**, not just the current URL. A tab that dropped
+`?day=` is on **all three tab links**, not just the current URL. A tab that dropped
 it would land on the competition's current matchday while the reader was
 looking at another one — the same duel id, a different week, and no visible
 sign of the switch.
@@ -812,6 +818,8 @@ too — the rules are the hook's, not this page's.
 | `useTeamSheets` ×N | `/matches/{mid}/details` | every match about to start — [above](#the-clubs-team-sheet) |
 | `useRosterMarketValue` ×N | `/leagues/{id}/players/{pid}/marketvalue/365` | [Player — Marktwert](player-detail.md); see [below](#what-the-dated-values-cost) |
 | `useSeasonSchedule` | `/competitions/{id}/matchdays` | same cache entry as `useMatchdayFixtures` — the kick-off the values are dated to |
+| `useMatchdayMatches` | `/competitions/{id}/matchdays` | **Vergleich only** — the same cache entry again, for the clubs' names and crests |
+| `useDuelHistory` ×N | `/leagues/{id}/ranking?dayNumber=` | **Vergleich only** — one per past matchday, each the entry [Duels](duels.md) and a [manager's season](manager-detail.md#duelle) fill; see [What the cheap cards cost](#what-the-cheap-cards-cost) |
 
 `useManagerSquad` is how the app reads another manager's lineup today. It is
 **not** the only way, though this file said so until 2026-09-04:
@@ -989,15 +997,230 @@ scored, it just did not count, and omitting them would make this tab disagree
 with the lineup tab about who exists. Players with no points yet sort **last**
 rather than as zero — not knowing is not the same as nothing.
 
+## Vergleich
+
+[`DuelCompareTab`](../../src/components/duels/DuelCompareTab.tsx) —
+**the duel read sideways**: a dozen small answers to *who is actually winning
+this, and why*. The pitch shows the shape of the two teams and the Rangliste
+ranks the twenty-two players; neither says that one manager's defence has
+scored twice the other's, that a bench was worth 300 points, or that these two
+have met twice already this season and split it.
+
+```
+  ┌──────────────────────────────────────────┐
+  │ KRÄFTEVERGLEICH                          │
+  │   834        PUNKTE        824           │
+  │ ▰▰▰▰▰▰▰▰▰│▰▰▰▰▰▰▰▰▰                      │
+  │  98,2 M €     ELF      101,4 M €         │
+  │ ▰▰▰▰▰▰▰▰│▰▰▰▰▰▰▰▰▰                       │
+  │  … Bank, Erwartet                        │
+  ├──────────────────────────────────────────┤
+  │ NOCH OFFEN                               │
+  │   240      AUSSTEHEND       80           │
+  │ (A) Danger du        GOATstaller (A)     │
+  │ 7 beendet · 2 laufend · 2 offen   …      │
+  │ ▰▰▰▰▰▰▰▰▰▰▰▰▰▰░░░░░░                     │
+  │ Siegchance 71 % : 29 % · Projektion 1.074│
+  ├──────────────────────────────────────────┤
+  │ MANNSCHAFTSTEILE                         │
+  │    64        TOR          9              │
+  │   321      ABWEHR       288              │
+  │   … Mittelfeld, Angriff                  │
+  ├──────────────────────────────────────────┤
+  │ TOP UND FLOP │ VEREINS-DUELL │ FORM │ …  │
+  └──────────────────────────────────────────┘
+```
+
+**One rule, every card: manager A left, manager B right** — the order the
+[header's scoreline](#header) establishes. The headline figures are
+[`MirrorRow`](../../src/components/duels/DuelCompareCard.tsx)s: two bars growing
+out of a shared centre line, scaled against the larger of the two, so the
+leader's is always full width and what is read is the *gap*. Two bars side by
+side at opposite ends of a card would make the reader compare two lengths; a
+common baseline in the middle does it for them. A figure that is not known
+draws a dash and **no bar at all**, and so does a negative one — a bar growing
+leftwards out of the centre of a mirrored pair is indistinguishable from the
+opponent's, and an axis is more than a row of a card can earn.
+
+**It never invents a figure.** A card with nothing to say returns `null` rather
+than drawing dashes: twelve dashes under twelve headings read as a page that
+failed to load, and one dash among real figures reads as a manager who scored
+nothing.
+
+### Which points figure, and why there are two
+
+Two numbers are in play on this page and they are **not** interchangeable:
+
+| Figure | What it is | Where it is used |
+| ------ | ---------- | ---------------- |
+| `totalPoints` | Kickbase's own matchday total from the standings — what the [scoreline](#header) shows, the number the duel is decided on, the [empty-slot penalty](../../src/lib/lineup.ts) included | *Kräftevergleich*, the win probability |
+| The eleven's row sum | The fielded players' own points added up (`lineupPoints`) | every **ratio** — points per million, over/under, dependence, the bench |
+
+A ratio has to divide by the value of the same eleven it counts, and dividing a
+*penalised* total by them would quietly charge the manager for a slot he left
+empty. So the tape shows the first, every ratio uses the second, and the two
+are never mixed inside one figure.
+
+Everything that is still ahead is measured with
+[`projectedPointsTotal`](../../src/lib/expectedPoints.ts) — the real score
+where one exists, the reader's own guess or the model's prediction where it
+does not. That is the one measure that works at all three ends of a weekend
+without a card changing its mind, and it is the same figure the pitch's corner
+plates already carry.
+
+### The insights, and what each one is
+
+| Card | Formula | Shown |
+| ---- | ------- | ----- |
+| **Kräftevergleich** | Four mirrored bars: `totalPoints`, the eleven's kick-off value, the bench's (`squad − lineup`), and `SUM(expected)` over the eleven | always; a figure not yet known is a dash |
+| **Noch offen** | Per side `finished / playing / open` over the fielded eleven, plus `SUM(max(0, expected − scored))` over the matches not over — see [the win probability](#the-win-probability) | until the matchday is settled |
+| **Mannschaftsteile** | Tor / Abwehr / Mittelfeld / Angriff, each side's line through `projectedPointsTotal`, with who takes it | always; a line nobody fielded is `0` and still drawn |
+| **Top und Flop** | Best and worst **scorer of the fielded eleven**; players with no score are skipped, and the flop is dropped where it would be the same man | once points exist |
+| **Punkte pro Million** | `lineupPoints ÷ (lineup value ÷ 1 000 000)` | once points exist **and both** sides can be valued |
+| **Soll und Haben** | `lineupPoints − SUM(expected)` over the same eleven | once points exist, unless nothing was expected of either |
+| **Abhängigkeit** | `best scorer ÷ lineupPoints`, absent where that total is nought or less | once points exist |
+| **Auf der Bank gelassen** | The best **legal** eleven out of the whole squad against the one that played — see [below](#the-best-legal-eleven) | once points exist |
+| **Vereins-Duell** | Fielded players grouped by `fixture.matchId`, keeping the matches **both** managers are in; plus each side's clubs with more than one player | always, when there is either to show |
+| **Bisherige Duelle** | Earlier meetings this season, the record, the points aggregate and the widest win — see [the cheap cards](#what-the-cheap-cards-cost) | always; a first meeting is a sentence |
+| **Form** | Each manager's last five **duel results**, newest first, and their average over every finished matchday | once a matchday is over |
+
+**Every player is a link to his page and every manager to theirs**, matchday
+and all, exactly as on the other two views. The player chip is a reduced
+[`DuelPlayerRow`](../../src/components/duels/DuelPlayerRow.tsx) — the same
+portrait and the same destination, without the fixture, the scoreline and the
+team sheet, which are more furniture than one name in a half-width card can
+hold.
+
+### The best legal eleven
+
+*Auf der Bank gelassen* is not "the eleven highest scorers". A Kickbase lineup
+has to be one of the ten [formations](../../src/lib/lineup.ts) — one keeper,
+and a defence, midfield and attack of legal sizes — so four strikers on the
+bench cannot all come on. Every formation is tried and the best-scoring
+selection wins, which is **exact** rather than approximate: the four lines are
+independent, so the top scorers of each line are optimal within a formation,
+and there are only ten formations to try.
+
+A player with no `position` is in nobody's line and is simply left out, the
+same thing the [pitch](#positions-and-the-sold-players-that-went-missing) does
+with him. Where two formations score the same because the players to fill the
+difference do not exist, the one that fields **more** players wins — otherwise
+a squad holding two defenders would be labelled a 5-4-1.
+
+**Whether it would have flipped the duel** holds the opponent still: this
+manager fields his best eleven, the other fields exactly what he fielded.
+Anything else is two counterfactuals at once and cannot be read as a sentence.
+Both sides of that test are row sums, for the reason above. A best eleven is
+never worse than the one that played, so the outcome can only move in the
+manager's favour and the card can say *Hätte das Duell gedreht* without
+qualifying it.
+
+### The win probability
+
+Deliberately crude, and the card says so under it (*Grobes Modell … keine
+Wettquote*). [`winChance`](../../src/lib/duelCompare/outstanding.ts):
+
+```
+margin = (points₀ + outstanding₀) − (points₁ + outstanding₁)
+spread = 80 × √(unfinished fielded players, both sides)
+P(side 0 wins) = 1 / (1 + e^(−1.702 · margin / spread))
+```
+
+Three decisions, all of them on purpose:
+
+- **The projection is the midpoint.** Each side's expected final score is what
+  it has plus what is still to come, so a duel level *on projection* is a coin
+  toss whatever the two current scores are. "Forty behind with four matches to
+  play is winning" is the whole reason this card exists.
+- **Outstanding is what a player has left to give**, `max(0, expected −
+  scored)`, not his whole forecast: a striker on 90 at half time against a
+  forecast of 120 has 30 left, and counting the 120 again would add points
+  already standing in the scoreline. The floor at nought is the other half —
+  a player who has beaten his forecast does not owe the total anything back.
+- **The spread grows with the square root of the unfinished players**, the way
+  independent errors add, at a round 80 points of standard deviation each.
+  Kickbase matchday scores spread over roughly 0–250, and 80 is the order of
+  magnitude rather than a fitted figure; what the model has to get right is the
+  *shape* — a 300-point gap with one match left is all but settled, the same gap
+  with twenty-two to play is not.
+- **The curve is logistic**, `1.702` being the constant that makes it track the
+  normal distribution to within a percentage point. Far closer than the inputs
+  deserve, and it avoids an error-function approximation nobody could check by
+  eye.
+
+With nothing left to play the spread is nought and the answer is the scoreline:
+1, 0, or ½ for a dead heat.
+
+### What the cheap cards cost
+
+*Bisherige Duelle* and *Form* are the only things on this tab that ask the
+network anything, through
+[`useDuelHistory`](../../src/api/hooks/useDuelHistory.ts):
+**one request per past matchday, and not one more.**
+
+There is no endpoint for a season of pairings — `ranking?dayNumber=` carries
+one matchday's standings with the opponent inside it — so this is that request
+fanned out, exactly as a manager's
+[season of duels](manager-detail.md#duelle) does it. Crucially it is the **same
+cache entry**, through the shared `rankingDayQueryOptions`: a reader who has
+been through a manager's *Duelle* tab, or stepped across a few matchdays on the
+[duels page](duels.md), pays for the overlap once, and a matchday already seen
+costs nothing at all. Only matchdays that have **started** and that lie
+**before** the one being read are asked for, and the fan-out is mounted on this
+tab alone — the pitch and the Rangliste never pay for it.
+
+The rows land one matchday at a time and the cards fill in, with the same
+*Noch n Spieltage werden geladen …* line the manager page uses. A single
+matchday that fails is one meeting missing; the card errors only if every
+matchday does.
+
+**Everything else is free.** Both rosters, the kick-off market values and the
+expected points are what the page already holds, and the matchday's fixtures —
+which is where the clubs' names and crests for *Vereins-Duell* come from — are
+a third `select` over the very payload `useSeasonSchedule` fetched to find the
+matchday. There is **no per-player fan-out of any kind** on this tab, and no
+poll of its own: the figures move when the page's own poll moves them.
+
+### What is not on it
+
+**Table stakes** — where each manager would stand in the league table after a
+win, a draw or a loss — was specified and left out, because it cannot be
+derived cleanly from what is available. The table is ranked on `hhsp`, the
+season's duel points, and **the season fields of `ranking?dayNumber=` describe
+the table as it stands now whatever day is asked for** (see
+[`MatchdayStandings`](../../src/api/models.ts)) — so there is no way to read the
+total *before* this matchday out of any payload. Whether `hhsp` already
+includes the running matchday's `hhmp` is unverified, and the two readings
+differ by exactly the three points the card would be about. A scenario table
+that is silently three points out on every row is worse than no scenario table,
+so there is none.
+
+Also deliberately absent: goals and assists per player, and anything else
+needing `/leagues/{id}/players/{pid}` beyond what the page already fetches.
+
+### When each card appears
+
+| State | Rendering |
+| ----- | --------- |
+| Before kick-off | Forecast-led: *Kräftevergleich*, *Noch offen*, *Mannschaftsteile* on expected points, *Vereins-Duell*, *Bisherige Duelle*, *Form*. The cards that need real points are **absent**, not empty |
+| Live | Everything, on the page's existing poll |
+| Settled | The same, minus *Noch offen* — there is nothing left to come |
+| History still loading | The two cheap cards carry a spinner line; the rest of the tab is already drawn |
+| First meeting of the season | *Erstes Duell der Saison* in place of the record |
+
+The rosters' own loading, error and empty states are the page's and are shared
+with the other two views — see [States](#states).
+
 ## States
 
 | State | Rendering |
 | ----- | --------- |
 | Schedule or duel loading | `SkeletonList rows={8}` |
-| Rosters loading | The header and toggle render; `SkeletonList` in place of the pitch |
+| Rosters loading | The header and toggle render; `SkeletonList` in place of the pitch, the ranking or the Vergleich |
 | Error | `ErrorState` with retry |
 | Pairing not on this matchday | `EmptyState` with a link back to the list |
 | Matchday the API has no squads for | `EmptyState` — `isEmpty`, not an error; see [above](#the-squad-it-shows-is-the-matchdays) |
+| Vergleich, past matchdays still arriving | The tab is drawn; the two history cards carry a spinner line — see [When each card appears](#when-each-card-appears) |
 
 Points arriving late do **not** block the rows: a player renders with `–` and
 fills in, which is what keeps a live page from flashing a skeleton every minute.

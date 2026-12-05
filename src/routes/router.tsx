@@ -254,11 +254,13 @@ export const router = createBrowserRouter(
                 // so `ranking` can never be mistaken for one. Same
                 // arrangement as `matchday/ranking` above.
                 { path: 'duels/ranking', element: <DuelsPage /> },
-                // `:duelId` is both manager ids joined with `-`. Two routes, one
-                // component — the tab comes from the segment, so each view is
-                // linkable and survives a refresh, as on the squad page.
+                // `:duelId` is both manager ids joined with `-`. Three routes,
+                // one component — the tab comes from the segment, so each view
+                // is linkable and survives a refresh, as on the squad page.
                 { path: 'duels/:duelId', element: <DuelDetailPage /> },
                 { path: 'duels/:duelId/ranking', element: <DuelDetailPage /> },
+                // **Vergleich** — the two squads compared, head to head.
+                { path: 'duels/:duelId/h2h', element: <DuelDetailPage /> },
                 // The competition's clubs as a table, and one club in detail.
                 // **Saison** — the table and the season's player ranking, two
                 // views of one page as on the matchday and squad pages.
