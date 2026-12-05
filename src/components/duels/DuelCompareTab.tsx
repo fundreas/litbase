@@ -10,9 +10,9 @@ import {
 import {
   CompareCard,
   MirrorRow,
-  SideHeading,
   SplitColumns,
-} from '@/components/duels/DuelCompareCard'
+} from '@/components/compare/CompareCard'
+import { SideHeading } from '@/components/duels/DuelCompareCard'
 import { ClubClashCard } from '@/components/duels/DuelCompareClubs'
 import {
   DuelFormCard,

@@ -46,6 +46,11 @@ Defined in [`routes/router.tsx`](../src/routes/router.tsx) using
          ├─ preferences the reader's own settings; no drawer entry
          ├─ players
          │  └─ :playerId        one player; four tabs from the segment
+         ├─ compare
+         │  └─ :playerId        pick the player to compare him with
+         │     └─ :otherId      the two of them, side by side
+         │                      ?src=, ?manager=, ?team=, ?q= — the picker's
+         │                      source and its step
          └─ teams       the season: every club as a table
             └─ ranking  the season's 25 best players
             └─ :teamId          one club; four tabs from the segment

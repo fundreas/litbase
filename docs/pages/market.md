@@ -430,6 +430,19 @@ the same component
 ([`OfferFields`](../../src/components/market/OfferFields.tsx)), so the figure
 and the rules do not change on the way across.
 
+**Vergleichen** sits under it, the second ghost button and the other half of
+the same question: a bid is only worth making relative to somebody, and the
+[comparison](player-compare.md) is where *him or the one I already have* is
+answered. It opens that page with this listing's player fixed as A, and
+carries **no** amount — a comparison is about two players, and the figure in
+the field is about this one.
+
+Both leave with `replace`, because the page either of them opens is where the
+decision is now being made: a back press should find the market, not the sheet
+it was opened from. They are stacked rather than set side by side — at phone
+width two ghost buttons on one line truncate their own labels, and these are
+two different questions rather than two phrasings of one.
+
 Eight shortcut buttons step the amount by ±1, ±1 000, ±10 000 and ±100 000, in
 **two rows of four** — every `+` together, every `−` beneath it, the steps in
 the same order both times, so a finger that has learnt where `+1k` is finds

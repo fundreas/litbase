@@ -5,6 +5,7 @@ import type {
   PositionKey,
 } from '@/api/models'
 import type { Formation } from '@/lib/lineup'
+import type { Pair, SideIndex } from '@/lib/pair'
 
 /**
  * **The shapes the [Vergleich](../../components/duels/DuelCompareTab.tsx) is
@@ -22,11 +23,15 @@ import type { Formation } from '@/lib/lineup'
  * means and the formula behind it.
  */
 
-/** The two sides of a duel, in the order the page pairs them. */
-export type Pair<T> = [T, T]
-
-/** Which half of the duel something belongs to. */
-export type SideIndex = 0 | 1
+/**
+ * The two sides of a duel, and which half something belongs to.
+ *
+ * Declared in [`pair.ts`](../pair.ts) and re-exported here, because the
+ * [player comparison](../playerCompare/types.ts) pairs two players by exactly
+ * the same rule. Re-exported rather than moved outright so every `Pair` on
+ * this tab still reads as a fact about *this* file's models.
+ */
+export type { Pair, SideIndex }
 
 /* -------------------------------------------------------------------------- */
 /* Tale of the tape                                                           */

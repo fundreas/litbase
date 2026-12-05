@@ -14,6 +14,7 @@ import {
   type PlayerMatch,
   type StartProbability,
 } from '@/api/models'
+import { CompareToggle } from '@/components/player/CompareToggle'
 import { LineupPosterDialog } from '@/components/player/LineupPosterDialog'
 import { ScoutToggle } from '@/components/player/ScoutToggle'
 import { MatchEventBadge } from '@/components/player/MatchEventBadge'
@@ -41,11 +42,14 @@ import { useHashModal } from '@/lib/useHashModal'
  * "Fit" pill on 90% of players is decoration that trains people to ignore the
  * spot where the real warning appears.
  *
- * **The scout toggle sits at the end of that chip line** and is the header's
- * only control — see [`ScoutToggle`](./ScoutToggle.tsx). It belongs above the
- * tabs rather than inside Details: marking a player is a judgement about the
- * whole of him, made as readily off his market chart as off his points, and a
- * control that disappeared when the tab changed would be hunted for.
+ * **The two controls sit at the end of that chip line** — see
+ * [`ScoutToggle`](./ScoutToggle.tsx) and
+ * [`CompareToggle`](./CompareToggle.tsx). They belong above the tabs rather
+ * than inside Details: marking a player and measuring him against another one
+ * are both judgements about the whole of him, made as readily off his market
+ * chart as off his points, and a control that disappeared when the tab changed
+ * would be hunted for. They are deliberately the same size and weight —
+ * neither is *the* thing to do with a player.
  */
 export function PlayerHeader({
   player,
@@ -92,8 +96,9 @@ export function PlayerHeader({
    */
   expectedLineup?: ExpectedLineup
   /**
-   * For the crest's link to the club's own page — and for the scout toggle,
-   * whose list is per league.
+   * For the crest's link to the club's own page, for the scout toggle, whose
+   * list is per league, and for the comparison, which is a league-scoped
+   * route like every other page in the app.
    */
   leagueId: string
 }) {
@@ -178,13 +183,13 @@ export function PlayerHeader({
         </Link>
       </div>
 
-      {/* The line of chips, which is now never empty: the scout toggle lives
-          here on every player, so the row below the name has a fixed meaning
-          — *what is true of him, and the one thing you can do about him from
-          here*. The chips that are only sometimes true keep their old rule and
-          appear only when there is something to say; the toggle is pushed to
-          the far end, where an action belongs and where it stops reading as a
-          third statement about his fitness. */}
+      {/* The line of chips, which is never empty: the two controls live here
+          on every player, so the row below the name has a fixed meaning —
+          *what is true of him, and what you can do about him from here*. The
+          chips that are only sometimes true keep their old rule and appear
+          only when there is something to say; the controls are pushed to the
+          far end, where an action belongs and where they stop reading as
+          further statements about his fitness. */}
       <div className="flex flex-wrap items-center gap-2">
         {!isFit && (
           <span className="rounded-full bg-negative/15 px-2.5 py-1 text-xs font-semibold text-negative">
@@ -201,7 +206,12 @@ export function PlayerHeader({
           />
         )}
 
-        <span className="ml-auto">
+        <span className="ml-auto flex items-center gap-2">
+          <CompareToggle
+            leagueId={leagueId}
+            playerId={player.id}
+            playerName={player.lastName}
+          />
           <ScoutToggle
             leagueId={leagueId}
             playerId={player.id}

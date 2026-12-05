@@ -1,4 +1,4 @@
-import { Calculator } from 'lucide-react'
+import { Calculator, GitCompare } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -41,6 +41,14 @@ import { checkOffer, type OfferRules } from '@/lib/offerRules'
  * and navigates with `replace`, because the page it opens is where the
  * decision is now being made — the way back out of it should be the market,
  * not this sheet again.
+ *
+ * **Vergleichen beside it** is the other half of the same question. A bid is
+ * only worth making relative to somebody — the man he would replace, or the
+ * other listing on the same page — and the
+ * [comparison](../../pages/PlayerComparePage.tsx) is where that is answered.
+ * It navigates with `replace` for exactly the reason *Durchrechnen* does, and
+ * carries no amount: a comparison is about two players, and the figure in the
+ * field is about this one.
  *
  * Mount it with `key={listing.id}`: the amount is seeded once, at mount, and a
  * component per listing is what keeps a market refetch — every thirty seconds,
@@ -125,29 +133,50 @@ export function OfferDialog({
           }
         />
 
-        {/* **The same bid, with the squad behind it.** A bid is only ever
-            affordable relative to what you would sell to fund it and useful
-            relative to who he would replace, and neither question fits in a
-            sheet this size. `replace` so the market — not this dialog — is
-            what a back press finds. */}
+        {/* **The same bid, with the squad behind it**, and **the same player,
+            with another one beside him.** A bid is only ever affordable
+            relative to what you would sell to fund it and only useful relative
+            to who he would replace, and neither question fits in a sheet this
+            size. Both leave with `replace`, so the market — not this dialog —
+            is what a back press finds.
+
+            Stacked rather than side by side: at phone width two ghost buttons
+            on one line truncate their own labels, and these are two different
+            questions rather than a choice between two phrasings of one. */}
         {leagueId !== undefined && (
-          <Button
-            variant="ghost"
-            fullWidth
-            leadingIcon={<Calculator size={16} aria-hidden="true" />}
-            onClick={() => {
-              // The figure travels with the tap: whatever is in the field is
-              // where the page starts, so crossing over is not a retype. It
-              // rides in the query rather than in state because the
-              // destination is a URL — see `?bid=` on the what-if page.
-              const bid = amount === '' ? '' : `?bid=${amount}`
-              void navigate(`/leagues/${leagueId}/whatif/${listing.id}${bid}`, {
-                replace: true,
-              })
-            }}
-          >
-            Durchrechnen
-          </Button>
+          <>
+            <Button
+              variant="ghost"
+              fullWidth
+              leadingIcon={<Calculator size={16} aria-hidden="true" />}
+              onClick={() => {
+                // The figure travels with the tap: whatever is in the field is
+                // where the page starts, so crossing over is not a retype. It
+                // rides in the query rather than in state because the
+                // destination is a URL — see `?bid=` on the what-if page.
+                const bid = amount === '' ? '' : `?bid=${amount}`
+                void navigate(
+                  `/leagues/${leagueId}/whatif/${listing.id}${bid}`,
+                  { replace: true },
+                )
+              }}
+            >
+              Durchrechnen
+            </Button>
+
+            <Button
+              variant="ghost"
+              fullWidth
+              leadingIcon={<GitCompare size={16} aria-hidden="true" />}
+              onClick={() => {
+                void navigate(`/leagues/${leagueId}/compare/${listing.id}`, {
+                  replace: true,
+                })
+              }}
+            >
+              Vergleichen
+            </Button>
+          </>
         )}
       </div>
     </ConfirmDialog>

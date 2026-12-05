@@ -4,10 +4,12 @@ import type { RosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import type { DuelRoster } from '@/api/models'
 import {
   CompareCard,
-  ComparePlayerChip,
   MirrorRow,
-  SideHeading,
   SplitColumns,
+} from '@/components/compare/CompareCard'
+import {
+  ComparePlayerChip,
+  SideHeading,
 } from '@/components/duels/DuelCompareCard'
 import { benchComparison } from '@/lib/duelCompare/bench'
 import {

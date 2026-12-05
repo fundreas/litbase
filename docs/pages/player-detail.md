@@ -107,11 +107,12 @@ off a phone-width line; it stays as the chip's `title`.
 
 ### The scout toggle
 
-At the end of the chip line under the name, pushed to the far right: *Scouten*,
-or *Gescoutet* with the binoculars filled in once he is on the list. It is the
-header's **only control**, and the only write in the app that happens on a bare
-tap — see [the scout list](../api/players.md#the-scout-list) for the two verbs
-behind it.
+At the end of the chip line under the name, pushed to the far right beside
+[*Vergleichen*](#the-compare-chip): *Scouten*, or *Gescoutet* with the
+binoculars filled in once he is on the list. It is the only **write** in the
+app that happens on a bare tap — see
+[the scout list](../api/players.md#the-scout-list) for the two verbs behind
+it.
 
 **No dialog, because there is nothing to confirm.** Every other Kickbase write
 the app makes moves money: bidding, listing, selling back. A scout mark costs
@@ -123,8 +124,8 @@ the whole of him, made as readily off his market chart as off his points — a
 control that disappeared when the tab changed would be hunted for. It is also
 why the chip line is now rendered on every player, where it used to appear only
 when there was a warning or a probability to show: the row below the name has a
-fixed meaning, *what is true of him and the one thing you can do about him from
-here*, with the statements at the left and the action at the right.
+fixed meaning, *what is true of him and what you can do about him from here*,
+with the statements at the left and the actions at the right.
 
 **It says its state in words**, where the mark on a market row is a bare glyph.
 A glyph is only unambiguous once you have been told what it means, and this is
@@ -153,6 +154,25 @@ waits a round trip to fill in feels broken on a phone.
 > arrives; the [API page](../api/players.md#the-response-is-unverified-) says
 > exactly what is and is not known, and what to tighten once a real payload has
 > been seen.
+
+### The compare chip
+
+**Vergleichen**, immediately left of the scout toggle and the same size and
+weight: a link to the [comparison](player-compare.md) with this player fixed
+as A, which opens on its picker so the second player can be chosen from his
+own squad, the market, a rival, a club or a name search.
+
+It is in the header for the reason the scout toggle is — wanting to measure a
+player against another one is a judgement about the whole of him, not about the
+tab in front of you — and so it is reachable from all four tabs. The two
+controls are deliberately of equal weight: neither is *the* thing to do with a
+player, and a primary button beside a chip would have said otherwise.
+
+A real `Link`, not a handler that navigates, so middle-click and *open in new
+tab* work and the destination shows on hover; and an ordinary push rather than
+a `replace`, because the comparison is a page of its own and a back press
+belongs on this player. The market's own door into the same page does replace
+— see [the bid dialog](market.md#the-bid-dialog).
 
 ### The lineup poster
 

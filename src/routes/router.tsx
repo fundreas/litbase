@@ -19,6 +19,7 @@ import {
   MarketPage,
   MatchDetailPage,
   MatchdayPage,
+  PlayerComparePage,
   PlayerDetailPage,
   PlayersPage,
   PreferencesPage,
@@ -77,6 +78,10 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *   /leagues/:leagueId/matchday/:matchId   one match, three tabs
  *   /leagues/:leagueId/preferences         the reader's own settings
  *   /leagues/:leagueId/players/:playerId   one player, four tabs
+ *   /leagues/:leagueId/compare/:playerId   pick the player to compare him
+ *                                          with
+ *   /leagues/:leagueId/compare/:playerId/:otherId
+ *                                          the two of them, side by side
  *   /leagues/:leagueId/managers/:managerId one manager, five tabs
  *   /leagues/:leagueId/teams               the season: every club, as a table
  *   /leagues/:leagueId/teams/ranking       the season's 25 best players
@@ -348,6 +353,22 @@ export const router = createBrowserRouter(
                 {
                   path: 'players/:playerId/transfers',
                   element: <PlayerDetailPage />,
+                },
+                // **Vergleich** — two players side by side. Two routes, one
+                // component, as on the squad and player pages: the picker is
+                // the route without a second id, and the comparison is the one
+                // with it, so both are linkable and survive a refresh. Both
+                // players are in the **path** rather than in a query, for the
+                // same reason the league id is: a comparison sent to another
+                // manager has to open as that comparison.
+                //
+                // No entry in NAV_ITEMS, like a player or a club: there is no
+                // such thing as *the* comparison, and the way in is a player —
+                // the chip in his header, or the bid dialog on Transfermarkt.
+                { path: 'compare/:playerId', element: <PlayerComparePage /> },
+                {
+                  path: 'compare/:playerId/:otherId',
+                  element: <PlayerComparePage />,
                 },
                 // One club, four routes, one component — the tab comes from
                 // the segment, as everywhere else. Reached by tapping a crest

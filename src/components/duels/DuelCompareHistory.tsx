@@ -5,9 +5,9 @@ import { duelIdOf, type DuelRoster } from '@/api/models'
 import {
   CompareCard,
   MirrorRow,
-  SideHeading,
   SplitColumns,
-} from '@/components/duels/DuelCompareCard'
+} from '@/components/compare/CompareCard'
+import { SideHeading } from '@/components/duels/DuelCompareCard'
 import { DUEL_RESULT } from '@/components/ranking/duelResult'
 import { FORM_DEPTH } from '@/components/ui/formDepth'
 import { Spinner } from '@/components/ui/Spinner'

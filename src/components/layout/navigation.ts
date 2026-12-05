@@ -167,7 +167,14 @@ export const NAV_ITEMS: NavItem[] = [
     // anywhere, and the line to revisit if "Alle Spieler" ever becomes its
     // own entry. `lineup` is the pre-move URL, kept so the redirect flashes
     // the right entry on its way through.
-    alsoMatches: ['players', 'lineup'],
+    //
+    // `compare` covers the [comparison](../../pages/PlayerComparePage.tsx),
+    // which is always opened from a player — his header, or a bid dialog —
+    // and has no entry of its own either. It lives beside `/players` rather
+    // than under it, because it is about **two** of them and neither is the
+    // subject the path would nest it under, so the prefix test alone would
+    // light nothing while it is open.
+    alsoMatches: ['players', 'lineup', 'compare'],
   },
   // `whatif` covers the [what-if page](../../pages/WhatIfPage.tsx), which is
   // reached from a bid dialog on this page and has no entry of its own. It

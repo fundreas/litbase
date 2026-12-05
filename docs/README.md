@@ -57,6 +57,8 @@ or jump straight to a screen in the [Pages](#pages) table.
 | `/leagues/:leagueId/preferences` | [Einstellungen](pages/preferences.md) | Implemented |
 | `/leagues/:leagueId/players` | [Spieler suchen](pages/players.md) | Implemented |
 | `/leagues/:leagueId/players/:playerId` | [Player detail](pages/player-detail.md) | Implemented |
+| `/leagues/:leagueId/compare/:playerId` | [Vergleich — the picker](pages/player-compare.md#the-picker) | Implemented |
+| `/leagues/:leagueId/compare/:playerId/:otherId` | [Vergleich](pages/player-compare.md) | Implemented |
 | `/leagues/:leagueId/teams` | [Saison — Tabelle](pages/season.md) | Implemented |
 | `/leagues/:leagueId/teams/ranking` | [Saison — Rangliste](pages/season.md#rangliste) | Implemented |
 | `/leagues/:leagueId/table` | → redirects to [Saison](pages/season.md) | Implemented |
@@ -97,6 +99,13 @@ everything about the reader rather than about the league lives.
 *Transfermarkt* the same way. It is reached from the **Durchrechnen** button in
 a bid dialog, is about one purchase rather than a page's worth of them, and
 every way out of it is a back press.
+
+[Vergleich](pages/player-compare.md) is unlisted for the same reason and lights
+*Mannschaft*, as the player page it is always opened from does. There is no
+such thing as *the* comparison — it is always about a player you are already
+looking at — so its two doors are both on one: the **Vergleichen** chip in a
+[player's header](pages/player-detail.md#header) and the button of the same
+name in a [bid dialog](pages/market.md#the-bid-dialog).
 
 [Vorglühen](pages/vorgluehen.md) is unlisted on the same grounds and lights
 *Dritte Halbzeit*, because that is where its card is: the two are the same

@@ -1,11 +1,10 @@
 import { Swords } from 'lucide-react'
 
 import type { DuelRoster, MatchdayMatch } from '@/api/models'
+import { CompareCard, SplitColumns } from '@/components/compare/CompareCard'
 import {
-  CompareCard,
   ComparePlayerChip,
   SideHeading,
-  SplitColumns,
 } from '@/components/duels/DuelCompareCard'
 import { Avatar } from '@/components/ui/Avatar'
 import { clubClashes, clubStacks } from '@/lib/duelCompare/clubs'

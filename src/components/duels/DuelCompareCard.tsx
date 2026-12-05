@@ -1,203 +1,21 @@
-import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { DuelPlayer, DuelRoster } from '@/api/models'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
-import type { Pair } from '@/lib/duelCompare/types'
 import { points as formatPoints } from '@/lib/format'
 
 /**
- * **The pieces every card on the [Vergleich](./DuelCompareTab.tsx) is built
- * out of** — the card itself, a mirrored bar, a two-column split and a player
- * chip.
+ * **The two duel-specific pieces of the [Vergleich](./DuelCompareTab.tsx)** —
+ * a manager's name over their half of a card, and a player chip small enough
+ * to sit in one.
  *
- * They are here rather than inside the tab for one reason: the tab is a dozen
- * cards that all have to look like one page. Manager A is always on the left
- * and manager B on the right, matching the header's scoreline; a figure is
- * always in the app's `nums` face; a leading side is always the full accent
- * and a trailing one the faded version of it. Every one of those is a decision
- * that would have drifted if each card made it for itself.
+ * The card, the mirrored bar and the two-column split used to live here too.
+ * They moved to [`CompareCard`](../compare/CompareCard.tsx) when the
+ * [player comparison](../compare/PlayerCompareView.tsx) was built on the same
+ * layout: those three know nothing about a duel, and two copies of a mirrored
+ * bar is how the two pages would have stopped looking like one idea.
  */
-
-/** A section of the tab: a quiet heading over a block of its own. */
-export function CompareCard({
-  title,
-  hint,
-  children,
-  className,
-}: {
-  title: string
-  /** One line under the heading, for a formula or a caveat. */
-  hint?: ReactNode
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <section
-      className={cn('rounded-card border border-line bg-surface', className)}
-    >
-      <div className="flex flex-col gap-0.5 px-3 pt-2.5">
-        <h3 className="text-[0.625rem] font-semibold tracking-wider text-faint uppercase">
-          {title}
-        </h3>
-        {hint !== undefined && (
-          <p className="text-[0.6875rem] text-muted">{hint}</p>
-        )}
-      </div>
-      <div className="px-3 pt-2 pb-3">{children}</div>
-    </section>
-  )
-}
-
-/**
- * **One figure against its opposite number**, as two bars growing out of a
- * shared centre line.
- *
- * A mirrored pair rather than two bars side by side: the question is never
- * *how big* but *which of the two is bigger and by how much*, and a common
- * baseline in the middle answers it without the reader comparing two lengths
- * at opposite ends of a card. Both bars are scaled against the larger of the
- * two, so the leader's is always full width and the gap is the thing being
- * read.
- *
- * A figure that is not known yet draws a dash and no bar at all — the page
- * header does the same with the scoreline before kick-off, and a bar at zero
- * would claim a manager scored nothing rather than that nobody has yet.
- *
- * Negative points draw no bar either. A bar growing leftwards out of the
- * centre of a mirrored pair is indistinguishable from the opponent's, and an
- * axis is more than one row of a card can earn.
- */
-export function MirrorRow({
-  label,
-  values,
-  format = formatPoints,
-  note,
-}: {
-  label: string
-  values: Pair<number | undefined>
-  /** How the two figures are spelled; points by default. */
-  format?: (value: number | undefined) => string
-  /** A quieter second line under each figure. */
-  note?: Pair<string | undefined>
-}) {
-  const scale = Math.max(values[0] ?? 0, values[1] ?? 0, 0)
-  const share = (value: number | undefined) =>
-    value === undefined || value <= 0 || scale <= 0 ? 0 : value / scale
-
-  const leader =
-    values[0] === undefined || values[1] === undefined
-      ? undefined
-      : values[0] > values[1]
-        ? 0
-        : values[1] > values[0]
-          ? 1
-          : undefined
-
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline gap-2">
-        <Figure
-          value={format(values[0])}
-          note={note?.[0]}
-          align="left"
-          isLeader={leader === 0}
-        />
-        <span className="shrink-0 text-center text-[0.625rem] tracking-wide text-faint uppercase">
-          {label}
-        </span>
-        <Figure
-          value={format(values[1])}
-          note={note?.[1]}
-          align="right"
-          isLeader={leader === 1}
-        />
-      </div>
-
-      <div aria-hidden="true" className="flex items-center gap-0.5">
-        <span className="flex h-1.5 min-w-0 flex-1 justify-end overflow-hidden rounded-l-full bg-surface-2">
-          <span
-            style={{ width: `${String(share(values[0]) * 100)}%` }}
-            className={cn(
-              'h-full rounded-l-full transition-[width]',
-              leader === 0 ? 'bg-accent' : 'bg-accent/35',
-            )}
-          />
-        </span>
-        <span className="flex h-1.5 min-w-0 flex-1 overflow-hidden rounded-r-full bg-surface-2">
-          <span
-            style={{ width: `${String(share(values[1]) * 100)}%` }}
-            className={cn(
-              'h-full rounded-r-full transition-[width]',
-              leader === 1 ? 'bg-accent' : 'bg-accent/35',
-            )}
-          />
-        </span>
-      </div>
-    </div>
-  )
-}
-
-function Figure({
-  value,
-  note,
-  align,
-  isLeader,
-}: {
-  value: string
-  note?: string
-  align: 'left' | 'right'
-  isLeader: boolean
-}) {
-  return (
-    <span
-      className={cn(
-        'min-w-0 flex-1 truncate',
-        align === 'right' && 'text-right',
-      )}
-    >
-      <span
-        className={cn(
-          'nums block truncate text-sm font-semibold',
-          isLeader ? 'text-ink' : 'text-muted',
-        )}
-      >
-        {value}
-      </span>
-      {note !== undefined && (
-        <span className="nums block truncate text-[0.625rem] text-faint">
-          {note}
-        </span>
-      )}
-    </span>
-  )
-}
-
-/**
- * **Two columns, manager A left and manager B right** — the arrangement the
- * page header establishes and every card on this tab keeps.
- *
- * It is a grid rather than a flex row so the two halves are the same width
- * whatever is in them: a card where one manager's column is wider because his
- * best player has a longer name would read as a card about him.
- */
-export function SplitColumns({
-  left,
-  right,
-  className,
-}: {
-  left: ReactNode
-  right: ReactNode
-  className?: string
-}) {
-  return (
-    <div className={cn('grid grid-cols-2 gap-2', className)}>
-      <div className="flex min-w-0 flex-col gap-1.5">{left}</div>
-      <div className="flex min-w-0 flex-col gap-1.5">{right}</div>
-    </div>
-  )
-}
 
 /**
  * A manager's name over their half of a split card — **and the way to them.**

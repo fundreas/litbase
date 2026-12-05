@@ -84,6 +84,10 @@ export const PlayerDetailPage = lazy(async () => ({
   default: (await import('@/pages/PlayerDetailPage')).PlayerDetailPage,
 }))
 
+export const PlayerComparePage = lazy(async () => ({
+  default: (await import('@/pages/PlayerComparePage')).PlayerComparePage,
+}))
+
 export const TeamDetailPage = lazy(async () => ({
   default: (await import('@/pages/TeamDetailPage')).TeamDetailPage,
 }))
