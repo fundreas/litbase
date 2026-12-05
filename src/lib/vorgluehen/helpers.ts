@@ -1,6 +1,13 @@
 import type { PositionKey } from '@/api/models'
 import { money, points as formatPoints } from '@/lib/format'
 import { FORMATIONS, LINEUP_SIZE, PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
+import {
+  compareTable,
+  tablePlacements,
+  tablePoints,
+  tablePointsLabel,
+  type TableManager,
+} from '@/lib/story/standings'
 import type { Face } from '@/lib/story/types'
 import type {
   Availability,
@@ -435,4 +442,82 @@ export function forecastNote(input: PreviewInput, extra?: string): string {
     ? 'Prognose, Stand vor dem Anpfiff'
     : 'Prognose des Modells'
   return extra === undefined ? base : `${base} · ${extra}`
+}
+
+/* -------------------------------------------------------------------------- */
+/* The table                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **A manager as the table sees them** — see
+ * [`compareTable`](../story/standings.ts).
+ *
+ * A duel league ranks by duel points (`hhsp`) with Kickbase points as the
+ * tie-break, so every page here that talks about places, gaps, neighbours,
+ * favourites or form goes through this rather than through `seasonPlacement`.
+ * Pages about *scoring* — the forecast itself, points per million, the best
+ * eleven — stay on Kickbase points in both kinds of league.
+ */
+export function tableEntry(manager: PreviewManager): TableManager {
+  return {
+    id: manager.id,
+    seasonPoints: manager.seasonPoints,
+    ...(manager.duel?.points === undefined
+      ? {}
+      : { duelPoints: manager.duel.points }),
+  }
+}
+
+/** The league in table order. */
+export function leagueTable(input: PreviewInput): PreviewManager[] {
+  const compare = compareTable(input.isDuelMode)
+  return [...input.managers].sort((left, right) =>
+    compare(tableEntry(left), tableEntry(right)),
+  )
+}
+
+/** Where everybody stands, ties sharing a place. */
+export function leaguePlacements(input: PreviewInput): Map<string, number> {
+  return tablePlacements(input.managers.map(tableEntry), input.isDuelMode)
+}
+
+/** The number a manager's place is bought with. */
+export function tableValueOf(
+  input: PreviewInput,
+  manager: PreviewManager,
+): number {
+  return tablePoints(tableEntry(manager), input.isDuelMode)
+}
+
+/** `3 Duellpunkte` in a duel league, `1.204 Pkt` in a classic one. */
+export function tableValueLabel(input: PreviewInput, value: number): string {
+  return tablePointsLabel(value, input.isDuelMode)
+}
+
+/**
+ * **What one matchday can be worth in this league's currency.**
+ *
+ * A duel league hands out at most three points a weekend, whoever you are, so
+ * a four-point gap is simply out of reach this Saturday — which makes the
+ * *Tabellenrechner* exact there rather than a guess. A classic league has no
+ * such ceiling and the model's own spread is the only honest answer.
+ */
+export const DUEL_POINTS_PER_WIN = 3
+
+/* -------------------------------------------------------------------------- */
+/* The week behind this one                                                   */
+/* -------------------------------------------------------------------------- */
+
+/** How many players a manager has signed since the previous matchday. */
+export function arrivalsOf(
+  input: PreviewInput,
+  manager: PreviewManager,
+): string[] {
+  return input.arrivals
+    .filter(
+      (arrival) =>
+        arrival.managerId === manager.id ||
+        arrival.managerName === manager.name,
+    )
+    .map((arrival) => arrival.playerId)
 }

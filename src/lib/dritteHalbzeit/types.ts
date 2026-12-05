@@ -3,6 +3,7 @@ import type { EventCategory } from '@/lib/dritteHalbzeit/events'
 import type {
   DuoPage as StoryDuoPage,
   FinalePage as StoryFinalePage,
+  IndexPage as StoryIndexPage,
   RankPage as StoryRankPage,
   StatPage as StoryStatPage,
   StoryBuilder,
@@ -122,6 +123,14 @@ export interface ReportManager {
     opponentId?: string
     /** `hhmp` — 3 for a win, 0 for a defeat, presumably 1 for a draw. */
     duelPoints?: number
+    /**
+     * `hhsp` — the **running** duel points after this matchday, which is what
+     * the duel table is ranked on. Kickbase points are only its tie-break; see
+     * [`compareTable`](../story/standings.ts).
+     */
+    seasonPoints?: number
+    /** The same, one matchday earlier. */
+    previousSeasonPoints?: number
     placement?: number
     previousPlacement?: number
   }
@@ -181,6 +190,15 @@ export interface ReportInput {
   departed: ReportPlayer[]
   /** Player ids in the squad on `N` and not on `N-1`. */
   arrivedPlayerIds: ReadonlySet<string>
+  /**
+   * **The eleven each manager fielded on `N-1`**, by player id.
+   *
+   * Both lineups are already on the wire — the report fetches `teamcenter` for
+   * `N` and `N-1` for every manager anyway — so the week's rebuilding costs no
+   * request. Empty for a manager who was not in the league a matchday ago,
+   * which is an absence rather than a lineup of nobody.
+   */
+  previousLineups: ReadonlyMap<string, ReadonlySet<string>>
   /** Player id → the fee the newest purchase before kick-off cost. */
   fees: ReadonlyMap<string, number>
   /** Club id → name and crest. */
@@ -276,6 +294,12 @@ export type PageGroup =
   | 'fixtures'
   /** The season around this matchday. */
   | 'season'
+  /**
+   * **The pub half of the report** — streaks, the nonsense league tables, and
+   * who spent the week rebuilding. Guaranteed three slots; see
+   * [`RESERVED_GROUPS`](../story/order.ts).
+   */
+  | 'fun'
   /** Duel leagues only. */
   | 'duel'
   /** The fixed last page. */
@@ -287,6 +311,7 @@ export type DuoPage = StoryDuoPage<PageGroup>
 export type RankPage = StoryRankPage<PageGroup>
 export type TallyPage = StoryTallyPage<PageGroup>
 export type FinalePage = StoryFinalePage<PageGroup>
+export type IndexPage = StoryIndexPage<PageGroup>
 export type ReportPage = StoryPage<PageGroup>
 
 /**
@@ -302,6 +327,8 @@ export type PageBuilder = StoryBuilder<ReportInput, PageGroup>
 export interface Report {
   day: number
   pages: ReportPage[]
-  /** Pages a builder produced but the selection left out, for the docs. */
+  /** Pages a builder filled and the selection left out — *Alle Karten*. */
+  dropped: ReportPage[]
+  /** How many of them there are. */
   droppedCount: number
 }

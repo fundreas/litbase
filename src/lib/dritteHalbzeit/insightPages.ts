@@ -14,14 +14,16 @@ import {
   moneyLabel,
   playerFace,
   pointsLabel,
-  seasonPlacements,
-  streakOf,
+  leagueTable,
+  tableValueLabel,
+  tableValueOf,
 } from '@/lib/dritteHalbzeit/helpers'
 import type {
   PageBuilder,
-  RankRow,
+  ReportInput,
   ReportManager,
   ReportPlayer,
+  StatLine,
 } from '@/lib/dritteHalbzeit/types'
 import { delta, money, placement, points as fmtPoints } from '@/lib/format'
 
@@ -998,6 +1000,12 @@ export const rekordjagd: PageBuilder = (input) => {
       ...(isLeagueRecord && !isPersonalBest
         ? [{ label: 'Spieltage gespielt', value: String(input.day) }]
         : []),
+      /* **A record score and a lost duel are both true.** The record itself
+         is measured in Kickbase points in every league — it is a question
+         about scoring, not about the table — but in a duel league the number
+         decided one thing and one thing only, and leaving that off would be
+         the page congratulating somebody who lost. */
+      ...duelOutcomeLine(input, subject),
     ],
     note:
       isPersonalBest && isLeagueRecord
@@ -1019,9 +1027,13 @@ export const abstandZurSpitze: PageBuilder = (input) => {
   const me = input.managers.find((manager) => manager.id === input.viewerId)
   if (me === undefined || me.previous === undefined) return null
 
-  const table = [...input.managers].sort(
-    (left, right) => left.seasonPlacement - right.seasonPlacement,
-  )
+  /* **The table, as this league actually ranks itself.** In a duel league
+     that is duel points with Kickbase points as the tie-break, so the leader,
+     the neighbours and every gap on this page are measured in duel points —
+     see [`compareTable`](../story/standings.ts). A page that said "48 Punkte
+     Rückstand" to a manager who is in fact three duel points behind would be
+     describing a table the app does not have. */
+  const table = leagueTable(input)
   const leader = table[0]
   if (leader === undefined || table.length < 3) return null
 
@@ -1030,12 +1042,19 @@ export const abstandZurSpitze: PageBuilder = (input) => {
   const above = table[myIndex - 1]
   const below = table[myIndex + 1]
 
-  const gapNow = leader.seasonPoints - me.seasonPoints
-  // The leader's total before this matchday is their own season minus what
-  // they scored on it — the standings of `N-1` carry it directly for the
-  // reader, and this is the same arithmetic for everyone else.
-  const leaderBefore = leader.seasonPoints - leader.points
-  const myBefore = me.previous.seasonPoints
+  const mine = tableValueOf(input, me)
+  const gapNow = tableValueOf(input, leader) - mine
+  // The leader's total before this matchday: their own, less what this
+  // matchday was worth to them. In a duel league that is `hhsp` of `N-1`,
+  // which the previous standings carry; in a classic one it is the same
+  // arithmetic on Kickbase points.
+  const leaderBefore = input.isDuelMode
+    ? (leader.duel?.previousSeasonPoints ??
+      tableValueOf(input, leader) - (leader.duel?.duelPoints ?? 0))
+    : leader.seasonPoints - leader.points
+  const myBefore = input.isDuelMode
+    ? (me.duel?.previousSeasonPoints ?? mine - (me.duel?.duelPoints ?? 0))
+    : me.previous.seasonPoints
   const gapBefore = leaderBefore - myBefore
   const moved = gapBefore - gapNow
 
@@ -1046,6 +1065,7 @@ export const abstandZurSpitze: PageBuilder = (input) => {
   )
 
   const isLeader = leader.id === me.id
+  const myPlace = myIndex + 1
 
   return {
     id: 'abstand-zur-spitze',
@@ -1057,35 +1077,49 @@ export const abstandZurSpitze: PageBuilder = (input) => {
     priority: 60 + Math.min(16, Math.round(Math.abs(moved) / 15)),
     spotlight: true,
     kicker: isLeader
-      ? 'Du führst die Tabelle an'
+      ? input.isDuelMode
+        ? 'Du führst die Duell-Tabelle an'
+        : 'Du führst die Tabelle an'
       : `Rückstand auf ${leader.name}`,
     title: isLeader ? 'Dein Vorsprung' : 'Abstand zur Spitze',
     figure: {
       value: Math.abs(gapNow),
-      format: 'points',
-      caption: isLeader ? 'Vorsprung' : 'Punkte Rückstand',
+      format: input.isDuelMode ? 'plain' : 'points',
+      caption: input.isDuelMode
+        ? isLeader
+          ? 'Duellpunkte Vorsprung'
+          : 'Duellpunkte Rückstand'
+        : isLeader
+          ? 'Vorsprung'
+          : 'Punkte Rückstand',
       animate: true,
     },
     lines: [
       {
+        label: 'Dein Platz',
+        value: `${placement(myPlace)} von ${String(table.length)}`,
+      },
+      {
         label: 'Gegen den letzten Spieltag',
-        value: `${delta(moved)} Pkt`,
+        value: input.isDuelMode
+          ? `${delta(moved)} Duellpunkte`
+          : `${delta(moved)} Pkt`,
         tone: moved >= 0 ? 'positive' : 'negative',
       },
       ...(above === undefined
         ? []
         : [
             {
-              label: `Auf ${above.name} (${placement(above.seasonPlacement)})`,
-              value: pointsLabel(above.seasonPoints - me.seasonPoints),
+              label: `Auf ${above.name} (${placement(myPlace - 1)})`,
+              value: tableValueLabel(input, tableValueOf(input, above) - mine),
             },
           ]),
       ...(below === undefined
         ? []
         : [
             {
-              label: `Vor ${below.name} (${placement(below.seasonPlacement)})`,
-              value: pointsLabel(me.seasonPoints - below.seasonPoints),
+              label: `Vor ${below.name} (${placement(myPlace + 1)})`,
+              value: tableValueLabel(input, mine - tableValueOf(input, below)),
             },
           ]),
       ...(topPlayer === undefined
@@ -1101,72 +1135,14 @@ export const abstandZurSpitze: PageBuilder = (input) => {
 }
 
 /**
- * **Who is on a run** — matchday wins, or finishes in the top three.
+ * **Siegesserien has moved.**
  *
- * Works in every league, duels or not: the placements come from ranking each
- * matchday's points across every manager's season history, which is the one
- * thing [`seasonByManagerId`](./types.ts) is for. A win outranks a top-three
- * finish, so a manager on both is reported on the stronger one.
+ * It and the duel league's *Serien* were the same page asked twice, and
+ * neither of them said the interesting half: which run just ended, and who
+ * ended it. Both are now [one page](./streakPages.ts) that works in either
+ * kind of league. Nothing was lost — the running streaks it listed are the
+ * first two rows of the new one.
  */
-export const siegesserie: PageBuilder = (input) => {
-  const placements = seasonPlacements(input)
-  if (placements.size < 3) return null
-
-  /* **A podium needs somebody to miss it.** In a league of three everybody
-     finishes in the top three every week, so that half of the page would
-     report a "run" that is simply the size of the field. Four managers is the
-     smallest league where third place means anything. */
-  const field = Math.max(...[...placements.values()].map((day) => day.size), 0)
-  const podiumCounts = field > 3
-
-  const rows: Array<RankRow & { length: number }> = []
-  for (const manager of input.managers) {
-    const wins = streakOf(placements, manager.id, input.day, 1)
-    const top3 = podiumCounts
-      ? streakOf(placements, manager.id, input.day, 3)
-      : 0
-    if (wins >= 2) {
-      rows.push({
-        id: manager.id,
-        face: managerFace(manager),
-        value: `${String(wins)} Spieltagssiege in Folge`,
-        tone: 'positive',
-        isViewer: manager.isViewer,
-        length: wins * 10,
-      })
-    } else if (top3 >= 3) {
-      rows.push({
-        id: manager.id,
-        face: managerFace(manager),
-        value: `${String(top3)}× in Folge auf dem Podest`,
-        tone: 'positive',
-        isViewer: manager.isViewer,
-        length: top3,
-      })
-    }
-  }
-  if (rows.length === 0) return null
-
-  rows.sort((left, right) => right.length - left.length)
-  const max = rows[0]?.length ?? 1
-
-  return {
-    id: 'siegesserie',
-    shape: 'rank',
-    scope: 'league',
-    group: 'season',
-    emoji: '🔥',
-    tone: 'grass',
-    priority: 56 + Math.min(16, max),
-    spotlight: rows[0]?.isViewer === true,
-    kicker: `Stand nach dem ${String(input.day)}. Spieltag`,
-    title: 'Siegesserien',
-    rows: rows.map(({ length, ...row }) => ({
-      ...row,
-      bar: barOf(length, max),
-    })),
-  }
-}
 
 /* -------------------------------------------------------------------------- */
 /* Market                                                                     */
@@ -1341,7 +1317,41 @@ export const INSIGHT_PAGE_BUILDERS: readonly PageBuilder[] = [
   lieblingsverein,
   rekordjagd,
   abstandZurSpitze,
-  siegesserie,
   transferfieber,
   kurssprung,
 ]
+
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **What this matchday's score was actually worth**, in a duel league: the
+ * pairing it won or lost.
+ *
+ * Resolved by comparing the two `mdp` values rather than by reading `hhmp`,
+ * the rule the whole feature follows — see [`duelPages`](./duelPages.ts).
+ * Empty in a classic league, and empty where the manager has no opponent.
+ */
+function duelOutcomeLine(
+  input: ReportInput,
+  manager: ReportManager,
+): StatLine[] {
+  if (!input.isDuelMode) return []
+  const opponentId = manager.duel?.opponentId
+  if (opponentId === undefined) return []
+  const opponent = input.managers.find((entry) => entry.id === opponentId)
+  if (opponent === undefined) return []
+
+  const won = manager.points > opponent.points
+  const drawn = manager.points === opponent.points
+  return [
+    {
+      label: `Duell gegen ${opponent.name}`,
+      value: drawn
+        ? `unentschieden · ${pointsLabel(opponent.points)}`
+        : `${won ? 'gewonnen' : 'verloren'} · ${pointsLabel(opponent.points)}`,
+      ...(drawn
+        ? {}
+        : { tone: won ? ('positive' as const) : ('negative' as const) }),
+    },
+  ]
+}

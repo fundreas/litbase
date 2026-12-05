@@ -2,8 +2,10 @@ import { POSITION_LABEL } from '@/api/models'
 import { delta, placement, time } from '@/lib/format'
 import { PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
 import type { RankRow, StatLine } from '@/lib/story/types'
+import { duelPairs } from '@/lib/vorgluehen/fixedPages'
 import {
   AVAILABILITY_LABEL,
+  DUEL_POINTS_PER_WIN,
   allFielded,
   allPlayers,
   availabilityOf,
@@ -21,6 +23,7 @@ import {
   forecastTable,
   hasForecast,
   isDoubtful,
+  leagueTable,
   managerFace,
   moneyLabel,
   perMillionLabel,
@@ -30,6 +33,8 @@ import {
   slotLabel,
   slotKey,
   squadOf,
+  tableValueLabel,
+  tableValueOf,
   teamFace,
   viewerOf,
 } from '@/lib/vorgluehen/helpers'
@@ -491,9 +496,13 @@ export const inReichweite: PreviewBuilder = (input) => {
   }
   if (!hasForecast(input)) return null
 
-  const table = [...input.managers].sort(
-    (left, right) => left.seasonPlacement - right.seasonPlacement,
-  )
+  /* **The league's own table.** In a duel league that is duel points with
+     Kickbase points as the tie-break, so the neighbours and both gaps are
+     measured in duel points — see [`compareTable`](../story/standings.ts).
+     The *swing* stays in Kickbase points either way: it is the model's
+     prediction, and the model predicts scoring. In a duel league the two
+     therefore say different things on purpose, and the page says so. */
+  const table = leagueTable(input)
   const index = table.findIndex((manager) => manager.id === me.id)
   if (index < 0) return null
 
@@ -505,29 +514,45 @@ export const inReichweite: PreviewBuilder = (input) => {
   const lines: StatLine[] = []
 
   if (above !== undefined) {
-    const gap = above.seasonPoints - me.seasonPoints
+    const gap = tableValueOf(input, above) - tableValueOf(input, me)
     const swing = mine - expectedTotal(elevenOf(input, above.id)).total
     lines.push({
       label: `Auf ${above.name} fehlen`,
-      value: pointsLabel(gap),
+      value: tableValueLabel(input, gap),
     })
     lines.push({
-      label: 'Das Modell gibt dir',
+      label: input.isDuelMode
+        ? 'Im direkten Vergleich gibt dir das Modell'
+        : 'Das Modell gibt dir',
       value: `${delta(Math.round(swing))} Pkt`,
-      tone: swing >= gap ? 'positive' : 'negative',
+      tone: input.isDuelMode
+        ? swing >= 0
+          ? 'positive'
+          : 'negative'
+        : swing >= gap
+          ? 'positive'
+          : 'negative',
     })
   }
   if (below !== undefined) {
-    const lead = me.seasonPoints - below.seasonPoints
+    const lead = tableValueOf(input, me) - tableValueOf(input, below)
     const swing = expectedTotal(elevenOf(input, below.id)).total - mine
     lines.push({
       label: `Vorsprung auf ${below.name}`,
-      value: pointsLabel(lead),
+      value: tableValueLabel(input, lead),
     })
     lines.push({
-      label: 'Er holt laut Modell auf',
+      label: input.isDuelMode
+        ? 'Das Modell gibt ihm im Vergleich'
+        : 'Er holt laut Modell auf',
       value: `${delta(Math.round(swing))} Pkt`,
-      tone: swing >= lead ? 'negative' : 'positive',
+      tone: input.isDuelMode
+        ? swing > 0
+          ? 'negative'
+          : 'positive'
+        : swing >= lead
+          ? 'negative'
+          : 'positive',
     })
   }
 
@@ -549,16 +574,21 @@ export const inReichweite: PreviewBuilder = (input) => {
     tone: 'night',
     priority: 55,
     spotlight: true,
-    kicker: 'In der Tabelle',
+    kicker: input.isDuelMode ? 'In der Duell-Tabelle' : 'In der Tabelle',
     title: 'Was dieses Wochenende ändern kann',
-    face: managerFace(me, placement(me.seasonPlacement)),
+    face: managerFace(me, placement(index + 1)),
     figure: {
-      value: me.seasonPlacement,
+      value: index + 1,
       format: 'placement',
       caption: `von ${String(table.length)}`,
     },
     lines,
-    note: forecastNote(input),
+    note: forecastNote(
+      input,
+      input.isDuelMode
+        ? 'die Tabelle zählt Duellpunkte, das Modell Kickbase-Punkte'
+        : undefined,
+    ),
   }
 }
 
@@ -906,6 +936,14 @@ export const vereinsbrilleVorab: PreviewBuilder = (input) => {
 export const formbarometer: PreviewBuilder = (input) => {
   if (input.day < 4) return null
 
+  /* **Form in a duel league is a record, not an average.** A manager who
+     scored 400, 400 and 400 against three managers who scored 450 is not the
+     hottest in the league, he is on three defeats — and the duel table, which
+     is the competition, says so. So the ranking key is duel points taken over
+     the window where the league plays duels, and the mean is kept beside it
+     as the colour. See [`compareTable`](../story/standings.ts). */
+  const duelForm = input.isDuelMode ? duelFormOf(input) : undefined
+
   const recent = input.managers
     .map((manager) => {
       const last = manager.season
@@ -922,7 +960,12 @@ export const formbarometer: PreviewBuilder = (input) => {
         mean: number
       } => entry.last.length === FORM_WINDOW && entry.mean !== undefined,
     )
-    .sort((left, right) => right.mean - left.mean)
+    .sort((left, right) =>
+      duelForm === undefined
+        ? right.mean - left.mean
+        : (duelForm.get(right.manager.id) ?? 0) -
+            (duelForm.get(left.manager.id) ?? 0) || right.mean - left.mean,
+    )
 
   if (recent.length < 2) return null
   const hottest = recent[0]
@@ -939,7 +982,9 @@ export const formbarometer: PreviewBuilder = (input) => {
     tone: 'night',
     priority: 40,
     spotlight: hottest.manager.isViewer || coldest.manager.isViewer,
-    kicker: `Die letzten ${String(FORM_WINDOW)} Spieltage`,
+    kicker: input.isDuelMode
+      ? `Duellpunkte der letzten ${String(FORM_WINDOW)} Spieltage`
+      : `Die letzten ${String(FORM_WINDOW)} Spieltage`,
     title: 'Wer brennt, wer friert',
     left: {
       face: managerFace(hottest.manager),
@@ -957,16 +1002,76 @@ export const formbarometer: PreviewBuilder = (input) => {
     lines: [
       {
         label: hottest.manager.name,
-        value: hottest.last.map((entry) => entry.points).join(' · '),
+        value: formValue(hottest.last, duelForm?.get(hottest.manager.id)),
         tone: 'positive',
       },
       {
         label: coldest.manager.name,
-        value: coldest.last.map((entry) => entry.points).join(' · '),
+        value: formValue(coldest.last, duelForm?.get(coldest.manager.id)),
         tone: 'negative',
       },
     ],
   }
+}
+
+/** The last matchdays' scores, and the duel points they were worth. */
+function formValue(
+  last: ReadonlyArray<{ day: number; points: number }>,
+  duelPoints: number | undefined,
+): string {
+  const scores = last.map((entry) => entry.points).join(' · ')
+  return duelPoints === undefined
+    ? scores
+    : `${scores} · ${String(duelPoints)} Duellpunkte`
+}
+
+/**
+ * **Duel points taken over the form window**, per manager.
+ *
+ * Resolved by comparing the two scores of each pairing rather than by reading
+ * `hhmp` — the rule the whole feature follows, because `hhmp` has one value
+ * nobody has observed. The pairings of *earlier* matchdays are not on the
+ * wire here, only this matchday's `hhoui`, so the window is measured against
+ * the pairing that stands today; that is the same approximation
+ * [`funPages`](./funPages.ts) makes and it is noted there too.
+ */
+function duelFormOf(input: PreviewInput): Map<string, number> {
+  const pairs = duelPairs(input)
+  const taken = new Map<string, number>()
+  if (pairs.length === 0) return taken
+
+  const byDay = new Map<number, Map<string, number>>()
+  for (const manager of input.managers) {
+    for (const entry of manager.season) {
+      if (entry.day >= input.day) continue
+      const day = byDay.get(entry.day) ?? new Map<string, number>()
+      day.set(manager.id, entry.points)
+      byDay.set(entry.day, day)
+    }
+  }
+
+  const window = [...byDay.keys()]
+    .sort((left, right) => left - right)
+    .slice(-FORM_WINDOW)
+
+  for (const day of window) {
+    const points = byDay.get(day)
+    if (points === undefined) continue
+    for (const pair of pairs) {
+      const a = points.get(pair.a.id)
+      const b = points.get(pair.b.id)
+      if (a === undefined || b === undefined) continue
+      const [winner, loser] = a > b ? [pair.a, pair.b] : [pair.b, pair.a]
+      if (a === b) {
+        taken.set(pair.a.id, (taken.get(pair.a.id) ?? 0) + 1)
+        taken.set(pair.b.id, (taken.get(pair.b.id) ?? 0) + 1)
+        continue
+      }
+      taken.set(winner.id, (taken.get(winner.id) ?? 0) + DUEL_POINTS_PER_WIN)
+      taken.set(loser.id, taken.get(loser.id) ?? 0)
+    }
+  }
+  return taken
 }
 
 /** How many matchdays "form" is. Three: two is noise, five is the season. */
@@ -1315,11 +1420,11 @@ export const protzUndUnderdog: PreviewBuilder = (input) => {
  * answer for a league that has already decided itself.
  */
 export const tabellenrechner: PreviewBuilder = (input) => {
-  if (!hasForecast(input) || input.day < 2) return null
+  if (input.day < 2) return null
+  // A duel league needs no forecast for this: the ceiling is three points.
+  if (!input.isDuelMode && !hasForecast(input)) return null
 
-  const table = [...input.managers].sort(
-    (left, right) => left.seasonPlacement - right.seasonPlacement,
-  )
+  const table = leagueTable(input)
   const forecasts = new Map(
     input.managers.map((manager) => [
       manager.id,
@@ -1332,7 +1437,30 @@ export const tabellenrechner: PreviewBuilder = (input) => {
     const above = table[index]
     const below = table[index + 1]
     if (above === undefined || below === undefined) continue
-    const gap = above.seasonPoints - below.seasonPoints
+    const gap = tableValueOf(input, above) - tableValueOf(input, below)
+
+    /* **A duel league's arithmetic is exact**, which is the one place this
+       page gets *better* there: a weekend hands out at most three duel
+       points, so a gap of four is out of reach this Saturday whatever the
+       model thinks, and a gap of three or fewer is in play whatever it
+       thinks. No spread, no hedging. A classic league has no ceiling, so the
+       test stays the honest one — the gap against the model's own spread. */
+    if (input.isDuelMode) {
+      if (gap > DUEL_POINTS_PER_WIN) continue
+      rows.push({
+        id: `${above.id}-${below.id}`,
+        face: managerFace(below, `kann an ${above.name} vorbei`),
+        value: `${tableValueLabel(input, gap)} zurück`,
+        secondary:
+          gap === 0
+            ? 'punktgleich — die Kickbase-Punkte entscheiden'
+            : `ein Duellsieg bringt ${String(DUEL_POINTS_PER_WIN)}`,
+        isViewer: above.isViewer || below.isViewer,
+        tone: 'positive',
+      })
+      continue
+    }
+
     const aboveWorst = forecasts.get(above.id)?.low ?? 0
     const belowBest = forecasts.get(below.id)?.high ?? 0
     const swing = belowBest - aboveWorst
@@ -1357,7 +1485,7 @@ export const tabellenrechner: PreviewBuilder = (input) => {
     tone: 'night',
     priority: 35 + rows.length * 5,
     spotlight: rows.some((row) => row.isViewer === true),
-    kicker: 'In der Tabelle',
+    kicker: input.isDuelMode ? 'In der Duell-Tabelle' : 'In der Tabelle',
     title: rows.length === 1 ? 'Ein Platz wackelt' : 'Diese Plätze wackeln',
     rows,
     figure: {
@@ -1369,7 +1497,9 @@ export const tabellenrechner: PreviewBuilder = (input) => {
           : 'Plätze stehen auf dem Spiel',
       animate: true,
     },
-    note: forecastNote(input, 'gerechnet mit der Spanne des Modells'),
+    note: input.isDuelMode
+      ? `Gerechnet mit den ${String(DUEL_POINTS_PER_WIN)} Punkten, die ein Duellsieg bringt.`
+      : forecastNote(input, 'gerechnet mit der Spanne des Modells'),
   }
 }
 

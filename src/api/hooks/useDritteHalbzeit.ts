@@ -667,6 +667,12 @@ function assemble(args: AssembleArgs): ReportInput {
       manager.duel = {
         opponentId: ranked.duelOpponentId,
         duelPoints: ranked.duelMatchdayPoints,
+        /* `hhsp` is the running duel total, and it is what the duel table is
+           ranked on — Kickbase points are only its tie-break. The stories
+           compare managers through
+           [`compareTable`](../../lib/story/standings.ts), which needs it. */
+        seasonPoints: ranked.duelPoints,
+        previousSeasonPoints: before?.duelPoints,
         placement: ranked.duelPlacement,
         previousPlacement: before?.duelPlacement,
       }
@@ -759,6 +765,8 @@ function assemble(args: AssembleArgs): ReportInput {
   >()
   const heldNow = new Set<string>()
   const heldBefore = new Set<string>()
+  /** The eleven each manager fielded on `N-1` — the week's rebuilding, free. */
+  const previousLineups = new Map<string, Set<string>>()
 
   for (const managerId of managerIds) {
     const entry = squads.get(managerId)
@@ -770,6 +778,8 @@ function assemble(args: AssembleArgs): ReportInput {
     )
     squadsOut.set(managerId, { fielded, bench })
     for (const player of [...fielded, ...bench]) heldNow.add(player.id)
+    const before = new Set((entry?.before?.lp ?? []).map((wire) => wire.i))
+    if (before.size > 0) previousLineups.set(managerId, before)
     for (const wire of [
       ...(entry?.before?.lp ?? []),
       ...(entry?.before?.nlp ?? []),
@@ -937,6 +947,7 @@ function assemble(args: AssembleArgs): ReportInput {
     squads: squadsOut,
     departed,
     arrivedPlayerIds,
+    previousLineups,
     fees,
     teams: args.teams ?? new Map(),
     fixtures,

@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { GROUP_LIMIT, STORY_LENGTH } from '@/lib/story/order'
-import {
-  dasWiegen,
-  favoritensturz,
-  serienAufDemSpiel,
-  topduell,
-} from '@/lib/vorgluehen/duelPages'
+import { dasWiegen, favoritensturz, topduell } from '@/lib/vorgluehen/duelPages'
+import { serienAufDemSpiel } from '@/lib/vorgluehen/funPages'
 import {
   eleven,
   fixture,
@@ -949,7 +945,7 @@ describe('duel pages', () => {
     }
 
     const page = serienAufDemSpiel(withSeasons)
-    expect((page as RankPage).rows[0]?.value).toBe('3 Siege in Folge')
+    expect((page as RankPage).rows[0]?.value).toBe('3 Duellsiege in Folge')
   })
 })
 

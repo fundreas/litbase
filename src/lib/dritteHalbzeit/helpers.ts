@@ -11,6 +11,13 @@ import type {
   ReportPlayer,
 } from '@/lib/dritteHalbzeit/types'
 import { money, points as formatPoints } from '@/lib/format'
+import {
+  compareTable,
+  tablePlacements,
+  tablePoints,
+  tablePointsLabel,
+  type TableManager,
+} from '@/lib/story/standings'
 
 /**
  * The small, shared questions every
@@ -376,4 +383,187 @@ export function streakOf(
     run += 1
   }
   return run
+}
+
+/* -------------------------------------------------------------------------- */
+/* The table                                                                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **A manager as the table sees them** — see
+ * [`compareTable`](../story/standings.ts).
+ *
+ * In a duel league the competition is the duel table: `hhsp` decides it and
+ * Kickbase points are the tie-break. Every page of this report that talks
+ * about places, gaps, leaders, neighbours or movement goes through here, so
+ * the story and the [Tabelle](../../../docs/pages/ranking.md) cannot disagree.
+ */
+export function tableEntry(manager: ReportManager): TableManager {
+  return {
+    id: manager.id,
+    seasonPoints: manager.seasonPoints,
+    ...(manager.duel?.seasonPoints === undefined
+      ? {}
+      : { duelPoints: manager.duel.seasonPoints }),
+  }
+}
+
+/** The same, as the table stood one matchday earlier. */
+export function previousTableEntry(
+  manager: ReportManager,
+): TableManager | undefined {
+  if (manager.previous === undefined) return undefined
+  return {
+    id: manager.id,
+    seasonPoints: manager.previous.seasonPoints,
+    ...(manager.duel?.previousSeasonPoints === undefined
+      ? {}
+      : { duelPoints: manager.duel.previousSeasonPoints }),
+  }
+}
+
+/** The league in table order — duel points first where the league plays them. */
+export function leagueTable(input: ReportInput): ReportManager[] {
+  const compare = compareTable(input.isDuelMode)
+  return [...input.managers].sort((left, right) =>
+    compare(tableEntry(left), tableEntry(right)),
+  )
+}
+
+/** Where everybody stands, ties sharing a place. */
+export function leaguePlacements(input: ReportInput): Map<string, number> {
+  return tablePlacements(input.managers.map(tableEntry), input.isDuelMode)
+}
+
+/** …and where everybody stood a matchday ago, for the managers who were there. */
+export function previousPlacements(input: ReportInput): Map<string, number> {
+  const before = input.managers
+    .map(previousTableEntry)
+    .filter((entry): entry is TableManager => entry !== undefined)
+  return tablePlacements(before, input.isDuelMode)
+}
+
+/** The number a manager's place is bought with, in this league's currency. */
+export function tableValueOf(
+  input: ReportInput,
+  manager: ReportManager,
+): number {
+  return tablePoints(tableEntry(manager), input.isDuelMode)
+}
+
+/** `3 Duellpunkte` in a duel league, `1.204 Pkt` in a classic one. */
+export function tableValueLabel(input: ReportInput, value: number): string {
+  return tablePointsLabel(value, input.isDuelMode)
+}
+
+/* -------------------------------------------------------------------------- */
+/* Winning the matchday                                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **Who won this matchday**, which is not the same question in the two kinds
+ * of league.
+ *
+ * In a classic league it is the highest score, and there is one of them. In a
+ * duel league it is **winning your own pairing**, and half the field does it —
+ * the highest score of the round is still an honour (*Topscorer*) but it is
+ * not the headline, because it decides nothing. Decided with Andreas.
+ *
+ * A duel is resolved by comparing the two `mdp` values rather than by reading
+ * `hhmp`, for the reason [`duelPages`](./duelPages.ts) gives: `hhmp` has one
+ * value nobody has observed.
+ */
+export function matchdayWinners(input: ReportInput): ReportManager[] {
+  const played = activeManagers(input)
+  if (played.length === 0) return []
+
+  if (input.isDuelMode) {
+    const byId = new Map(input.managers.map((manager) => [manager.id, manager]))
+    return played.filter((manager) => {
+      const opponentId = manager.duel?.opponentId
+      if (opponentId === undefined) return false
+      const opponent = byId.get(opponentId)
+      return opponent !== undefined && manager.points > opponent.points
+    })
+  }
+
+  const best = Math.max(...played.map((manager) => manager.points))
+  return played.filter((manager) => manager.points === best)
+}
+
+/** The highest score of the round, whoever it belonged to. */
+export function topScorer(input: ReportInput): ReportManager | undefined {
+  return activeManagers(input).reduce<ReportManager | undefined>(
+    (leader, manager) =>
+      leader === undefined || manager.points > leader.points ? manager : leader,
+    undefined,
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* Squads, in money                                                           */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * What a set of players was worth at kick-off, over those the value series
+ * reached — `undefined` where it reached none of them, which is a squad whose
+ * page has to drop out rather than report a zero.
+ */
+export function marketValueOf(
+  players: readonly ReportPlayer[],
+): number | undefined {
+  const valued = players.filter(
+    (player) => player.marketValue !== undefined && player.marketValue > 0,
+  )
+  if (valued.length === 0) return undefined
+  return valued.reduce((sum, player) => sum + (player.marketValue ?? 0), 0)
+}
+
+/* -------------------------------------------------------------------------- */
+/* The window between the two matchdays                                       */
+/* -------------------------------------------------------------------------- */
+
+/** How many players a manager bought and sold since the previous matchday. */
+export function dealsOf(
+  input: ReportInput,
+  manager: ReportManager,
+): { bought: number; sold: number; spent: number; earned: number } {
+  const totals = { bought: 0, sold: 0, spent: 0, earned: 0 }
+  for (const transfer of input.transfers) {
+    // The feed names a manager by display name and sometimes resolves to an
+    // id; either match is this manager, and neither alone is enough.
+    const mine =
+      transfer.managerId === manager.id || transfer.managerName === manager.name
+    if (!mine) continue
+    if (transfer.direction === 'bought') {
+      totals.bought += 1
+      totals.spent += transfer.price
+    } else {
+      totals.sold += 1
+      totals.earned += transfer.price
+    }
+  }
+  return totals
+}
+
+/**
+ * **How many places of the eleven changed** between the two matchdays.
+ *
+ * The symmetric difference of the two lineups, halved — a swap is one change,
+ * not two. A manager with no previous lineup gets `undefined`: they were not
+ * in the league, and "eleven changes" would be a lie about somebody who made
+ * none.
+ */
+export function lineupChangesOf(
+  input: ReportInput,
+  manager: ReportManager,
+): { changes: number; inn: ReportPlayer[]; out: number } | undefined {
+  const before = input.previousLineups.get(manager.id)
+  if (before === undefined || before.size === 0) return undefined
+  const now = fieldedOf(input, manager.id)
+  const nowIds = new Set(now.map((player) => player.id))
+  const inn = now.filter((player) => !before.has(player.id))
+  let out = 0
+  for (const playerId of before) if (!nowIds.has(playerId)) out += 1
+  return { changes: Math.max(inn.length, out), inn, out }
 }

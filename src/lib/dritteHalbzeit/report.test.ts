@@ -5,7 +5,6 @@ import {
   klatsche,
   krimi,
   losglueck,
-  serie,
 } from '@/lib/dritteHalbzeit/duelPages'
 import {
   eleven,
@@ -15,6 +14,7 @@ import {
   player,
 } from '@/lib/dritteHalbzeit/fixture'
 import { perfectEleven } from '@/lib/dritteHalbzeit/helpers'
+import { serien } from '@/lib/dritteHalbzeit/streakPages'
 import {
   bankdrama,
   derEntkam,
@@ -932,24 +932,28 @@ describe('the duel pages', () => {
     winner.duel = {
       opponentId: loser.id,
       duelPoints: 3,
+      seasonPoints: 12,
       placement: 1,
       previousPlacement: 2,
     }
     loser.duel = {
       opponentId: winner.id,
       duelPoints: 0,
+      seasonPoints: 3,
       placement: 4,
       previousPlacement: 3,
     }
     tightA.duel = {
       opponentId: tightB.id,
       duelPoints: 3,
+      seasonPoints: 9,
       placement: 2,
       previousPlacement: 2,
     }
     tightB.duel = {
       opponentId: tightA.id,
       duelPoints: 0,
+      seasonPoints: 6,
       placement: 3,
       previousPlacement: 1,
     }
@@ -1064,7 +1068,7 @@ describe('the duel pages', () => {
       ]),
     })
 
-    const page = serie(
+    const page = serien(
       league({
         isDuelMode: true,
         managers: [a, b],
@@ -1078,13 +1082,13 @@ describe('the duel pages', () => {
     ) as RankPage | null
 
     expect(page?.rows[0]?.face.name).toBe('Serie')
-    expect(page?.rows[0]?.value).toBe('2 Siege in Folge')
+    expect(page?.rows[0]?.value).toBe('2 Duellsiege in Folge')
   })
 
   it('drops the streak page before three matchdays have been played', () => {
     const a = manager()
     expect(
-      serie(
+      serien(
         league({
           isDuelMode: true,
           managers: [a],
@@ -1103,9 +1107,9 @@ describe('the duel pages', () => {
     expect(fallen?.tone).toBe('negative')
   })
 
-  it('drops the duel table when there is no previous matchday', () => {
+  it('drops the duel table in a league of one', () => {
     const a = manager()
-    a.duel = { placement: 1 }
+    a.duel = { placement: 1, seasonPoints: 3 }
     expect(
       duellTabelle(
         league({

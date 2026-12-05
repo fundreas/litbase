@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { serien } from '@/lib/dritteHalbzeit/streakPages'
 import {
   eleven,
   event,
@@ -21,7 +22,6 @@ import {
   nachspielzeitHeld,
   punkteAnatomie,
   rekordjagd,
-  siegesserie,
   teuersterFlop,
   transferfieber,
   tribuenengast,
@@ -835,7 +835,7 @@ describe('abstandZurSpitze', () => {
 
     expect(page?.figure.value).toBe(100)
     // The leader was on 1000 before, the viewer on 700: the gap closed by 200.
-    expect(page?.lines[0]?.value).toBe('+200 Pkt')
+    expect(page?.lines[1]?.value).toBe('+200 Pkt')
     expect(page?.lines.at(-1)?.value).toContain('Star')
   })
 
@@ -853,12 +853,12 @@ describe('abstandZurSpitze', () => {
   })
 })
 
-describe('siegesserie', () => {
+describe('serien', () => {
   /** Placements are derived by ranking each matchday across the league. */
   it('counts a run of matchday wins', () => {
     const a = manager({ name: 'Serie' })
     const b = manager({ name: 'Rest' })
-    const page = siegesserie(
+    const page = serien(
       league({
         day: 3,
         managers: [a, b],
@@ -889,7 +889,7 @@ describe('siegesserie', () => {
     const a = manager()
     const b = manager()
     expect(
-      siegesserie(
+      serien(
         league({
           day: 3,
           managers: [a, b],

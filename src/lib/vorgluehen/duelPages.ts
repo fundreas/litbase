@@ -7,18 +7,16 @@ import {
   expectedTotal,
   forecastNote,
   hasForecast,
+  leaguePlacements,
   managerFace,
   moneyLabel,
   pointsLabel,
+  tableValueLabel,
 } from '@/lib/vorgluehen/helpers'
-import type {
-  PreviewBuilder,
-  PreviewInput,
-  PreviewManager,
-} from '@/lib/vorgluehen/types'
+import type { PreviewBuilder, PreviewManager } from '@/lib/vorgluehen/types'
 
 /**
- * **The four pages a duel league gets**, and nothing else does.
+ * **The three pages a duel league gets**, and nothing else does.
  *
  * They join the catalogue only when the standings carry `hhpl`, which is how
  * the whole app detects the mode — see
@@ -74,13 +72,24 @@ export const dasWiegen: PreviewBuilder = (input) => {
       tone: myForm >= theirForm ? 'positive' : 'negative',
     })
   }
-  if (
-    me.duel?.placement !== undefined &&
-    opponent.duel?.placement !== undefined
-  ) {
+  /* **The duel table, ranked the way the league ranks it** — duel points
+     first, Kickbase points as the tie-break. The places are derived through
+     [`compareTable`](../story/standings.ts) rather than read off `hhpl`, so
+     a league whose standings have not placed everybody still gets the line. */
+  const places = leaguePlacements(input)
+  const myPlace = places.get(me.id)
+  const theirPlace = places.get(opponent.id)
+  if (myPlace !== undefined && theirPlace !== undefined) {
     lines.push({
       label: 'In der Duell-Tabelle',
-      value: `${placement(me.duel.placement)} · ${placement(opponent.duel.placement)}`,
+      value: `${placement(myPlace)} · ${placement(theirPlace)}`,
+    })
+    lines.push({
+      label: 'Duellpunkte',
+      value: `${tableValueLabel(input, me.duel?.points ?? 0)} · ${tableValueLabel(
+        input,
+        opponent.duel?.points ?? 0,
+      )}`,
     })
   }
   if (hasForecast(input)) {
@@ -146,13 +155,17 @@ export const topduell: PreviewBuilder = (input) => {
   const pairs = duelPairs(input)
   if (pairs.length < 2) return null
 
+  // The table is the duel table — duel points, Kickbase points as the
+  // tie-break — so the tie-break on "which close duel matters most" is the
+  // league's own ranking rather than the Kickbase-points one.
+  const places = leaguePlacements(input)
   const ranked = pairs
     .map((pair) => {
       const a = expectedTotal(elevenOf(input, pair.a.id)).total
       const b = expectedTotal(elevenOf(input, pair.b.id)).total
       const place = Math.min(
-        pair.a.duel?.placement ?? pair.a.seasonPlacement,
-        pair.b.duel?.placement ?? pair.b.seasonPlacement,
+        places.get(pair.a.id) ?? pair.a.seasonPlacement,
+        places.get(pair.b.id) ?? pair.b.seasonPlacement,
       )
       return { pair, a, b, margin: Math.abs(a - b), place }
     })
@@ -177,14 +190,14 @@ export const topduell: PreviewBuilder = (input) => {
     left: {
       face: managerFace(
         best.pair.a,
-        placement(best.pair.a.duel?.placement ?? best.pair.a.seasonPlacement),
+        placement(places.get(best.pair.a.id) ?? best.pair.a.seasonPlacement),
       ),
       figure: { value: Math.round(best.a), format: 'points' },
     },
     right: {
       face: managerFace(
         best.pair.b,
-        placement(best.pair.b.duel?.placement ?? best.pair.b.seasonPlacement),
+        placement(places.get(best.pair.b.id) ?? best.pair.b.seasonPlacement),
       ),
       figure: { value: Math.round(best.b), format: 'points' },
     },
@@ -200,79 +213,14 @@ export const topduell: PreviewBuilder = (input) => {
 }
 
 /**
- * **Serien auf dem Spiel** — the running streaks this matchday can extend or
- * end, and who has to do it.
+ * **Serien auf dem Spiel has moved**, and grown.
  *
- * A streak is only interesting while it is still alive, which is why this page
- * belongs here and its retrospective twin belongs in the report: afterwards a
- * run of four is a fact, beforehand it is a thing somebody is trying not to
- * lose.
- *
- * Three in a row is the floor — two is a pair of results.
+ * It was a duel-league page, and that was the bug: a classic league has
+ * streaks too, the report had been reporting them since it was written, and
+ * the forecast simply said nothing about them. It now lives in
+ * [`funPages`](./funPages.ts), works in both kinds of league, and names the
+ * same streaks the report's [Serien](../dritteHalbzeit/streakPages.ts) does.
  */
-export const serienAufDemSpiel: PreviewBuilder = (input) => {
-  const pairs = duelPairs(input)
-  if (pairs.length === 0) return null
-
-  const results = duelResults(input)
-  const runs = input.managers
-    .map((manager) => ({ manager, run: runOf(results, manager.id, input.day) }))
-    .filter((entry) => Math.abs(entry.run) >= MIN_RUN)
-    .sort((left, right) => Math.abs(right.run) - Math.abs(left.run))
-
-  const best = runs[0]
-  if (best === undefined) return null
-
-  const opponentOf = (managerId: string) => {
-    const pair = pairs.find(
-      (entry) => entry.a.id === managerId || entry.b.id === managerId,
-    )
-    if (pair === undefined) return undefined
-    return pair.a.id === managerId ? pair.b : pair.a
-  }
-
-  return {
-    id: 'serien-auf-dem-spiel',
-    shape: 'rank',
-    scope: 'league',
-    group: 'duel',
-    emoji: '🔥',
-    tone: 'night',
-    priority: 45 + Math.abs(best.run) * 3,
-    spotlight: runs.some((entry) => entry.manager.isViewer),
-    kicker: 'Serien',
-    title: 'Was heute reißen kann',
-    rows: runs.map((entry) => {
-      const opponent = opponentOf(entry.manager.id)
-      return {
-        id: entry.manager.id,
-        face: managerFace(entry.manager),
-        value:
-          entry.run > 0
-            ? `${String(entry.run)} Siege in Folge`
-            : `${String(-entry.run)} Niederlagen in Folge`,
-        secondary:
-          opponent === undefined
-            ? 'ohne Gegner an diesem Spieltag'
-            : `gegen ${opponent.name}`,
-        isViewer: entry.manager.isViewer,
-        tone: entry.run > 0 ? 'positive' : 'negative',
-      }
-    }),
-    figure: {
-      value: Math.abs(best.run),
-      format: 'plain',
-      caption:
-        best.run > 0
-          ? `${best.manager.name} gewinnt seit ${String(best.run)} Spieltagen`
-          : `${best.manager.name} verliert seit ${String(-best.run)} Spieltagen`,
-      animate: true,
-    },
-  }
-}
-
-/** A run of three is a streak; two is a pair of results. */
-const MIN_RUN = 3
 
 /**
  * **Favoritensturz?** — the pairing where the table says one thing and the
@@ -285,10 +233,15 @@ const MIN_RUN = 3
 export const favoritensturz: PreviewBuilder = (input) => {
   if (!hasForecast(input)) return null
 
+  /* **The favourite is the one higher up the league's own table** — duel
+     points, Kickbase points as the tie-break. Reading `seasonPlacement`
+     here would have called the manager with more Kickbase points the
+     favourite in a league that does not rank on them. */
+  const places = leaguePlacements(input)
   const candidates = duelPairs(input)
     .map((pair) => {
-      const aPlace = pair.a.duel?.placement ?? pair.a.seasonPlacement
-      const bPlace = pair.b.duel?.placement ?? pair.b.seasonPlacement
+      const aPlace = places.get(pair.a.id) ?? pair.a.seasonPlacement
+      const bPlace = places.get(pair.b.id) ?? pair.b.seasonPlacement
       const favourite = aPlace <= bPlace ? pair.a : pair.b
       const outsider = aPlace <= bPlace ? pair.b : pair.a
       const favouriteTotal = expectedTotal(elevenOf(input, favourite.id)).total
@@ -322,7 +275,7 @@ export const favoritensturz: PreviewBuilder = (input) => {
       face: managerFace(
         best.outsider,
         placement(
-          best.outsider.duel?.placement ?? best.outsider.seasonPlacement,
+          places.get(best.outsider.id) ?? best.outsider.seasonPlacement,
         ),
       ),
       figure: { value: Math.round(best.outsiderTotal), format: 'points' },
@@ -333,7 +286,7 @@ export const favoritensturz: PreviewBuilder = (input) => {
       face: managerFace(
         best.favourite,
         placement(
-          best.favourite.duel?.placement ?? best.favourite.seasonPlacement,
+          places.get(best.favourite.id) ?? best.favourite.seasonPlacement,
         ),
       ),
       figure: { value: Math.round(best.favouriteTotal), format: 'points' },
@@ -343,79 +296,12 @@ export const favoritensturz: PreviewBuilder = (input) => {
     middle: `${pointsLabel(best.gap)} für den Außenseiter`,
     lines: [
       {
-        label: 'In der Tabelle',
-        value: `${placement(best.favourite.duel?.placement ?? best.favourite.seasonPlacement)} gegen ${placement(best.outsider.duel?.placement ?? best.outsider.seasonPlacement)}`,
+        label: 'In der Duell-Tabelle',
+        value: `${placement(places.get(best.favourite.id) ?? best.favourite.seasonPlacement)} gegen ${placement(places.get(best.outsider.id) ?? best.outsider.seasonPlacement)}`,
       },
     ],
     note: forecastNote(input),
   }
-}
-
-/* -------------------------------------------------------------------------- */
-
-/**
- * **Every played matchday's duel results**, as `day → managerId → won`.
- *
- * Derived from the two managers' points rather than read off `hhmp`, for the
- * reason the report gives: `hhmp` has one value nobody has ever observed, and
- * a draw is only *presumably* `1`. Comparing the scores is a comparison the
- * app can defend.
- *
- * A manager with no opponent on a matchday has no entry, which ends their run
- * rather than extending it — they did not win it either.
- */
-function duelResults(input: PreviewInput): Map<number, Map<string, boolean>> {
-  const byDay = new Map<number, Map<string, number>>()
-  for (const manager of input.managers) {
-    for (const entry of manager.season) {
-      const day = byDay.get(entry.day) ?? new Map<string, number>()
-      day.set(manager.id, entry.points)
-      byDay.set(entry.day, day)
-    }
-  }
-
-  // The pairings of *earlier* matchdays are not fetched here — the standings
-  // carry only this matchday's `hhoui` — so the run is measured against the
-  // pairing that stands today. That is right for "can this streak continue",
-  // which is what the page asks, and wrong for a historical record, which it
-  // does not claim to be.
-  const pairs = duelPairs(input)
-  const results = new Map<number, Map<string, boolean>>()
-  for (const [day, points] of byDay) {
-    const outcome = new Map<string, boolean>()
-    for (const pair of pairs) {
-      const a = points.get(pair.a.id)
-      const b = points.get(pair.b.id)
-      if (a === undefined || b === undefined || a === b) continue
-      outcome.set(pair.a.id, a > b)
-      outcome.set(pair.b.id, b > a)
-    }
-    results.set(day, outcome)
-  }
-  return results
-}
-
-/**
- * How many matchdays in a row, counting back from the one before `day`, this
- * manager won — positive for a winning run, negative for a losing one, `0` for
- * neither.
- */
-function runOf(
-  results: ReadonlyMap<number, ReadonlyMap<string, boolean>>,
-  managerId: string,
-  day: number,
-): number {
-  let run = 0
-  let winning: boolean | undefined
-  for (let current = day - 1; current >= 1; current -= 1) {
-    const won = results.get(current)?.get(managerId)
-    if (won === undefined) break
-    winning ??= won
-    if (won !== winning) break
-    run += 1
-  }
-  if (winning === undefined) return 0
-  return winning ? run : -run
 }
 
 /** The catalogue, in the order the story replays it. */
@@ -423,5 +309,4 @@ export const DUEL_PREVIEW_BUILDERS: readonly PreviewBuilder[] = [
   dasWiegen,
   topduell,
   favoritensturz,
-  serienAufDemSpiel,
 ]

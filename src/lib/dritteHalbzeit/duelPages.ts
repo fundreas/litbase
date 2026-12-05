@@ -3,8 +3,10 @@ import {
   activeManagers,
   barOf,
   fieldedOf,
+  leagueTable,
   managerFace,
   pointsLabel,
+  previousPlacements,
 } from '@/lib/dritteHalbzeit/helpers'
 import type { PageBuilder } from '@/lib/dritteHalbzeit/pages'
 import type {
@@ -14,6 +16,7 @@ import type {
   ReportPlayer,
 } from '@/lib/dritteHalbzeit/types'
 import { placement, points as fmtPoints } from '@/lib/format'
+import { tablePointsLabel } from '@/lib/story/standings'
 
 /**
  * **The pages a duel league gets instead of
@@ -278,90 +281,51 @@ export const losglueck: PageBuilder = (input) => {
   }
 }
 
-/* -------------------------------------------------------------------------- */
-/* Serie                                                                      */
-/* -------------------------------------------------------------------------- */
-
-/** The longest runs in the league, as they stand after this matchday. */
-export const serie: PageBuilder = (input) => {
-  const history = input.duelHistory
-  if (history === undefined || history.length < 3) return null
-
-  const ordered = [...history].sort((left, right) => right.day - left.day)
-  const rows: Array<RankRow & { length: number }> = []
-
-  for (const manager of input.managers) {
-    let kind: DuelResult | undefined
-    let run = 0
-    for (const day of ordered) {
-      const own = day.byManagerId.get(manager.id)
-      if (own?.opponentId === undefined) break
-      const opponent = day.byManagerId.get(own.opponentId)
-      if (opponent === undefined) break
-      const result = duelResultFrom(own.points, opponent.points)
-      if (kind === undefined) kind = result
-      if (result !== kind) break
-      run += 1
-    }
-    if (kind === undefined || kind === 'drawn' || run < 2) continue
-    rows.push({
-      id: manager.id,
-      face: managerFace(manager),
-      value: `${String(run)} ${kind === 'won' ? 'Siege' : 'Niederlagen'} in Folge`,
-      tone: kind === 'won' ? 'positive' : 'negative',
-      isViewer: manager.isViewer,
-      length: run,
-    })
-  }
-
-  if (rows.length === 0) return null
-  rows.sort((left, right) => right.length - left.length)
-  const max = rows[0]?.length ?? 1
-
-  return {
-    id: 'duell-serie',
-    shape: 'rank',
-    scope: 'league',
-    group: 'duel',
-    emoji: '🔥',
-    tone: 'grass',
-    priority:
-      50 +
-      Math.min(16, max * 3) +
-      (rows.some((row) => row.isViewer === true) ? 6 : 0),
-    kicker: `Stand nach dem ${String(input.day)}. Spieltag`,
-    title: 'Serien',
-    rows: rows.map(({ length, ...row }) => ({
-      ...row,
-      bar: barOf(length, max),
-    })),
-  }
-}
+/**
+ * **Serien has moved.** It and the classic league's *Siegesserien* were the
+ * same page asked twice, and neither said the interesting half: which run just
+ * ended, and who ended it. Both are now
+ * [one page](./streakPages.ts) that works in either kind of league.
+ */
 
 /* -------------------------------------------------------------------------- */
 /* Duell-Tabelle                                                              */
 /* -------------------------------------------------------------------------- */
 
-/** What the matchday did to the duel table. */
+/**
+ * **Was sich bewegt hat** — the duel table after this matchday.
+ *
+ * The table itself, ranked the way the league is ranked: duel points first,
+ * Kickbase points as the tie-break — [`compareTable`](../story/standings.ts),
+ * the same comparison [`RankingPage`](../../pages/RankingPage.tsx) falls back
+ * to. The movement is shown beside each row rather than instead of it, so the
+ * page answers "where am I" and "what changed" at once.
+ *
+ * It no longer needs `hhpl` to have arrived: the order is computed from the
+ * two point columns, and the previous **placement** is only used for the
+ * arrow. A league whose standings carry no `hhpl` gets the table without the
+ * arrows instead of no page.
+ */
 export const duellTabelle: PageBuilder = (input) => {
-  const moved = input.managers.filter(
-    (manager) =>
-      manager.duel?.placement !== undefined &&
-      manager.duel.previousPlacement !== undefined,
+  const table = leagueTable(input).filter(
+    (manager) => manager.duel !== undefined,
   )
-  if (moved.length < 2) return null
+  if (table.length < 2) return null
 
-  moved.sort(
-    (left, right) => (left.duel?.placement ?? 0) - (right.duel?.placement ?? 0),
+  const before = previousPlacements(input)
+  const max = Math.max(
+    ...table.map((manager) => manager.duel?.seasonPoints ?? 0),
+    1,
   )
-  const biggest = moved.reduce((best, manager) => {
-    const change = Math.abs(
-      (manager.duel?.previousPlacement ?? 0) - (manager.duel?.placement ?? 0),
-    )
-    const standing = Math.abs(
-      (best.duel?.previousPlacement ?? 0) - (best.duel?.placement ?? 0),
-    )
-    return change > standing ? manager : best
+
+  let biggest: { manager: ReportManager; moved: number } | undefined
+  table.forEach((manager, index) => {
+    const was = before.get(manager.id) ?? manager.duel?.previousPlacement
+    if (was === undefined) return
+    const moved = was - (index + 1)
+    if (biggest === undefined || Math.abs(moved) > Math.abs(biggest.moved)) {
+      biggest = { manager, moved }
+    }
   })
 
   return {
@@ -371,24 +335,28 @@ export const duellTabelle: PageBuilder = (input) => {
     group: 'duel',
     emoji: '🪜',
     tone: 'lager',
-    priority: 48 + (moved.some((manager) => manager.isViewer) ? 6 : 0),
+    priority: 48 + (table.some((manager) => manager.isViewer) ? 10 : 0),
+    spotlight: table[0]?.isViewer === true || table.at(-1)?.isViewer === true,
     kicker: 'Duell-Tabelle',
     title: 'Was sich bewegt hat',
-    rows: moved.map((manager) => {
-      const now = manager.duel?.placement ?? 0
-      const before = manager.duel?.previousPlacement ?? now
-      const change = before - now
+    rows: table.map((manager, index) => {
+      const now = index + 1
+      const was = before.get(manager.id) ?? manager.duel?.previousPlacement
+      const change = was === undefined ? 0 : was - now
       return {
         id: manager.id,
         face: managerFace(
           manager,
-          `${String(manager.duel?.duelPoints ?? 0)} Duellpunkte`,
+          tablePointsLabel(manager.duel?.seasonPoints ?? 0, true),
         ),
         value: placement(now),
         secondary:
-          change === 0
-            ? 'unverändert'
-            : `${placement(before)} → ${placement(now)}`,
+          was === undefined
+            ? pointsLabel(manager.seasonPoints)
+            : change === 0
+              ? `unverändert · ${pointsLabel(manager.seasonPoints)}`
+              : `${placement(was)} → ${placement(now)}`,
+        bar: barOf(manager.duel?.seasonPoints ?? 0, max),
         tone:
           change === 0
             ? undefined
@@ -399,9 +367,9 @@ export const duellTabelle: PageBuilder = (input) => {
       }
     }),
     note:
-      biggest.duel?.placement === biggest.duel?.previousPlacement
-        ? 'Niemand hat den Platz gewechselt.'
-        : `Größter Sprung: ${biggest.name}.`,
+      biggest === undefined || biggest.moved === 0
+        ? 'Niemand hat den Platz gewechselt. Punktgleichheit entscheiden die Kickbase-Punkte.'
+        : `Größter Sprung: ${biggest.manager.name}. Bei Gleichstand zählen die Kickbase-Punkte.`,
   }
 }
 
@@ -410,6 +378,5 @@ export const DUEL_PAGE_BUILDERS: readonly PageBuilder[] = [
   klatsche,
   krimi,
   losglueck,
-  serie,
   duellTabelle,
 ]

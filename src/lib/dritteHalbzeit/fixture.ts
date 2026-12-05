@@ -128,6 +128,7 @@ export function league({
   squads = {},
   departed = [],
   arrivedPlayerIds = [],
+  previousLineups = {},
   fees = {},
   fixtures = [],
   scorers,
@@ -145,6 +146,8 @@ export function league({
   squads?: Record<string, { fielded?: ReportPlayer[]; bench?: ReportPlayer[] }>
   departed?: ReportPlayer[]
   arrivedPlayerIds?: string[]
+  /** Manager id → the player ids they fielded on `N-1`. */
+  previousLineups?: Record<string, string[]>
   fees?: Record<string, number>
   fixtures?: ReportInput['fixtures']
   scorers?: ReportInput['scorers']
@@ -178,6 +181,12 @@ export function league({
     squads: bySquad,
     departed,
     arrivedPlayerIds: new Set(arrivedPlayerIds),
+    previousLineups: new Map(
+      Object.entries(previousLineups).map(([managerId, ids]) => [
+        managerId,
+        new Set(ids),
+      ]),
+    ),
     fees: new Map(Object.entries(fees)),
     teams: new Map([
       ['t1', { id: 't1', name: 'FC Eins' }],

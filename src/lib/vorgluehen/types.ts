@@ -239,6 +239,12 @@ export type PreviewGroup =
   | 'form'
   /** Buying and selling. */
   | 'transfers'
+  /**
+   * **The pub half of the forecast** — the streaks on the line this weekend,
+   * and who spent the week rebuilding. Guaranteed three slots; see
+   * [`RESERVED_GROUPS`](../story/order.ts).
+   */
+  | 'fun'
   /** The fixed last page. */
   | 'finale'
 
@@ -254,6 +260,8 @@ export type RankPage = StoryRankPage<PreviewGroup>
 export interface Preview {
   day: number
   pages: PreviewPage[]
-  /** Pages a builder produced but the selection left out, for the docs. */
+  /** Pages a builder filled and the selection left out — *Alle Karten*. */
+  dropped: PreviewPage[]
+  /** How many of them there are. */
   droppedCount: number
 }
