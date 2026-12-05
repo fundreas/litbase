@@ -11,7 +11,7 @@ import type { AnyStoryPage, DuoSide } from '@/lib/story/types'
 /**
  * **One page of the story**, drawn from the shape its builder chose.
  *
- * Five shapes between thirty-odd builders, deliberately: a report whose every
+ * Six shapes between fifty-odd builders, deliberately: a report whose every
  * page is its own layout is a report nobody can read at speed, and the thing
  * that should change from page to page is the *number*, not where to look for
  * it. What varies is the field colour — which is information, see
@@ -21,12 +21,22 @@ import type { AnyStoryPage, DuoSide } from '@/lib/story/types'
  * place, so the reader's eye starts where it ended on the page before, and the
  * body fills whatever is left. On a tall phone the body is anchored to the
  * bottom of that space, which puts the figure where the thumb is not.
+ *
+ * The sixth shape, `index`, is the odd one: *Alle Karten* is navigation, so
+ * its rows are real buttons and its body is read from the top rather than
+ * weighted to the foot.
  */
 export function StoryPage({
   page,
   variant = 'screen',
+  onSelect,
 }: {
   page: AnyStoryPage
+  /**
+   * What a row of the *Alle Karten* overview opens. Only the `index` shape
+   * has rows to tap, so every other page ignores it.
+   */
+  onSelect?: (id: string) => void
   /**
    * `export` is the same card laid out for
    * [the shared image](./StoryExportCard.tsx): no viewport to fill and no
@@ -157,8 +167,15 @@ export function StoryPage({
           )}
           style={isExport ? undefined : { touchAction: 'pan-y' }}
         >
-          <div className="flex min-h-full flex-col justify-end py-5">
-            <Body page={page} />
+          <div
+            className={cn(
+              'flex min-h-full flex-col py-5',
+              // A list of links is read from the top; a figure belongs at the
+              // foot of the space, where a poster puts it.
+              page.shape === 'index' ? 'justify-start' : 'justify-end',
+            )}
+          >
+            <Body page={page} onSelect={onSelect} />
           </div>
         </div>
 
@@ -180,7 +197,13 @@ export function StoryPage({
 /** The podium, for the first three honours of the closing page. */
 const MEDALS = ['🥇', '🥈', '🥉'] as const
 
-function Body({ page }: { page: AnyStoryPage }) {
+function Body({
+  page,
+  onSelect,
+}: {
+  page: AnyStoryPage
+  onSelect?: (id: string) => void
+}) {
   switch (page.shape) {
     case 'stat':
       return (
@@ -286,6 +309,58 @@ function Body({ page }: { page: AnyStoryPage }) {
             </div>
           )}
         </div>
+      )
+
+    case 'index':
+      return (
+        <ul className="flex flex-col">
+          {page.entries.map((entry) => (
+            <li key={entry.id}>
+              {/* A real button, and it stops the click reaching the player's
+                  tap layer — otherwise opening a card and turning the page
+                  would be the same gesture. */}
+              <button
+                type="button"
+                className="flex w-full items-center gap-3 border-t py-3 text-left transition-opacity hover:opacity-70"
+                style={{ borderColor: 'var(--dh-line)' }}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onSelect?.(entry.id)
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-6 shrink-0 text-center text-lg"
+                >
+                  {entry.emoji ?? '•'}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span
+                    className="block truncate text-sm font-black"
+                    style={{ color: 'var(--dh-ink)' }}
+                  >
+                    {entry.title}
+                  </span>
+                  {entry.kicker !== undefined && (
+                    <span
+                      className="block truncate text-xs"
+                      style={{ color: 'var(--dh-dim)' }}
+                    >
+                      {entry.kicker}
+                    </span>
+                  )}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 text-sm"
+                  style={{ color: 'var(--dh-accent)' }}
+                >
+                  ›
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )
 
     case 'finale':

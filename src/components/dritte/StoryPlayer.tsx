@@ -6,6 +6,7 @@ import { ShareButton } from '@/components/dritte/ShareButton'
 import { StoryPage } from '@/components/dritte/StoryPage'
 import { cn } from '@/lib/cn'
 import { DRITTE_HALBZEIT, type StoryIdentity } from '@/lib/story/identity'
+import { alleKarten } from '@/lib/story/order'
 import type { AnyStoryPage } from '@/lib/story/types'
 
 /**
@@ -26,7 +27,13 @@ import type { AnyStoryPage } from '@/lib/story/types'
  *    well* of a scrolling page and bleeds to the well's padding, where this is
  *    a full-screen layer that owns both axes.
  *  - **Arrow keys**, for the desktop, and **Escape** to leave.
- *  - **The segments** at the top, each one a tap target of its own.
+ *
+ * **The segments are not a control.** They were — each one a tap target that
+ * jumped to its page — and they are now a plain progress bar, because Andreas
+ * asked for them to sit *above* the card rather than float over it. A row of
+ * sixteen two-pixel targets is not something anybody hits on purpose on a
+ * phone anyway; the way back is a tap on the left third, which is what the
+ * gesture is for.
  *
  * **Nothing advances on its own.** An auto-playing story is a thing to chase;
  * a report about your own weekend is a thing to read at your own speed, and
@@ -37,6 +44,23 @@ import type { AnyStoryPage } from '@/lib/story/types'
  * floated over the honours, which are the one page a reader actually stops on,
  * and the way back is the segments — any of which jumps straight to its page.
  * A reader who wants the whole thing again taps the first segment.
+ *
+ * ## The chrome sits above the card, not on it
+ *
+ * The bar used to be a layer over the page: the card filled the whole screen
+ * and the segments, the share button and the ✗ floated on top of its first
+ * two centimetres — which is exactly where a card's emoji, kicker and title
+ * are. On a page with a long title the two collided. The bar is now a **row
+ * of the column**, and the card gets what is left: nothing overlaps, and the
+ * card's own masthead starts where the chrome ends.
+ *
+ * ## Alle Karten
+ *
+ * The story is sixteen pages out of fifty-odd that were built. The rest are
+ * not thrown away: one more page after the closing one lists them, and a tap
+ * on a row opens it. That page is appended **here** rather than built by a
+ * builder, because nothing can know which pages were dropped until the
+ * selection has run — see [`alleKarten`](../../lib/story/order.ts).
  *
  * ## Why the body is a component of its own
  *
@@ -60,6 +84,7 @@ const BACK_SHARE = 1 / 3
 
 export function StoryPlayer({
   pages,
+  dropped = [],
   day,
   leagueName,
   story = DRITTE_HALBZEIT,
@@ -67,6 +92,11 @@ export function StoryPlayer({
   onOpenChange,
 }: {
   pages: AnyStoryPage[]
+  /**
+   * The pages a builder filled and the selection left out. They become the
+   * *Alle Karten* overview after the last page, each one openable.
+   */
+  dropped?: AnyStoryPage[]
   day: number
   /** Named in the footer of a shared card, so it says which league it is. */
   leagueName?: string
@@ -92,6 +122,7 @@ export function StoryPlayer({
           </Dialog.Title>
           <Story
             pages={pages}
+            dropped={dropped}
             day={day}
             leagueName={leagueName}
             story={story}
@@ -104,24 +135,50 @@ export function StoryPlayer({
 
 function Story({
   pages,
+  dropped,
   day,
   leagueName,
   story,
 }: {
   pages: AnyStoryPage[]
+  dropped: AnyStoryPage[]
   day: number
   leagueName?: string
   story: StoryIdentity
 }) {
   const [index, setIndex] = useState(0)
+  /**
+   * The dropped page the reader opened out of *Alle Karten*, if any.
+   *
+   * It is appended as one more page rather than pushed onto a stack: a reader
+   * who taps a row, reads it and swipes back lands on the overview, which is
+   * where they came from and where the next row they want is.
+   */
+  const [extra, setExtra] = useState<AnyStoryPage | null>(null)
   const drag = useRef<{ x: number; y: number } | null>(null)
   /** A touch that travelled is a scroll or a swipe, never a tap. */
   const swallowClick = useRef(false)
 
-  const last = pages.length - 1
+  const overview = alleKarten(dropped)
+  const sequence: AnyStoryPage[] = [
+    ...pages,
+    ...(overview === null ? [] : [overview]),
+    ...(extra === null ? [] : [extra]),
+  ]
+  const last = sequence.length - 1
 
   const go = (to: number) => {
     setIndex(Math.max(0, Math.min(last, to)))
+  }
+
+  /** Open one of the dropped pages, as the page after the overview. */
+  const openDropped = (id: string) => {
+    const page = dropped.find((entry) => entry.id === id)
+    if (page === undefined) return
+    setExtra(page)
+    // The overview is the second-to-last entry once an extra is mounted, so
+    // the extra's own index is one past wherever the overview sits.
+    setIndex(pages.length + 1)
   }
 
   useEffect(() => {
@@ -141,7 +198,7 @@ function Story({
     }
   }, [last])
 
-  const page = pages[index]
+  const page = sequence[index]
   if (page === undefined) return null
 
   return (
@@ -169,63 +226,27 @@ function Story({
         go(dx < 0 ? index + 1 : index - 1)
       }}
     >
-      {/*
-        The page fills the layer, and **the turn is a click on the page
-        itself** rather than on a pair of invisible buttons over it.
-
-        Those buttons covered the whole screen, and that made every page with
-        a list unscrollable on a phone: a finger landing on the button could
-        not pan the box underneath it, because the box was not the button's
-        scrollable ancestor. Reading the tap's own x-coordinate costs one
-        comparison and gives the rows their scroll back. The chrome keeps its
-        own taps by being a sibling — a click on the ✗ never reaches here.
-
-        Keyboard and screen-reader users are served by the two controls below
-        and by the segments, so nothing is lost by the overlays going.
-      */}
-      <div
-        className="absolute inset-0"
-        onClick={(event) => {
-          // A drag that scrolled the list ends in a click on some browsers;
-          // turning the page then would be the opposite of what was asked.
-          if (swallowClick.current) {
-            swallowClick.current = false
-            return
-          }
-          const { left, width } = event.currentTarget.getBoundingClientRect()
-          const isBack = event.clientX - left < width * BACK_SHARE
-          go(isBack ? index - 1 : index + 1)
-        }}
-      >
-        <StoryPage key={page.id} page={page} />
-      </div>
-
-      <div className="pointer-events-none relative z-20 flex flex-col pt-safe">
-        <div className="flex items-center gap-3 px-3 pt-3">
+      {/* Above the card, in the flow — see the note at the top of this file.
+          The black band it sits in is the dialog's own background, which is
+          what makes the bar read as the player's chrome rather than as part
+          of whichever card is showing. */}
+      <div className="relative z-20 flex shrink-0 flex-col pt-safe">
+        <div className="flex items-center gap-3 px-3 pt-3 pb-2">
+          {/* A progress bar, not a control: `aria-hidden`, because the two
+              buttons below already give a screen reader a way through the
+              story and "Seite 4 von 17" is announced by the dialog title. */}
           <div
-            className="pointer-events-auto flex min-w-0 flex-1 gap-1"
-            role="tablist"
-            aria-label="Seiten"
+            aria-hidden="true"
+            className="flex min-w-0 flex-1 items-center gap-1"
           >
-            {pages.map((entry, position) => (
-              <button
+            {sequence.map((entry, position) => (
+              <span
                 key={entry.id}
-                type="button"
-                role="tab"
-                aria-selected={position === index}
-                aria-label={entry.title}
-                onClick={() => {
-                  go(position)
-                }}
-                className="h-6 min-w-0 flex-1"
-              >
-                <span
-                  className={cn(
-                    'block h-1 rounded-full transition-colors',
-                    position <= index ? 'bg-white' : 'bg-white/30',
-                  )}
-                />
-              </button>
+                className={cn(
+                  'block h-1 min-w-0 flex-1 rounded-full transition-colors',
+                  position <= index ? 'bg-white' : 'bg-white/30',
+                )}
+              />
             ))}
           </div>
           {/* Off-screen but focusable: the gesture is a tap anywhere on the
@@ -252,20 +273,54 @@ function Story({
               tap on it hands a card to a group chat instead of turning the
               page. It is keyed on the page so a turn cancels the export in
               flight with the card it belonged to. */}
-          <ShareButton
-            key={page.id}
-            page={page}
-            day={day}
-            leagueName={leagueName}
-            story={story}
-          />
+          {/* *Alle Karten* is navigation, not a card — there is nothing on
+              it worth sending to a group chat. */}
+          {page.shape !== 'index' && (
+            <ShareButton
+              key={page.id}
+              page={page}
+              day={day}
+              leagueName={leagueName}
+              story={story}
+            />
+          )}
           <Dialog.Close
             aria-label="Bericht schließen"
-            className="pointer-events-auto -mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            className="-mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white/80 transition-colors hover:bg-white/10 hover:text-white"
           >
             <X size={20} />
           </Dialog.Close>
         </div>
+      </div>
+      {/*
+        The page fills what the chrome leaves, and **the turn is a click on
+        the page itself** rather than on a pair of invisible buttons over it.
+
+        Those buttons covered the whole screen, and that made every page with
+        a list unscrollable on a phone: a finger landing on the button could
+        not pan the box underneath it, because the box was not the button's
+        scrollable ancestor. Reading the tap's own x-coordinate costs one
+        comparison and gives the rows their scroll back. The chrome keeps its
+        own taps by being a sibling — a click on the ✗ never reaches here.
+
+        Keyboard and screen-reader users are served by the two off-screen
+        controls in the bar above, so nothing is lost by the overlays going.
+      */}
+      <div
+        className="relative min-h-0 flex-1"
+        onClick={(event) => {
+          // A drag that scrolled the list ends in a click on some browsers;
+          // turning the page then would be the opposite of what was asked.
+          if (swallowClick.current) {
+            swallowClick.current = false
+            return
+          }
+          const { left, width } = event.currentTarget.getBoundingClientRect()
+          const isBack = event.clientX - left < width * BACK_SHARE
+          go(isBack ? index - 1 : index + 1)
+        }}
+      >
+        <StoryPage key={page.id} page={page} onSelect={openDropped} />
       </div>
     </div>
   )

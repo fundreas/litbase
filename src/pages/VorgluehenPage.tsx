@@ -143,6 +143,7 @@ export function VorgluehenPage() {
         startedDay !== undefined && (
           <StoryPlayer
             pages={preview.pages}
+            dropped={preview.dropped}
             day={startedDay}
             leagueName={league.name}
             story={VORGLUEHEN}
@@ -203,9 +204,9 @@ function Start({
             className="max-w-[46ch] text-sm"
             style={{ color: 'var(--dh-dim)' }}
           >
-            Zehn Seiten über dein Wochenende, bevor es losgeht: was deine Elf
-            bringt, wer wackelt, was auf der Bank liegen bleibt — und wie das
-            Orakel den Spieltag sieht.
+            Sechzehn Seiten über dein Wochenende, bevor es losgeht: was deine
+            Elf bringt, wer wackelt, welche Serien auf dem Spiel stehen — und
+            wie das Orakel den Spieltag sieht.
           </p>
         </div>
       </div>

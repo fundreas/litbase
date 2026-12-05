@@ -4,8 +4,8 @@
 Route `/leagues/:leagueId/dritte-halbzeit?day=N[&play=1]` ·
 [`src/pages/DritteHalbzeitPage.tsx`](../../src/pages/DritteHalbzeitPage.tsx)
 
-One closed matchday of the league, retold as a swipeable story of about ten
-pages — the reader's own weekend first, then the league's. A "Spotify Wrapped"
+One closed matchday of the league, retold as a swipeable story of about sixteen
+pages — the reader's own weekend first, then the league's, then the pub. A "Spotify Wrapped"
 for a Kickbase matchday, which is what Andreas asked for; the name is the
 German for the drinking and arguing that follows a match, and the design is
 built out of that rather than out of the music app.
@@ -37,9 +37,9 @@ happens to have the right shape.
   │ 🍺                                         │
   │ Der Spieltag,                              │  ← one card, lit like the
   │ nacherzählt                                │    story it opens
-  │ Zehn Seiten über dein Wochenende und das   │
-  │ der Liga: Held und Depp, was auf der Bank  │
-  │ liegen blieb, wer am meisten verschenkt …  │
+  │ Sechzehn Seiten über dein Wochenende und   │
+  │ das der Liga: Held und Depp, Serien,       │
+  │ Unsinns-Tabellen, was liegen blieb …       │
   ├────────────────────────────────────────────┤
   │            ▶  Bericht starten              │
   └────────────────────────────────────────────┘
@@ -49,7 +49,8 @@ happens to have the right shape.
 
 ```
   ┌────────────────────────────────────────────┐
-  │ ▬▬▬ ▬▬▬ ▬▬▬ ─── ─── ─── ─── ─── ───    ✗  │  ← one segment per page
+  │ ▬▬ ▬▬ ▬▬ ── ── ── ── ── ── ── ──   ⇪   ✗  │  ← the bar sits ABOVE the
+  ├────────────────────────────────────────────┤    card, not over it
   │                                            │
   │ Deine Elf                                  │  ← kicker
   │ Held und                                   │
@@ -100,17 +101,22 @@ story is the opening page plus the honours.
 
 ## The pages
 
-The catalogue is **far longer than the story on purpose** — around forty
-builders for about ten slots. Four rules settle the running order:
+The catalogue is **far longer than the story on purpose** — around fifty
+builders for about sixteen slots. Five rules settle the running order:
 
 1. **The first and last page are fixed** — the reader's own matchday, and the
    honours. Neither competes and neither counts against a group.
-2. **Spotlit pages come first.** A builder sets `spotlight` when *the reader*
+2. **The `fun` group gets three slots before the competition starts.** Streaks,
+   the nonsense tables and the window's activity carry lower priorities than
+   the league table by their nature, so under a straight sort they lost every
+   week. A floor is not a quota: if only one `fun` page built at all, one is
+   what the story gets.
+3. **Spotlit pages come first.** A builder sets `spotlight` when *the reader*
    is at one end of its ranking. A league-wide table they sit in the middle of
    is the page they tap past.
-3. **Then priority**, which each builder raises for itself when its numbers are
+4. **Then priority**, which each builder raises for itself when its numbers are
    striking.
-4. **At most two pages from any one group.** Without this a league with busy
+5. **At most three pages from any one group.** Without this a league with busy
    breakdowns produces five event tallies in a row — the same question with a
    different number on it, five times.
 
@@ -122,50 +128,73 @@ weekend with no red card has no card page), the priorities (computed from that
 weekend's numbers), and a tie-break seeded by the matchday. The last one
 matters more than it sounds — a mid-table reader in a quiet league can leave a
 dozen pages on identical priorities, and a stable sort would then serve the
-same ten every week. The seed is deterministic, so one matchday always replays
-the same story.
+same sixteen every week. The seed is deterministic, so one matchday always
+replays the same story.
 
-| Page | Scope | What it shows | Drops out when |
-| ---- | ----- | ------------- | -------------- |
-| **Anpfiff** | Me | Points, matchday place, gap to the league average and to the winner, the table before → after | never — a manager who sat it out gets the *nicht angetreten* variant |
-| **Held und Depp** | Me | Best and worst starter, with their biggest actions | fewer than two starters, or they all scored the same |
-| **Ein-Mann-Show** | League | Largest share of a manager's points from one player | fewer than two managers scored |
-| **Bankdrama** | League | Points left on the bench, and the worst single benching — measured against the weakest starter at a position the benched man could legally have taken | nobody benched a scorer |
-| **Was wäre wenn** | Me | The best eleven the viewer's squad could have fielded, over all ten formations, and where it would have placed | positions unresolved, or the real eleven already was the best one |
-| **Lückenbüßer** | League | Points handed back for empty slots, −100 each | every lineup was full |
-| **Protzkader und Sparfüchse** | League | Squad value at kick-off, with points per million beside it | fewer than two managers played |
-| **Kursrakete und Absturz** | League | Squad value `N-1` → `N` | no previous matchday |
-| **Schnäppchen und Fehlkäufe** | League | Players new this week, by points, with fee and points per million | nobody signed anybody |
-| **Verkauft und explodiert** | League | Players let go since `N-1` and what they then scored | nothing that left scored |
-| **Die, die entkamen** | League | Best Bundesliga players nobody in the league owned | the pointcast file is not published yet |
-| **Joker gegen Luxus** | League | The cheapest starter who outscored the dearest one | no market values, or nobody cheap beat him |
-| **Sünderkartei** | League | Fouls, cards, handballs, penalties conceded | no such action, or no breakdown came back |
-| **Chancentod und Ballverlierer** | League | Big chances missed, woodwork, offsides, mistakes, lost balls — and what they cost | as above |
-| **Zauberfüße** | League | Goals, assists, deadly passes, big chances created, long range | as above |
-| **Elfmeterkrimi** | League | Penalties scored, missed, saved, won | no penalty event |
-| **Die Wand** | League | Goalkeepers: saves, penalties saved, goals conceded | no keeper was fielded |
-| **Vereinsbrille** | League | The manager with the most starters from one club, and how that club's fixture went | nobody with three from one club |
-| **Spiel des Spieltags** | League | The real fixture that paid the league the most | no squad named a fixture |
-| **Glückspilz und Pechvogel** | League | The narrowest gap in the matchday table | fewer than three managers played, **or the league plays duels** |
-| **Form-Kurve** | Me | This matchday against the viewer's own season | before matchday 3, or fewer than three played |
-| **Halbzeitmeister** ⏱️ | League | The table as it stood at half-time of every fixture, against the final one — who led at the break and who gained or lost most after it | fewer than two managers played, no breakdowns, **or the second half changed no places** |
-| **Nachspielzeit-Helden** ⏰ | League | Points from actions after the 85th minute, per manager, plus the player who scored most of them | nothing arrived late |
-| **Früh geduscht** 🚿 | League | The starter who left the pitch earliest — substituted or sent off | nobody started and left, or the earliest exit was after the hour |
-| **Punkte-Anatomie** 🧬 | Me | The viewer's score split into Angriff, Spielaufbau, Abwehr, Tor, Boni and Minuspunkte — six buckets that add up to it exactly | any starter has no breakdown, or the six do not reconcile with the score |
-| **Fleißbienchen** 🐝 | League | The highest-scoring player with no goal and no assist | nobody qualifies |
-| **Minuspunkte-König** 📉 | League | The manager whose starters lost the most points, and what the cards alone cost | nobody lost a point |
-| **Abwehrbollwerk und Sturmflaute** 🧱 | League | Points per line for every manager, with the league's strongest and weakest line named | fewer than two managers, or more than 30 % of positions unknown |
-| **Joker stechen** 🎭 | League | Goals by players who came off their **club's** bench | no substitute scored |
-| **Tribünengäste** 🪧 | League | Starters whose club never put them on, per manager | everybody played |
-| **Teuerster Flop** 💔 | League | Euros per point — the dearest starter who returned the least | fewer than three starters over 2 Mio. €, or the dearest one delivered |
-| **Eigenbeschuss** 🤦 | League | A manager's attacker scored in a fixture where he had also fielded the opposing keeper or a defender | it did not happen, or positions are unknown |
-| **Lieblingsverein der Liga** ❤️ | League | The Bundesliga club whose players paid the league's managers the most | fewer than three clubs represented |
-| **Rekordjagd** 🥇 | Me / League | A new personal best for the viewer, or the league's highest matchday score of the season | neither record was set |
-| **Abstand zur Spitze** 🔭 | Me | How the gap to the leader and to the table neighbours moved, and the player who made the difference | no previous matchday, or fewer than three managers |
-| **Siegesserien** 🔥 | League | Running streaks of matchday wins, or of top-three finishes | nobody is on a run; the podium half needs more than three managers |
-| **Transferfieber** 🤝 | League | Who dealt most and spent most since the previous matchday, and the best quick flip of that window | nobody made two deals |
-| **Kurssprung nach Abpfiff** 📊 | League | The fielded player whose market value rose most in the days after the matchday | fewer than two daily values after the last kick-off, or fewer than three players have any |
-| **Siegerehrung** | League | At most one honour per manager — Spieltagssieger, Bankdrücker, Kartenkönig, Holzfäller, Sparfuchs, Lückenbüßer, Torjäger, Rückhalt. The **Rote Laterne** goes to the manager who finished last, and only to them. A manager who tops no ranking is **left off the page** — see below | never |
+### Which measure a page uses
+
+The **Misst** column says what each page's figures are, and there are only five
+answers:
+
+| Value | Means |
+| ----- | ----- |
+| **Tabelle** | the league's own table — **duel points in a duel league**, with Kickbase points as the tie-break; Kickbase points in a classic one. One comparison, [`compareTable`](../../src/lib/story/standings.ts), shared with [RankingPage](ranking.md) so a story and the table can never disagree |
+| **KB-Punkte** | Kickbase points, in **both** kinds of league. These are questions about scoring, not about the competition |
+| **Ereignisse** | counts of things that happened — goals, fouls, lost balls. The same question in either kind of league |
+| **Euro** | market value, or euros per point |
+| **Transfers** | deals done in the window between the two matchdays |
+
+| Page | Scope | Misst | What it shows | Drops out when |
+| ---- | ----- | ----- | ------------- | -------------- |
+| **Anpfiff** | Me | Tabelle | Points, matchday place, gap to the league average and to the winner, the table before → after | never — a manager who sat it out gets the *nicht angetreten* variant |
+| **Held und Depp** | Me | KB-Punkte | Best and worst starter, with their biggest actions | fewer than two starters, or they all scored the same |
+| **Ein-Mann-Show** | League | KB-Punkte | Largest share of a manager's points from one player | fewer than two managers scored |
+| **Bankdrama** | League | KB-Punkte | Points left on the bench, and the worst single benching — measured against the weakest starter at a position the benched man could legally have taken | nobody benched a scorer |
+| **Was wäre wenn** | Me | KB-Punkte | The best eleven the viewer's squad could have fielded, over all ten formations, and where it would have placed | positions unresolved, or the real eleven already was the best one |
+| **Lückenbüßer** | League | KB-Punkte | Points handed back for empty slots, −100 each | every lineup was full |
+| **Protzkader und Sparfüchse** | League | Euro | Squad value at kick-off, with points per million beside it | fewer than two managers played |
+| **Kursrakete und Absturz** | League | Euro | Squad value `N-1` → `N` | no previous matchday |
+| **Schnäppchen und Fehlkäufe** | League | KB-Punkte | Players new this week, by points, with fee and points per million | nobody signed anybody |
+| **Verkauft und explodiert** | League | KB-Punkte | Players let go since `N-1` and what they then scored | nothing that left scored |
+| **Die, die entkamen** | League | KB-Punkte | Best Bundesliga players nobody in the league owned | the pointcast file is not published yet |
+| **Joker gegen Luxus** | League | KB-Punkte | The cheapest starter who outscored the dearest one | no market values, or nobody cheap beat him |
+| **Sünderkartei** | League | Ereignisse | Fouls, cards, handballs, penalties conceded | no such action, or no breakdown came back |
+| **Chancentod und Ballverlierer** | League | Ereignisse | Big chances missed, woodwork, offsides, mistakes, lost balls — and what they cost | as above |
+| **Zauberfüße** | League | Ereignisse | Goals, assists, deadly passes, big chances created, long range | as above |
+| **Elfmeterkrimi** | League | Ereignisse | Penalties scored, missed, saved, won | no penalty event |
+| **Die Wand** | League | Ereignisse | Goalkeepers: saves, penalties saved, goals conceded | no keeper was fielded |
+| **Vereinsbrille** | League | KB-Punkte | The manager with the most starters from one club, and how that club's fixture went | nobody with three from one club |
+| **Spiel des Spieltags** | League | KB-Punkte | The real fixture that paid the league the most | no squad named a fixture |
+| **Glückspilz und Pechvogel** | League | KB-Punkte | The narrowest gap in the matchday table | fewer than three managers played, **or the league plays duels** |
+| **Form-Kurve** | Me | KB-Punkte + Duellbilanz | This matchday against the viewer's own season | before matchday 3, or fewer than three played |
+| **Halbzeitmeister** ⏱️ | League | KB-Punkte | The table as it stood at half-time of every fixture, against the final one — who led at the break and who gained or lost most after it | fewer than two managers played, no breakdowns, **or the second half changed no places** |
+| **Nachspielzeit-Helden** ⏰ | League | KB-Punkte | Points from actions after the 85th minute, per manager, plus the player who scored most of them | nothing arrived late |
+| **Früh geduscht** 🚿 | League | Ereignisse | The starter who left the pitch earliest — substituted or sent off | nobody started and left, or the earliest exit was after the hour |
+| **Punkte-Anatomie** 🧬 | Me | KB-Punkte | The viewer's score split into Angriff, Spielaufbau, Abwehr, Tor, Boni and Minuspunkte — six buckets that add up to it exactly | any starter has no breakdown, or the six do not reconcile with the score |
+| **Fleißbienchen** 🐝 | League | KB-Punkte | The highest-scoring player with no goal and no assist | nobody qualifies |
+| **Minuspunkte-König** 📉 | League | KB-Punkte | The manager whose starters lost the most points, and what the cards alone cost | nobody lost a point |
+| **Abwehrbollwerk und Sturmflaute** 🧱 | League | KB-Punkte | Points per line for every manager, with the league's strongest and weakest line named | fewer than two managers, or more than 30 % of positions unknown |
+| **Joker stechen** 🎭 | League | Ereignisse | Goals by players who came off their **club's** bench | no substitute scored |
+| **Tribünengäste** 🪧 | League | Ereignisse | Starters whose club never put them on, per manager | everybody played |
+| **Teuerster Flop** 💔 | League | Euro je Punkt | Euros per point — the dearest starter who returned the least | fewer than three starters over 2 Mio. €, or the dearest one delivered |
+| **Eigenbeschuss** 🤦 | League | Ereignisse | A manager's attacker scored in a fixture where he had also fielded the opposing keeper or a defender | it did not happen, or positions are unknown |
+| **Lieblingsverein der Liga** ❤️ | League | KB-Punkte | The Bundesliga club whose players paid the league's managers the most | fewer than three clubs represented |
+| **Rekordjagd** 🥇 | Me / League | KB-Punkte | A new personal best for the viewer, or the league's highest matchday score of the season | neither record was set |
+| **Abstand zur Spitze** 🔭 | Me | Tabelle | How the gap to the leader and to the table neighbours moved, and the player who made the difference | no previous matchday, or fewer than three managers |
+| **Transferfieber** 🤝 | League | Transfers | Who dealt most and spent most since the previous matchday, and the best quick flip of that window | nobody made two deals |
+| **Kurssprung nach Abpfiff** 📊 | League | Euro | The fielded player whose market value rose most in the days after the matchday | fewer than two daily values after the last kick-off, or fewer than three players have any |
+| **Sparfüchse** 🦊 | League | KB-Punkte je Euro | **The whole league, ranked** by points per million of the market value he actually *fielded* — the bench is not in the divisor any more | fewer than two managers have a fielded value |
+| **Die teuerste Elf** 💎 | League | Euro | The whole league, ranked by what each one put on the pitch, with points per million beside it | as above |
+| **Torjäger-Tabelle** ⚽️ | League | Ereignisse | The whole league, ranked by goals from the starting eleven, with assists beside them | no breakdowns, or nobody scored |
+| **Die Kartenlese** 🟥 | League | Ereignisse | The whole league, ranked by bookings — a red weighted as three, a second yellow as two | no breakdowns, or nobody was booked |
+| **Serien** 🔥 | League | Tabelle | **The streak page.** The longest running winning and losing runs; a winning run that ended this weekend and **who ended it**; a losing run that ended and after how long; and a run that is now the season's longest. A win is a duel win in a duel league; in a classic one it is winning the matchday, and because that is rare the podium and the bottom third are tracked too | fewer than three matchdays, or nothing is running and nothing snapped |
+| *the Unsinns-Tabellen* 🫳🪓🚩… | League | Ereignisse | **Sixteen silly full-league rankings**, one per entry in `NONSENSE_STATS`: lost balls, fouls, offsides, woodwork, missed big chances, saves, tackles won, fouls suffered, corners won, mistakes, handballs, shot assists, substitutions on and off, minutes played, and starters the club never used. Only fielded players count | the league produced too few of that thing, or no breakdowns |
+| **Der große Umbau** 🔧 | League | Transfers | Places of the eleven that changed between `N-1` and `N`, per manager, with each one's best newcomer | no previous lineups, or nobody changed anything |
+| **Der Einkaufswagen** 🛒 | League | Transfers | Who bought the most since the last matchday, and what it cost | nobody bought anybody |
+| **Der Abverkauf** 🏷️ | League | Transfers | Who sold the most, and what it brought in | nobody sold anybody |
+| **Direkteinsteiger** 🎰 | League | KB-Punkte | Signings that went straight into the eleven, ranked by what they scored there | nobody fielded a new signing |
+| **Siegerehrung** | League | gemischt | One honour per manager, drawn from every ranking the report builds. The **Rote Laterne** goes to the manager who finished last, and only to them. A manager who tops nothing at all is **left off the page** — see below | never |
+| **Alle Karten** 🗂️ | League | — | **After** the closing page: every page a builder filled and the selection left out, each row tappable | nothing was dropped |
 
 Two rules run through all of them:
 
@@ -175,31 +204,106 @@ Two rules run through all of them:
 - **The viewer is worth points of priority.** A ranking the reader tops or
   props up is a better page than the same ranking with them in the middle.
 
-### Nobody gets a prize for turning up
+### Something for everyone
 
-The closing page hands out **at most one honour each, and only to managers who
-earned one**. The honours are tried in order of what they are worth and a
-manager already holding one is skipped, so the matchday winner cannot sweep
-four of them; the *Rote Laterne* is given out second, before any other honour
-could take the last-placed manager off the list.
+The closing page still hands out **at most one honour each, and only to
+managers who earned one**. The honours are tried in order of what they are
+worth and a manager already holding one is skipped, so the matchday winner
+cannot sweep four of them; the *Rote Laterne* is given out early, before any
+other honour could take the last-placed manager off the list.
 
-A manager who topped nothing is then simply not on the page. There was a
-consolation line for them — their placement under the invented title
-*Mittelfeld* — and it made the real honours worth less. An empty-handed
-manager leaves the pub empty-handed.
+A manager who topped nothing is still simply not on the page. The consolation
+line that used to be there — a placement under the invented title *Mittelfeld*
+— is still gone, and for the reason it was removed: a ceremony that hands out a
+certificate for turning up makes the real honours worth less.
+
+**What changed is the pool.** There were eight honours, all of them serious, so
+in a league of ten the back half of the table left empty-handed every week —
+which is the same complaint from the other end. The page now draws from
+everything the report builds: the full-league tables, all sixteen
+[nonsense statistics](../../src/lib/dritteHalbzeit/nonsensePages.ts), the
+[streaks](../../src/lib/dritteHalbzeit/streakPages.ts) and the
+[window's activity](../../src/lib/dritteHalbzeit/activityPages.ts). There are
+now far more honours than there are managers, most of them ridiculous, and the
+practical effect is that almost everybody tops *something* — as themselves, for
+something they actually did.
+
+Nothing was invented to achieve that. Every honour is the top of a ranking that
+exists, and a tie is not a title: two managers level on lost balls have each
+lost exactly as many as somebody else, so neither is named. The footnote counts
+whoever is left out.
+
+The order of worth, best first:
+
+1. **Spieltagssieger** — or, in a duel league, **Duellsieger** for everybody who
+   won their pairing, biggest margin first, followed by **Topscorer des
+   Spieltags** for the highest score of the round.
+2. **Rote Laterne**, which is last place and nothing else.
+3. **Serientäter** and **Dauerleidender** — the longest running winning and
+   losing streaks. The one honour nobody could have bought this week.
+4. Bankdrücker, Kartenkönig, Sparfuchs, Luxuself, Lückenbüßer, Torjäger,
+   Vorlagengeber, Rückhalt.
+5. The window: Shoppingkönig, Ausmister, Umbauleiter.
+6. The ridiculous half — Ballverlust-Beauftragter, Holzfäller, Abseitskönig,
+   Aluminium-Beauftragter, Chancentod, Paradenkönig, Zweikampfmonster,
+   Prügelknabe, Eckenlieferant, Patzer-Pate, Handwerker, Vorarbeiter,
+   Jokerbankhalter, Frühschichtler, Dauerläufer, Tribünenwirt.
+
+### Alle Karten
+
+Sixteen pages out of fifty-odd that were built. **The rest are one tap away**:
+after the Siegerehrung comes an overview listing every page the selection left
+out — emoji, title and kicker — and tapping a row opens it. Swiping back from
+there lands on the overview again, which is where the next row the reader wants
+is.
+
+It is appended by the player rather than built by a builder, because nothing
+can know which pages were dropped until the selection has run:
+`selectStory` returns them as `dropped`, and
+[`alleKarten`](../../src/lib/story/order.ts) turns that list into a page. The
+Vorglühen gets the same page from the same function.
+
+It is the one page with no share button: it is navigation, and there is nothing
+on it to send to a group chat.
 
 ### Duel leagues
 
-Six more pages join the catalogue, *Glückspilz und Pechvogel* leaves it, and
-the opening page leads with the reader's own duel instead of their place.
+**A duel league ranks by duel points.** `hhsp` decides the table and Kickbase
+points are only the tie-break between two managers level on it — which is how
+`useRanking` sorts the standings and what
+[RankingPage](ranking.md) falls back to wherever it has to re-sort. Several
+pages of this report used to rank or compare by Kickbase points regardless, so
+a story could call a manager second on one screen while the Tabelle in the same
+app called them fifth.
 
-| Page | What it shows | Drops out when |
-| ---- | ------------- | -------------- |
-| **Klatsche des Spieltags** | The biggest margin of the round, winner and loser face to face | no duels |
-| **Krimi** | The closest duel, and the lowest-scoring starter of the winner's eleven whose points still covered the margin — the man whose absence would actually have flipped it | the closest margin is over 25 points |
-| **Losglück und Lospech** | Winners most of the field outscored, and losers who beat most of the field | neither happened |
-| **Serien** | Running winning and losing streaks after this matchday | fewer than three matchdays played |
-| **Was sich bewegt hat** | The duel table's movement, `hhpl` of `N-1` → `N` | no previous matchday |
+That comparison now lives in one place,
+[`compareTable`](../../src/lib/story/standings.ts), and every page marked
+**Tabelle** in the table above goes through it: *Anpfiff*, *Abstand zur
+Spitze*, *Serien* and *Was sich bewegt hat*. *Form-Kurve* and *Rekordjagd* keep
+their Kickbase figures — they are about scoring — and gain a line saying what
+the score was actually worth: the duel it won or lost, and the season's duel
+record.
+
+**Winning the matchday means winning your duel.** Half the field does it, so
+the closing page honours every duel winner as *Duellsieger* and gives the
+highest score of the round *Topscorer des Spieltags* — still worth something,
+no longer the headline.
+
+Four more pages join the catalogue and *Glückspilz und Pechvogel* leaves it:
+the narrowest gap in the matchday table is the question a duel league answers
+with its pairings instead. The opening page leads with the reader's own duel.
+
+| Page | Misst | What it shows | Drops out when |
+| ---- | ----- | ------------- | -------------- |
+| **Klatsche des Spieltags** | KB-Punkte | The biggest margin of the round, winner and loser face to face | no duels |
+| **Krimi** | KB-Punkte | The closest duel, and the lowest-scoring starter of the winner's eleven whose points still covered the margin — the man whose absence would actually have flipped it | the closest margin is over 25 points |
+| **Losglück und Lospech** | KB-Punkte | Winners most of the field outscored, and losers who beat most of the field | neither happened |
+| **Was sich bewegt hat** | Tabelle | The duel table itself — ranked by duel points with Kickbase points as the tie-break — with each row's movement beside it. It no longer needs `hhpl`: a league whose standings carry none gets the table without the arrows | fewer than two managers have duel data |
+
+The duel league's own *Serien* page is gone, merged into the
+[*Serien*](#the-pages) page every league gets: it and the classic league's
+*Siegesserien* were the same page asked twice, and neither of them told the
+interesting half — which run just snapped, and who snapped it.
 
 > **Untested against a real duel league.** The league available for probing
 > plays no duels, and the API token in the agent container had expired when
@@ -233,7 +337,15 @@ For matchday `N` in a league of `M` managers, all `GET`, all read-only:
 | 11 | `/v4/leagues/{l}/ranking?dayNumber=…` per earlier matchday | `N` | duel streaks — **duel leagues only** |
 
 Row 10 is the **only request the second wave of pages added**; everything else
-they need was already being fetched. Two routes were available for it — one
+they need was already being fetched. **The third wave — the full-league
+tables, the streaks, the sixteen nonsense statistics, the window's activity and
+Alle Karten — added none at all**, which was the constraint it was built
+under. The lineups of `N-1` and `N` were both already in hand (row 3), the
+deals come out of the one activity-feed call (row 6), the counts come off the
+breakdowns that were already fetched (row 4), and the duel table's running
+points (`hhsp`) were already on the standings payload (row 2) and simply were
+not being read. **No breakdown is fetched for a bench player**, here as
+before. Two routes were available for it — one
 `/ranking?dayNumber=` per matchday played (`N`, and growing all season) or one
 `/performance` per manager (`M`, and not) — and the second wins by matchday 11
 in a ten-manager league, is the same cache entry the manager page fills, and
@@ -402,8 +514,15 @@ Two things had to be true for that to work on a phone, and neither was:
 | Swipe left / right | forward / back |
 | → / ← | forward / back |
 | Escape, or ✗ | leave |
-| A segment | jump to that page |
+| A row of *Alle Karten* | open that card |
 | The share button, top right | [hand this card over as a PNG](#teilen) |
+
+The segments at the top are a **progress bar, not a control**. They were tap
+targets, each jumping to its page; they now sit in a bar **above** the card
+rather than floating over its first two centimetres, where a card's emoji,
+kicker and title are and where they used to collide with them. A row of sixteen
+two-pixel targets is not something anybody hits on purpose on a phone anyway,
+and the way back is the left third of the screen.
 
 The tap split is uneven on purpose: forward is what almost every tap means, so
 it gets the thumb's natural landing zone.
@@ -437,7 +556,14 @@ visible third.
 
 It is **540 × at least 960 CSS pixels at `scale: 2`** — a 1080-wide portrait
 PNG, the shape every chat app expects, and the same picture whichever phone
-made it. One line is added that is not on the card: *Dritte Halbzeit* on the
+made it. A ranking of the whole league grows past the minimum rather than
+clipping; past **eighteen rows** it stops growing and the footnote says how
+many are not in the picture, because a 540-wide card several thousand tall is
+shown as an unreadable thumbnail. The **reader's own row is always kept**, even
+when it falls outside the cut — a card that silently dropped the person sharing
+it would be the one failure worth avoiding. Sixteen is the largest league
+Kickbase sells, so in practice the cut only bites on the longest of the
+nonsense tables. One line is added that is not on the card: *Dritte Halbzeit* on the
 left, the league and the matchday on the right, inside the page's own field and
 ink so it reads as part of the card rather than as a watermark.
 
@@ -526,7 +652,7 @@ looking at the card, 700 ms after it settles, and the tap does nothing but hand
 over a `File` that already exists.
 
 The delay is not about the count-up — `freezePage` has already dealt with that.
-It is that a reader tapping through ten pages to find the one they want would
+It is that a reader tapping through sixteen pages to find the one they want would
 otherwise start ten exports, each fetching a dozen portraits.
 
 A tap on a button that is **not** ready does not fail and does not queue: the
@@ -595,8 +721,13 @@ different report.
 - **When the report should unlock.** It unlocks at the final whistle, as the
   plan proposed. The alternative is waiting for Kickbase's Monday scoring entry
   in the feed, which is tidier but a day and a half later. Andreas' call.
-- **The six duel pages need a look at a real duel league** before they can be
-  trusted — see the note above.
+- **The duel pages, and the duel-points ranking, need a look at a real duel
+  league** before they can be trusted — see the note above. The new piece is
+  `hhsp` on `/ranking?dayNumber=N`: it is read as *the running duel total
+  after matchday N*, by analogy with `sp`, and that reading has not been seen.
+  If it turns out to be the total *before* the matchday instead, the table on
+  *Was sich bewegt hat* and the gap on *Abstand zur Spitze* are a matchday
+  stale and nothing else breaks.
 - **The German event titles** in
   [`events.ts`](../../src/lib/dritteHalbzeit/events.ts) are spellings, not
   observations. One run against a live `de-DE` catalogue would confirm or
@@ -626,6 +757,17 @@ different report.
   colour emoji the way it does on the page. If they come out blank or
   monochrome, the fix is to draw the glyph to a canvas and inline it as an
   image, not to drop the tile.
+- **The third wave was not run against the live API either**, for the same
+  reason: no valid token. The sixteen nonsense statistics in particular lean on
+  the structural entries (`cameOnAsSub`, `leftAtMinute`, `didPlay`) for the
+  substitution and minute tables, and those are the parts of the breakdown this
+  repo has reasoned about most and observed least. A single real matchday would
+  settle all three at once.
+- **`Alle Karten` has not been seen on a phone.** At sixteen story pages a
+  league with busy breakdowns can drop thirty-odd, which is a long scrolling
+  list of buttons inside a layer that also interprets taps and swipes. The row
+  stops the click from reaching the tap layer; whether a *drag* that starts on
+  a row scrolls the list rather than turning the page is the thing to check.
 - **Leagues above five managers, and matchdays older than 92 days**, are
   untested. The market-value series is fetched over 365 days (the app's
   existing window), so an old matchday should resolve, but it has not been

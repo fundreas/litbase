@@ -192,6 +192,7 @@ export function DritteHalbzeitPage() {
       {report !== undefined && startedDay !== undefined && (
         <StoryPlayer
           pages={report.pages}
+          dropped={report.dropped}
           day={startedDay}
           leagueName={league.name}
           open
@@ -265,8 +266,9 @@ function Start({
             className="max-w-[46ch] text-sm"
             style={{ color: 'var(--dh-dim)' }}
           >
-            Zehn Seiten über dein Wochenende und das der Liga: Held und Depp,
-            was auf der Bank liegen blieb, wer am meisten verschenkt hat.
+            Sechzehn Seiten über dein Wochenende und das der Liga: Held und
+            Depp, Serien, Unsinns-Tabellen, was auf der Bank liegen blieb — und
+            am Ende alle Karten, die es nicht hineingeschafft haben.
           </p>
         </div>
       </div>

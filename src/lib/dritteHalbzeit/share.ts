@@ -124,6 +124,10 @@ function facesOf(page: AnyStoryPage): Face[] {
       return page.worst === undefined ? [] : [page.worst.face]
     case 'finale':
       return page.titles.map((entry) => entry.face)
+    // *Alle Karten* is a list of page titles — no faces, and it is never
+    // offered for sharing anyway.
+    case 'index':
+      return []
   }
 }
 
@@ -165,16 +169,59 @@ export function freezePage<TPage extends AnyStoryPage>(page: TPage): TPage {
       return figure === page.figure ? page : { ...page, figure }
     }
     case 'rank': {
-      if (page.figure === undefined) return page
-      const figure = freezeFigure(page.figure)
-      return figure === page.figure ? page : { ...page, figure }
+      const capped = capRows(page)
+      if (capped.figure === undefined) return capped as TPage
+      const figure = freezeFigure(capped.figure)
+      return (
+        figure === capped.figure ? capped : { ...capped, figure }
+      ) as TPage
     }
-    // `duo` draws its two figures as plain text and `tally` and `finale` have
-    // no big figure at all, so there is nothing in them to freeze.
+    // `duo` draws its two figures as plain text and `tally`, `finale` and
+    // `index` have no big figure at all, so there is nothing to freeze.
     case 'duo':
     case 'tally':
     case 'finale':
+    case 'index':
       return page
+  }
+}
+
+/**
+ * **How many rows of a ranking reach the shared image.**
+ *
+ * On screen a long page scrolls, so a league of any size is fine. A picture
+ * cannot scroll: it simply grows, and past about twenty rows the card stops
+ * being a story image and becomes a screenshot of a spreadsheet — 540 px wide
+ * and several thousand tall, which every chat app then shows as a thumbnail
+ * nobody can read.
+ *
+ * Eighteen is the cut. It fits a league of sixteen whole — which is the
+ * largest Kickbase sells — and for anything bigger the card keeps the top
+ * eighteen and says, in the footnote, how many it left out. The reader's own
+ * row is **always** kept: a shared card that silently dropped the person
+ * sharing it would be the one failure worth avoiding.
+ */
+export const EXPORT_MAX_ROWS = 18
+
+function capRows<TPage extends AnyStoryPage & { shape: 'rank' }>(
+  page: TPage,
+): TPage {
+  if (page.rows.length <= EXPORT_MAX_ROWS) return page
+
+  const kept = page.rows.slice(0, EXPORT_MAX_ROWS)
+  const viewer = page.rows.find((row) => row.isViewer === true)
+  if (viewer !== undefined && !kept.includes(viewer)) {
+    kept[kept.length - 1] = viewer
+  }
+  const hidden = page.rows.length - kept.length
+
+  return {
+    ...page,
+    rows: kept,
+    note:
+      page.note === undefined
+        ? `${String(hidden)} weitere Plätze sind auf dem Bild nicht zu sehen.`
+        : `${page.note} · ${String(hidden)} weitere nicht im Bild`,
   }
 }
 

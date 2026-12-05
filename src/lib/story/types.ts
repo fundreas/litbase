@@ -186,12 +186,41 @@ export interface FinalePage<
   titles: FinaleTitle[]
 }
 
+/** One card on the overview — enough to recognise it, and its id to open it. */
+export interface IndexEntry {
+  id: string
+  title: string
+  emoji?: string
+  kicker?: string
+}
+
+/**
+ * **Alle Karten** — the pages a builder filled and the selection left out.
+ *
+ * The one page shape that is *navigation* rather than a figure. Forty-odd
+ * builders compete for sixteen slots, and until this existed the rest were a
+ * number in the docs: `droppedCount`. Now they are a list at the end of the
+ * story, each row tappable, so a reader who wants the ranking their story
+ * dropped can simply go and look at it.
+ *
+ * It is built by the player out of what `selectStory` dropped, not by a
+ * builder — nothing can tell which pages were left out until the selection has
+ * run. See [`alleKarten`](./order.ts).
+ */
+export interface IndexPage<
+  TGroup extends string,
+> extends StoryPageBase<TGroup> {
+  shape: 'index'
+  entries: IndexEntry[]
+}
+
 export type StoryPage<TGroup extends string> =
   | StatPage<TGroup>
   | DuoPage<TGroup>
   | RankPage<TGroup>
   | TallyPage<TGroup>
   | FinalePage<TGroup>
+  | IndexPage<TGroup>
 
 /**
  * **One page of the story, or nothing.**
