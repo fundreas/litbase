@@ -120,7 +120,8 @@ const OWNERSHIP_CYCLE = [
  * match lineup uses, and that turns a list of strangers into a list about the
  * league — *these two in the top ten are somebody's, and one of them is mine.*
  * The viewer's own players take the accent ring; a manager who owned a player
- * and left him out is drawn faded, which on this screen is its own small story.
+ * and left him out has his avatar struck through, which on this screen is its
+ * own small story.
  *
  * **An unowned player gets nothing there**, not a crest fallback. Mixing two
  * kinds of thing in one column would make the column mean "either a club or a

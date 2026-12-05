@@ -484,9 +484,11 @@ charges for the truth here. Three things make it acceptable:
 **`lp` and `nlp` are both read**, so the badge distinguishes a player who was
 *fielded* from one merely *owned and left out* — the second is **worded**
 differently, because it answers "why did he score me nothing" rather than "he
-played for me". It used to be drawn faded as well; at this size the fade cost
-the face its legibility, which is the badge's whole job, so every badge is now
-at full strength and the distinction lives in the label. Before kick-off `lp` is
+played for me", and it is **struck through**: a diagonal slash across the
+manager's avatar, the one mark a reader already reads as "does not count". It
+used to be drawn faded instead; at this size the fade cost the face its
+legibility, which is the badge's whole job, so the face is now at full strength
+and the distinction is drawn *over* it. Before kick-off `lp` is
 empty and `nlp` holds the whole squad, so an upcoming matchday still answers
 ownership correctly.
 
@@ -502,7 +504,7 @@ Three sources, three sentences — see
 | Claim | Wording |
 | ----- | ------- |
 | In that manager's eleven that matchday | *In der Aufstellung von X an diesem Spieltag* |
-| Owned by him then, left out | *Im Kader von X, nicht aufgestellt* |
+| Owned by him then, left out | *Im Kader von X, nicht aufgestellt* — avatar struck through |
 | His today (fallback only) | *Gehört X* — present tense, because that is all it knows |
 
 One trap worth naming: `oui` is the *string* `"0"` rather than an absent field
