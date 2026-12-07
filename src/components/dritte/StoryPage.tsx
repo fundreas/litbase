@@ -1,9 +1,11 @@
 import {
   BigFigure,
+  CAPTION,
   FaceBlock,
   StoryLine,
   StoryRow,
   Tally,
+  TRAILING,
 } from '@/components/dritte/StoryParts'
 import { cn } from '@/lib/cn'
 import type { AnyStoryPage, DuoSide } from '@/lib/story/types'
@@ -301,7 +303,7 @@ function Body({
             >
               <FaceBlock face={page.worst.face} size={40} />
               <span
-                className="nums ml-auto shrink-0 text-sm font-bold"
+                className="nums ml-auto shrink-0 text-sm font-bold whitespace-nowrap"
                 style={{ color: 'var(--dh-ink)' }}
               >
                 {page.worst.value}
@@ -384,15 +386,19 @@ function Body({
                 {MEDALS[index] ?? ''}
               </span>
               <FaceBlock face={entry.face} size={40} />
-              <span className="ml-auto min-w-0 shrink-0 text-right">
+              {/* The honour and what earned it. Both wrap — an honour cut
+                  short is a word nobody can place, and *3 Vorlagen in der
+                  Elf* said in half is worse than said in two lines. The
+                  column's own rules are {@link TRAILING}. */}
+              <span className={cn('ml-auto text-right', TRAILING)}>
                 <span
-                  className="block truncate text-sm font-black"
+                  className={cn('block text-sm font-black', CAPTION)}
                   style={{ color: 'var(--dh-ink)' }}
                 >
                   {entry.title}
                 </span>
                 <span
-                  className="nums block truncate text-xs"
+                  className={cn('nums block text-xs', CAPTION)}
                   style={{ color: 'var(--dh-dim)' }}
                 >
                   {entry.detail}
@@ -502,9 +508,11 @@ function Side({ side }: { side: DuoSide }) {
         >
           {side.figure.value}
         </span>
+        {/* Centred under the figure with the whole half of the row to itself,
+            so there is no reason to cut it: it wraps. */}
         {side.label !== undefined && (
           <span
-            className="mt-1 block truncate text-xs font-semibold"
+            className={cn('mt-1 block text-xs font-semibold', CAPTION)}
             style={{ color: 'var(--dh-dim)' }}
           >
             {side.label}

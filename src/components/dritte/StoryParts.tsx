@@ -20,6 +20,38 @@ import { delta, money, placement, points as fmtPoints } from '@/lib/format'
 /** How long the big number takes to arrive. One count per page, no more. */
 const COUNT_MS = 620
 
+/**
+ * **The trailing column of a row that starts with a face** — the figure, and
+ * whatever is said about it underneath.
+ *
+ * Three rules, and they only make sense together:
+ *
+ * 1. **It may shrink.** `shrink-0` was the bug: a column that cannot shrink is
+ *    as wide as its widest child, so one long caption took the row and pushed
+ *    the name under the avatar beside it.
+ * 2. **It can never be narrower than the figure.** A flex item's floor is its
+ *    *min-content* width; the figure carries `whitespace-nowrap`, so the
+ *    column is always at least as wide as the number. Nothing clips a number.
+ * 3. **It may not take more than three fifths of the row.** Past that a face
+ *    is an avatar with a stump of a name after it, which is worse than a
+ *    caption on three lines.
+ *
+ * What gives way, then, is the **name**, by truncating — and that is the one
+ * thing in the row that survives being cut, because half a name still names
+ * somebody.
+ */
+export const TRAILING = 'max-w-[60%]'
+
+/**
+ * **A line of prose under a figure**, wrapping rather than running on.
+ *
+ * `text-pretty` so a two-line caption does not leave one word alone on the
+ * second, `leading-snug` so those two lines read as one block rather than as
+ * two rows, and `break-words` as the backstop for the compound noun German
+ * eventually produces that is wider than the column it is in.
+ */
+export const CAPTION = 'leading-snug text-pretty break-words'
+
 /** A figure, spelled the way its format says. */
 function figureText(figure: Figure, value: number): string {
   switch (figure.format) {
@@ -139,6 +171,12 @@ export function FaceBlock({
         )}
       </span>
       <span className="min-w-0">
+        {/* **A name truncates; a sentence wraps.** Half a name still names
+            somebody — *Schlotterb…* is unmistakably Schlotterbeck — so it
+            stays on one line and gives its width up first. The line under it
+            is prose, and half a sentence says nothing, so it wraps instead,
+            to two lines at most: past that it is a paragraph competing with
+            the figure below. */}
         <span
           className="block truncate text-base font-bold"
           style={{ color: 'var(--dh-ink)' }}
@@ -147,7 +185,7 @@ export function FaceBlock({
         </span>
         {face.sub !== undefined && face.sub !== '' && (
           <span
-            className="block truncate text-xs"
+            className="line-clamp-2 block text-xs leading-snug text-pretty"
             style={{ color: 'var(--dh-dim)' }}
           >
             {face.sub}
@@ -166,6 +204,20 @@ export function FaceBlock({
  * table, which is where this report is set. A tinted bar behind the text is
  * the other way to draw the same number and it costs the row's legibility on
  * the one field that is light.
+ *
+ * ## The caption wraps; nothing is pushed into the face
+ *
+ * The right-hand column used to be `shrink-0`, which is right for the figure
+ * and wrong for the line under it: a column that cannot shrink is as wide as
+ * its longest child, so *so lange war noch niemand dran* claimed two thirds of
+ * the row in one line and shoved the name into the avatar.
+ *
+ * It shrinks now, and the three rules of {@link TRAILING} do the rest — the
+ * figure still cannot be broken, because a flex item's floor is its
+ * *min-content* width and a `whitespace-nowrap` number is exactly that. So the
+ * column is never narrower than the number, the caption under it wraps inside
+ * whatever is left, and the name gives up its width first by truncating, which
+ * is the one thing on the row that survives being cut.
  */
 export function StoryRow({
   face,
@@ -186,9 +238,9 @@ export function StoryRow({
     <li className="py-2">
       <div className="flex items-center gap-3">
         <FaceBlock face={{ ...face, isViewer }} size={36} />
-        <span className="ml-auto shrink-0 text-right">
+        <span className={cn('ml-auto text-right', TRAILING)}>
           <span
-            className="nums block text-base font-bold"
+            className="nums block text-base font-bold whitespace-nowrap"
             style={{
               color:
                 tone === 'positive'
@@ -202,7 +254,7 @@ export function StoryRow({
           </span>
           {secondary !== undefined && (
             <span
-              className="nums block text-xs"
+              className={cn('nums block text-xs', CAPTION)}
               style={{ color: 'var(--dh-dim)' }}
             >
               {secondary}

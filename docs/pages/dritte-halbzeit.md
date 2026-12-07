@@ -487,6 +487,30 @@ existing [`useCountUp`](../../src/components/matchday/useCountUp.ts). Nothing
 auto-advances — a report about your own weekend is read at your own speed, so
 the segments show *where you are*, not a timer running out.
 
+### What gives way when a row runs out of width
+
+Most rows of the report are **a face, then a figure, then a line about it** —
+*Vorlagengeber · 3 Vorlagen in der Elf*, *so lange war noch niemand dran*. The
+figure is short and the line about it is a sentence, so on a phone the three
+of them do not always fit, and something has to give. The order is fixed, in
+[`StoryParts`](../../src/components/dritte/StoryParts.tsx):
+
+| | What happens | Why |
+| --- | --- | --- |
+| The **figure** | never breaks, never shrinks | it is the point of the row, and half a number is a different number |
+| The **caption** under it | wraps, up to three fifths of the row | half a sentence says nothing, so it is given a second line rather than an ellipsis |
+| The **name** | truncates | half a name still names somebody — *Schlotterb…* is unmistakable |
+| The **avatar** | never moves | it is what the eye finds the row by |
+
+It is held by CSS alone, with no measuring and no character counts: the
+trailing column may shrink, its floor is its *min-content* width — which the
+`whitespace-nowrap` figure sets — and it is capped at `max-w-[60%]`. The name
+beside it truncates because it is the only thing left that can.
+
+Captions are set `text-pretty` so a two-line wrap does not leave one word
+alone on the second, and `break-words` catches the compound noun German
+eventually produces that is wider than the column holding it.
+
 ## Getting through it
 
 Long pages — a league of twelve managers, the honours, a tally with six groups
