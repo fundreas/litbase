@@ -70,7 +70,7 @@ the two marked *none*.
 | `GET` | `/v4/leagues/{leagueId}/scoutedplayers` | ✔ | [Players](players.md#the-scout-list) |
 | `POST` | `/v4/leagues/{leagueId}/scoutedplayers/{playerId}` | ✔ | [Players](players.md#the-scout-list) |
 | `DELETE` | `/v4/leagues/{leagueId}/scoutedplayers/{playerId}` | ✔ | [Players](players.md#the-scout-list) |
-| `DELETE` | `/v4/leagues/{leagueId}/scoutedplayers` | | [Players](players.md#the-scout-list) |
+| `DELETE` | `/v4/leagues/{leagueId}/scoutedplayers` | ✔ | [Players](players.md#the-scout-list) |
 | `GET` | `/v4/competitions` | ✔ | [Competitions](competitions.md#get-v4competitions) |
 | `GET` | `/v4/competitions/{competitionId}/players` | ✔ | [Competitions](competitions.md#get-v4competitionscompetitionidplayers) |
 | `GET` | `/v4/competitions/{competitionId}/players/search` | ✔ | [Competitions](competitions.md#get-v4competitionscompetitionidplayerssearch) |

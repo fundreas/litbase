@@ -136,6 +136,21 @@ describe('sortScouted', () => {
     undefined,
   )
 
+  it('orders by last name, with German collation', () => {
+    const umlauts = scoutedRows(
+      [
+        player('1', { lastName: 'Zirkzee' }),
+        player('2', { lastName: 'Özcan' }),
+      ],
+      undefined,
+    )
+    // Code-point order would file Ö after Z; `localeCompare('de')` does not.
+    expect(sortScouted(umlauts, 'name').map((r) => r.player.lastName)).toEqual([
+      'Özcan',
+      'Zirkzee',
+    ])
+  })
+
   it('leaves the API order alone for "added"', () => {
     expect(sortScouted(rows, 'added').map((r) => r.player.id)).toEqual([
       'a',

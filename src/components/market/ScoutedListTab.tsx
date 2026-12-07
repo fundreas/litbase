@@ -1,15 +1,17 @@
-import { Binoculars, SlidersHorizontal } from 'lucide-react'
-import { useState } from 'react'
+import { Binoculars, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useScoutPlayer } from '@/api/hooks/useScoutedPlayers'
 import type { TeamSummary } from '@/api/hooks/useCompetition'
-import type { RankedManager } from '@/api/models'
+import type { RankedManager, ScoutedPlayer } from '@/api/models'
 import { Card } from '@/components/ui/Card'
 import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
+import { Toast } from '@/components/ui/Toast'
 import { cn } from '@/lib/cn'
 
+import { ClearScoutListDialog } from './ClearScoutListDialog'
 import { ScoutedFilterSheet } from './ScoutedFilterSheet'
 import { ScoutedRow } from './ScoutedRow'
 import {
@@ -109,12 +111,23 @@ export function ScoutedListTab({
 }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const [isSheetOpen, setIsSheetOpen] = useState(false)
+  const [isClearOpen, setIsClearOpen] = useState(false)
+  /* **The player the last swipe took off**, kept only so he can be put back —
+     the whole row, because that is what an optimistic undo needs and the
+     server has already given it to us. `null` is "nothing to take back". */
+  const [removed, setRemoved] = useState<ScoutedPlayer | null>(null)
   const sort = toSort(searchParams.get('sort'))
   const cuts: ScoutCuts = {
     market: toFilter(searchParams.get('on')),
     ownership: toOwnership(searchParams.get('own')),
   }
   const scout = useScoutPlayer(leagueId)
+  /* Stable, because the toast's dismissal timer is keyed on it: a fresh
+     function each render would restart the six seconds on every tick of the
+     page's clock. */
+  const dismissToast = useCallback(() => {
+    setRemoved(null)
+  }, [])
 
   const shown = sortScouted(filterScouted(rows, cuts), sort)
   const summary = cutSummary(cuts)
@@ -236,7 +249,19 @@ export function ScoutedListTab({
                      the cached list before the request goes out, which is the
                      whole of the feedback a swipe gets. A refusal puts it
                      back. See `useScoutPlayer`. */
-                  scout.mutate({ playerId: row.player.id, scouted: false })
+                  scout.mutate(
+                    { playerId: row.player.id, scouted: false },
+                    {
+                      /* The toast waits for the server, where the row did
+                         not. It says *he is off your list* and offers to put
+                         him back, and both of those would be untrue of a
+                         write Kickbase refused — that case puts the row back
+                         and says so in the line under the list instead. */
+                      onSuccess: () => {
+                        setRemoved(row.player)
+                      },
+                    },
+                  )
                 }}
                 now={now}
               />
@@ -252,6 +277,70 @@ export function ScoutedListTab({
         <p role="status" className="px-1 text-xs text-negative">
           {scout.error.message}
         </p>
+      )}
+
+      {/* **Under the list, not above it.** Emptying the list is the last thing
+          you would do to it and the one thing you must not do by accident, so
+          it lives past the final row rather than beside the filter a thumb is
+          already reaching for. It is also where you arrive having just read
+          the whole list, which is when the question comes up. */}
+      {rows.length > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            setIsClearOpen(true)
+          }}
+          className={cn(
+            'flex items-center gap-1.5 self-center rounded-full px-3 py-1.5',
+            'text-xs font-medium text-faint transition-colors hover:text-negative',
+            'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+          )}
+        >
+          <Trash2 size={13} aria-hidden="true" />
+          Scoutliste leeren
+        </button>
+      )}
+
+      <ClearScoutListDialog
+        open={isClearOpen}
+        onOpenChange={setIsClearOpen}
+        leagueId={leagueId}
+        count={rows.length}
+        onCleared={() => {
+          setIsClearOpen(false)
+          // Nothing to undo, so nothing to say: the list is visibly empty and
+          // the dialog warned that it could not be taken back.
+          setRemoved(null)
+        }}
+      />
+
+      {/* **One player went and the screen has nothing left to say so.** The
+          row left under the thumb, which is the right feedback for the act and
+          no feedback at all for *which* player — so the name is said once, with
+          the way back beside it. See [`Toast`](../ui/Toast.tsx).
+
+          Keyed on the player, so swiping a second row restarts the six seconds
+          on a toast about him rather than stacking a second one over the
+          list. */}
+      {removed !== null && (
+        <Toast
+          key={removed.id}
+          message={`${removed.lastName} ist nicht mehr auf deiner Scoutliste.`}
+          action={{
+            label: 'Rückgängig',
+            onAction: () => {
+              // The whole row goes back, so it reappears complete and at the
+              // top — which is where re-marking him puts him anyway.
+              scout.mutate({
+                playerId: removed.id,
+                scouted: true,
+                entry: removed,
+              })
+              setRemoved(null)
+            },
+          }}
+          onDismiss={dismissToast}
+        />
       )}
     </div>
   )

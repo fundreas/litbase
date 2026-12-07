@@ -118,6 +118,20 @@ export interface ScoutVariables {
   playerId: string
   /** `true` adds him to the list, `false` removes him. */
   scouted: boolean
+  /**
+   * **The row to put back**, for an add that is undoing a removal.
+   *
+   * Only ever an entry **the server itself answered with**, held onto by
+   * whatever removed it — the scout list's
+   * [undo](../../components/market/ScoutedListTab.tsx). It is what lets that
+   * one add be optimistic where the toggle's cannot: the fields are known
+   * because they were read, not guessed. See *The mark is instant* below.
+   *
+   * He goes back to the **top** of the list, which is also where the server
+   * will put him: re-marking him makes him the most recent mark, and the list
+   * is newest-first.
+   */
+  entry?: ScoutedPlayer
 }
 
 /**
@@ -142,14 +156,19 @@ export interface ScoutVariables {
  * needs nothing the mutation does not already know, and on the scout list the
  * row leaves under the thumb that swiped it.
  *
- * **Adding** cannot do that. An entry on this list carries a club, a position,
- * a market value, an owner and whether he is listed — none of which a player
- * id is enough to produce, and three of which would be a *claim* if they were
- * filled with a plausible zero. So the add is not written into the list at
- * all. Instead the write itself is the optimistic state: it is tagged with
- * {@link SCOUT_MUTATION} and {@link useScoutedSet} unions the pending ones
- * over the list, so every mark in the app flips immediately while the row that
- * would need the missing fields waits for the refetch that brings them.
+ * **Adding** cannot do that — unless it is an **undo**. An entry on this list
+ * carries a club, a position, a market value, an owner and whether he is
+ * listed; none of that follows from a player id, and three of them would be a
+ * *claim* if filled with a plausible zero. So an ordinary add is not written
+ * into the list at all. Instead the write itself is the optimistic state: it
+ * is tagged with {@link SCOUT_MUTATION} and {@link useScoutedSet} unions the
+ * pending ones over the list, so every mark in the app flips immediately while
+ * the row that would need the missing fields waits for the refetch that brings
+ * them.
+ *
+ * An add carrying {@link ScoutVariables.entry} is the exception, and it is not
+ * one: that row was read off this very endpoint moments ago, so putting it
+ * back invents nothing.
  *
  * A rejected write disappears from that union when it settles, which puts the
  * mark back where it was; the list is re-read either way, because the server
@@ -182,20 +201,84 @@ export function useScoutPlayer(
         await api.delete(path)
       }
     },
-    onMutate: async ({ playerId, scouted }) => {
+    onMutate: async ({ playerId, scouted, entry }) => {
       if (leagueId === undefined) return {}
       const key = qk.scoutedPlayers(leagueId)
       // Otherwise a refetch already in flight lands after the optimistic write
       // and restores the state the tap just changed.
       await queryClient.cancelQueries({ queryKey: key })
       const previous = queryClient.getQueryData<ScoutedPlayer[]>(key)
-      // Only the removal, and only because it invents nothing — see above.
-      if (!scouted && previous !== undefined) {
-        queryClient.setQueryData<ScoutedPlayer[]>(
-          key,
-          previous.filter((player) => player.id !== playerId),
-        )
+      if (previous !== undefined) {
+        if (!scouted) {
+          // Nothing invented: dropping an entry needs only its id.
+          queryClient.setQueryData<ScoutedPlayer[]>(
+            key,
+            previous.filter((player) => player.id !== playerId),
+          )
+        } else if (entry !== undefined) {
+          // An undo, with the row the server itself gave us — back at the top,
+          // which is where re-marking him puts him anyway.
+          queryClient.setQueryData<ScoutedPlayer[]>(key, [
+            entry,
+            ...previous.filter((player) => player.id !== playerId),
+          ])
+        }
       }
+      return { previous }
+    },
+    onError: (_error, _variables, context) => {
+      if (leagueId === undefined || context?.previous === undefined) return
+      queryClient.setQueryData(qk.scoutedPlayers(leagueId), context.previous)
+    },
+    onSettled: async () => {
+      if (leagueId === undefined) return
+      await queryClient.invalidateQueries({
+        queryKey: qk.scoutedPlayers(leagueId),
+      })
+    },
+  })
+}
+
+/**
+ * **Empty the whole scout list in one request** — `DELETE` on the collection
+ * itself, with no player id on it.
+ *
+ * Probed: `200 {}`, and idempotent — clearing a list that is already empty is
+ * not an error. The endpoint had been documented and deliberately left
+ * uncalled until there was a screen that could ask for it safely; the
+ * [scout list](../../components/market/ScoutedListTab.tsx) is that screen, and
+ * it asks behind a [two-second hold](../../components/ui/HoldButton.tsx).
+ *
+ * **There is no undo.** One player taken off the list is put back with a
+ * single `POST` and the row to put back is in hand, so the list offers one.
+ * Twenty are twenty requests against a list this app no longer holds a copy
+ * of once the cache is cleared — and a half-failed restore would be worse than
+ * no restore. So the hold *is* the safeguard here, and the dialog says the
+ * clearing cannot be taken back.
+ *
+ * The cache is emptied optimistically and put back if the server refuses, the
+ * same bargain the single write makes.
+ */
+export function useClearScoutList(
+  leagueId: string | undefined,
+): UseMutationResult<void, Error, void, { previous?: ScoutedPlayer[] }> {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async () => {
+      if (leagueId === undefined) {
+        throw new Error('Cannot clear a scout list without a league.')
+      }
+      // `DELETE` with no body, through the axios instance — the shared helpers
+      // cover `get` and `post` only.
+      await api.delete(endpoints.leagues.scoutedPlayers(leagueId))
+    },
+    onMutate: async () => {
+      if (leagueId === undefined) return {}
+      const key = qk.scoutedPlayers(leagueId)
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<ScoutedPlayer[]>(key)
+      queryClient.setQueryData<ScoutedPlayer[]>(key, [])
       return { previous }
     },
     onError: (_error, _variables, context) => {

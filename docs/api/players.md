@@ -21,7 +21,7 @@ but a **mark on him**, the scout list the viewer keeps per league.
 | `GET` | [`/v4/leagues/{leagueId}/scoutedplayers`](#the-scout-list) | Bearer | yes |
 | `POST` | [`/v4/leagues/{leagueId}/scoutedplayers/{playerId}`](#the-scout-list) | Bearer | yes |
 | `DELETE` | [`/v4/leagues/{leagueId}/scoutedplayers/{playerId}`](#the-scout-list) | Bearer | yes |
-| `DELETE` | [`/v4/leagues/{leagueId}/scoutedplayers`](#the-scout-list) | Bearer | no |
+| `DELETE` | [`/v4/leagues/{leagueId}/scoutedplayers`](#the-scout-list) | Bearer | yes |
 
 > **Note the spelling of the live one**: `playercenter/{playerId}`, with the
 > player id *after* a singular segment — not `players/{playerId}/center`. It is
@@ -708,7 +708,7 @@ wishlist, and the thing the app calls *Scoutliste*. Four paths, one list:
 | `GET` | `/v4/leagues/{leagueId}/scoutedplayers` | Reads the list | yes |
 | `POST` | `/v4/leagues/{leagueId}/scoutedplayers/{playerId}` | Marks one player. **No body** | yes |
 | `DELETE` | `/v4/leagues/{leagueId}/scoutedplayers/{playerId}` | Takes the mark off | yes |
-| `DELETE` | `/v4/leagues/{leagueId}/scoutedplayers` | **Clears the whole list** | no |
+| `DELETE` | `/v4/leagues/{leagueId}/scoutedplayers` | **Clears the whole list** | yes |
 
 **Auth** Bearer on all four.
 
@@ -717,9 +717,10 @@ wishlist, and the thing the app calls *Scoutliste*. Four paths, one list:
 the account: the same player marked in two leagues is two entries, which is why
 the query key hangs under the league.
 
-The bulk `DELETE` is declared here and deliberately **not** called anywhere: it
-empties the list in one request with nothing to undo it, and no screen in the
-app asks for that.
+The bulk `DELETE` empties the list in one request with nothing to undo it, so
+it went uncalled until there was a screen that could ask for it safely. The
+market page's [Scouting view](../pages/market.md#emptying-the-whole-list) is
+that screen, and it asks behind a two-second hold.
 
 > **Probed live on 2026-12-07.** This section used to say the response was
 > unknown — the published spec declares all four paths and documents none of
@@ -818,6 +819,8 @@ Both answer **`200`** with an empty object `{}`:
 | `POST` a player **already** on the list | `200 {}`, a no-op — not a `409` |
 | `DELETE` a player on the list | `200 {}` — he is off it |
 | `DELETE` a player **not** on the list | `200 {}`, a no-op |
+| `DELETE` the whole collection | `200 {}` — the list is empty afterwards |
+| `DELETE` the collection when already empty | `200 {}`, a no-op |
 
 Nothing reads the response, which is why: any 2xx is success, the list is
 re-read afterwards, and both verbs are idempotent.

@@ -61,15 +61,19 @@ export function scoutedRows(
  *    timestamp on the wire; the order *is* the timestamp, and it was verified
  *    to be newest-first before this sort was given that name. See
  *    [`useScoutedPlayers`](../../api/hooks/useScoutedPlayers.ts).
+ *  - `name` — A to Z by last name, the one ordering you can navigate by
+ *    rather than read: it is how you find a player you already have in mind
+ *    on a list long enough that scanning it has stopped working.
  *  - `position` — keeper, defence, midfield, attack, the order a lineup is
  *    read in and the one every other list in the app uses.
  *  - `value` — most valuable first.
  */
-export type ScoutSort = 'added' | 'position' | 'value'
+export type ScoutSort = 'added' | 'name' | 'position' | 'value'
 
 /** The orderings offered, in order. The first is the default. */
 export const SCOUT_SORTS: { key: ScoutSort; label: string }[] = [
   { key: 'added', label: 'Zuletzt hinzugefügt' },
+  { key: 'name', label: 'Name (A–Z)' },
   { key: 'position', label: 'Position' },
   { key: 'value', label: 'Marktwert' },
 ]
@@ -97,11 +101,20 @@ export function sortScouted(
 ): ScoutedRowModel[] {
   if (sort === 'added') return [...rows]
 
-  return [...rows].sort((a, b) =>
-    sort === 'position'
-      ? POSITION_ORDER[a.player.position] - POSITION_ORDER[b.player.position]
-      : b.player.marketValue - a.player.marketValue,
-  )
+  return [...rows].sort((a, b) => {
+    switch (sort) {
+      case 'name':
+        // German collation, not code points: *Özil* belongs under O and
+        // *Ünal* under U, and `<` would file both after Z.
+        return a.player.lastName.localeCompare(b.player.lastName, 'de')
+      case 'position':
+        return (
+          POSITION_ORDER[a.player.position] - POSITION_ORDER[b.player.position]
+        )
+      default:
+        return b.player.marketValue - a.player.marketValue
+    }
+  })
 }
 
 /* --- The cuts ------------------------------------------------------------- */

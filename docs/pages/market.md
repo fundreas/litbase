@@ -1012,12 +1012,12 @@ in for that is not drawn for an empty one.
 
 [`ScoutedFilterSheet`](../../src/components/market/ScoutedFilterSheet.tsx)
 
-Three questions, nine options, all behind a single button at the top of the
+Three questions, ten options, all behind a single button at the top of the
 list:
 
 | Question | Param | Options |
 | -------- | ----- | ------- |
-| Sortieren nach | `?sort=` | *Zuletzt hinzugefügt* (default), *Position*, *Marktwert* |
+| Sortieren nach | `?sort=` | *Zuletzt hinzugefügt* (default), *Name (A–Z)*, *Position*, *Marktwert* |
 | Transfermarkt | `?on=` | *Alle* (default), *Auf dem Markt*, *Nicht auf dem Markt* |
 | Besitz | `?own=` | *Alle* (default), *Ohne Besitzer*, *Einem Manager gehörend* |
 
@@ -1068,10 +1068,15 @@ before it was given that name: players marked seconds apart come back
 newest-first regardless of id, with id-ascending as the only tie-break among
 marks made inside the same second.
 
-Both other orderings **break their ties on that same order**, so two defenders
-sort newest-marked first and so do two players sitting on the half-million
-floor — a great many unlisted players share that figure, and an ordering that
-reshuffled itself between renders would be worse than no ordering.
+The other three orderings **break their ties on that same order**, so two
+defenders sort newest-marked first and so do two players sitting on the
+half-million floor — a great many unlisted players share that figure, and an
+ordering that reshuffled itself between renders would be worse than no
+ordering.
+
+*Name (A–Z)* sorts with `localeCompare(…, 'de')` rather than `<`: code-point
+order files *Özcan* and *Ünal* after Z, which is not where a German reader
+looks for them.
 
 ### No "seit dem Scouten" figure, and why
 
@@ -1130,7 +1135,7 @@ when the page mounts, and the write goes past it.
 their whole list. "All of this is new" is true, useless, and impossible to
 clear by looking.
 
-### Removing a player from the row
+### Removing a player, and taking it back
 
 **Swipe a row left** to take a player off the list
 ([`SwipeToRemove`](../../src/components/ui/SwipeToRemove.tsx)) — the row
@@ -1145,6 +1150,52 @@ A touch gesture has no accessible form, so the row also carries a **bin
 button** in a 36px column at its end. The removal is optimistic: the mutation
 drops the entry from the cached list before the request goes out, and a refusal
 puts it back with a line under the list saying so.
+
+#### The undo toast
+
+**The row leaving is the right feedback for the act and no feedback at all for
+*which* player.** So a removal that the server confirms raises a
+[`Toast`](../../src/components/ui/Toast.tsx) above the bottom bar — *Füllkrug
+ist nicht mehr auf deiner Scoutliste* — with **Rückgängig** beside it, for six
+seconds. It is the app's first toast, and the shape of event it is for is
+narrow: an action that succeeded, left nothing on screen, and can be reversed.
+
+- **It waits for the server**, where the row did not. "He is off your list" and
+  an offer to put him back are both untrue of a write Kickbase refused, and
+  that case has its own line under the list.
+- **The undo is optimistic and complete**, because the row that comes back is
+  the row the server gave us in the first place — held onto by the view for
+  exactly this. It is the one add on the scout list that is written into the
+  cache; every other one waits for the refetch, since a player id is not enough
+  to build an entry from without inventing three of its fields
+  ([API layer](../api-layer.md#query-hooks)).
+- **He comes back at the top**, not at his old place, because re-marking him
+  makes him the most recent mark and the list is newest-first. The optimistic
+  write puts him where the server will.
+- **A second swipe restarts the clock** rather than stacking a second toast:
+  it is keyed on the player, so it is always about the last one removed.
+
+### Emptying the whole list
+
+Under the last row, not beside the filter: *Scoutliste leeren* opens
+[`ClearScoutListDialog`](../../src/components/market/ClearScoutListDialog.tsx),
+which names the number — *Alle 14 Spieler entfernen* — and asks for a
+**two-second hold** rather than a tap.
+
+It is the second thing in the app that cannot be taken back, and the first was
+selling a player, so it gets the same
+[`HoldButton`](../../src/components/ui/HoldButton.tsx) for the same reason: a
+confirmation dialog is answered by the reflex that got you there, and two
+seconds of deliberate contact is a different kind of answer.
+
+**There is no undo here when a single removal has one.** One player is one
+`POST` and the row to restore is in hand; twenty would be twenty requests
+against a list the app no longer holds a copy of, and a half-failed restore is
+worse than none. The dialog says so rather than leaving it to be found out.
+
+It calls the **bulk `DELETE`** on the collection — the one scout path this
+reference had listed as declared-but-never-called. It was probed with it:
+`200 {}`, and idempotent on an already-empty list.
 
 > **A private note per player was built and then taken out again** on the same
 > day, at Andreas's call: it would not be used. Kickbase has nowhere to put one

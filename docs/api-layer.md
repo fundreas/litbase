@@ -301,6 +301,7 @@ Mutations:
 | `usePlaceOffer(id)` | `POST /leagues/{id}/market/{pid}/offers` | `qk.market(id)` |
 | `useWithdrawOffer(id)` | `DELETE /leagues/{id}/market/{pid}/offers/{oid}` | `qk.market(id)` |
 | `useScoutPlayer(id)` | `POST`/`DELETE /leagues/{id}/scoutedplayers/{pid}` | `qk.scoutedPlayers(id)` — a removal is **written optimistically first**; an add rides on the pending mutation, see below |
+| `useClearScoutList(id)` | `DELETE /leagues/{id}/scoutedplayers` | `qk.scoutedPlayers(id)` — emptied optimistically, behind a [two-second hold](pages/market.md#emptying-the-whole-list) |
 
 See [Join a league](pages/join-league.md),
 [Squad](pages/squad.md#persistence) and [Market](pages/market.md).
@@ -317,7 +318,9 @@ broken. Everything else that writes moves money, so it waits for the server and
 invalidates. See [the toggle](pages/player-detail.md#the-scout-toggle).
 
 **Only the removal is written into the cache**, because only the removal
-invents nothing. An entry on the scout list carries a club, a position, a
+invents nothing — with one exception, the **undo** on the scout list, which
+passes the row it just removed back as `entry` and so restores a thing the
+server itself answered with rather than a guess at one. An entry on the scout list carries a club, a position, a
 market value, an owner and whether he is listed — none of which a player id is
 enough to produce, and three of which would be a *claim* if filled with a
 plausible zero. So an add is not written into the list at all: the mutation is
