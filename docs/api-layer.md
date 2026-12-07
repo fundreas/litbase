@@ -146,7 +146,7 @@ is what makes them safe to call before context has resolved.
 | `useActivities(id)` | `/leagues/{id}/activitiesFeed?start=&max=&filter=` | 1 min — an **infinite query**, see below |
 | `useAchievement(id, type)` | `/leagues/{id}/user/achievements/{type}` | 1 hour |
 | `usePlayerOffers(id, pid)` | `/leagues/{id}/players/{pid}/transfers` | 5 min — the viewer's own bid on one player |
-| `useScoutedPlayers(id)` | `/leagues/{id}/scoutedplayers` | 10 min — the ids on the viewer's scout list; `useScoutedSet` is the same entry as a `Set` |
+| `useScoutedPlayers(id)` | `/leagues/{id}/scoutedplayers` | 10 min — the viewer's scout list as player rows, newest mark first; `useScoutedSet` is the same entry as a `Set` of ids and `useIsScouted` asks about one player |
 | `useCompetitionTable(cid)` | `/competitions/{cid}/table` | 10 min |
 | `useCompetitionPlayers(cid)` | `/competitions/{cid}/players` | 1 hour — 0 + 10 s poll while a matchday runs |
 | `useRecommendedLeagues()` | `/leagues/recommended` | 5 min |
@@ -300,7 +300,7 @@ Mutations:
 | `useSaveLineup(id)` | `POST /leagues/{id}/lineup` or `…/lineup/clear` | `qk.squad(id)` |
 | `usePlaceOffer(id)` | `POST /leagues/{id}/market/{pid}/offers` | `qk.market(id)` |
 | `useWithdrawOffer(id)` | `DELETE /leagues/{id}/market/{pid}/offers/{oid}` | `qk.market(id)` |
-| `useScoutPlayer(id)` | `POST`/`DELETE /leagues/{id}/scoutedplayers/{pid}` | `qk.scoutedPlayers(id)` — **written optimistically first** |
+| `useScoutPlayer(id)` | `POST`/`DELETE /leagues/{id}/scoutedplayers/{pid}` | `qk.scoutedPlayers(id)` — a removal is **written optimistically first**; an add rides on the pending mutation, see below |
 
 See [Join a league](pages/join-league.md),
 [Squad](pages/squad.md#persistence) and [Market](pages/market.md).
@@ -315,6 +315,19 @@ changes nothing anybody else sees and is undone by repeating it — and its
 entire feedback is a glyph changing state, which a round trip would make feel
 broken. Everything else that writes moves money, so it waits for the server and
 invalidates. See [the toggle](pages/player-detail.md#the-scout-toggle).
+
+**Only the removal is written into the cache**, because only the removal
+invents nothing. An entry on the scout list carries a club, a position, a
+market value, an owner and whether he is listed — none of which a player id is
+enough to produce, and three of which would be a *claim* if filled with a
+plausible zero. So an add is not written into the list at all: the mutation is
+tagged with a `['scout', leagueId]` key and `useScoutedSet` / `useIsScouted`
+union the **pending** writes over the list via `useMutationState`. Every mark
+in the app flips instantly; the row that needs the missing fields waits for the
+refetch that brings them. It is the app's only use of `useMutationState`, and
+the reason is that the toggle and the marks it governs never share a tree —
+the toggle is on a player's page, the marks are on the market, in the Kader and
+in the player list.
 
 The market is the shortest because prices and expiry countdowns are the most
 time-sensitive data in the app. The competition player list is the longest

@@ -2036,46 +2036,64 @@ export interface TeamcenterPlayer {
  * `GET /v4/leagues/{leagueId}/scoutedplayers` — **the players this account has
  * marked in this league**.
  *
- * Unlike every other type in this file, this one is **not read off a live
- * response**. The published spec declares the four scout paths and documents
- * nothing about them: the response schema is an empty object, there is no
- * captured example, and the prose is Apidog's auto-generated boilerplate. So
- * the shape below is the *house style* — `it`, the envelope every other
- * collection on this API uses — and everything about it is **?** until a
- * response is read.
+ * Read off a **live response** (probed 2026-12-07 against a real league), which
+ * replaced a guess: this file used to carry a house-style shape with every
+ * field marked **?**, and the reader used to dig ids out of `unknown`. The
+ * payload is the usual `it` envelope, and each entry is a small player row
+ * carrying rather more than an id — enough for the
+ * [scout list](../components/market/ScoutedListTab.tsx) to draw a row without
+ * a second request per player.
  *
- * That is why the reader
- * ([`useScoutedPlayers`](./hooks/useScoutedPlayers.ts)) does not trust this
- * type: it takes the response as `unknown` and digs the player ids out of
- * whatever arrived, so a list of bare id strings, a differently named array,
- * or full player objects all answer the only question the app asks of this
- * endpoint — *is he on the list?*. When a live payload has been seen, type it
- * here properly and let the mapper narrow.
+ * **The order is the list's own and it is newest-first.** Verified by adding
+ * players in a known sequence and re-reading: a player marked five seconds
+ * after one with a lower id still comes back first, so this is not an id sort.
+ * Marks made inside the same second come back **id-ascending**, which is the
+ * only tie-break ever observed. There is no timestamp on the wire — the order
+ * *is* the timestamp, and it is the only thing the app has to date a mark by.
  */
 export interface ScoutedPlayersResponse {
-  /** The marked players, in whatever order the server keeps them (**?**). */
+  /** The marked players, **most recently marked first**. */
   it?: ScoutedPlayer[]
 }
 
 /**
- * One entry of the scout list (**?** — unobserved, see
- * {@link ScoutedPlayersResponse}). Only `i` is read; the rest is what a player
- * in a list payload normally carries, and is typed so a future scout page has
- * a place to start rather than as a claim about the wire.
+ * One entry of the scout list.
+ *
+ * Note `pi` for the player id, not the `i` the rest of this API uses for one —
+ * the same spelling a squad member has, and the reason this type is read
+ * rather than assumed.
  */
 export interface ScoutedPlayer {
-  /** Player id. */
-  i: string
-  /** Last name. */
+  /** Player id. Spelled `pi`, not `i`. */
+  pi: string
+  /** Last name — the payload carries no first name. */
   n?: string
-  /** First name. */
-  fn?: string
   /** Club id. */
   tid?: string
+  /** Availability: 0 is fit, anything else is injured / suspended / away. */
+  st?: number
   /** Position code, see POSITION. */
   pos?: number
-  /** Market value, in €. */
+  /** Market value, in €. Arrives as a float. */
   mv?: number
+  /**
+   * **Who owns him**, by display name — a manager in this league, or the
+   * literal string `Kickbase` when nobody does.
+   *
+   * There is no owner *id* on this payload, only the name, which is why the
+   * scout list resolves a face by matching it against the standings rather
+   * than by looking a manager up.
+   */
+  onm?: string
+  /**
+   * **Is he on the transfer market right now?**
+   *
+   * True both for a Kickbase listing (`onm: "Kickbase"`) and for one a manager
+   * has put up (`onm` naming him) — the flag says *listed*, not *unowned*. It
+   * carries neither price nor expiry; those are joined from the market
+   * response, which the same page has already fetched.
+   */
+  iotm?: boolean
   /** Portrait, CDN-relative. */
   pim?: string
 }

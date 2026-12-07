@@ -184,6 +184,9 @@ the one just played and the next two. Ordered by matchday.
 every response observed), `dt` (a timestamp that is neither kick-off nor the
 probability update) — all **✗**. `iposl` is **?** "is position locked".
 
+`sl` was once guessed at as *scouted list*. It is **not** — see
+[the scout list](#sl-on-the-player-detail-is-not-the-scout-flag).
+
 ### Used by
 
 [`usePlayerDetail`](../../src/api/hooks/usePlayer.ts) →
@@ -718,46 +721,124 @@ The bulk `DELETE` is declared here and deliberately **not** called anywhere: it
 empties the list in one request with nothing to undo it, and no screen in the
 app asks for that.
 
-### The response is unverified (**?**)
+> **Probed live on 2026-12-07.** This section used to say the response was
+> unknown — the published spec declares all four paths and documents none of
+> them, with empty schemas and Apidog's auto-generated prose. It was read off a
+> real account instead: the list was captured empty, players were marked in a
+> known sequence, every field below was observed, and the list was emptied
+> again afterwards.
 
-This is the one surface in this reference written **without a live response**.
-The published spec declares all four paths, and documents none of them: the
-response schemas are empty objects, there is no captured example, and the prose
-on each — including its table of status codes — is Apidog's auto-generated
-boilerplate rather than anything observed. So:
+### `GET` — the list
 
-- **What `GET` returns is unknown.** A list of bare player ids, an `it[]` of
-  player objects (the house envelope every other collection uses), something
-  else — all are open.
-- **What the writes answer is unknown.** `{}` like the rest of the market
-  writes, `204`, or a body; and whether a second `POST` on an already-marked
-  player is a no-op or a `409` is likewise a guess. The app treats any 2xx as
-  success and re-reads the list afterwards, so it does not depend on the
-  answer.
+```json
+{
+  "it": [
+    {
+      "pi": "2015",
+      "tid": "29",
+      "n": "Obermair",
+      "st": 2,
+      "pos": 3,
+      "mv": 11253146.0,
+      "onm": "Marvin",
+      "iotm": false,
+      "pim": "content/file/0d9820e6e0904252b629770883bf6ed2.png"
+    }
+  ]
+}
+```
 
-[`scoutedIds`](../../src/api/hooks/useScoutedPlayers.ts) is written to that
-uncertainty: it takes the payload as `unknown`, finds the first array in it
-under any key, and reads an id off each entry whether the entry *is* the id or
-carries one as `i`/`pi`/`id`/`playerId`. Anything unreadable becomes an empty
-list — a market page without marks, which is what the page looked like before.
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `pi` | string | **Player id** — spelled `pi`, not the `i` most of this API uses |
+| `n` | string | Last name. There is no first name on this payload |
+| `tid` | string | Club id |
+| `st` | number | Availability — 0 fit, otherwise injured / suspended / away |
+| `pos` | number | Position code |
+| `mv` | number | Market value in €, as a **float** |
+| `onm` | string | **Owner's display name**, or the literal `Kickbase` when nobody owns him |
+| `iotm` | boolean | **Is he on the transfer market right now** |
+| `pim` | string | Portrait, CDN-relative |
 
-**When a real payload is captured, type it in
-[`types.ts`](../../src/api/types.ts) and replace that mapper with a plain one.**
-It is a tolerant reader standing in for a spec, not a pattern to copy.
+An empty list is `{"it":[]}`, not a 404.
 
-### `sl` on the player detail may be the same fact
+#### `onm` and `iotm` are two different questions
 
-The [detail response](#unknown) carries an unmapped boolean **`sl`**. *Scouted
-list* fits both the name and the type, and if it is that, a row could draw the
-mark from a payload it already has instead of from this list. Unproven — it
-needs one probe: mark a player, re-read his detail, see whether `sl` flips.
+`iotm` says **listed**, not **unowned**. All four combinations occur and they
+are four different situations to a buyer:
+
+| `onm` | `iotm` | What it is |
+| ----- | ------ | ---------- |
+| `Kickbase` | `true` | On Kickbase's own market, with a clock |
+| `Kickbase` | `false` | Free agent — nobody owns him, nobody has listed him |
+| a manager | `true` | That manager is selling him |
+| a manager | `false` | That manager owns him and is not selling |
+
+There is **no owner id**, only the name, so putting a face on a row means
+matching the name against the standings — what the
+[scout list](../pages/market.md#the-scout-list--scouting) does.
+
+#### No price, no expiry — and no date of any kind
+
+The payload carries neither what a listed player is going for nor when his
+listing ends. Both are on the **market response**, which any page showing this
+list has already fetched, so the app joins them rather than asking again.
+
+More consequentially there is **no timestamp anywhere on this endpoint** —
+not on the list, not on the writes, no "scouted at", no market value as of
+the mark. So a *market-value change since the player was scouted* cannot be
+computed from this API: there is no instant to measure from. The
+[`marketvalue/{timeframe}`](#get-v4leaguesleagueidplayersplayeridmarketvaluetimeframe)
+history would supply the other half, and the half that is missing is the one
+that cannot be invented.
+
+#### The order is newest-first, and it is the only date there is
+
+Verified rather than assumed, because a sort in the app is named after it:
+
+- marked `1996`, then `2522`, then `54`, then `2015`, each a few seconds apart;
+- the list came back `2015`, `54`, `1996`, `2522`.
+
+`54` is a lower id than `1996` and still sorts after `2015` — so this is not an
+id sort. A second run confirmed it directly: `3450` marked, then `157` five
+seconds later, and `157` came back first. The only tie-break ever seen is
+**player id ascending among marks made inside the same second** (`1996` before
+`2522`, both marked in the same request batch).
+
+That order is what the app's *Zuletzt hinzugefügt* ordering is: it is not
+sorting by a date, it is leaving the response alone.
+
+### The writes
+
+Both answer **`200`** with an empty object `{}`:
+
+| Call | Answer |
+| ---- | ------ |
+| `POST` a player not on the list | `200 {}` — he is now on it |
+| `POST` a player **already** on the list | `200 {}`, a no-op — not a `409` |
+| `DELETE` a player on the list | `200 {}` — he is off it |
+| `DELETE` a player **not** on the list | `200 {}`, a no-op |
+
+Nothing reads the response, which is why: any 2xx is success, the list is
+re-read afterwards, and both verbs are idempotent.
+
+### `sl` on the player detail is **not** the scout flag
+
+The [detail response](#get-v4leaguesleagueidplayersplayerid) carries
+a boolean `sl`, and this reference previously suggested it might mean *scouted
+list* and be worth a probe. **It was probed and it is not that**: six players
+who were definitively *not* on the list all carried `sl: true`, alongside a
+player who was. Whatever `sl` is, it is not this, and a row must not draw its
+scout mark from it.
 
 ### Used by
 
 [`useScoutedPlayers`](../../src/api/hooks/useScoutedPlayers.ts) — the list, as
-ids — and `useScoutPlayer`, the toggle's write. Drawn by the
-[player page](../pages/player-detail.md#the-scout-toggle)'s chip and by every
-[market](../pages/market.md#the-scout-mark) row.
+rows — `useScoutedSet`, the same entry as a set of ids, and `useScoutPlayer`,
+the toggle's write. Drawn by the
+[player page](../pages/player-detail.md#the-scout-toggle)'s chip, by every
+[market](../pages/market.md#the-scout-mark) row, and in full by the market
+page's [Scouting view](../pages/market.md#the-scout-list--scouting).
 
 ---
 

@@ -47,6 +47,7 @@ or jump straight to a screen in the [Pages](#pages) table.
 | `/leagues/:leagueId/vorgluehen` | [Vorglühen](pages/vorgluehen.md) | Implemented — the current matchday only |
 | `/leagues/:leagueId/market` | [Market](pages/market.md) | Implemented |
 | `/leagues/:leagueId/market/managers` | [Market — Manager](pages/market.md#what-the-league-is-selling--manager) | Implemented — only while the league is selling |
+| `/leagues/:leagueId/market/scouted` | [Market — Scouting](pages/market.md#the-scout-list--scouting) | Implemented — only with somebody on your scout list |
 | `/leagues/:leagueId/market/offers` | [Market — Gebote](pages/market.md#the-selling-side-when-there-is-one--gebote) | Implemented — only with a listing of your own |
 | `/leagues/:leagueId/whatif/:playerId` | [Was wäre wenn — a purchase](pages/whatif.md) | Implemented |
 | `/leagues/:leagueId/managers/:managerId` | [Manager](pages/manager-detail.md) | Implemented |

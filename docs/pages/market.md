@@ -12,13 +12,16 @@ whole argument: a computer listing settles the instant its countdown reaches
 zero, to the highest bid standing at that moment and with no second round, so
 the listings about to close are the only ones you can still do anything about.
 
-**One payload, up to three views.** The market response holds three different
-things in one array, and only the first belongs in a list ordered by urgency:
+**One payload, up to four views.** The market response holds three different
+things in one array, and only the first belongs in a list ordered by urgency —
+and a fourth view answers the same question about the players you have already
+picked out:
 
 | View | Route | What is in it |
 | ---- | ----- | ------------- |
 | *Markt* | `/market` | Kickbase's own listings — the ones with a clock |
 | *Manager* | `/market/managers` | what the rest of the league is selling — [below](#what-the-league-is-selling--manager) |
+| *Scouting* | `/market/scouted` | the players on your scout list — [below](#the-scout-list--scouting) |
 | *Gebote* | `/market/offers` | your listings, and the league's bids on them — [below](#the-selling-side-when-there-is-one--gebote) |
 
 A manager's listing has **no expiry at all** — it stands until he withdraws it
@@ -27,7 +30,7 @@ the bottom of a page that spends every row above it counting down, telling you
 to hurry about one listing and nothing whatever about the next. Split off, each
 list gets the ordering its own kind of listing deserves. `/market` is the front
 door, because Kickbase's market is what the page is opened for, and the other
-two tabs appear only when there is something in them
+three tabs appear only when there is something in them
 ([below](#the-bar-and-which-tabs-it-has)).
 
 Each row of the market list carries what a buying decision actually needs, on
@@ -715,8 +718,10 @@ and this is the one response the page already fetches that carries it.
 The scout marks come from
 [`useScoutedSet(leagueId)`](../../src/api/hooks/useScoutedPlayers.ts) →
 `/v4/leagues/{leagueId}/scoutedplayers`, read as a set of player ids — one
-request for the page, one set lookup per row. Its response shape is
-**unverified**; see [the API page](../api/players.md#the-scout-list).
+request for the page, one set lookup per row. The same entry, read as rows
+rather than ids, is the whole of the [*Scouting* view](#the-scout-list--scouting).
+Its shape was **probed live on 2026-12-07** and is written up on
+[the API page](../api/players.md#the-scout-list).
 
 The club crests come from a third,
 [`useTeamDirectory`](../../src/api/hooks/useCompetition.ts) →
@@ -916,20 +921,208 @@ each view is then linkable and survives a refresh.
 them are — a tab that opens an empty view is a question with one answer, and a
 one-tab bar spends a row of screen height offering no choice. So a manager who
 is only buying from Kickbase sees no bar at all, exactly as before; the league
-selling something adds *Manager*, and a listing of his own adds *Gebote*. The
-order is fixed and the optional tabs are inserted into it rather than appended,
-because it is the market's own order: the house, the league, then you.
+selling something adds *Manager*, a scout list with anybody on it adds
+*Scouting*, and a listing of his own adds *Gebote*. The order is fixed and the
+optional tabs are inserted into it rather than appended, because it is the
+market's own order: the house, the league, the players you are watching, then
+you.
+
+**An empty scout list is no tab, not an empty state.** A manager who has never
+marked anybody is not being taught a feature by a view with nothing in it, and
+the place the feature *is* taught is the toggle on a player's own page.
 
 A view reached **by URL** keeps its tab and the bar whatever the data says, so
 a bookmark to a side that has since emptied still has a way back rather than
-being a dead end. Each of the three routes is registered unconditionally for
+being a dead end. Each of the four routes is registered unconditionally for
 the same reason — no route can know what the payload holds.
 
-**Only *Gebote* carries a badge**: a count of the bids standing on your
-listings, the one thing on this page that lands while you are looking at
-another view, silent at zero. *Manager* has none. A listing appearing there is
-news about the league, not something waiting for an answer from you, and a
-badge that counts everything counts for nothing.
+**Two tabs carry a badge**, and both count something that lands while you are
+looking at another view:
+
+- *Gebote* — the bids standing on your listings.
+- *Scouting* — the players on your list who have turned up on the market
+  **since you last opened it** ([below](#the-badge-and-what-it-remembers)).
+
+*Manager* has none. A listing appearing there is news about the league, not
+something waiting for an answer from you, and a badge that counts everything
+counts for nothing. Both badges are silent at zero.
+
+## The scout list — "Scouting"
+
+Route `/leagues/:leagueId/market/scouted` ·
+[`ScoutedListTab`](../../src/components/market/ScoutedListTab.tsx) ·
+[`ScoutedRow`](../../src/components/market/ScoutedRow.tsx) ·
+[`scoutedList.ts`](../../src/components/market/scoutedList.ts)
+
+**The players you have marked, and where each of them is.** Kickbase's own
+*Scoutliste*, read as a view of the market rather than a page of its own: it
+is the same question the market asks — *who can I buy* — narrowed to the
+players you already decided to care about. Anywhere else and you would have to
+leave the market to find out.
+
+```
+┌──────┬─────────────────────────┬────────┬───┐
+│      │ Füllkrug   [neu am Markt]│ 3 Std.│ 📝│
+│  👤  │ ANG          26,78 M €   │ 22:48 │ 🗑│
+│      │ Von Kickbase angeboten   │        │   │
+└──────┴─────────────────────────┴────────┴───┘
+   who     him · what he is worth    when   yours
+```
+
+Three lines in the same two lanes the market rows use, so the two lists read
+as one app: the name, the market value over the position, and **who has him**
+on the line a market row spends on the overnight move. The asking price, when
+there is one, sits at the right of that third line in the accent — it is the
+one figure on the row that can be acted on today.
+
+**The whole row opens his page.** There is no second destination worth
+splitting it for: a scout list is read to decide *about* a player, and his page
+is where the history that decides it lives. Bidding stays on the two market
+views, which is where a bid is a thing you can actually make.
+
+### One request, and a join
+
+The scout endpoint answers with a small player row each — name, club, position,
+market value, availability, **who owns him** and **whether he is listed** — so
+the list costs **one request** however many players are on it. See
+[the API page](../api/players.md#the-scout-list).
+
+What it does not carry is a **price or an expiry**. Those come from the market
+response the page has already fetched for its other views, joined by player id
+in [`scoutedRows`](../../src/components/market/scoutedList.ts). A marked player
+the market payload has not caught up with keeps his "auf dem Markt" line and
+simply shows no figures — the two sources poll separately, and a guessed price
+would be worse than a missing one.
+
+**It is the one view that renders before the market has landed**, and after the
+market has failed: its own query is what it is built from, and the listings are
+only the join. A market still in flight is a scout list with three figures
+missing rather than a skeleton. Its own query is the one it waits on and the
+one it reports: a skeleton while the list is in flight, an `ErrorState` with a
+retry if it fails.
+
+**Reached by URL with nothing on the list** — a bookmark, a link — it says the
+list is empty and where marks are made, since the tab that would normally stand
+in for that is not drawn for an empty one.
+
+### Sort and filter
+
+Two labelled [chip rows](../../src/components/ui/FilterChip.tsx), scrolling
+sideways and never wrapping, both written to the query string so a list sorted
+and cut is a thing that survives a refresh:
+
+| Control | Param | Options |
+| ------- | ----- | ------- |
+| Sort | `?sort=` | *Zuletzt hinzugefügt* (default), *Position*, *Marktwert* |
+| Cut | `?on=` | *Alle* (default), *Auf dem Markt*, *Nicht auf dem Markt* |
+
+The default is never written to the URL — a parameter naming the absence of a
+choice is noise in a shared link — and both write with `replace`, so twenty
+taps through the chips leave one history entry behind.
+
+**Two rows and two labels, not one row of six chips.** *Marktwert* and *Auf dem
+Markt* are near enough in wording that an unlabelled run would read as one
+question with six answers.
+
+The **position chips** the other buying views carry are deliberately absent:
+this list is already cut to a handful of players you chose by hand, and cutting
+it again by position is what the *Position* sort does without hiding anybody.
+
+### "Zuletzt hinzugefügt" is the response's own order
+
+There is **no timestamp anywhere on the scout endpoint**. The sort is
+therefore not a sort at all — it is the API's order left alone — and it was
+[verified to be newest-first](../api/players.md#the-order-is-newest-first-and-it-is-the-only-date-there-is)
+before it was given that name: players marked seconds apart come back
+newest-first regardless of id, with id-ascending as the only tie-break among
+marks made inside the same second.
+
+Both other orderings **break their ties on that same order**, so two defenders
+sort newest-marked first and so do two players sitting on the half-million
+floor — a great many unlisted players share that figure, and an ordering that
+reshuffled itself between renders would be worse than no ordering.
+
+### No "seit dem Scouten" figure, and why
+
+The obvious column — *what has his market value done since I marked him* —
+**is not here**. It needs an instant to measure from, and the API has none: no
+scouted-at on the list, nothing on the writes, no value captured at the mark.
+The [market-value history](../api/players.md#get-v4leaguesleagueidplayersplayeridmarketvaluetimeframe)
+would supply the other half of the sum perfectly well; the half that is missing
+is the one that cannot be derived.
+
+A figure computed from a date this app invented — first time *litbase* saw him
+on the list, say — would look measured and would not be, and would be wrong for
+every player marked in the Kickbase app. So the column does not exist and
+neither does the sort.
+
+### The owner panel
+
+The payload names a player's owner and gives **no owner id**, so the face at
+the end of the row is found by matching the name against the standings
+([`useRanking`](../../src/api/hooks/useRanking.ts), fetched only on this view
+and cached ten minutes). A name the standings do not hold draws initials, the
+same bargain the [feed](../../src/components/events/ActivityFeed.tsx) makes.
+
+The panel answers *when* where there is a when — a Kickbase listing settles at
+a fixed instant, and the countdown is the market row's, down to the clock time
+under it. A manager's listing never settles by itself, so it shows whose he is;
+a player nobody owns and nobody has listed says `frei`.
+
+`onm` and `iotm` are two different questions and all four combinations occur —
+see [the table](../api/players.md#onm-and-iotm-are-two-different-questions).
+The row's third line spells each of them out:
+
+| State | Line |
+| ----- | ---- |
+| free, unlisted | *Niemandem gehörend* |
+| on Kickbase's market | *Von Kickbase angeboten* |
+| owned, not for sale | *Gehört Marvin* |
+| a manager is selling | *Marvin bietet ihn an* |
+
+### The badge, and what it remembers
+
+The tab counts **players on your list who have turned up on the market since
+you last opened it**. Nothing on Kickbase's side records when anybody last
+looked at anything, so what is kept — per league, in local storage — is the
+**set of ids that were listed at the last visit**
+([`useScoutedSeen`](../../src/components/market/useScoutedSeen.ts)). A listing
+comes and goes; a player who was already on the market an hour ago is not news
+now, even though the market has turned over twice since.
+
+Opening the list **is** the acknowledgement, and it is taken on arrival rather
+than on leaving: a reader who opens it and closes the app has been told. The
+gold edge on the new rows does not move while they look — the set is read once
+when the page mounts, and the write goes past it.
+
+**A reader with nothing remembered gets no badge**, rather than one counting
+their whole list. "All of this is new" is true, useless, and impossible to
+clear by looking.
+
+### Removing, and the note
+
+**Swipe a row left** to take a player off the list
+([`SwipeToRemove`](../../src/components/ui/SwipeToRemove.tsx)) — the row
+follows the thumb from the first millimetre over a red ground that brightens
+once lifting would commit, which is the whole of the affordance. The gesture
+resolves to one axis within 10px so a vertical drag still scrolls the list, and
+it claims the horizontal one with `preventDefault()` on a non-passive listener
+— which is also what stops an iOS home-screen app reading it as *back*, the
+same problem the chip rows solve the same way.
+
+A touch gesture has no accessible form, so the row also carries a **bin
+button**, in a 36px column at its end beside a **note button**. The removal is
+optimistic: the mutation drops the entry from the cached list before the
+request goes out, and a refusal puts it back with a line under the list saying
+so.
+
+**The note is this browser's.** Kickbase has nowhere to put one — the scout
+paths take no body at all, the player id *is* the request — so the choice was a
+local note or none, and a watchlist without one is a bookmark. It is stored per
+league ([`useScoutNotes`](../../src/components/market/useScoutNotes.ts)),
+written in a textarea under the row, shown clamped to one line under the row
+when it is not being edited, and the editor says plainly that it does not
+travel.
 
 ## The selling side, when there is one — "Gebote"
 
@@ -999,6 +1192,14 @@ worth buying cheap, so the mark may well be the whole of what was needed.
 players each it would earn its keep; a solo test league produces nothing to
 filter. The sort by premium is the ordering that answers the buying question,
 and grouping by manager would answer a different one.
+
+**A "seit dem Scouten" column on the *Scouting* view**, and the sort that would
+go with it. Not a matter of effort: the scout endpoint carries no timestamp of
+any kind, so there is no instant to measure a market-value move from. It stays
+here because the day Kickbase adds one, the
+[history endpoint](../api/players.md#get-v4leaguesleagueidplayersplayeridmarketvaluetimeframe)
+already supplies the other half of the sum. See
+[above](#no-seit-dem-scouten-figure-and-why).
 
 > Marking a listing of your own in the *Markt* list used to sit here: the rows
 > are built for buying, and one of yours read like anybody else's. The

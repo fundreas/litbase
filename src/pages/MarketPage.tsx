@@ -1,4 +1,5 @@
 import {
+  Binoculars,
   Flag,
   Gavel,
   RefreshCw,
@@ -15,7 +16,7 @@ import { useLeagueDetails } from '@/api/hooks/useLeague'
 import { useMarket } from '@/api/hooks/useMarket'
 import { useMarketValueChanges } from '@/api/hooks/useMarketValueChanges'
 import { useRanking } from '@/api/hooks/useRanking'
-import { useScoutedSet } from '@/api/hooks/useScoutedPlayers'
+import { useScoutedPlayers, useScoutedSet } from '@/api/hooks/useScoutedPlayers'
 import { useCurrentMatchday, useSeasonFixtures } from '@/api/hooks/useMatchday'
 import { useSettledTransfers } from '@/api/hooks/useSettledTransfers'
 import { useStartProbabilities } from '@/api/hooks/useStartProbabilities'
@@ -45,6 +46,13 @@ import { ManagerListingsTab } from '@/components/market/ManagerListingsTab'
 import { MarketRow } from '@/components/market/MarketRow'
 import { OfferDialog } from '@/components/market/OfferDialog'
 import { OwnListingsTab } from '@/components/market/OwnListingsTab'
+import { ScoutedListTab } from '@/components/market/ScoutedListTab'
+import {
+  newlyOnMarket,
+  onMarketIds,
+  scoutedRows,
+} from '@/components/market/scoutedList'
+import { useScoutedSeen } from '@/components/market/useScoutedSeen'
 import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
 import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
 import { Card } from '@/components/ui/Card'
@@ -115,6 +123,7 @@ interface SettlingRow {
 const VIEWS = {
   market: 'market',
   managers: 'managers',
+  scouted: 'scouted',
   offers: 'offers',
 } as const
 
@@ -225,7 +234,9 @@ export function MarketPage() {
     ? VIEWS.offers
     : location.pathname.endsWith(`/${VIEWS.managers}`)
       ? VIEWS.managers
-      : VIEWS.market
+      : location.pathname.endsWith(`/${VIEWS.scouted}`)
+        ? VIEWS.scouted
+        : VIEWS.market
   const { data, isPending, isError, error, refetch } = useMarket(leagueId)
   const matchday = useCurrentMatchday(competitionId)
   /* The season's fixtures, keyed by matchday — **not** just the current one.
@@ -263,6 +274,13 @@ export function MarketPage() {
      the list already right. A failure draws no marks and says nothing: the
      page is about what is for sale, not about this. */
   const scouted = useScoutedSet(leagueId)
+  /* **The scout list as rows**, for the view of its own below — the same
+     query the marks above read, so the tab costs the page nothing it was not
+     already fetching. The listings are joined onto it here because this is
+     where both halves are: the scout payload says *that* a marked player is
+     listed and never on what terms. */
+  const scoutedList = useScoutedPlayers(leagueId)
+  const hasScoutList = scoutedList.data !== undefined
   /* **Why an unavailable player is unavailable**, in Kickbase's own words —
      the tooltip on the red mark the rows now carry. The market payload says
      *that* someone is out (`st`) and never why, so the reason comes off the
@@ -313,7 +331,11 @@ export function MarketPage() {
   // Only Kickbase's list counts down: the other two views hold listings with
   // no expiry at all, and a clock nothing reads is a re-render a second.
   const now = useTick(
-    view !== VIEWS.market ? null : isClosing ? TICK_FAST_MS : TICK_MS,
+    view !== VIEWS.market && view !== VIEWS.scouted
+      ? null
+      : isClosing
+        ? TICK_FAST_MS
+        : TICK_MS,
   )
 
   /**
@@ -350,6 +372,34 @@ export function MarketPage() {
   const live = (listings ?? []).filter(
     (listing) => listing.expiresAt === undefined || listing.expiresAt > now,
   )
+
+  /* **The scout list, with each player's listing joined on.** Built from the
+     live listings rather than the raw payload, so a marked player whose
+     auction has just closed stops carrying a price and a clock that have
+     stopped meaning anything.
+
+     Rebuilt every render and deliberately not memoised: a scout list is a
+     handful of entries by construction — it is the players one manager has
+     picked out by hand — and a Map over twenty listings is cheaper than the
+     dependency array that would keep it. */
+  const scoutRows = scoutedRows(scoutedList.data ?? [], live)
+  /* **Who has turned up on the market since this list was last opened** —
+     measured against what was listed then, kept in this browser because
+     nothing on Kickbase's side records when anybody last looked at anything.
+     See [`useScoutedSeen`](../components/market/useScoutedSeen.ts). */
+  const { seen, remember } = useScoutedSeen(leagueId)
+  const newIds = new Set(newlyOnMarket(scoutRows, seen))
+  const isOnScoutList = view === VIEWS.scouted
+  /* Looking *is* the acknowledgement, and it happens on arrival rather than
+     on leaving: a reader who opens the list and closes the app has been told,
+     and a badge still standing next time would be telling them again. The
+     gold edges on the rows do not move — `seen` is read once, when the page
+     mounts, and `remember` writes past it. */
+  const listedNow = onMarketIds(scoutRows).join(',')
+  useEffect(() => {
+    if (!isOnScoutList || !hasScoutList) return
+    remember(listedNow === '' ? [] : listedNow.split(','))
+  }, [isOnScoutList, hasScoutList, listedNow, remember])
 
   /* **The capture**, and it happens during the render that first sees the
      clock at zero rather than in an effect afterwards. The listing is only
@@ -399,7 +449,12 @@ export function MarketPage() {
      market page has no other use for the table, and `enabled` leaves whatever
      is already cached in place. Warming it from `isClosing` rather than from
      the first expiry means the faces are there when the reveal needs them. */
-  const ranking = useRanking(leagueId, { enabled: isClosing })
+  /* …and on the scout list, where a row's owner arrives as a **name** and
+     nothing else — the scout payload carries no owner id — so the standings
+     are the only way to put a face to it. */
+  const ranking = useRanking(leagueId, {
+    enabled: isClosing || view === VIEWS.scouted,
+  })
   const managersByName = useMemo(
     () => new Map((ranking.data?.managers ?? []).map((m) => [m.name, m])),
     [ranking.data],
@@ -527,6 +582,26 @@ export function MarketPage() {
           },
         ]
       : []),
+    /* **The scout list earns its tab by not being empty**, and by nothing
+       else: an empty one is not an empty state here but no tab at all, which
+       is the rule the other two optional tabs already follow. A manager who
+       has never scouted anybody is shown a market with three views, as
+       before. */
+    ...(scoutRows.length > 0 || view === VIEWS.scouted
+      ? [
+          {
+            value: VIEWS.scouted,
+            label: 'Scouting',
+            icon: Binoculars,
+            to: `${base}/${VIEWS.scouted}`,
+            // The one thing on this list that happens while you are not
+            // looking: a player you are watching has gone up for sale. It is
+            // cleared by opening the list, which is the only acknowledgement
+            // a watchlist needs.
+            badge: newIds.size,
+          },
+        ]
+      : []),
     ...(ownListings.length > 0 || view === VIEWS.offers
       ? [
           {
@@ -561,7 +636,7 @@ export function MarketPage() {
    * gesture off the app's back-navigation if they ever do not.
    */
   const chips =
-    view === VIEWS.offers ? null : (
+    view === VIEWS.offers || view === VIEWS.scouted ? null : (
       <div className={CHIP_ROW} role="group" aria-label="Position">
         {POSITION_FILTERS.map((filter) => (
           <FilterChip
@@ -629,6 +704,34 @@ export function MarketPage() {
       }
     />
   )
+
+  /* **The scout list is the one view that returns before the market has
+     landed** — and before it has failed. Its own query is what it is built
+     from; the listings are a **join** that fills in a price and a clock where
+     there is one. A market still in flight is therefore a scout list with
+     three figures missing rather than a skeleton, and a market that 404s is a
+     scout list that still says who owns whom. */
+  if (view === VIEWS.scouted) {
+    return (
+      <div className="flex flex-col gap-4">
+        {heading}
+        <ScoutedListTab
+          rows={scoutRows}
+          leagueId={leagueId}
+          teams={teams.data}
+          managersByName={managersByName}
+          newIds={newIds}
+          now={now}
+          isPending={scoutedList.isPending}
+          error={scoutedList.error}
+          onRetry={() => {
+            void scoutedList.refetch()
+          }}
+        />
+        {bar}
+      </div>
+    )
+  }
 
   if (isPending) {
     return (

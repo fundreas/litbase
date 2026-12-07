@@ -62,6 +62,7 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *   /leagues/:leagueId/market              the transfer market, to buy from
  *   /leagues/:leagueId/market/managers     what the rest of the league is
  *                                          selling
+ *   /leagues/:leagueId/market/scouted      the players you have scouted
  *   /leagues/:leagueId/market/offers       your own listings, and the bids on
  *                                          them
  *   /leagues/:leagueId/ranking             the league's season table
@@ -180,15 +181,17 @@ export const router = createBrowserRouter(
                   loader: ({ params }) =>
                     redirect(`/leagues/${params.leagueId ?? ''}/squad/lineup`),
                 },
-                // Three routes, one component: the view comes from the
+                // Four routes, one component: the view comes from the
                 // segment, as on the squad and season pages. `market/managers`
-                // is the rest of the league's listings and `market/offers` the
-                // seller's side, both registered unconditionally — whether
-                // there is anything in either depends on the market payload,
-                // which no route can know. The page renders an empty one with
-                // its bar intact rather than bouncing the URL.
+                // is the rest of the league's listings, `market/scouted` the
+                // players you have marked and `market/offers` the seller's
+                // side — all registered unconditionally, since whether there
+                // is anything in any of them depends on a payload no route can
+                // know. The page renders an empty one with its bar intact
+                // rather than bouncing the URL.
                 { path: 'market', element: <MarketPage /> },
                 { path: 'market/managers', element: <MarketPage /> },
+                { path: 'market/scouted', element: <MarketPage /> },
                 { path: 'market/offers', element: <MarketPage /> },
                 // "What if I bought him?" — the bid, the sales that would fund
                 // it and the lineup it would change, on one page. The player

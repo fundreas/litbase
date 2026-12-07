@@ -1,9 +1,6 @@
 import { Binoculars } from 'lucide-react'
 
-import {
-  useScoutPlayer,
-  useScoutedPlayers,
-} from '@/api/hooks/useScoutedPlayers'
+import { useIsScouted, useScoutPlayer } from '@/api/hooks/useScoutedPlayers'
 import { cn } from '@/lib/cn'
 
 /**
@@ -33,7 +30,12 @@ import { cn } from '@/lib/cn'
  * list lands, "nicht gescoutet" would be a guess, and a guess that is acted on
  * sends the wrong verb — so the chip is disabled while the query is in flight.
  * A list that fails to load leaves it usable: adding is what the control is
- * for, and `POST` on a player already marked is at worst a no-op.
+ * for, and `POST` on a player already marked is a no-op.
+ *
+ * **It flips under the thumb**, before the write has come back — see
+ * [`useIsScouted`](../../api/hooks/useScoutedPlayers.ts), which counts a mark
+ * still in flight as made. The chip is the whole of the feedback, and one that
+ * waited a round trip to fill in would read as a tap that missed.
  */
 export function ScoutToggle({
   leagueId,
@@ -45,10 +47,10 @@ export function ScoutToggle({
   /** For the spoken label — "Lewandowski scouten" rather than "scouten". */
   playerName: string
 }) {
-  const scouted = useScoutedPlayers(leagueId)
+  const scouted = useIsScouted(leagueId, playerId)
   const scout = useScoutPlayer(leagueId)
 
-  const isScouted = scouted.data?.includes(playerId) === true
+  const isScouted = scouted === true
   const label = isScouted ? 'Gescoutet' : 'Scouten'
   const action = isScouted
     ? `${playerName} von der Scoutliste entfernen`
@@ -61,9 +63,10 @@ export function ScoutToggle({
         onClick={() => {
           scout.mutate({ playerId, scouted: !isScouted })
         }}
-        // The list has to have landed before the verb can be chosen; a write
-        // already in flight owns the chip until it settles.
-        disabled={scouted.isPending || scout.isPending}
+        // The list has to have landed before the verb can be chosen — which
+        // is what `undefined` means here. A write in flight does *not* disable
+        // it: it has already flipped the chip, and tapping back is allowed.
+        disabled={scouted === undefined}
         aria-pressed={isScouted}
         aria-label={action}
         title={action}

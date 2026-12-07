@@ -138,22 +138,26 @@ chip do the work of two buttons.
 lands, *nicht gescoutet* would be a guess, and a guess that is acted on sends
 the wrong verb — so the chip is disabled while that query is in flight. A list
 that fails to load leaves it usable: adding is what the control is for, and a
-`POST` on an already-marked player is at worst a no-op.
+`POST` on an already-marked player is a no-op (probed).
+
+**A write in flight does not disable it.** The chip has already flipped —
+[`useIsScouted`](../../src/api/hooks/useScoutedPlayers.ts) counts a pending
+mark as made — and tapping straight back is a thing a thumb is allowed to do.
 
 **A refused write is said out loud**, in one line of `negative` beside the chip.
 The star is the whole feedback of this control, so rolling it back silently
 would read as a tap that missed.
 
-The tap writes the cache **before** the request and puts the old list back if
-the server refuses — see
-[`useScoutPlayer`](../../src/api/hooks/useScoutedPlayers.ts). A toggle that
-waits a round trip to fill in feels broken on a phone.
+The mark is instant either way — a removal is written straight into the cached
+list, an add rides on the pending mutation — and the old state comes back if
+the server refuses. See
+[`useScoutPlayer`](../../src/api/hooks/useScoutedPlayers.ts) and
+[the API layer](../api-layer.md#query-hooks). A toggle that waits a round trip to
+fill in feels broken on a phone.
 
-> **The wire here is unverified.** The published spec documents none of the
-> scout endpoints' responses, so the reader is written to survive whatever
-> arrives; the [API page](../api/players.md#the-response-is-unverified-) says
-> exactly what is and is not known, and what to tighten once a real payload has
-> been seen.
+**Where the list itself is read** is the market page's
+[*Scouting* view](market.md#the-scout-list--scouting), which is the same query
+entry drawn as rows.
 
 ### The compare chip
 

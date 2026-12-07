@@ -24,6 +24,7 @@ import {
   type ActivityDetailResponse,
   type ActivityTransferDetailData,
   type PlayerTransferItem,
+  type ScoutedPlayersResponse,
 } from '@/api/types'
 import { nowMs } from '@/lib/clock'
 
@@ -2296,6 +2297,88 @@ export interface Market {
  */
 export function offerBaseline(listing: MarketListing): number {
   return listing.ownOffer ?? listing.price
+}
+
+/**
+ * **The literal owner name a scout-list entry carries when nobody owns the
+ * player** — Kickbase's own name for its own market.
+ *
+ * It is a *name*, not a flag, which is the one soft spot in this reading: a
+ * manager who called himself `Kickbase` would be read as the house. Nothing
+ * else on the payload distinguishes the two — there is no owner id on it — and
+ * the mis-reading costs a row the wrong owner label rather than anything
+ * worse, so the string is taken at face value and named here once.
+ */
+const HOUSE_OWNER = 'Kickbase'
+
+/**
+ * **One player on the viewer's scout list** — Kickbase's own *Scoutliste*, the
+ * wishlist marked from a player's page.
+ *
+ * Richer than the mark the market rows draw: the list answers with a small
+ * player row each, so the [scout list](../components/market/ScoutedListTab.tsx)
+ * is a page that costs **one request** rather than one per marked player.
+ *
+ * What it does **not** carry is a date. There is no "marked at" anywhere on
+ * the wire — the list's *order* is the only record of when, and it is reliably
+ * newest-first (see {@link ScoutedPlayersResponse}). That is why this model
+ * has no `scoutedAt`: the app will not invent one, and it is also why the
+ * market-value move *since* a player was marked is not drawn anywhere. There
+ * is no instant to measure it from.
+ */
+export interface ScoutedPlayer {
+  id: string
+  lastName: string
+  teamId: string
+  position: PositionKey
+  marketValue: number
+  /** 0 means available; anything else is injured / suspended / away. */
+  status: number
+  /**
+   * **The manager who owns him**, by display name — `undefined` when nobody
+   * does, which is what the wire spells `Kickbase`.
+   *
+   * A name and no id, because the payload has no id on it. The
+   * [scout list](../components/market/ScoutedListTab.tsx) matches it against
+   * the standings to put a face on the row, exactly as the
+   * [feed](../components/events/ActivityFeed.tsx) does with the names it is
+   * given.
+   */
+  ownerName?: string
+  /**
+   * **He is on the transfer market right now.**
+   *
+   * True of a Kickbase listing and of a manager's alike — it says *listed*,
+   * not *unowned*. The price and the expiry are not on this payload; the
+   * market page joins them from the market response it has already fetched.
+   */
+  isOnMarket: boolean
+  image?: string
+}
+
+/**
+ * The scout list as the app reads it — **in the order the API answered**,
+ * which is newest mark first and is the only date the list has.
+ */
+export function toScoutedPlayers(
+  response: ScoutedPlayersResponse | undefined,
+): ScoutedPlayer[] {
+  return (response?.it ?? []).map((entry) => ({
+    id: entry.pi,
+    lastName: entry.n ?? '',
+    teamId: entry.tid ?? '',
+    position: toPosition(entry.pos ?? 0),
+    marketValue: entry.mv ?? 0,
+    status: entry.st ?? 0,
+    // The house is not a manager, and a row that said "Kickbase" under
+    // *Besitzer* would be reporting the absence of one as the presence of one.
+    ownerName:
+      entry.onm === undefined || entry.onm === HOUSE_OWNER
+        ? undefined
+        : entry.onm,
+    isOnMarket: entry.iotm === true,
+    image: entry.pim,
+  }))
 }
 
 /**
