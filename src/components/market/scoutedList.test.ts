@@ -5,12 +5,16 @@ import { toScoutedPlayers } from '@/api/models'
 import type { ScoutedPlayersResponse } from '@/api/types'
 
 import {
+  activeCutCount,
+  cutSummary,
   filterScouted,
   newlyOnMarket,
+  NO_CUTS,
   onMarketIds,
   ownerLine,
   scoutedRows,
   sortScouted,
+  type ScoutCuts,
 } from './scoutedList'
 
 /**
@@ -171,23 +175,66 @@ describe('sortScouted', () => {
 })
 
 describe('filterScouted', () => {
+  /* The four corners: listed or not, owned or not. */
   const rows = scoutedRows(
-    [player('on', { isOnMarket: true }), player('off')],
+    [
+      player('listed-free', { isOnMarket: true }),
+      player('listed-owned', { isOnMarket: true, ownerName: 'Marvin' }),
+      player('quiet-free'),
+      player('quiet-owned', { ownerName: 'Marvin' }),
+    ],
     undefined,
   )
 
-  it('keeps everyone under "all"', () => {
-    expect(filterScouted(rows, 'all')).toHaveLength(2)
+  const ids = (cuts: ScoutCuts) =>
+    filterScouted(rows, cuts).map((row) => row.player.id)
+
+  it('keeps everyone when nothing is cut', () => {
+    expect(ids(NO_CUTS)).toHaveLength(4)
   })
 
-  it('cuts to what is for sale', () => {
-    expect(filterScouted(rows, 'market').map((r) => r.player.id)).toEqual([
-      'on',
+  it('cuts to what is for sale, and to what is not', () => {
+    expect(ids({ ...NO_CUTS, market: 'market' })).toEqual([
+      'listed-free',
+      'listed-owned',
+    ])
+    expect(ids({ ...NO_CUTS, market: 'off' })).toEqual([
+      'quiet-free',
+      'quiet-owned',
     ])
   })
 
-  it('cuts to what is not', () => {
-    expect(filterScouted(rows, 'off').map((r) => r.player.id)).toEqual(['off'])
+  it('cuts to free agents, and to players a manager holds', () => {
+    expect(ids({ ...NO_CUTS, ownership: 'free' })).toEqual([
+      'listed-free',
+      'quiet-free',
+    ])
+    expect(ids({ ...NO_CUTS, ownership: 'owned' })).toEqual([
+      'listed-owned',
+      'quiet-owned',
+    ])
+  })
+
+  it('intersects the two, which is the point of having both', () => {
+    // "free agents Kickbase has listed" is one tap in each group, not a
+    // fifth option in a single list.
+    expect(ids({ market: 'market', ownership: 'free' })).toEqual([
+      'listed-free',
+    ])
+    expect(ids({ market: 'off', ownership: 'owned' })).toEqual(['quiet-owned'])
+  })
+
+  it('counts only the cuts that narrow anything', () => {
+    expect(activeCutCount(NO_CUTS)).toBe(0)
+    expect(activeCutCount({ ...NO_CUTS, ownership: 'free' })).toBe(1)
+    expect(activeCutCount({ market: 'off', ownership: 'owned' })).toBe(2)
+  })
+
+  it('summarises what is cut, and says nothing when nothing is', () => {
+    expect(cutSummary(NO_CUTS)).toBeUndefined()
+    expect(cutSummary({ market: 'market', ownership: 'free' })).toBe(
+      'Auf dem Markt · Ohne Besitzer',
+    )
   })
 })
 

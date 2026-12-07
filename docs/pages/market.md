@@ -961,19 +961,22 @@ players you already decided to care about. Anywhere else and you would have to
 leave the market to find out.
 
 ```
-┌──────┬─────────────────────────┬────────┬───┐
-│      │ Füllkrug   [neu am Markt]│ 3 Std.│ 📝│
-│  👤  │ ANG          26,78 M €   │ 22:48 │ 🗑│
+[ ⚙ Auf dem Markt · Ohne Besitzer │ Marktwert ]   ← one button, opens the sheet
+
+┌──────┬──────────────────────────┬────────┬───┐
+│      │ Füllkrug  [neu am Markt] │ 3 Std. │   │
+│  👤  │ ANG          26,78 M €   │ 22:48  │ 🗑│
 │      │ Von Kickbase angeboten   │        │   │
-└──────┴─────────────────────────┴────────┴───┘
-   who     him · what he is worth    when   yours
+└──────┴──────────────────────────┴────────┴───┘
+   who     him · what he is worth    when    off
 ```
 
 Three lines in the same two lanes the market rows use, so the two lists read
 as one app: the name, the market value over the position, and **who has him**
 on the line a market row spends on the overnight move. The asking price, when
 there is one, sits at the right of that third line in the accent — it is the
-one figure on the row that can be acted on today.
+one figure on the row that can be acted on today. At the end, past the panel,
+a bin ([below](#removing-a-player-from-the-row)).
 
 **The whole row opens his page.** There is no second destination worth
 splitting it for: a scout list is read to decide *about* a player, and his page
@@ -1005,24 +1008,52 @@ retry if it fails.
 list is empty and where marks are made, since the tab that would normally stand
 in for that is not drawn for an empty one.
 
-### Sort and filter
+### Sort and filter — one button, one sheet
 
-Two labelled [chip rows](../../src/components/ui/FilterChip.tsx), scrolling
-sideways and never wrapping, both written to the query string so a list sorted
-and cut is a thing that survives a refresh:
+[`ScoutedFilterSheet`](../../src/components/market/ScoutedFilterSheet.tsx)
 
-| Control | Param | Options |
-| ------- | ----- | ------- |
-| Sort | `?sort=` | *Zuletzt hinzugefügt* (default), *Position*, *Marktwert* |
-| Cut | `?on=` | *Alle* (default), *Auf dem Markt*, *Nicht auf dem Markt* |
+Three questions, nine options, all behind a single button at the top of the
+list:
+
+| Question | Param | Options |
+| -------- | ----- | ------- |
+| Sortieren nach | `?sort=` | *Zuletzt hinzugefügt* (default), *Position*, *Marktwert* |
+| Transfermarkt | `?on=` | *Alle* (default), *Auf dem Markt*, *Nicht auf dem Markt* |
+| Besitz | `?own=` | *Alle* (default), *Ohne Besitzer*, *Einem Manager gehörend* |
 
 The default is never written to the URL — a parameter naming the absence of a
-choice is noise in a shared link — and both write with `replace`, so twenty
-taps through the chips leave one history entry behind.
+choice is noise in a shared link — and every write uses `replace`, so twenty
+changes of mind leave one history entry behind.
 
-**Two rows and two labels, not one row of six chips.** *Marktwert* and *Auf dem
-Markt* are near enough in wording that an unlabelled run would read as one
-question with six answers.
+**Why a sheet and not chip rows.** Three questions as chips is three labelled
+rows above the list: on a phone that is most of the first screen, the list a
+reader came for starts below the fold, and two of the three rows are answering
+a question nobody is currently asking. The market's own **position chips**
+stay chips — one question, five one-word options, changed constantly while
+scanning. That is the case a chip row is for, and this is not it.
+
+The button is **not** the bare word *Filter*. It prints what is currently being
+shown (*Auf dem Markt · Ohne Besitzer*) with the ordering after a divider, and
+takes the accent while anything is hidden. A chip row gave that away for free;
+a button has to earn it back, or the state of the list becomes invisible.
+
+**Inside the sheet the options wrap**, and they are the only ones in the app
+that do. The no-wrap rule exists because a wrapped row in a page header eats
+vertical space the list needs, and because landing the swipe on a real phone
+took a report from one — neither applies inside a sheet that is already the
+whole decision and has room to be tall. A horizontally scrolling row in a modal
+hides options behind a gesture nobody expects there.
+
+**It applies as you tap**, with no *Anwenden*: each choice is one of three in
+its group, the list behind the sheet is redrawn before it closes, and banking
+the changes would need a cancel as well.
+
+**The two cuts intersect.** *Auf dem Markt* plus *Ohne Besitzer* is "free
+agents Kickbase has listed", which is an ordinary thing to go looking for —
+and the reason they are two controls rather than one list of five options:
+*is he for sale* and *does anybody own him* are different questions, and
+`onm`/`iotm` answer them independently
+([below](#the-owner-panel)).
 
 The **position chips** the other buying views carry are deliberately absent:
 this list is already cut to a handful of players you chose by hand, and cutting
@@ -1099,7 +1130,7 @@ when the page mounts, and the write goes past it.
 their whole list. "All of this is new" is true, useless, and impossible to
 clear by looking.
 
-### Removing, and the note
+### Removing a player from the row
 
 **Swipe a row left** to take a player off the list
 ([`SwipeToRemove`](../../src/components/ui/SwipeToRemove.tsx)) — the row
@@ -1111,18 +1142,15 @@ it claims the horizontal one with `preventDefault()` on a non-passive listener
 same problem the chip rows solve the same way.
 
 A touch gesture has no accessible form, so the row also carries a **bin
-button**, in a 36px column at its end beside a **note button**. The removal is
-optimistic: the mutation drops the entry from the cached list before the
-request goes out, and a refusal puts it back with a line under the list saying
-so.
+button** in a 36px column at its end. The removal is optimistic: the mutation
+drops the entry from the cached list before the request goes out, and a refusal
+puts it back with a line under the list saying so.
 
-**The note is this browser's.** Kickbase has nowhere to put one — the scout
-paths take no body at all, the player id *is* the request — so the choice was a
-local note or none, and a watchlist without one is a bookmark. It is stored per
-league ([`useScoutNotes`](../../src/components/market/useScoutNotes.ts)),
-written in a textarea under the row, shown clamped to one line under the row
-when it is not being edited, and the editor says plainly that it does not
-travel.
+> **A private note per player was built and then taken out again** on the same
+> day, at Andreas's call: it would not be used. Kickbase has nowhere to put one
+> anyway — the scout paths take no body at all, the player id *is* the request
+> — so it had been local to one browser, which is most of why it was not worth
+> the row it cost.
 
 ## The selling side, when there is one — "Gebote"
 

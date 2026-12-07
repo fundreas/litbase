@@ -1,25 +1,31 @@
-import { Binoculars } from 'lucide-react'
+import { Binoculars, SlidersHorizontal } from 'lucide-react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { useScoutPlayer } from '@/api/hooks/useScoutedPlayers'
 import type { TeamSummary } from '@/api/hooks/useCompetition'
 import type { RankedManager } from '@/api/models'
 import { Card } from '@/components/ui/Card'
-import { FilterChip, FilterChipRow } from '@/components/ui/FilterChip'
 import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
+import { cn } from '@/lib/cn'
 
+import { ScoutedFilterSheet } from './ScoutedFilterSheet'
 import { ScoutedRow } from './ScoutedRow'
 import {
+  activeCutCount,
+  cutSummary,
   filterScouted,
   sortScouted,
   SCOUT_FILTERS,
+  SCOUT_OWNERSHIPS,
   SCOUT_SORTS,
+  type ScoutCuts,
   type ScoutFilter,
   type ScoutedRowModel,
+  type ScoutOwnership,
   type ScoutSort,
 } from './scoutedList'
-import { useScoutNotes } from './useScoutNotes'
 
 /**
  * **The players you are watching** — Kickbase's *Scoutliste*, as a view of the
@@ -50,13 +56,20 @@ import { useScoutNotes } from './useScoutNotes'
  *
  * ## The controls
  *
- * Two chip rows, in the app's own scrolling
- * [`FilterChipRow`](../ui/FilterChip.tsx) — sort above, cut below, each
- * labelled,
- * because *Marktwert* and *Auf dem Markt* are near enough in wording that an
- * unlabelled run of five chips would read as one question with five answers.
- * Both live in the query string, so a list sorted by value and cut to what is
- * buyable is a thing that survives a refresh and can be sent to somebody.
+ * **One button**, which opens a sheet holding all three questions — the
+ * ordering, *is he for sale*, *does anybody own him*. As chips those would be
+ * three labelled rows above the list, most of a phone's first screen spent on
+ * two questions nobody is currently asking. See
+ * [`ScoutedFilterSheet`](./ScoutedFilterSheet.tsx).
+ *
+ * The button **says what it is showing** rather than the word *Filter* alone,
+ * and takes the accent while it is hiding somebody: the state of the list is
+ * then readable without opening anything, which is what a chip row was giving
+ * away for free and a button has to earn back.
+ *
+ * All three live in the query string (`?sort=`, `?on=`, `?own=`), so a list
+ * sorted by value and cut to the free agents on the market is a thing that
+ * survives a refresh and can be sent to somebody.
  *
  * The **position** chips the other market views carry are deliberately absent:
  * this list is already cut to a handful of players you chose, and cutting it
@@ -95,22 +108,29 @@ export function ScoutedListTab({
   onRetry: () => void
 }) {
   const [searchParams, setSearchParams] = useSearchParams()
+  const [isSheetOpen, setIsSheetOpen] = useState(false)
   const sort = toSort(searchParams.get('sort'))
-  const filter = toFilter(searchParams.get('on'))
-  const { noteFor, setNote } = useScoutNotes(leagueId)
+  const cuts: ScoutCuts = {
+    market: toFilter(searchParams.get('on')),
+    ownership: toOwnership(searchParams.get('own')),
+  }
   const scout = useScoutPlayer(leagueId)
 
-  const shown = sortScouted(filterScouted(rows, filter), sort)
+  const shown = sortScouted(filterScouted(rows, cuts), sort)
+  const summary = cutSummary(cuts)
+  const cutCount = activeCutCount(cuts)
 
-  /* The chips are a filter, not a destination: twenty taps through them
-     should leave one entry behind, so `back` means "off the scout list"
-     rather than "the previous chip". The default is never written — a
-     parameter naming the absence of a choice is noise in a shared link. */
-  const choose = (key: 'sort' | 'on', value: string, isDefault: boolean) => {
+  /* The sheet is a filter, not a destination: twenty taps inside it should
+     leave one entry behind, so `back` means "off the scout list" rather than
+     "the previous choice". A default is never written — a parameter naming
+     the absence of a choice is noise in a shared link. */
+  const write = (next: Record<string, string | undefined>) => {
     setSearchParams(
       (params) => {
-        if (isDefault) params.delete(key)
-        else params.set(key, value)
+        for (const [key, value] of Object.entries(next)) {
+          if (value === undefined) params.delete(key)
+          else params.set(key, value)
+        }
         return params
       },
       { replace: true },
@@ -119,35 +139,52 @@ export function ScoutedListTab({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2">
-        <FilterChipRow label="Sortieren nach">
-          {SCOUT_SORTS.map((option, index) => (
-            <FilterChip
-              key={option.key}
-              isActive={sort === option.key}
-              onClick={() => {
-                choose('sort', option.key, index === 0)
-              }}
-            >
-              {option.label}
-            </FilterChip>
-          ))}
-        </FilterChipRow>
+      {/* **One line, not three rows of chips** — see
+          [`ScoutedFilterSheet`](./ScoutedFilterSheet.tsx). It says what it is
+          currently showing rather than the word *Filter* alone, so the state
+          of the list is readable without opening anything, and it takes the
+          accent the moment it is hiding somebody. */}
+      <button
+        type="button"
+        onClick={() => {
+          setIsSheetOpen(true)
+        }}
+        aria-haspopup="dialog"
+        className={cn(
+          'flex h-10 items-center gap-2 self-start rounded-full border px-3.5',
+          'text-xs font-medium transition-colors',
+          'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+          cutCount > 0
+            ? 'border-accent bg-accent/15 text-accent'
+            : 'border-line bg-surface text-muted hover:text-ink active:bg-surface-2',
+        )}
+      >
+        <SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />
+        <span className="truncate">{summary ?? 'Sortieren und filtern'}</span>
+        {/* The ordering rides along after the cuts, muted: it is always on, so
+            it is context rather than news — but it is also the thing that
+            decides what the top of the list is, and a reader who sorted by
+            value yesterday should not have to open the sheet to find out. */}
+        <span className="shrink-0 border-l border-current/25 pl-2 opacity-70">
+          {SCOUT_SORTS.find((one) => one.key === sort)?.label}
+        </span>
+      </button>
 
-        <FilterChipRow label="Transfermarkt">
-          {SCOUT_FILTERS.map((option, index) => (
-            <FilterChip
-              key={option.key}
-              isActive={filter === option.key}
-              onClick={() => {
-                choose('on', option.key, index === 0)
-              }}
-            >
-              {option.label}
-            </FilterChip>
-          ))}
-        </FilterChipRow>
-      </div>
+      <ScoutedFilterSheet
+        open={isSheetOpen}
+        onOpenChange={setIsSheetOpen}
+        sort={sort}
+        cuts={cuts}
+        onSort={(next) => {
+          write({ sort: next === 'added' ? undefined : next })
+        }}
+        onCuts={(next) => {
+          write({
+            on: next.market === 'all' ? undefined : next.market,
+            own: next.ownership === 'all' ? undefined : next.ownership,
+          })
+        }}
+      />
 
       {isPending ? (
         /* Inside the card the rows will land in, the way the rest of the page
@@ -167,16 +204,17 @@ export function ScoutedListTab({
           description="Auf der Seite eines Spielers macht ihn der Scouten-Button zu einem Beobachteten — hier stehen sie dann alle."
         />
       ) : shown.length === 0 ? (
-        /* The list is not empty, so an empty screen can only be the cut, and
-           the way out is the chip row directly above it. */
+        /* The list is not empty, so an empty screen can only be the filter —
+           and the way out is the button directly above it, which is also the
+           only thing on screen that could have caused this. */
         <EmptyState
           icon={<Binoculars size={22} />}
-          title={
-            filter === 'market'
-              ? 'Keiner deiner Spieler steht zum Verkauf'
-              : 'Alle deine Spieler stehen auf dem Markt'
+          title="Kein Spieler passt zum Filter"
+          description={
+            summary === undefined
+              ? undefined
+              : `Gesucht: ${summary}. Tippe oben auf den Filter, um ihn zu ändern.`
           }
-          description="Tippe auf Alle, um die ganze Scoutliste zu sehen."
         />
       ) : (
         <Card className="overflow-hidden">
@@ -193,10 +231,6 @@ export function ScoutedListTab({
                     : managersByName.get(row.player.ownerName)
                 }
                 isNew={newIds.has(row.player.id)}
-                note={noteFor(row.player.id)}
-                onNote={(note) => {
-                  setNote(row.player.id, note)
-                }}
                 onRemove={() => {
                   /* The row leaves immediately — the mutation drops it from
                      the cached list before the request goes out, which is the
@@ -230,9 +264,16 @@ function toSort(raw: string | null): ScoutSort {
     : 'added'
 }
 
-/** `?on=` → a cut. Anything unknown falls back to the whole list. */
+/** `?on=` → the market cut. Anything unknown falls back to the whole list. */
 function toFilter(raw: string | null): ScoutFilter {
   return SCOUT_FILTERS.some((option) => option.key === raw)
     ? (raw as ScoutFilter)
+    : 'all'
+}
+
+/** `?own=` → the ownership cut, by the same rule. */
+function toOwnership(raw: string | null): ScoutOwnership {
+  return SCOUT_OWNERSHIPS.some((option) => option.key === raw)
+    ? (raw as ScoutOwnership)
     : 'all'
 }

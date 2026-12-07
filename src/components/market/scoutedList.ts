@@ -67,7 +67,7 @@ export function scoutedRows(
  */
 export type ScoutSort = 'added' | 'position' | 'value'
 
-/** The sort chips, left to right. The first is the default. */
+/** The orderings offered, in order. The first is the default. */
 export const SCOUT_SORTS: { key: ScoutSort; label: string }[] = [
   { key: 'added', label: 'Zuletzt hinzugefügt' },
   { key: 'position', label: 'Position' },
@@ -104,34 +104,101 @@ export function sortScouted(
   )
 }
 
-/* --- The cut -------------------------------------------------------------- */
+/* --- The cuts ------------------------------------------------------------- */
 
 /**
- * **Which of the marked players are shown.**
+ * **Is he for sale right now?**
  *
- * The question the list is opened with is almost always one of these two:
- * *which of the players I am watching can I actually buy right now*, and *who
- * is on the list at all*. `off` is the third because it is the one the other
- * two leave out — the players being watched for later.
+ * The question the list is most often opened with — *which of the players I am
+ * watching can I actually buy today* — and its complement, the ones being
+ * watched for later.
  */
 export type ScoutFilter = 'all' | 'market' | 'off'
 
-/** The filter chips, left to right. The first is the default. */
+/** The options, in order. The first is the default. */
 export const SCOUT_FILTERS: { key: ScoutFilter; label: string }[] = [
   { key: 'all', label: 'Alle' },
   { key: 'market', label: 'Auf dem Markt' },
   { key: 'off', label: 'Nicht auf dem Markt' },
 ]
 
-/** The list under one cut. */
+/**
+ * **Does anybody own him?**
+ *
+ * A different question from {@link ScoutFilter} and not a finer version of it,
+ * which is why they are two controls that combine rather than one list of
+ * five options. A free agent is a player you can still be first to; one in a
+ * rival's squad is a player you can only have if he lets go of him — and
+ * either of those can be on the market or not.
+ */
+export type ScoutOwnership = 'all' | 'free' | 'owned'
+
+/** The options, in order. The first is the default. */
+export const SCOUT_OWNERSHIPS: { key: ScoutOwnership; label: string }[] = [
+  { key: 'all', label: 'Alle' },
+  { key: 'free', label: 'Ohne Besitzer' },
+  { key: 'owned', label: 'Einem Manager gehörend' },
+]
+
+/** Both cuts, as the view holds them. */
+export interface ScoutCuts {
+  market: ScoutFilter
+  ownership: ScoutOwnership
+}
+
+/** Nothing cut — what the list shows until something is chosen. */
+export const NO_CUTS: ScoutCuts = { market: 'all', ownership: 'all' }
+
+/** How many of the cuts are actually narrowing the list. */
+export function activeCutCount(cuts: ScoutCuts): number {
+  return (cuts.market === 'all' ? 0 : 1) + (cuts.ownership === 'all' ? 0 : 1)
+}
+
+/**
+ * The list under both cuts.
+ *
+ * They **intersect**: *auf dem Markt* and *ohne Besitzer* together are the
+ * free agents Kickbase has listed, which is a perfectly ordinary thing to go
+ * looking for and would need two passes through the list otherwise.
+ */
 export function filterScouted(
   rows: readonly ScoutedRowModel[],
-  filter: ScoutFilter,
+  cuts: ScoutCuts,
 ): ScoutedRowModel[] {
-  if (filter === 'all') return [...rows]
-  return rows.filter((row) =>
-    filter === 'market' ? row.player.isOnMarket : !row.player.isOnMarket,
-  )
+  return rows.filter((row) => {
+    if (cuts.market === 'market' && !row.player.isOnMarket) return false
+    if (cuts.market === 'off' && row.player.isOnMarket) return false
+    if (cuts.ownership === 'free' && row.player.ownerName !== undefined) {
+      return false
+    }
+    if (cuts.ownership === 'owned' && row.player.ownerName === undefined) {
+      return false
+    }
+    return true
+  })
+}
+
+/**
+ * **What the filter button says it is showing**, when it is showing less than
+ * everything — the labels of the cuts in force, joined.
+ *
+ * `undefined` when nothing is cut, which is what lets the button fall back to
+ * the plain word *Filter* rather than announcing that no filter is on.
+ */
+export function cutSummary(cuts: ScoutCuts): string | undefined {
+  const parts: string[] = []
+  if (cuts.market !== 'all') {
+    const label = SCOUT_FILTERS.find((one) => one.key === cuts.market)?.label
+    if (label !== undefined) parts.push(label)
+  }
+  if (cuts.ownership !== 'all') {
+    const label = SCOUT_OWNERSHIPS.find(
+      (one) => one.key === cuts.ownership,
+    )?.label
+    if (label !== undefined) parts.push(label)
+  }
+
+  return parts.length === 0 ? undefined : parts.join(' · ')
 }
 
 /* --- The badge ------------------------------------------------------------ */

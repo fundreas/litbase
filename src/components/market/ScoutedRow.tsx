@@ -1,5 +1,4 @@
-import { StickyNote, Trash2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 
 import type { TeamSummary } from '@/api/hooks/useCompetition'
@@ -32,14 +31,14 @@ const PANEL =
  *
  * ```
  * ┌──────┬─────────────────────────┬───────┬───┐
- * │      │ Füllkrug      🔭        │ 3 Std.│ 📝│
+ * │      │ Füllkrug                │ 3 Std.│   │
  * │  👤  │ ANG        26,78 M €    │ 22:48 │ 🗑│
  * │      │ Von Kickbase angeboten  │       │   │
  * └──────┴─────────────────────────┴───────┴───┘
- *   who       him / what he costs     when   yours
+ *   who       him / what he costs     when   off
  * ```
  *
- * ## Two targets and two controls
+ * ## One target and one control
  *
  * **The whole row opens his page** — portrait, name and panel alike. There is
  * no second destination worth splitting it for: a scout list is read to decide
@@ -47,16 +46,10 @@ const PANEL =
  * Bidding stays on the market views, which is where a bid is a thing you can
  * actually make.
  *
- * The two controls sit in a column of their own outside that link, because a
- * button inside a link is neither: the **note** and the **remove**. On a phone
- * the remove is also the [swipe](../ui/SwipeToRemove.tsx) — the button is what
- * makes it reachable with a mouse, a keyboard or a screen reader.
- *
- * ## The note is this browser's
- *
- * Kickbase has nowhere to put one — see
- * [`useScoutNotes`](./useScoutNotes.ts) — so the editor says so rather than
- * letting a reader believe their note travels with the list.
+ * The **remove** sits in a column of its own outside that link, because a
+ * button inside a link is neither. On a phone it is also the
+ * [swipe](../ui/SwipeToRemove.tsx) — the button is what makes the same action
+ * reachable with a mouse, a keyboard or a screen reader.
  */
 export function ScoutedRow({
   row,
@@ -64,8 +57,6 @@ export function ScoutedRow({
   team,
   owner,
   isNew,
-  note,
-  onNote,
   onRemove,
   now,
 }: {
@@ -82,15 +73,10 @@ export function ScoutedRow({
   owner: RankedManager | undefined
   /** He has turned up on the market since the list was last opened. */
   isNew: boolean
-  /** His note, or `''`. */
-  note: string
-  onNote: (note: string) => void
   onRemove: () => void
   /** The page's clock, for the countdown. */
   now: number
 }) {
-  const [isEditing, setIsEditing] = useState(false)
-  const noteId = useId()
   const { player, listing } = row
 
   const label = rowLabel(row)
@@ -205,89 +191,25 @@ export function ScoutedRow({
             )}
           </Link>
 
-          {/* Outside the link, because a button inside one is neither. A
-              column rather than a row: 36px of width against the 76 the row is
-              tall, which is two comfortable targets stacked and no third lane
-              of text squeezed out of the name. */}
-          <span className="flex w-9 shrink-0 flex-col self-stretch border-l border-line">
-            <button
-              type="button"
-              onClick={() => {
-                setIsEditing((open) => !open)
-              }}
-              aria-expanded={isEditing}
-              aria-controls={noteId}
-              aria-label={
-                note === ''
-                  ? `Notiz zu ${player.lastName} schreiben`
-                  : `Notiz zu ${player.lastName} bearbeiten`
-              }
-              title={note === '' ? 'Notiz schreiben' : note}
-              className={cn(
-                'flex flex-1 items-center justify-center transition-colors',
-                'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
-                note === ''
-                  ? 'text-faint hover:text-ink'
-                  : 'text-accent hover:text-accent/80',
-              )}
-            >
-              <StickyNote
-                size={15}
-                className={note === '' ? undefined : 'fill-accent/20'}
-              />
-            </button>
-            <button
-              type="button"
-              onClick={onRemove}
-              aria-label={`${player.lastName} von der Scoutliste entfernen`}
-              title="Von der Scoutliste entfernen"
-              className={cn(
-                'flex flex-1 items-center justify-center border-t border-line',
-                'text-faint transition-colors hover:text-negative',
-                'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
-              )}
-            >
-              <Trash2 size={15} />
-            </button>
-          </span>
+          {/* Outside the link, because a button inside one is neither — a
+              36px column against the 76 the row is tall, which is one
+              comfortable target and no lane of text squeezed out of the
+              name. */}
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={`${player.lastName} von der Scoutliste entfernen`}
+            title="Von der Scoutliste entfernen"
+            className={cn(
+              'flex w-9 shrink-0 items-center justify-center self-stretch',
+              'border-l border-line text-faint transition-colors hover:text-negative',
+              'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+            )}
+          >
+            <Trash2 size={15} />
+          </button>
         </div>
       </SwipeToRemove>
-
-      {/* Under the row rather than in it, and only when it is being written:
-          a note is a paragraph and the row is three lines of figures. It is
-          outside the swipe wrapper on purpose — a textarea that slid sideways
-          under the thumb editing it would be unusable. */}
-      {isEditing && (
-        <div className="border-t border-line bg-canvas/40 px-3 py-2">
-          <textarea
-            id={noteId}
-            autoFocus
-            rows={2}
-            value={note}
-            onChange={(event) => {
-              onNote(event.target.value)
-            }}
-            placeholder={`Notiz zu ${player.lastName} …`}
-            className={cn(
-              'w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-1.5',
-              'text-sm text-ink placeholder:text-faint',
-              'focus:border-accent focus:outline-none',
-            )}
-          />
-          <p className="mt-1 text-[0.625rem] text-faint">
-            Nur auf diesem Gerät gespeichert — Kickbase kennt keine Notizen.
-          </p>
-        </div>
-      )}
-
-      {/* A note that is written but not open still has to be readable, or the
-          glyph is the only trace of it and the list is a set of locked
-          drawers. One line, clamped, under the row it belongs to. */}
-      {!isEditing && note !== '' && (
-        <p className="truncate border-t border-line bg-canvas/40 px-3 py-1.5 text-xs text-muted">
-          {note}
-        </p>
-      )}
     </li>
   )
 }
