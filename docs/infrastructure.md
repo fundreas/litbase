@@ -146,6 +146,22 @@ the export's fetches fail and every face is drawn as initials rather than the
 card failing to render. See
 [`resolveCdnExportBaseUrl`](../src/lib/env.ts).
 
+### ligainsider goes through the proxy as well
+
+[ligainsider.de](ligainsider.md) sends no CORS header on anything, so its news
+pages — a player's page, a club's `verein/news/` — can only be read as HTML
+through a hop of our own. Locally that is a third prefix on the same
+container, **`/li-web/`**, forwarding to `https://www.ligainsider.de/` with the
+prefix stripped: `GET` and `HEAD` only, `Authorization` and `Cookie` removed on
+the way out, `Set-Cookie` on the way back, and ligainsider's redirects (a
+missing trailing slash) rewritten so they stay inside the prefix.
+`scripts/run-proxy --probe` covers it.
+
+In production the same route is a host of its own rather than a prefix, so the
+base URL is a variable, not derived:
+`VITE_LIGAINSIDER_BASE_URL=http://localhost:3018/li-web` in `.env.development`
+(see [`example.env-development`](../example.env-development)).
+
 ## Styling and design tokens
 
 Tailwind v4 is configured in CSS, not JavaScript. All tokens live in an

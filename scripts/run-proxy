@@ -13,7 +13,9 @@
 # /kb-api/* is forwarded to the Kickbase API and /kb-cdn/* to its image CDN,
 # both with the prefix stripped; the second exists only so the Dritte
 # Halbzeit's share button can fetch portraits it is allowed to draw on a
-# canvas. Point the app at it with
+# canvas. /li-web/* is forwarded to www.ligainsider.de the same way, for the
+# news pages (VITE_LIGAINSIDER_BASE_URL=http://localhost:3018/li-web). Point
+# the app at it with
 # VITE_API_BASE_URL=http://localhost:3018/kb-api in .env.development, then
 # `npm run dev` — the CDN export URL is derived from that and needs no line of
 # its own.
@@ -84,6 +86,21 @@ probe() {
   echo "== CDN unknown origin: expect an empty allow-origin"
   curl -s -o /dev/null -D - "$cdn/$img" -H "Origin: https://evil.example" \
     | grep -i -E '^HTTP|^access-control' || true
+  echo
+
+  # ligainsider sends no CORS header either; /li-web/ is how the app reads a
+  # player's page and a club's news as HTML.
+  local li="http://localhost:$PORT/li-web" page="fc-bayern-muenchen/1/verein/news/"
+  echo "== ligainsider through the proxy: expect 200, allow-origin, text/html, no set-cookie"
+  curl -s -o /dev/null -D - "$li/$page" -H "Origin: $origin" \
+    | grep -i -E '^HTTP|^access-control|^content-type|^set-cookie' || true
+  echo
+  echo "== ligainsider write: expect 403, this route reads only"
+  curl -s -o /dev/null -w '%{http_code}\n' -X POST "$li/$page" -H "Origin: $origin"
+  echo
+  echo "== ligainsider unknown origin: expect an empty allow-origin"
+  curl -s -o /dev/null -D - "$li/$page" -H "Origin: https://evil.example" \
+    | grep -i -E '^HTTP|^access-control' || true
 }
 
 case "${1:-}" in
@@ -108,7 +125,7 @@ docker rm -f "$NAME" >/dev/null 2>&1 || true
 DETACH=()
 [[ "${1:-}" == "-d" ]] && DETACH=(-d)
 
-echo "proxy on http://localhost:$PORT  →  https://api.kickbase.com   (config: openresty/nginx.conf)"
+echo "proxy on http://localhost:$PORT  →  /kb-api, /kb-cdn, /li-web   (config: openresty/nginx.conf)"
 exec docker run --rm "${DETACH[@]}" \
   --name "$NAME" \
   -p "$PORT:80" \
