@@ -157,13 +157,16 @@ export function ScoutedListTab({
           hide *leeren* behind the whole of itself, which is the one place
           somebody who has decided to be done with the list will not look.
 
-          They are deliberately **different shapes**. The filter is a pill —
-          it carries words, it grows with them, and it is the line's subject.
-          Emptying is a **disc** at the far end, the shape the app already uses
-          for a small round control that belongs to the page rather than to a
-          row ([`NavMoreFab`](../layout/NavMoreFab.tsx)): same 40px height, so
-          the line has one baseline, and a shape of its own so that a thumb
-          travelling to the filter never reads it as more of the same. */}
+          **Both say what they do in words.** A bare bin was tried here and is
+          not enough: it is the one control on this view that cannot be undone,
+          and a glyph has to be recognised before it can be avoided. So
+          *Leeren* rides beside it, and the filter keeps the room it needs by
+          truncating instead — a filter whose label is cut short is still a
+          filter, where a bin without a word is an unlabelled risk.
+
+          What keeps them apart is then **weight, not shape**: the filter is
+          the line's subject and takes the accent while it hides somebody;
+          emptying stays `faint` and only turns red under the finger. */}
       <div className="flex items-center gap-2">
         {/* **One button, not three rows of chips** — see
             [`ScoutedFilterSheet`](./ScoutedFilterSheet.tsx). It says what it
@@ -206,14 +209,15 @@ export function ScoutedListTab({
             onClick={() => {
               setIsClearOpen(true)
             }}
-            // No visible word, so the spoken one has to be the whole sentence
-            // — and the dialog it opens names the act and the number in full
-            // before anything happens.
+            // The visible word is the verb; the spoken one is the whole
+            // sentence, because a screen reader has no list in front of it to
+            // tell it what is being emptied or how much of it.
             aria-label={`Scoutliste leeren — alle ${String(rows.length)} Spieler entfernen`}
             title="Scoutliste leeren"
             className={cn(
-              'ml-auto flex h-10 w-10 shrink-0 items-center justify-center',
-              'rounded-full border border-line bg-surface text-faint',
+              'ml-auto flex h-10 shrink-0 items-center gap-1.5 rounded-full',
+              'border border-line bg-surface px-3.5',
+              'text-xs font-medium whitespace-nowrap text-faint',
               'transition-colors duration-150',
               // It only *becomes* destructive under the finger. At rest it is
               // the quietest thing on the screen, because a red button sitting
@@ -223,7 +227,8 @@ export function ScoutedListTab({
               'focus-visible:ring-2 focus-visible:ring-negative focus-visible:outline-none',
             )}
           >
-            <Trash2 size={16} aria-hidden="true" />
+            <Trash2 size={14} aria-hidden="true" className="shrink-0" />
+            Leeren
           </button>
         )}
       </div>

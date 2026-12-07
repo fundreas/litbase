@@ -961,7 +961,7 @@ players you already decided to care about. Anywhere else and you would have to
 leave the market to find out.
 
 ```
-[ ⚙ Auf dem Markt · Ohne Besitzer │ Marktwert ]        ( 🗑 )   ← the two controls
+[ ⚙ Auf dem Markt · Ohne Besit… │ Marktwert ]   [ 🗑 Leeren ]   ← the two controls
 
 ┌──────┬──────────────────────────┬────────┬───┐
 │      │ Füllkrug  [neu am Markt] │ 3 Std. │   │
@@ -1184,19 +1184,21 @@ a list twenty rows long then hides it behind the whole of itself, and somebody
 who has decided to be done with the list will not scroll to the bottom looking
 for the way out.
 
-It shares the line with the filter and is deliberately a **different shape**:
-the filter is a pill that carries words and grows with them, this is a 40px
-disc — the shape the app already uses for a small round control belonging to
-the page rather than to a row
-([`NavMoreFab`](../../src/components/layout/NavMoreFab.tsx)). Same height, so
-the line keeps one baseline; its own shape, so a thumb travelling to the filter
-never reads it as more of the same.
+**It says *Leeren*.** A bare bin disc was tried first and is not enough: this
+is the one control on the view that cannot be undone, and a glyph has to be
+recognised before it can be avoided. The filter beside it gives up the width
+instead, truncating its summary — a filter with a shortened label is still a
+filter, where a bin without a word is an unlabelled risk.
 
-**It is only destructive under the finger**: `faint` at rest, going to the
-negative border, tint and glyph on hover, focus and press. A red button sitting
-permanently over a list makes the list look like it is in trouble. It carries
-no visible word, so the spoken label is the whole sentence — *Scoutliste leeren
-— alle 14 Spieler entfernen* — and the
+What keeps the two apart is then **weight, not shape**: the filter is the
+line's subject and takes the accent while it is hiding somebody; this stays
+`faint` at rest and only goes to the negative border, tint and glyph under the
+finger. A red button sitting permanently over a list makes the list look like
+it is in trouble.
+
+The spoken label is longer than the visible one — *Scoutliste leeren — alle 14
+Spieler entfernen* — because a screen reader has no list in front of it to say
+what is being emptied or how much of it. The
 [dialog](../../src/components/market/ClearScoutListDialog.tsx) it opens names
 the act and the number again before anything happens, asking for a **two-second
 hold** rather than a tap.
