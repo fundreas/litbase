@@ -961,7 +961,7 @@ players you already decided to care about. Anywhere else and you would have to
 leave the market to find out.
 
 ```
-[ ⚙ Auf dem Markt · Ohne Besitzer │ Marktwert ]   ← one button, opens the sheet
+[ ⚙ Auf dem Markt · Ohne Besitzer │ Marktwert ]        ( 🗑 )   ← the two controls
 
 ┌──────┬──────────────────────────┬────────┬───┐
 │      │ Füllkrug  [neu am Markt] │ 3 Std. │   │
@@ -1177,10 +1177,29 @@ narrow: an action that succeeded, left nothing on screen, and can be reversed.
 
 ### Emptying the whole list
 
-Under the last row, not beside the filter: *Scoutliste leeren* opens
-[`ClearScoutListDialog`](../../src/components/market/ClearScoutListDialog.tsx),
-which names the number — *Alle 14 Spieler entfernen* — and asks for a
-**two-second hold** rather than a tap.
+A **bin disc at the right-hand end of the control line**, above the list — not
+under it. It was under it first, on the reasoning that a destructive bulk
+action belongs past the thing it destroys; that was wrong in practice, because
+a list twenty rows long then hides it behind the whole of itself, and somebody
+who has decided to be done with the list will not scroll to the bottom looking
+for the way out.
+
+It shares the line with the filter and is deliberately a **different shape**:
+the filter is a pill that carries words and grows with them, this is a 40px
+disc — the shape the app already uses for a small round control belonging to
+the page rather than to a row
+([`NavMoreFab`](../../src/components/layout/NavMoreFab.tsx)). Same height, so
+the line keeps one baseline; its own shape, so a thumb travelling to the filter
+never reads it as more of the same.
+
+**It is only destructive under the finger**: `faint` at rest, going to the
+negative border, tint and glyph on hover, focus and press. A red button sitting
+permanently over a list makes the list look like it is in trouble. It carries
+no visible word, so the spoken label is the whole sentence — *Scoutliste leeren
+— alle 14 Spieler entfernen* — and the
+[dialog](../../src/components/market/ClearScoutListDialog.tsx) it opens names
+the act and the number again before anything happens, asking for a **two-second
+hold** rather than a tap.
 
 It is the second thing in the app that cannot be taken back, and the first was
 selling a player, so it gets the same

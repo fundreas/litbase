@@ -152,36 +152,81 @@ export function ScoutedListTab({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* **One line, not three rows of chips** — see
-          [`ScoutedFilterSheet`](./ScoutedFilterSheet.tsx). It says what it is
-          currently showing rather than the word *Filter* alone, so the state
-          of the list is readable without opening anything, and it takes the
-          accent the moment it is hiding somebody. */}
-      <button
-        type="button"
-        onClick={() => {
-          setIsSheetOpen(true)
-        }}
-        aria-haspopup="dialog"
-        className={cn(
-          'flex h-10 items-center gap-2 self-start rounded-full border px-3.5',
-          'text-xs font-medium transition-colors',
-          'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
-          cutCount > 0
-            ? 'border-accent bg-accent/15 text-accent'
-            : 'border-line bg-surface text-muted hover:text-ink active:bg-surface-2',
+      {/* **The list's two controls share one line above it**, and both are
+          reachable without scrolling: a list twenty rows long would otherwise
+          hide *leeren* behind the whole of itself, which is the one place
+          somebody who has decided to be done with the list will not look.
+
+          They are deliberately **different shapes**. The filter is a pill —
+          it carries words, it grows with them, and it is the line's subject.
+          Emptying is a **disc** at the far end, the shape the app already uses
+          for a small round control that belongs to the page rather than to a
+          row ([`NavMoreFab`](../layout/NavMoreFab.tsx)): same 40px height, so
+          the line has one baseline, and a shape of its own so that a thumb
+          travelling to the filter never reads it as more of the same. */}
+      <div className="flex items-center gap-2">
+        {/* **One button, not three rows of chips** — see
+            [`ScoutedFilterSheet`](./ScoutedFilterSheet.tsx). It says what it
+            is currently showing rather than the word *Filter* alone, so the
+            state of the list is readable without opening anything, and it
+            takes the accent the moment it is hiding somebody. */}
+        <button
+          type="button"
+          onClick={() => {
+            setIsSheetOpen(true)
+          }}
+          aria-haspopup="dialog"
+          className={cn(
+            'flex h-10 min-w-0 items-center gap-2 rounded-full border px-3.5',
+            'text-xs font-medium transition-colors',
+            'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+            cutCount > 0
+              ? 'border-accent bg-accent/15 text-accent'
+              : 'border-line bg-surface text-muted hover:text-ink active:bg-surface-2',
+          )}
+        >
+          <SlidersHorizontal
+            size={14}
+            aria-hidden="true"
+            className="shrink-0"
+          />
+          <span className="truncate">{summary ?? 'Sortieren und filtern'}</span>
+          {/* The ordering rides along after the cuts, muted: it is always on,
+              so it is context rather than news — but it is also the thing that
+              decides what the top of the list is, and a reader who sorted by
+              value yesterday should not have to open the sheet to find out. */}
+          <span className="shrink-0 border-l border-current/25 pl-2 opacity-70">
+            {SCOUT_SORTS.find((one) => one.key === sort)?.label}
+          </span>
+        </button>
+
+        {rows.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsClearOpen(true)
+            }}
+            // No visible word, so the spoken one has to be the whole sentence
+            // — and the dialog it opens names the act and the number in full
+            // before anything happens.
+            aria-label={`Scoutliste leeren — alle ${String(rows.length)} Spieler entfernen`}
+            title="Scoutliste leeren"
+            className={cn(
+              'ml-auto flex h-10 w-10 shrink-0 items-center justify-center',
+              'rounded-full border border-line bg-surface text-faint',
+              'transition-colors duration-150',
+              // It only *becomes* destructive under the finger. At rest it is
+              // the quietest thing on the screen, because a red button sitting
+              // over a list is a list that looks like it is in trouble.
+              'hover:border-negative/40 hover:bg-negative/10 hover:text-negative',
+              'active:bg-negative/20',
+              'focus-visible:ring-2 focus-visible:ring-negative focus-visible:outline-none',
+            )}
+          >
+            <Trash2 size={16} aria-hidden="true" />
+          </button>
         )}
-      >
-        <SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />
-        <span className="truncate">{summary ?? 'Sortieren und filtern'}</span>
-        {/* The ordering rides along after the cuts, muted: it is always on, so
-            it is context rather than news — but it is also the thing that
-            decides what the top of the list is, and a reader who sorted by
-            value yesterday should not have to open the sheet to find out. */}
-        <span className="shrink-0 border-l border-current/25 pl-2 opacity-70">
-          {SCOUT_SORTS.find((one) => one.key === sort)?.label}
-        </span>
-      </button>
+      </div>
 
       <ScoutedFilterSheet
         open={isSheetOpen}
@@ -277,28 +322,6 @@ export function ScoutedListTab({
         <p role="status" className="px-1 text-xs text-negative">
           {scout.error.message}
         </p>
-      )}
-
-      {/* **Under the list, not above it.** Emptying the list is the last thing
-          you would do to it and the one thing you must not do by accident, so
-          it lives past the final row rather than beside the filter a thumb is
-          already reaching for. It is also where you arrive having just read
-          the whole list, which is when the question comes up. */}
-      {rows.length > 0 && (
-        <button
-          type="button"
-          onClick={() => {
-            setIsClearOpen(true)
-          }}
-          className={cn(
-            'flex items-center gap-1.5 self-center rounded-full px-3 py-1.5',
-            'text-xs font-medium text-faint transition-colors hover:text-negative',
-            'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
-          )}
-        >
-          <Trash2 size={13} aria-hidden="true" />
-          Scoutliste leeren
-        </button>
       )}
 
       <ClearScoutListDialog
