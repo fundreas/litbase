@@ -11,7 +11,7 @@ import { SwipeToRemove } from '@/components/ui/SwipeToRemove'
 import { cn } from '@/lib/cn'
 import { duration, money, time } from '@/lib/format'
 
-import { ownerLine, rowLabel, type ScoutedRowModel } from './scoutedList'
+import { rowLabel, type ScoutedRowModel } from './scoutedList'
 
 /** The last column, so the figures beside it stop in the same place. */
 const PANEL =
@@ -25,15 +25,15 @@ const PANEL =
  * The market's own row is built for a decision you can make this second, so
  * everything on it bends towards the bid. A scouted player usually cannot be
  * bought at all — he belongs to somebody — so this row answers the question
- * that comes before that one: **where is he, and can I get at him?** Hence the
- * owner on his own line, and a panel that counts down only when there is
- * something to count down to.
+ * that comes before that one: **where is he, and can I get at him?** Hence a
+ * panel that shows his owner, or counts down when there is something to count
+ * down to.
  *
  * ```
  * ┌──────┬─────────────────────────┬───────┬───┐
  * │      │ Füllkrug                │ 3 Std.│   │
  * │  👤  │ ANG        26,78 M €    │ 22:48 │ 🗑│
- * │      │ Von Kickbase angeboten  │       │   │
+ * │      │            24,10 M €    │       │   │
  * └──────┴─────────────────────────┴───────┴───┘
  *   who       him / what he costs     when   off
  * ```
@@ -143,7 +143,7 @@ export function ScoutedRow({
                   {POSITION_LABEL[player.position]}
                 </span>
                 {/* **The market value, always** — not the asking price, which
-                    goes on the line below beside the owner who is asking it.
+                    goes on the line below when he is listed.
                     This is the list's own figure: it is what the *Marktwert*
                     sort orders by, and it is the one number that means the
                     same thing on every row, listed or not. */}
@@ -152,22 +152,18 @@ export function ScoutedRow({
                 </span>
               </span>
 
-              <span className="flex items-baseline justify-between gap-2">
-                <span className="min-w-0 truncate text-[0.6875rem] leading-tight text-muted">
-                  {ownerLine(player)}
+              {/* **What he is actually going for**, when he is going at all —
+                  joined from the market response rather than fetched, and in
+                  the accent, because unlike everything else on the row it is a
+                  number you can act on today. A listed player the market
+                  payload has not caught up with gets no figure rather than a
+                  guessed one. No owner line beside it: the panel already shows
+                  whose he is, or when his listing runs out. */}
+              {listing !== undefined && (
+                <span className="nums self-end text-[0.6875rem] leading-tight font-semibold text-accent">
+                  {money(listing.price)}
                 </span>
-                {/* **What he is actually going for**, when he is going at all
-                    — joined from the market response rather than fetched, and
-                    in the accent, because unlike everything else on the row it
-                    is a number you can act on today. A listed player the
-                    market payload has not caught up with gets no figure rather
-                    than a guessed one. */}
-                {listing !== undefined && (
-                  <span className="nums shrink-0 text-[0.6875rem] leading-tight font-semibold text-accent">
-                    {money(listing.price)}
-                  </span>
-                )}
-              </span>
+              )}
             </span>
 
             {/* The panel answers *when*, when there is a when: a Kickbase
