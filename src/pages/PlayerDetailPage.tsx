@@ -3,6 +3,8 @@ import { useLocation, useParams } from 'react-router'
 
 import { useTeamDirectory } from '@/api/hooks/useCompetition'
 import { useExpectedLineup } from '@/api/hooks/useExpectedLineup'
+import { useLeagueDetails } from '@/api/hooks/useLeague'
+import { useMarket } from '@/api/hooks/useMarket'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
 import {
   useOwnership,
@@ -23,6 +25,7 @@ import {
   type TransferParty,
 } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
+import { PlayerBidActions } from '@/components/player/PlayerBidActions'
 import { PlayerDetailsTab } from '@/components/player/PlayerDetailsTab'
 import { PlayerHeader } from '@/components/player/PlayerHeader'
 import { PlayerMarketTab } from '@/components/player/PlayerMarketTab'
@@ -66,11 +69,16 @@ import { nowMs } from '@/lib/clock'
  *  - the **transfer history**, which pairs with those values to say what the
  *    owner paid, and which the Transfers tab lists in full.
  *
+ * The Transfers tab also **reads** two entries it does not pay for: the market
+ * payload, which the shell polls on every page of a league, and the league
+ * overview. They are what the bid panel is built from — see
+ * [`PlayerBidActions`](../components/player/PlayerBidActions.tsx).
+ *
  * The header renders as soon as the profile lands, so switching tabs never
  * blanks the page — only the panel below it waits.
  */
 export function PlayerDetailPage() {
-  const { leagueId, competitionId } = useActiveLeague()
+  const { league, leagueId, competitionId } = useActiveLeague()
   const { playerId } = useParams()
   const location = useLocation()
   const { user } = useAuth()
@@ -131,6 +139,33 @@ export function PlayerDetailPage() {
     enabled: isOwnPlayer && tab === PLAYER_TABS.transfers,
     watch: true,
   })
+
+  /* **Whether the reader can bid on him**, and on what terms.
+
+     Both of these are already in cache on every page of a league: the market
+     is polled by the shell's [offer notice](../components/layout/OfferNotice.tsx)
+     and the league overview — `upe`, whether bids may fall below the market
+     value — is held ten minutes and fetched by the events page. So the panel
+     below costs this page nothing. */
+  const marketQuery = useMarket(leagueId)
+  const leagueDetails = useLeagueDetails(
+    tab === PLAYER_TABS.transfers ? leagueId : undefined,
+  )
+  /* His listing, if one stands. Only on the tab that acts on it, and never on
+     one's own player — there is no bidding on yourself, and the owner's panel
+     above already holds that side. */
+  const listing =
+    tab === PLAYER_TABS.transfers && !isOwnPlayer
+      ? marketQuery.data?.listings.find((one) => one.id === playerId)
+      : undefined
+  /* What every standing bid of the viewer's would cost together — the figure
+     the 33 % debt ceiling is measured against. **This listing's own bid is
+     taken back out** where the rules are built: re-bidding on the same player
+     replaces the offer rather than adding a second one. */
+  const committed = (marketQuery.data?.listings ?? []).reduce(
+    (total, one) => total + (one.ownOffer ?? 0),
+    0,
+  )
 
   // `transferHistory` names the owner, but a manager who has never renamed
   // themselves arrives without `unm` on some entries — the standings always
@@ -297,6 +332,24 @@ export function PlayerDetailPage() {
                 market={marketState}
                 isLoading={market.isPending}
                 leagueId={leagueId}
+              />
+            )}
+
+            {/* The other side of the same tab: somebody else's player, and
+                the listing the reader can still bid on. Outside the history's
+                gate for the reason the owner panel is — what you can do now
+                must not wait on a record of what others did before. */}
+            {listing !== undefined && leagueId !== undefined && (
+              <PlayerBidActions
+                listing={listing}
+                leagueId={leagueId}
+                rules={{
+                  allowsUnderpay: leagueDetails.data?.allowsUnderpay,
+                  budget: league.budget,
+                  teamValue: marketQuery.data?.teamValue,
+                  committedElsewhere: committed - (listing.ownOffer ?? 0),
+                }}
+                marketValueChange={player.data?.marketValueChangeDay}
               />
             )}
 

@@ -64,6 +64,7 @@ import { nowMs } from '@/lib/clock'
 import { COUNTDOWN_SECONDS_FROM, kickoff, money } from '@/lib/format'
 import { maximumOffer } from '@/lib/offerRules'
 import { useHashModal } from '@/lib/useHashModal'
+import { useTick } from '@/lib/useTick'
 
 /**
  * How often the countdowns are redrawn, at rest.
@@ -155,29 +156,6 @@ function toPositionFilter(raw: string | null): PositionKey | undefined {
   return raw !== null && raw in POSITION_LABEL
     ? (raw as PositionKey)
     : undefined
-}
-
-/**
- * The page's shared clock. One interval for the whole list — see `MarketRow`.
- *
- * `null` stops it. Only Kickbase's listings count down — the other two views
- * hold listings with no expiry at all — and a clock nothing reads is a
- * re-render of the page once a second.
- */
-function useTick(intervalMs: number | null): number {
-  const [now, setNow] = useState(() => nowMs())
-
-  useEffect(() => {
-    if (intervalMs === null) return undefined
-    const id = setInterval(() => {
-      setNow(nowMs())
-    }, intervalMs)
-    return () => {
-      clearInterval(id)
-    }
-  }, [intervalMs])
-
-  return now
 }
 
 /**

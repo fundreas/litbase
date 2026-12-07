@@ -52,6 +52,8 @@ tab that needs them.
 | `/v4/leagues/{lid}/players/{pid}/marketvalue/365` | everywhere but Leistung | A year of daily values, purchase price, profit/loss |
 | `/v4/leagues/{lid}/players/{pid}/transferHistory` | when owned, and on Transfers | Every hand the player has passed through, all seasons — [cut to this one](#the-season-cut-and-why-it-is-1-july) in the mapping |
 | `/v4/leagues/{lid}/players/{pid}/transfers` | on Transfers, **for one's own player** | Whether he is listed, at what, and the bids standing on him — polled at 30 s while a listing stands |
+| `/v4/leagues/{lid}/market` | shared — the shell polls it on every page | The listing on **somebody else's** player, the viewer's bid on it and his team value, for the [buyer's panel](#what-a-buyer-can-do). Costs this page nothing |
+| `/v4/leagues/{lid}/overview` | on Transfers | `upe`, whether this league allows bidding under the market value. Ten minutes, shared with the events page |
 | `/v4/leagues/{lid}/playercenter/{pid}?dayNumber=&seasonId=` | on opening a [match breakdown](#the-match-breakdown) | Every scoring action of one match, and what each was worth |
 | `/v4/live/eventtypes` | with the first breakdown | Names for all 621 event types. One shared entry, cached for a day |
 | `/v4/leagues/{lid}/scoutedplayers` | always | The ids on the viewer's [scout list](#the-scout-toggle), for the toggle in the header. Keyed under the **league**, not the page, and shared with the [market](market.md#the-scout-mark) |
@@ -1087,6 +1089,62 @@ matched against the standings for a face, exactly as the transfer rows are.
 > unknown for the same reason. Equally, that `ofs` shows *other* managers' bids on one's own listing
 > is read off the market payload's identical field rather than measured here —
 > so an empty list means "none Kickbase is showing you".
+
+### What a buyer can do
+
+The other side of the same tab, and **only on somebody else's player while a
+listing stands**:
+[`PlayerBidActions`](../../src/components/player/PlayerBidActions.tsx). Until
+it existed the only way to bid on a player was to find him again on the market
+page — on a page that has just spent four tabs arguing whether he is worth
+having.
+
+| Line | What it says |
+| ---- | ------------ |
+| Header, right | How long the listing has left, to the minute, and the clock time it ends at — or *offen bis Verkauf* on a manager's listing, which has no expiry at all |
+| *Marktwert* | The value, with the 24-hour move beside it (`tfhmvt`, off the profile this page already holds) |
+| *Aufgerufen* | The asking price, and the gap to the market value where the two differ — red over, green under |
+| *Verkäufer* | The manager, with their face, or Kickbase's own mark |
+| *Dein Gebot* | The standing bid in the accent, with its distance from the market value — *noch keins* when there is none |
+
+| Control | Endpoint | Confirmation |
+| ------- | -------- | ------------ |
+| *Bieten* / *Gebot ändern* | [`POST …/market/{pid}/offers`](../api/market.md#post-v4leaguesleagueidmarketplayeridoffers), through the market's own dialog | Tap, then the dialog |
+| *Zurückziehen* | [`DELETE …/market/{pid}/offers/{oid}`](../api/market.md#delete-v4leaguesleagueidmarketplayeridoffersofferid) | Tap |
+
+**The bid form is the market page's**, unchanged:
+[`OfferDialog`](../../src/components/market/OfferDialog.tsx) on
+`#offer:<playerId>`, with the same field, the same
+[three rules](market.md#what-kickbase-refuses) checked against every keystroke,
+and the same doors out to *Durchrechnen* and *Vergleichen*. A second
+implementation of it would be a second place for the 33 % ceiling to be got
+wrong.
+
+**Withdrawing gets a button of its own here**, where the dialog hides it as an
+✗ on the amount field. A panel is not a dialog: taking a bid back is one of the
+two things a reader who already has one came to do.
+
+**It costs no request.** Everything on it — price, expiry, seller, the viewer's
+own bid and the id needed to withdraw it — comes out of the market payload the
+shell's [offer notice](../../src/components/layout/OfferNotice.tsx) already
+polls on every page of a league, so the panel is as fresh as the market page
+and adds nothing to the four requests above. The one extra is the league
+overview, for `upe` — whether this league allows bidding under the market value
+— held ten minutes and usually already fetched.
+
+**The 33 % ceiling counts every other bid**, which is why the rules are built
+from the whole market payload rather than this listing: the sum of all standing
+offers is what Kickbase measures. This listing's own bid is taken back out of
+that sum, because re-bidding replaces an offer rather than adding a second one.
+
+**From zero the panel says *abgelaufen* and both buttons go dead.** The auction
+settled to whatever stood at that instant; the card stays until the next poll
+takes the listing away, because one that vanished mid-sentence would read as a
+bid that went through.
+
+**How many others have bid is not shown.** `ofc` counts the offers *this
+account may see*, which on somebody else's listing is one's own or nothing —
+both a "1" and a "0" would read as news about the competition.
 
 ### The colour flips with the direction
 
