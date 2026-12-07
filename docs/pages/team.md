@@ -247,13 +247,15 @@ match rankings hold.
 
 ### News auf LigaInsider
 
-The sixth block is not a card of this app's: the way to the club's news on
+The sixth block is not a card of this app's: a link out to the club's news on
 [ligainsider.de](../ligainsider.md), where the injuries and line-up hints the
-five cards above cannot show are written up. Where a proxy in front of that site
-is configured it is an **internal link to the [News tab](#news)**; where it is
-not, it opens the club's news page there in a new tab, as it always did. It sits
-last because it is where to go *next*, and it is absent — not greyed — for a
-club the link table does not know.
+five cards above cannot show are written up, opened in a new tab. It sits last
+because it is where to go *next*.
+
+**It is there only where the app cannot show that news itself.** With a proxy
+in front of ligainsider configured, the [News tab](#news) is the way there and
+its heading links on to the same page, so this row is not rendered. It is also
+absent — not greyed — for a club the link table does not know.
 
 ## Kader
 
@@ -634,8 +636,11 @@ player page's does not: his face and his name in front of the headline, then his
 availability status ("Angeschlagen") and the relative time LigaInsider printed
 ("Vor 3 Std.", "Gestern" — shown as given, because it is already relative to the
 moment the page was fetched). *Ältere News laden* follows the site's own
-pagination; loading, empty and error states all carry the row out to
-ligainsider.de underneath.
+pagination.
+
+**The card's heading is the way out**: *News zu FC Bayern München* is itself a
+link to the club's news page on ligainsider.de, in a new tab, and it is on
+screen through the loading, empty and error states alike.
 
 It costs this page no Kickbase request at all, and the HTML goes through a bare
 `fetch` rather than the axios client, so no bearer token reaches a third party.

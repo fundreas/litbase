@@ -37,12 +37,15 @@ import type { LigainsiderArticle } from '@/lib/ligainsider/news'
  * child or an attribute. No `dangerouslySetInnerHTML`, nowhere, however
  * tempting the hyphenated headlines make it.
  *
- * ## The way out is always there
+ * ## The way out is the heading
  *
- * Under the list, and under the error and the empty state too: a row to the
- * page on ligainsider.de. It is the fallback the whole feature degrades to —
- * if the proxy is down, if the markup moved on, if the club simply has no news
- * today, the reader is still one tap from the thing they came for.
+ * *News zu Michael Olise* is itself a link to his page on ligainsider.de, in a
+ * new tab — see {@link NewsHeading}. The card's header is the one part of this
+ * view that is on screen whatever the list is doing, so the fallback the whole
+ * feature degrades to survives the loading, the empty and the error state
+ * without a second row underneath repeating it: if the proxy is down, if the
+ * markup moved on, if the club simply has no news today, the reader is still
+ * one tap from the thing they came for.
  */
 export function LigainsiderNewsTab({
   kind,
@@ -65,15 +68,13 @@ export function LigainsiderNewsTab({
     <div className="flex flex-col gap-4">
       <Card>
         <CardHeader
-          title={
-            name === undefined ? 'News auf LigaInsider' : `News zu ${name}`
-          }
+          title={<NewsHeading name={name} siteUrl={siteUrl} />}
           action={
-            <span className="text-xs text-faint">
-              {articles.length > 0
-                ? `${String(articles.length)} Meldungen`
-                : ''}
-            </span>
+            articles.length > 0 ? (
+              <span className="shrink-0 text-xs text-faint">
+                {`${String(articles.length)} Meldungen`}
+              </span>
+            ) : undefined
           }
         />
 
@@ -121,9 +122,49 @@ export function LigainsiderNewsTab({
           Ältere News laden
         </Button>
       )}
-
-      <LigainsiderSourceRow siteUrl={siteUrl} />
     </div>
+  )
+}
+
+/**
+ * The card's heading, and **the way out** — one thing, not two.
+ *
+ * *News zu Michael Olise* is itself the link to his page on ligainsider.de,
+ * with the app's `ExternalLink` arrow after it, opening in a new tab. The
+ * heading of a list of somebody else's headlines is exactly the place to say
+ * whose they are and let the reader go there, and it is the one part of this
+ * card that is on screen whatever the list is doing — so the way out survives
+ * the loading, the empty and the error state without a row of its own
+ * underneath repeating it.
+ *
+ * Without a URL it stays plain text rather than becoming a dead link.
+ */
+function NewsHeading({
+  name,
+  siteUrl,
+}: {
+  name: string | undefined
+  siteUrl: string | undefined
+}) {
+  const label = name === undefined ? 'News auf LigaInsider' : `News zu ${name}`
+
+  if (siteUrl === undefined) return <>{label}</>
+
+  return (
+    <a
+      href={siteUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-w-0 items-center gap-1.5 text-ink transition-colors hover:text-accent"
+      title="Auf LigaInsider öffnen"
+    >
+      <span className="truncate">{label}</span>
+      <ExternalLink
+        size={13}
+        aria-hidden="true"
+        className="shrink-0 text-faint"
+      />
+    </a>
   )
 }
 
@@ -192,39 +233,6 @@ function ArticleRow({
       className={`${className} transition-colors hover:bg-surface-2/60`}
     >
       {body}
-    </a>
-  )
-}
-
-/** The way out, in the same clothes [`LigainsiderLink`](../LigainsiderLink.tsx) wears. */
-function LigainsiderSourceRow({ siteUrl }: { siteUrl: string | undefined }) {
-  if (siteUrl === undefined) return null
-
-  return (
-    <a
-      href={siteUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 transition-colors hover:bg-surface-2/60"
-    >
-      <Newspaper
-        size={18}
-        aria-hidden="true"
-        className="shrink-0 text-accent"
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-ink">
-          Auf LigaInsider weiterlesen
-        </span>
-        <span className="block truncate text-xs text-muted">
-          Kommentare, Bilder und alles, was hier nicht steht
-        </span>
-      </span>
-      <ExternalLink
-        size={14}
-        aria-hidden="true"
-        className="shrink-0 text-faint"
-      />
     </a>
   )
 }

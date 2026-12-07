@@ -142,13 +142,10 @@ export function TeamOverviewTab({
 
       {/* Sixth and last, and not a card of this app's: the club's news on
           ligainsider, which is where the injuries and line-up hints the
-          cards above cannot show are written up. */}
-      <LigainsiderLink
-        kind="team"
-        id={teamId}
-        name={teamName}
-        leagueId={leagueId}
-      />
+          cards above cannot show are written up. Only where this app cannot
+          show them itself — with a proxy configured the News tab is the way
+          there and this row stays away. */}
+      <LigainsiderLink kind="team" id={teamId} name={teamName} />
     </div>
   )
 }

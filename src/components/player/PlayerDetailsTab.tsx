@@ -186,13 +186,10 @@ export function PlayerDetailsTab({
       )}
 
       {/* Last, after everything the app knows: where to read what it does not
-          — the injury, the line-up hint, the transfer rumour. */}
-      <LigainsiderLink
-        kind="player"
-        id={player.id}
-        name={player.fullName}
-        leagueId={leagueId}
-      />
+          — the injury, the line-up hint, the transfer rumour. Only where this
+          app cannot show it itself; with a proxy configured the News tab is
+          the way there and this row stays away. */}
+      <LigainsiderLink kind="player" id={player.id} name={player.fullName} />
 
       {/* Every row here is this season's, so the breakdown needs no `seasonId`
           and the match page can always resolve the fixture. Keyed by the match

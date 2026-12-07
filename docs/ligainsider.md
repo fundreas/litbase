@@ -19,7 +19,8 @@ https://www.ligainsider.de/fc-bayern-muenchen/1/verein/news/  ← a club's news
 | Built by | `npm run ligainsider` — [`scripts/ligainsider/build.mjs`](../scripts/ligainsider/build.mjs) |
 | Read by | [`useLigainsider`](../src/api/hooks/useLigainsider.ts) (the table), [`useLigainsiderNews`](../src/api/hooks/useLigainsiderNews.ts) (the pages) |
 | Parsed by | [`lib/ligainsider/news.ts`](../src/lib/ligainsider/news.ts), tested against [`test-data/ligainsider/`](../test-data/ligainsider/) |
-| Rendered by | [`LigainsiderNewsTab`](../src/components/ligainsider/LigainsiderNewsTab.tsx), entered from [`LigainsiderLink`](../src/components/LigainsiderLink.tsx) |
+| Rendered by | [`LigainsiderNewsTab`](../src/components/ligainsider/LigainsiderNewsTab.tsx) — the *News* tab of both pages |
+| Fallback | [`LigainsiderLink`](../src/components/LigainsiderLink.tsx), the link out where there is no proxy |
 | Refresh | By hand, after a transfer window — see [Keeping it current](#keeping-it-current) |
 
 ## Why it needs a proxy
@@ -56,19 +57,22 @@ default** and is **never derived from `VITE_API_BASE_URL`**, unlike the CDN
 prefix: the CDN is a sibling of the API on the same machine and always will be,
 ligainsider is a third party read on its own terms.
 
-**Unset means no news.** No tab, no route, no fetch — and the LigaInsider row at
-the foot of the player and club pages goes back to being what it was: a link to
-ligainsider.de in a new tab. That is not a degraded mode to apologise for. It
-lands the reader on the very page the headlines are on.
+**Unset means no news.** No tab, no route, no fetch — and the player and club
+pages end in the LigaInsider row they always ended in: a link to ligainsider.de
+in a new tab. That is not a degraded mode to apologise for. It lands the reader
+on the very page the headlines are on.
 
-| | Row at the foot of the page | Tab in the bottom bar |
+| | Bottom bar | Row at the foot of the page |
 | --- | --- | --- |
-| Variable set, id in the table | links **in**, to the news view | *News* |
-| Variable unset, or id unknown | links **out**, new tab | — |
+| Variable set, id in the table | a *News* tab | — |
+| Variable unset, or id unknown | — | links out, new tab |
 
-Both conditions are answered once by
+**Exactly one of the two, never both.** With the news in the app the way there
+is the tab, and the news view's own heading links on to ligainsider.de — a row
+at the foot of the Details tab pointing at the same place would be the third
+copy of one idea on one screen. Both conditions are answered once by
 [`useLigainsiderTarget`](../src/api/hooks/useLigainsiderNews.ts), so the row,
-the tab and the page can never disagree about whether there is news to show.
+the tab and the page can never disagree about which case this is.
 
 ## The two pages, and what is read off them
 
@@ -171,8 +175,12 @@ with a `kind`:
   infinite one. Articles are **de-duplicated by path**: the lists are paged by
   offset over a feed that is still being written, so an item posted between two
   requests arrives twice;
-- loading, empty and error states, and **under all three** the row out to
-  ligainsider.de. That row is the fallback the whole feature degrades to.
+- loading, empty and error states, and **through all three** the card's own
+  heading — *News zu Michael Olise*, itself a link to his page on
+  ligainsider.de with the app's external-link arrow after it. The header is the
+  one part of the view that is on screen whatever the list is doing, which is
+  why the way out lives there rather than in a row underneath: it is the
+  fallback the whole feature degrades to.
 
 The query is [`useLigainsiderNews`](../src/api/hooks/useLigainsiderNews.ts) —
 **a bare `fetch`, not the axios client**, held for five minutes, retried once.
