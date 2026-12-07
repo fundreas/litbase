@@ -1,4 +1,4 @@
-import { CalendarDays, Info, Radio, Users } from 'lucide-react'
+import { CalendarDays, Info, Newspaper, Radio, Users } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
 
@@ -7,6 +7,7 @@ import {
   useCompetitionTable,
 } from '@/api/hooks/useCompetition'
 import { useExpectedLineup } from '@/api/hooks/useExpectedLineup'
+import { useLigainsiderTarget } from '@/api/hooks/useLigainsiderNews'
 import { useLiveMatches } from '@/api/hooks/useLiveMatches'
 import { useSeasonSchedule, useTeamSeason } from '@/api/hooks/useMatchday'
 import { useTeamPoints, useTeamProfile } from '@/api/hooks/useTeam'
@@ -17,6 +18,7 @@ import {
   teamStanding,
 } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
+import { LigainsiderNewsTab } from '@/components/ligainsider/LigainsiderNewsTab'
 import { LineupPosterDialog } from '@/components/player/LineupPosterDialog'
 import { TeamHeader } from '@/components/team/TeamHeader'
 import { TeamLiveTab } from '@/components/team/TeamLiveTab'
@@ -180,6 +182,14 @@ export function TeamDetailPage() {
    * that fixture is still ahead of us: once the whistle goes the real team
    * sheet exists, and the match page is where it lives.
    */
+  /*
+   * **Whether this club has a news page in the app**: a proxy in front of
+   * ligainsider, and a club the table knows. It decides the last tab below and
+   * what the LigaInsider row on the Übersicht links to. One shared cache entry
+   * for the whole session, so asking costs no request.
+   */
+  const ligainsider = useLigainsiderTarget('team', teamId)
+
   const posterDialog = useHashModal('poster')
   const poster = profile.data?.poster
   const expectedLineup = expected.data ?? undefined
@@ -212,6 +222,16 @@ export function TeamDetailPage() {
             to: `${base}/${TEAM_TABS.live}`,
           },
         ]),
+    ...(ligainsider.hasNews
+      ? [
+          {
+            value: TEAM_TABS.news,
+            label: 'News',
+            icon: Newspaper,
+            to: `${base}/${TEAM_TABS.news}`,
+          },
+        ]
+      : []),
   ]
 
   if (season.isPending || table.isPending) {
@@ -256,6 +276,18 @@ export function TeamDetailPage() {
   // The tab is gone, so the URL must be too. `replace`, so the browser's back
   // leaves the page rather than bouncing off the redirect.
   if (tab === TEAM_TABS.live && running === undefined) {
+    return <Navigate to={base} replace />
+  }
+
+  /* The same for the news tab, and for the same reason — except that what
+     decides it is a fetch rather than the clock, so the URL only dies once the
+     table has actually been read. A deep link would otherwise bounce in the
+     frame before it lands. */
+  if (
+    tab === TEAM_TABS.news &&
+    !ligainsider.isPending &&
+    !ligainsider.hasNews
+  ) {
     return <Navigate to={base} replace />
   }
 
@@ -348,6 +380,14 @@ export function TeamDetailPage() {
             leagueId={leagueId}
             competitionId={competitionId}
             viewerId={user?.id}
+          />
+        )}
+        {tab === TEAM_TABS.news && (
+          <LigainsiderNewsTab
+            kind="team"
+            path={ligainsider.path}
+            siteUrl={ligainsider.siteUrl}
+            name={profile.data?.teamName ?? standing?.row.teamName}
           />
         )}
       </div>

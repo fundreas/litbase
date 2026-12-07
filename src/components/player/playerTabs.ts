@@ -14,6 +14,12 @@ export const PLAYER_TABS = {
   performance: 'performance',
   market: 'market',
   transfers: 'transfers',
+  /**
+   * LigaInsider's news. The one view that is **not always there**: it exists
+   * only where a proxy in front of ligainsider is configured and the table
+   * knows this player — see [`useLigainsiderTarget`](../../api/hooks/useLigainsiderNews.ts).
+   */
+  news: 'news',
 } as const
 
 export type PlayerTab = (typeof PLAYER_TABS)[keyof typeof PLAYER_TABS]
@@ -27,5 +33,6 @@ export function playerTabFromPath(pathname: string): PlayerTab {
   if (pathname.endsWith(`/${PLAYER_TABS.transfers}`)) {
     return PLAYER_TABS.transfers
   }
+  if (pathname.endsWith(`/${PLAYER_TABS.news}`)) return PLAYER_TABS.news
   return PLAYER_TABS.details
 }

@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
-import { useLocation, useParams } from 'react-router'
+import { Navigate, useLocation, useParams } from 'react-router'
 
 import { useTeamDirectory } from '@/api/hooks/useCompetition'
 import { useExpectedLineup } from '@/api/hooks/useExpectedLineup'
 import { useLeagueDetails } from '@/api/hooks/useLeague'
+import { useLigainsiderTarget } from '@/api/hooks/useLigainsiderNews'
 import { useMarket } from '@/api/hooks/useMarket'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
 import {
@@ -25,6 +26,7 @@ import {
   type TransferParty,
 } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
+import { LigainsiderNewsTab } from '@/components/ligainsider/LigainsiderNewsTab'
 import { PlayerBidActions } from '@/components/player/PlayerBidActions'
 import { PlayerDetailsTab } from '@/components/player/PlayerDetailsTab'
 import { PlayerHeader } from '@/components/player/PlayerHeader'
@@ -97,7 +99,9 @@ export function PlayerDetailPage() {
   // it.
   const performance = usePlayerPerformance(
     leagueId,
-    tab === PLAYER_TABS.market || tab === PLAYER_TABS.transfers
+    tab === PLAYER_TABS.market ||
+      tab === PLAYER_TABS.transfers ||
+      tab === PLAYER_TABS.news
       ? undefined
       : playerId,
   )
@@ -105,7 +109,9 @@ export function PlayerDetailPage() {
   // something next to the market value of the day it was paid.
   const marketValue = usePlayerMarketValue(
     leagueId,
-    tab === PLAYER_TABS.performance ? undefined : playerId,
+    tab === PLAYER_TABS.performance || tab === PLAYER_TABS.news
+      ? undefined
+      : playerId,
   )
 
   const ownership = useOwnership(
@@ -224,6 +230,14 @@ export function PlayerDetailPage() {
     tab === PLAYER_TABS.details && nextFixture !== undefined,
   )
 
+  /*
+   * **Whether this player has a news page in the app**, which decides both the
+   * fifth tab in the bar below and what the LigaInsider row on Details links
+   * to. One shared cache entry — the table is fetched once per session and
+   * scoped to nothing — so asking here costs no request.
+   */
+  const ligainsider = useLigainsiderTarget('player', playerId)
+
   const currentMatchday = schedule.data?.matchdays.find(
     (entry) => entry.day === schedule.data?.currentDay,
   )
@@ -251,6 +265,19 @@ export function PlayerDetailPage() {
         }}
       />
     )
+  }
+
+  /* No proxy, or a player ligainsider has no page for: the tab is missing, so
+     the URL has to be a dead end too — the same treatment the club page gives
+     `live` outside a running match. Only once the table has actually been
+     read, or a deep link into the news would bounce in the frame before it
+     lands. `replace`, so back leaves the page rather than the redirect. */
+  if (
+    tab === PLAYER_TABS.news &&
+    !ligainsider.isPending &&
+    !ligainsider.hasNews
+  ) {
+    return <Navigate to={basePath} replace />
   }
 
   return (
@@ -373,9 +400,21 @@ export function PlayerDetailPage() {
             )}
           </div>
         )}
+        {tab === PLAYER_TABS.news && (
+          <LigainsiderNewsTab
+            kind="player"
+            path={ligainsider.path}
+            siteUrl={ligainsider.siteUrl}
+            name={player.data?.fullName}
+          />
+        )}
       </div>
 
-      <PlayerTabBar basePath={basePath} active={tab} />
+      <PlayerTabBar
+        basePath={basePath}
+        active={tab}
+        hasNews={ligainsider.hasNews}
+      />
     </div>
   )
 }

@@ -79,6 +79,8 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *   /leagues/:leagueId/matchday/:matchId   one match, three tabs
  *   /leagues/:leagueId/preferences         the reader's own settings
  *   /leagues/:leagueId/players/:playerId   one player, four tabs
+ *   /leagues/:leagueId/players/:playerId/news  …and LigaInsider's news, where
+ *                                          a proxy in front of it is configured
  *   /leagues/:leagueId/compare/:playerId   pick the player to compare him
  *                                          with
  *   /leagues/:leagueId/compare/:playerId/:otherId
@@ -87,6 +89,7 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *   /leagues/:leagueId/teams               the season: every club, as a table
  *   /leagues/:leagueId/teams/ranking       the season's 25 best players
  *   /leagues/:leagueId/teams/:teamId       one club, four tabs
+ *   /leagues/:leagueId/teams/:teamId/news  …and its LigaInsider news, same terms
  *
  * The league id lives in the path, not in context alone, so a refresh, a
  * bookmark or a link shared between managers all resolve to the same view.
@@ -357,6 +360,18 @@ export const router = createBrowserRouter(
                   path: 'players/:playerId/transfers',
                   element: <PlayerDetailPage />,
                 },
+                // LigaInsider's news about this player, read through the
+                // proxy in front of ligainsider.de. Registered
+                // unconditionally, like `squad/live` and `duels`: whether the
+                // tab exists depends on a build-time variable *and* on a
+                // table the app has to fetch, neither of which this file can
+                // see. The page redirects to the player's Details when it
+                // does not, so the URL is a dead end exactly where the tab is
+                // missing.
+                {
+                  path: 'players/:playerId/news',
+                  element: <PlayerDetailPage />,
+                },
                 // **Vergleich** — two players side by side. Two routes, one
                 // component, as on the squad and player pages: the picker is
                 // the route without a second id, and the comparison is the one
@@ -387,6 +402,10 @@ export const router = createBrowserRouter(
                 { path: 'teams/:teamId/squad', element: <TeamDetailPage /> },
                 { path: 'teams/:teamId/matches', element: <TeamDetailPage /> },
                 { path: 'teams/:teamId/live', element: <TeamDetailPage /> },
+                // The club's news on LigaInsider — the same arrangement as
+                // the player's above, and the same redirect when there is no
+                // proxy or no page for this club.
+                { path: 'teams/:teamId/news', element: <TeamDetailPage /> },
               ],
             },
           ],

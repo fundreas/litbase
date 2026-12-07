@@ -68,6 +68,7 @@ runs with no `.env` file at all.
 | `VITE_CDN_EXPORT_BASE_URL` | **derived** — see below | Where the [Dritte Halbzeit's share button](pages/dritte-halbzeit.md#teilen) fetches faces for the PNG |
 | `VITE_FORECAST_BASE_URL` | `https://fundreas.github.io/litbase-foresight` | [Market-value forecast](pages/player-detail.md#the-forecast-on-top) — not Kickbase |
 | `VITE_POINTCAST_BASE_URL` | `https://fundreas.github.io/litbase-pointcast` | [pointcast](pointcast.md) — expected points **and** the player rankings. Not Kickbase |
+| `VITE_LIGAINSIDER_BASE_URL` | **unset** — see below | The proxy in front of [ligainsider.de](ligainsider.md), which the player and club **news pages** read their HTML through. Not Kickbase, and not derived |
 | `VITE_USE_DEV_PROXY` | unset | Route API traffic through the Vite dev server |
 
 **The browser cannot call Kickbase directly any more.** The API reflected
@@ -158,9 +159,21 @@ missing trailing slash) rewritten so they stay inside the prefix.
 `scripts/run-proxy --probe` covers it.
 
 In production the same route is a host of its own rather than a prefix, so the
-base URL is a variable, not derived:
-`VITE_LIGAINSIDER_BASE_URL=http://localhost:3018/li-web` in `.env.development`
-(see [`example.env-development`](../example.env-development)).
+base URL is a **variable, not derived** — unlike the CDN prefix above, which is
+a sibling of the API's on the same machine. Set it per context exactly as
+`VITE_API_BASE_URL` is:
+
+| Context | Where the URL lives |
+| ------- | ------------------- |
+| `npm run dev` | `VITE_LIGAINSIDER_BASE_URL=http://localhost:3018/li-web` in `.env.development` (see [`example.env-development`](../example.env-development)) |
+| GitHub Pages deploy | The repository secret `VITE_LIGAINSIDER_BASE_URL`, read by [`deploy-pages.yml`](../.github/workflows/deploy-pages.yml) at build time |
+
+**It has no default, and that is the feature switch.** With the variable unset
+there is nothing that could read ligainsider from a browser, so the app shows no
+news pages at all and the LigaInsider row at the foot of the player and club
+pages links out to ligainsider.de in a new tab, as it did before the proxy
+existed. A default pointing at the site itself would be a fetch the browser is
+guaranteed to refuse. See [ligainsider](ligainsider.md#the-variable-is-the-switch).
 
 ## Styling and design tokens
 

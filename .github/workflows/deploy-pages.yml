@@ -65,9 +65,18 @@ jobs:
       # secret VITE_API_BASE_URL (Settings → Secrets and variables → Actions),
       # and nothing at serve time can change it. Left unset, src/lib/env.ts
       # falls back to api.kickbase.com and the deployed app cannot log in.
+      #
+      # VITE_LIGAINSIDER_BASE_URL is the second hop: the proxy in front of
+      # ligainsider.de, which the player and club news pages read their HTML
+      # through. It is a repository secret of the same name and is *not*
+      # derived from VITE_API_BASE_URL — in production the two are separate
+      # hosts. Left unset, the app shows no news pages and falls back to
+      # linking out to ligainsider.de, exactly as it did before the proxy
+      # existed. See docs/ligainsider.md.
       - run: npm run build -- --base=/litbase/
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_LIGAINSIDER_BASE_URL: ${{ secrets.VITE_LIGAINSIDER_BASE_URL }}
 
       # Pages has no rewrite rules, so a deep link like /litbase/leagues/1/squad
       # matches no file on disk. It serves 404.html for a miss, and this copy of

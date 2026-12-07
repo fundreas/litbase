@@ -143,7 +143,12 @@ export function TeamOverviewTab({
       {/* Sixth and last, and not a card of this app's: the club's news on
           ligainsider, which is where the injuries and line-up hints the
           cards above cannot show are written up. */}
-      <LigainsiderLink kind="team" id={teamId} name={teamName} />
+      <LigainsiderLink
+        kind="team"
+        id={teamId}
+        name={teamName}
+        leagueId={leagueId}
+      />
     </div>
   )
 }

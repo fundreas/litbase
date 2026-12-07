@@ -46,6 +46,8 @@ Defined in [`routes/router.tsx`](../src/routes/router.tsx) using
          ├─ preferences the reader's own settings; no drawer entry
          ├─ players
          │  └─ :playerId        one player; four tabs from the segment
+         │     └─ news          LigaInsider's news; only with a proxy
+         │                      configured, else → the player
          ├─ compare
          │  └─ :playerId        pick the player to compare him with
          │     └─ :otherId      the two of them, side by side
@@ -56,7 +58,9 @@ Defined in [`routes/router.tsx`](../src/routes/router.tsx) using
             └─ :teamId          one club; four tabs from the segment
                ├─ squad
                ├─ matches
-               └─ live          only while one of its fixtures runs, else → the club
+               ├─ live          only while one of its fixtures runs, else → the club
+               └─ news          LigaInsider's news; only with a proxy
+                                configured, else → the club
 /*                                  404
 ```
 

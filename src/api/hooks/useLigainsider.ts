@@ -7,10 +7,30 @@ import { qk } from '@/api/queryKeys'
  * id — each value an absolute URL.
  */
 export interface LigainsiderIndex {
+  /**
+   * `https://www.ligainsider.de` — **the site**, not the proxy.
+   *
+   * Every link the app offers a reader is built from this: an article opens on
+   * ligainsider.de itself, where it has its comments, its pictures and its
+   * stylesheet. The proxy exists only so the app can *read* those pages; it is
+   * not an address anybody should land on.
+   */
+  baseUrl: string
   /** Kickbase player id → the player's page, which carries his news. */
   playerUrl: Map<string, string>
   /** Kickbase club id → the club's news page. */
   teamUrl: Map<string, string>
+  /**
+   * The same two, as **site-relative paths** with a leading and a trailing
+   * slash: `/michael-olise_37170/`, `/fc-bayern-muenchen/1/verein/news/`.
+   *
+   * What the [news pages](../../lib/ligainsider/news.ts) are fetched by. A
+   * path rather than a URL because the two hosts differ only in front of it,
+   * and because that is the form ligainsider's own pagination writes — so
+   * following it to page two needs no splicing.
+   */
+  playerPath: Map<string, string>
+  teamPath: Map<string, string>
 }
 
 /** `public/ligainsider.json`, as `scripts/ligainsider/build.mjs` writes it. */
@@ -30,10 +50,13 @@ const LIGAINSIDER_FILE = `${import.meta.env.BASE_URL}ligainsider.json`
  * **Which ligainsider page is which Kickbase player or club.**
  *
  * ligainsider.de carries the news this app has no source for — injuries,
- * line-up hints, transfer talk — and sends no CORS headers, so the browser
- * cannot read it and the app has no server to read it from. What the app *can*
- * do is link out, and for that it only needs to know which of ligainsider's
- * pages is which Kickbase id. That table is a static file built by
+ * line-up hints, transfer talk — and whether the app reads it or merely links
+ * to it, the first thing it needs is which of ligainsider's pages is which
+ * Kickbase id. (Reading it needs one more thing, a proxy, because ligainsider
+ * sends no CORS headers: `VITE_LIGAINSIDER_BASE_URL`, see
+ * [`useLigainsiderNews`](./useLigainsiderNews.ts).)
+ *
+ * That table is a static file built by
  * `npm run ligainsider` (see [the docs](../../../docs/ligainsider.md)), which
  * pairs the two sites by name within club, and this hook reads it once per
  * session.
@@ -68,33 +91,56 @@ export function useLigainsider(): UseQueryResult<LigainsiderIndex | null> {
       if (file === null || typeof file !== 'object') return null
       if (typeof file.baseUrl !== 'string') return null
 
+      const baseUrl = trimTrailingSlash(file.baseUrl)
+      const playerPath = pathsByKickbaseId(file.players, '')
+      const teamPath = pathsByKickbaseId(file.teams, 'verein/news/')
+
       return {
-        playerUrl: urlsByKickbaseId(file.baseUrl, file.players, ''),
-        teamUrl: urlsByKickbaseId(file.baseUrl, file.teams, 'verein/news/'),
+        baseUrl,
+        playerPath,
+        teamPath,
+        playerUrl: absolute(baseUrl, playerPath),
+        teamUrl: absolute(baseUrl, teamPath),
       } satisfies LigainsiderIndex
     },
   })
 }
 
+/** `https://www.ligainsider.de/` → `https://www.ligainsider.de`. */
+function trimTrailingSlash(value: string): string {
+  return value.replace(/\/+$/, '')
+}
+
 /**
- * One section of the file as a map of absolute URLs.
+ * One section of the file as a map of site-relative paths.
  *
  * Each entry is `{ "path": "michael-olise_37170" }` or
  * `{ "path": "fc-bayern-muenchen/1" }`; the suffix is what hangs off the club
- * path to reach its news (a player's page carries his news itself).
+ * path to reach its news (a player's page carries his news itself). Both ends
+ * get a slash, so a path is a thing that can be appended to a base URL and
+ * compared with what ligainsider's own pagination writes.
  */
-function urlsByKickbaseId(
-  baseUrl: string,
+function pathsByKickbaseId(
   section: unknown,
   suffix: string,
 ): Map<string, string> {
-  const urls = new Map<string, string>()
-  if (section === null || typeof section !== 'object') return urls
+  const paths = new Map<string, string>()
+  if (section === null || typeof section !== 'object') return paths
 
   for (const [kickbaseId, entry] of Object.entries(section)) {
     const path = (entry as { path?: unknown } | null)?.path
     if (typeof path !== 'string' || path === '') continue
-    urls.set(kickbaseId, `${baseUrl}/${path}/${suffix}`)
+    paths.set(kickbaseId, `/${path}/${suffix}`)
   }
-  return urls
+  return paths
+}
+
+/** The same map, with the site in front of every path. */
+function absolute(
+  baseUrl: string,
+  paths: Map<string, string>,
+): Map<string, string> {
+  return new Map(
+    Array.from(paths, ([id, path]) => [id, `${baseUrl}${path}`] as const),
+  )
 }

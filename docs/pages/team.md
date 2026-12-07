@@ -3,7 +3,7 @@
 [← Back to index](../README.md) · Route `/leagues/:leagueId/teams/:teamId` ·
 [`src/pages/TeamDetailPage.tsx`](../../src/pages/TeamDetailPage.tsx)
 
-One Bundesliga club, in four views:
+One Bundesliga club, in four views — five with [LigaInsider's news](#news):
 
 | Route | View | Costs |
 | ----- | ---- | ----- |
@@ -11,6 +11,7 @@ One Bundesliga club, in four views:
 | `…/squad` | Kader | — |
 | `…/matches` | Spiele | the same fan-out, shared with Übersicht |
 | `…/live` | Live | the match lineup's ~36 players, polling |
+| `…/news` | News | one LigaInsider page per tap on *Ältere News laden* — not Kickbase |
 
 The page itself is **three requests**: the league table and the season's fixture
 list, both shared hour-long caches the squad and matchday pages have usually
@@ -23,7 +24,8 @@ Otherwise the Kader is arithmetic over those alone; the Übersicht adds the
 per-player fan-out for its [scorer card](#punktesammler)'s season totals, which
 the Spiele tab then reads for free.
 
-Four routes, one component, the tab read out of the segment — the arrangement
+Four routes, one component, the tab read out of the segment — five with
+LigaInsider's news, which comes and goes with the proxy. The arrangement
 [Squad](squad.md), [Player detail](player-detail.md), [Duel detail](duel-detail.md)
 and [Match detail](match-detail.md) all use, and for the same reasons: every
 view is linkable and survives a refresh.
@@ -245,12 +247,13 @@ match rankings hold.
 
 ### News auf LigaInsider
 
-The sixth block is not a card of this app's: a link to the club's news page on
-[ligainsider.de](../ligainsider.md), opened in a new tab. It is where the
-injuries and line-up hints the five cards above cannot show are written up, and
-a link is all a static app can offer of a site that sends no CORS headers. It
-sits last because it is where to go *next*, and it is absent — not greyed —
-for a club the link table does not know.
+The sixth block is not a card of this app's: the way to the club's news on
+[ligainsider.de](../ligainsider.md), where the injuries and line-up hints the
+five cards above cannot show are written up. Where a proxy in front of that site
+is configured it is an **internal link to the [News tab](#news)**; where it is
+not, it opens the club's news page there in a new tab, as it always did. It sits
+last because it is where to go *next*, and it is absent — not greyed — for a
+club the link table does not know.
 
 ## Kader
 
@@ -613,6 +616,31 @@ A link through to the full timeline sits in the card's header.
 The match lineup's own fan-out: ~36 per-player requests plus one per manager,
 polling at [the live rate](../api-layer.md) while the match runs. The same
 cache entries the match page fills, so arriving from there pays nothing.
+
+## News
+
+**LigaInsider's news about this club, inside the app** — the club's
+`verein/news/` list, each item opening the piece on ligainsider.de in a new tab.
+
+The tab exists only where `VITE_LIGAINSIDER_BASE_URL` names a proxy *and* the
+link table knows this club, and the route redirects to the Übersicht where it
+does not — registered unconditionally and bounced by the page, exactly as `live`
+is, and for the same reason: the route table is built before any of it is known.
+With a match running the bar therefore carries six tabs and tightens itself; see
+[`BottomTabBar`](../../src/components/ui/BottomTabBar.tsx).
+
+A club's items are about a **player**, which is what the view shows that the
+player page's does not: his face and his name in front of the headline, then his
+availability status ("Angeschlagen") and the relative time LigaInsider printed
+("Vor 3 Std.", "Gestern" — shown as given, because it is already relative to the
+moment the page was fetched). *Ältere News laden* follows the site's own
+pagination; loading, empty and error states all carry the row out to
+ligainsider.de underneath.
+
+It costs this page no Kickbase request at all, and the HTML goes through a bare
+`fetch` rather than the axios client, so no bearer token reaches a third party.
+Held five minutes. The markup it reads, and how it is parsed, is
+[ligainsider](../ligainsider.md).
 
 ## Data sources, in one table
 

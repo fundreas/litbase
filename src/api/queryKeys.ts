@@ -50,6 +50,17 @@ export const qk = {
    */
   ligainsider: ['ligainsider'] as const,
 
+  /**
+   * One ligainsider news list, by the **path of its first page** — a player's
+   * page or a club's `verein/news/`. The path, not the Kickbase id, because
+   * the path is what is fetched and what the pagination hands back; two
+   * Kickbase ids never share one.
+   *
+   * A child of {@link ligainsider} for the same reason the table is scoped to
+   * nothing: it belongs to the site being read, not to a league.
+   */
+  ligainsiderNews: (path: string) => [...qk.ligainsider, 'news', path] as const,
+
   league: (leagueId: string) => ['league', leagueId] as const,
   leagueMe: (leagueId: string) => [...qk.league(leagueId), 'me'] as const,
   leagueOverview: (leagueId: string) =>

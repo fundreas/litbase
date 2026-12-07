@@ -1,11 +1,15 @@
-# ligainsider — the link out
+# ligainsider — the news, read through a proxy
+
+[← Back to index](README.md)
 
 [ligainsider.de](https://www.ligainsider.de/) writes up what Kickbase does not:
 injuries, line-up hints, transfer talk, one page per player and a news page per
-club. The player and club pages of this app each end in a row that links there.
+club. The app reads both and shows them as a **News** view of the
+[player](pages/player-detail.md#news) and the [club](pages/team.md#news) — and
+where it cannot, it links out instead.
 
 ```
-https://www.ligainsider.de/michael-olise_37170/            ← a player's page, news included
+https://www.ligainsider.de/michael-olise_37170/               ← a player's page, news included
 https://www.ligainsider.de/fc-bayern-muenchen/1/verein/news/  ← a club's news
 ```
 
@@ -13,31 +17,170 @@ https://www.ligainsider.de/fc-bayern-muenchen/1/verein/news/  ← a club's news
 | --- | --- |
 | Table | [`public/ligainsider.json`](../public/ligainsider.json), shipped with the app |
 | Built by | `npm run ligainsider` — [`scripts/ligainsider/build.mjs`](../scripts/ligainsider/build.mjs) |
-| Read by | [`useLigainsider`](../src/api/hooks/useLigainsider.ts), rendered by [`LigainsiderLink`](../src/components/LigainsiderLink.tsx) |
+| Read by | [`useLigainsider`](../src/api/hooks/useLigainsider.ts) (the table), [`useLigainsiderNews`](../src/api/hooks/useLigainsiderNews.ts) (the pages) |
+| Parsed by | [`lib/ligainsider/news.ts`](../src/lib/ligainsider/news.ts), tested against [`test-data/ligainsider/`](../test-data/ligainsider/) |
+| Rendered by | [`LigainsiderNewsTab`](../src/components/ligainsider/LigainsiderNewsTab.tsx), entered from [`LigainsiderLink`](../src/components/LigainsiderLink.tsx) |
 | Refresh | By hand, after a transfer window — see [Keeping it current](#keeping-it-current) |
 
-## Why a link, and not the news
-
-The news itself was the first idea: fetch the player's page, take the titles,
-show them in a tab. It cannot be done from this app, and the reason is worth
-writing down so it is not tried again.
+## Why it needs a proxy
 
 **ligainsider sends no CORS headers.** A browser on `fundreas.github.io` may
-*send* a request to `ligainsider.de`, but it hands the response to the page
-only if that response carries `Access-Control-Allow-Origin` — and only the
-answering server can put it there. ligainsider does not (its pages, its CDN and
-its internal `apiesi` endpoints were all probed), so the browser discards the
-HTML before any script sees it. Nothing on the Pages side can change that: the
-header has to come from the site being read. Kickbase's API works directly for
-exactly this reason — it reflects any origin.
+*send* a request to `ligainsider.de`, but it hands the response to the page only
+if that response carries `Access-Control-Allow-Origin` — and only the answering
+server can put it there. ligainsider does not (its pages, its CDN and its
+internal `apiesi` endpoints were all probed), so the browser discards the HTML
+before any script sees it. Nothing on the Pages side can change that: the header
+has to come from the site being read.
 
-So reading ligainsider needs something that is not a browser between the two:
-a scheduled scrape in CI writing a JSON next to the app (stale by an hour), a
-Worker of one's own (live, but the project's first piece of infrastructure), or
-a public CORS proxy (somebody else's server, somebody else's uptime). None of
-that is worth a tab of headlines when a tap on a link lands the reader on the
-very page the headlines are on. The link is the cut that keeps everything in
-this repository.
+That was the whole argument for linking out and nothing else, and it held for as
+long as this app had no server of its own. It no longer does. The
+[proxy](infrastructure.md#ligainsider-goes-through-the-proxy-as-well) that was
+built for Kickbase — which stopped sending CORS headers in autumn 2026 — answers
+a third prefix, and ligainsider's pages come through it like anything else.
+
+```
+browser ──► <VITE_LIGAINSIDER_BASE_URL>/michael-olise_37170/ ──► https://www.ligainsider.de/michael-olise_37170/
+        ◄── HTML + Access-Control-Allow-Origin             ◄── HTML
+```
+
+`GET` and `HEAD` only; `Authorization` and `Cookie` stripped on the way out,
+`Set-Cookie` on the way back; ligainsider's own redirects rewritten so they stay
+inside the prefix. See [`openresty/nginx.conf`](../openresty/nginx.conf).
+
+### The variable is the switch
+
+`VITE_LIGAINSIDER_BASE_URL` — `http://localhost:3018/li-web` in development, a
+host of its own in production — is read in
+[`src/lib/env.ts`](../src/lib/env.ts) and **nowhere else**. It has **no
+default** and is **never derived from `VITE_API_BASE_URL`**, unlike the CDN
+prefix: the CDN is a sibling of the API on the same machine and always will be,
+ligainsider is a third party read on its own terms.
+
+**Unset means no news.** No tab, no route, no fetch — and the LigaInsider row at
+the foot of the player and club pages goes back to being what it was: a link to
+ligainsider.de in a new tab. That is not a degraded mode to apologise for. It
+lands the reader on the very page the headlines are on.
+
+| | Row at the foot of the page | Tab in the bottom bar |
+| --- | --- | --- |
+| Variable set, id in the table | links **in**, to the news view | *News* |
+| Variable unset, or id unknown | links **out**, new tab | — |
+
+Both conditions are answered once by
+[`useLigainsiderTarget`](../src/api/hooks/useLigainsiderNews.ts), so the row,
+the tab and the page can never disagree about whether there is news to show.
+
+## The two pages, and what is read off them
+
+Verified against the live markup on **2026-12-07**, which is also the date of
+the saved pages under [`test-data/ligainsider/`](../test-data/ligainsider/).
+
+**Always request with a trailing slash** — without one ligainsider answers a
+301. (The proxy rewrites that redirect back into its own prefix, so it works
+either way; it is still a wasted round trip.)
+
+### A player — `<base>/<player path>/`, page *n* at `…/<n>/`
+
+Each item is a `.news_container .news_row`:
+
+| What | Where |
+| ---- | ----- |
+| Title, and the article's link | `.news_column_left h3 a` — `href` is site-relative |
+| Category | the `alt` of `.news_icon img` — "Sonstiges / Interview / Persönliches", "Angeschlagen", "Fit" |
+| Date | `.news_column_mid span`, `03.12.2026 - 10:48` (German local time) |
+| Comments | `.comment_item small` |
+
+A player's page carries **other players' articles** where he is mentioned in
+them, and the link is the article's — so a row on Olise's page may well open a
+piece filed under Luis Díaz. That is the source's arrangement and the app keeps
+it.
+
+### A club — `<base>/<team path>/verein/news/`
+
+Each item is a `.feature_column`:
+
+| What | Where |
+| ---- | ----- |
+| Title, and the article's link | `a.newsboxlink`, with the `h3` inside |
+| Player | `a.profile_link_box span` |
+| Status | the `alt` of `.social_left_icon img` — "Angeschlagen" |
+| Time | `.player_photo_social small.float-start`, **relative**: "Vor 1 Std.", "Gestern" |
+| Photo | `.player_photo img`, on `cdn.ligainsider.de` |
+| Comments | `a.small_comment_top small` |
+
+**Not every `.feature_column` is an article.** The grid carries empty ones where
+the page puts its advertising; they have no link in them, which is what drops
+them.
+
+### Both — the pagination
+
+`.news_pagination_right a` holds *Weiter* then *Ende*. The app follows the first
+of the two, as a path, and stops when there is none: on the last page both are
+`javascript:void(0)`. **Read, not counted** — the two lists number themselves
+differently (`/michael-olise_37170/2/` against
+`/fc-bayern-muenchen/1/verein/news/2/`) and following the link the page offers
+needs to know neither shape. The player page's links carry a `#news` fragment,
+which is stripped.
+
+### Times are printed as ligainsider writes them
+
+`Vor 3 Std.` on a club's page, `03.12.2026 - 10:48` on a player's. Neither is
+turned into an instant: the first is already relative to the moment the page was
+fetched, the second is German local time with no zone on it. Re-deriving either
+would be inventing precision the source did not offer.
+
+## How it is parsed, and why that is safe
+
+[`lib/ligainsider/news.ts`](../src/lib/ligainsider/news.ts) is a **pure
+function**: an HTML string in, typed articles out. No fetching, no React, no
+`document` of the app's own.
+
+- **`DOMParser`, never `innerHTML`.** `parseFromString` builds an *inert*
+  document — no script runs, no image loads, nothing is fetched — and only text
+  and `href`s are read back out of it. No HTML from ligainsider ever reaches the
+  app's own DOM, and there is no `dangerouslySetInnerHTML` anywhere in the
+  feature.
+- **Links are vetted.** An `href` is taken only if it is a path of
+  ligainsider's own. `javascript:`, another host and a protocol-relative
+  `//host/…` are all dropped, which is also what retires the pagination's
+  `javascript:void(0)`.
+- **Soft hyphens come out.** ligainsider hyphenates its headlines in the markup
+  (`Star&shy;telfein&shy;satz`); the app's rows are narrower and wrap by
+  themselves, and the character survives a copy-paste and a search.
+- **Markup that no longer matches yields an empty list, never a crash.** Every
+  field is read through a selector that may match nothing, and the page says
+  "keine News" rather than failing.
+
+The [tests](../src/lib/ligainsider/news.test.ts) run the parser against the two
+saved pages in `test-data/ligainsider/` under `jsdom`, which parses HTML to the
+spec the way a browser does. When ligainsider redesigns, re-save the fixtures
+and whatever the expectations then say is the new shape of the page.
+
+## What the app does with it
+
+One component for both, [`LigainsiderNewsTab`](../src/components/ligainsider/LigainsiderNewsTab.tsx),
+with a `kind`:
+
+- a list of headlines — title, then a quiet meta line of **who** (club page
+  only), **what sort of news** and **when** — with the comment count at the end
+  and the player's face in front on the club page;
+- **a tap opens the article on ligainsider.de itself**, in a new tab. Never the
+  proxy: it serves no stylesheet, no pictures and no comments, and landing a
+  reader there would be handing them a worse copy of the page they asked for;
+- *Ältere News laden* fetches the next page, which is why the query is an
+  infinite one. Articles are **de-duplicated by path**: the lists are paged by
+  offset over a feed that is still being written, so an item posted between two
+  requests arrives twice;
+- loading, empty and error states, and **under all three** the row out to
+  ligainsider.de. That row is the fallback the whole feature degrades to.
+
+The query is [`useLigainsiderNews`](../src/api/hooks/useLigainsiderNews.ts) —
+**a bare `fetch`, not the axios client**, held for five minutes, retried once.
+The client attaches the reader's Kickbase bearer to everything it sends, and
+that token has no business on a third party's server; the proxy strips it on the
+way out for the same reason, so the app should not be sending it in the first
+place. Same division as [`usePointcast`](../src/api/hooks/usePointcast.ts) and
+the table hook itself, neither of which is Kickbase either.
 
 ## The table
 
@@ -51,10 +194,14 @@ this repository.
 ```
 
 Keys are **Kickbase ids**; `path` is what hangs off `baseUrl`. The hook turns
-each entry into one absolute URL — a player's page as it is, a club's with
-`verein/news/` appended, because a player's news is on his own page and a
-club's is one page further in. Everything else in the file is for reading the
-file, not for the app.
+each entry into a **site-relative path** — `/michael-olise_37170/`,
+`/fc-bayern-muenchen/1/verein/news/`, a club's with `verein/news/` appended
+because a player's news is on his own page and a club's is one page further in
+— and into the absolute URL on ligainsider.de that the link out uses. The path
+is the form that matters: the proxy and the site differ only in what sits in
+front of it, and it is the form ligainsider's own pagination writes.
+
+Everything else in the file is for reading the file, not for the app.
 
 The row renders only for an id the table knows. A player the script could not
 place, or a league in a competition ligainsider does not cover, gets no row at
@@ -114,3 +261,14 @@ A run that finds the markup changed — a squad page with fewer than fifteen
 players, a navigation with other than eighteen clubs, a club that pairs badly —
 exits non-zero and writes nothing, so a broken run cannot replace a good file
 with an empty one.
+
+The **parser's** fixtures are the other thing that goes stale, and on somebody
+else's schedule. They are two files in `test-data/ligainsider/`, re-saved
+through the proxy:
+
+```
+curl -s "$VITE_LIGAINSIDER_BASE_URL/michael-olise_37170/" \
+  > test-data/ligainsider/player-michael-olise_37170-<date>.html
+curl -s "$VITE_LIGAINSIDER_BASE_URL/fc-bayern-muenchen/1/verein/news/" \
+  > test-data/ligainsider/team-fc-bayern-muenchen-1-news-<date>.html
+```

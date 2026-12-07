@@ -1,15 +1,16 @@
 # Player detail
 
-One player, in four views.
+One player, in four views — five with [LigaInsider's news](#news).
 
 ```
 /leagues/:leagueId/players/:playerId              → Details
 /leagues/:leagueId/players/:playerId/performance  → Leistung
 /leagues/:leagueId/players/:playerId/market       → Markt
 /leagues/:leagueId/players/:playerId/transfers    → Transfers
+/leagues/:leagueId/players/:playerId/news         → News, where there is any
 ```
 
-Four routes, one component
+Five routes, one component
 ([`PlayerDetailPage`](../../src/pages/PlayerDetailPage.tsx)), with the active
 view read out of the URL — the same arrangement as
 [Squad](squad.md) and [Duel detail](duel-detail.md), and for the same reasons:
@@ -283,7 +284,7 @@ lands.
 | Manager | `transferHistory` + `marketvalue/365` — see [Ownership](#ownership) |
 | Saisonstatistik | `sec` (÷60), `g`, `a`, `y`, `r`, `cs`, plus appearances in the header |
 | Spiele | the days `mdsum` names, rendered as full match rows |
-| News auf LigaInsider | a link to his ligainsider page — see [ligainsider](../ligainsider.md) |
+| News auf LigaInsider | the way to his [LigaInsider news](#news) — into the app, or out to the site |
 
 **Spiele are the same rows as the Leistung tab.**
 [`PlayerMatchRow`](../../src/components/player/PlayerMatchRow.tsx) is shared, so
@@ -313,11 +314,36 @@ one is optional in the DTO and defaulted in the mapper.
 probe had `0` because the season was one matchday old. The confirmed half of
 that — a saved penalty — shows up as a per-match event instead.
 
-**The last row leaves the app.** Injuries, line-up hints and transfer talk are
-written up on [ligainsider.de](../ligainsider.md), which the browser cannot read
-and the app can only link to. The row opens the player's page there in a new
-tab, and is absent for a player the link table does not know rather than
-present and apologetic.
+**The last row is the way to the news.** Injuries, line-up hints and transfer
+talk are written up on [ligainsider.de](../ligainsider.md), and where a proxy in
+front of that site is configured the row is an **internal link to the
+[News tab](#news)**; where it is not, it opens the player's page on
+ligainsider.de in a new tab, as it always did. Either way it is absent for a
+player the link table does not know, rather than present and apologetic.
+
+## News
+
+**LigaInsider's news about this player, inside the app** — the headlines from
+his own page there, each opening the piece on ligainsider.de in a new tab.
+
+The tab exists only where `VITE_LIGAINSIDER_BASE_URL` names a proxy *and* the
+link table knows this player; where it does not, the route redirects to Details
+the way `teams/:teamId/live` redirects outside a running match, so the URL is a
+dead end exactly where the tab is missing. Both conditions are one answer from
+[`useLigainsiderTarget`](../../src/api/hooks/useLigainsiderNews.ts), so the row
+on Details, the tab in the bar and the page can never disagree.
+
+Each row is the title, then the category and the timestamp LigaInsider printed
+(`03.12.2026 - 10:48`, German local time, as given), with the comment count at
+the end. *Ältere News laden* follows the site's own pagination; loading, empty
+and error states all carry the row out to ligainsider.de underneath, which is
+what the whole thing falls back to.
+
+**It costs the page nothing else.** The tab fetches no Kickbase payload at all
+— not the performance history, not the market values — and the HTML it does
+fetch goes through a bare `fetch`, never the axios client, so the reader's
+bearer token is not sent to a third party. Held five minutes. The markup it
+reads, and how it is parsed, is [ligainsider](../ligainsider.md).
 
 ## Leistung tab
 

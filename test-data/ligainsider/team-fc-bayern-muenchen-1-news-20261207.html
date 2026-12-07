@@ -1,0 +1,1938 @@
+<!DOCTYPE HTML>
+<html lang="de" 
+		xmlns:og="http://opengraphprotocol.org/schema/"
+		xmlns:fb="http://www.facebook.com/2008/fbml">
+	<head>
+        <!--link rel="stylesheet" href="https://cdn.consentmanager.mgr.consensu.org/delivery/cmp.min.css" /-->
+<!-- Didomi -->
+<script>"use strict";function _typeof(t){return(_typeof="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(t){return typeof t}:function(t){return t&&"function"==typeof Symbol&&t.constructor===Symbol&&t!==Symbol.prototype?"symbol":typeof t})(t)}!function(){var t=function(){var t,e,o=[],n=window,r=n;for(;r;){try{if(r.frames.__tcfapiLocator){t=r;break}}catch(t){}if(r===n.top)break;r=r.parent}t||(!function t(){var e=n.document,o=!!n.frames.__tcfapiLocator;if(!o)if(e.body){var r=e.createElement("iframe");r.style.cssText="display:none",r.name="__tcfapiLocator",e.body.appendChild(r)}else setTimeout(t,5);return!o}(),n.__tcfapi=function(){for(var t=arguments.length,n=new Array(t),r=0;r<t;r++)n[r]=arguments[r];if(!n.length)return o;"setGdprApplies"===n[0]?n.length>3&&2===parseInt(n[1],10)&&"boolean"==typeof n[3]&&(e=n[3],"function"==typeof n[2]&&n[2]("set",!0)):"ping"===n[0]?"function"==typeof n[2]&&n[2]({gdprApplies:e,cmpLoaded:!1,cmpStatus:"stub"}):o.push(n)},n.addEventListener("message",(function(t){var e="string"==typeof t.data,o={};if(e)try{o=JSON.parse(t.data)}catch(t){}else o=t.data;var n="object"===_typeof(o)&&null!==o?o.__tcfapiCall:null;n&&window.__tcfapi(n.command,n.version,(function(o,r){var a={__tcfapiReturn:{returnValue:o,success:r,callId:n.callId}};t&&t.source&&t.source.postMessage&&t.source.postMessage(e?JSON.stringify(a):a,"*")}),n.parameter)}),!1))};"undefined"!=typeof module?module.exports=t:t()}();</script>
+<script>
+    window._sp_queue = [];
+    window._sp_ = {
+        config: {
+            accountId: 375,
+            baseEndpoint: 'https://sourcepoint.ligainsider.de',
+            gdpr: { },
+            events: { onMessageReady: function() {
+                    console.log('[event] onMessageReady', arguments);
+                },
+                onMessageReceiveData: function() {
+                    console.log('[event] onMessageReceiveData', arguments);
+                },
+                onSPReady: function() {
+                    console.log('[event] onSPReady', arguments);
+                },
+                onError: function() {
+                    console.log('[event] onError', arguments);
+                },
+                onMessageChoiceSelect: function() {
+                    console.log('[event] onMessageChoiceSelect', arguments);
+                },
+                onConsentReady: function(consentUUID, euconsent) {
+                    console.log('[event] onConsentReady', arguments);
+                    // 2026-09-02 fix(consent): sp_consent_ready dispatchen, damit der
+                    // Listener in googleads.inc.php den GA-Vendor-Grant via __tcfapi
+                    // aufloesen kann. Zuvor nur console.log → Event feuerte nie →
+                    // analytics_storage blieb 'denied' → GA4 sendete keine Hits.
+                    window.dispatchEvent(new CustomEvent('sp_consent_ready'));
+                },
+                onPrivacyManagerAction: function() {
+                    console.log('[event] onPrivacyManagerAction', arguments);
+                },
+                onPMCancel: function() {
+                    console.log('[event] onPMCancel', arguments);
+                } }
+        }
+    }
+</script>
+<script>
+    window.__liLoadSourcepoint = function () {
+        if (window.__liSpLoaded) return;
+        window.__liSpLoaded = true;
+        var s = document.createElement('script');
+        s.src = 'https://sourcepoint.ligainsider.de/unified/wrapperMessagingWithoutDetection.js';
+        s.async = true;
+        (document.head || document.documentElement).appendChild(s);
+    };
+    (function () {
+        function boot() {
+            if (typeof window.__liLoadSourcepoint === 'function') {
+                window.__liLoadSourcepoint();
+            }
+        }
+        function start() { boot(); }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', start);
+        } else {
+            start();
+        }
+    })();
+</script>
+        <script>
+    var dataLayer = [];
+        dataLayer.push({'zone': 'rest'});
+        dataLayer.push({'device': 'desktop'});
+</script>
+        
+
+
+    <script>
+        dataLayer.push({'ad_forms': ['ligainsider_bb_1','ligainsider_mr_1','ligainsider_sky_1']});
+    </script>
+
+<!-- 1. Consent Mode v2 Defaults setzen (VOR allem anderen) -->
+<script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+
+    gtag('consent', 'default', {
+        'analytics_storage': 'denied',
+        'ad_storage': 'denied',
+        'ad_user_data': 'denied',
+        'ad_personalization': 'denied'
+    });
+</script>
+
+<!-- 2. GA4 laden (kann sofort laden, feuert aber erst bei Consent) -->
+<!-- Google tag (gtag.js) -->
+<script type="text/javascript" async src="https://www.googletagmanager.com/gtag/js?id=G-3SLWKGE09R"></script>
+<script type="text/javascript">
+    gtag('js', new Date());
+    gtag('config', 'G-3SLWKGE09R');
+</script>
+
+<!-- 3. Sourcepoint Consent-Update: Bei Zustimmung analytics freischalten -->
+<script>
+(function () {
+    var done = false;
+    function grant() {
+        if (done) return;
+        done = true;
+        gtag('consent', 'update', { 'analytics_storage': 'granted' });
+    }
+    function probe() {
+        if (done || typeof window.__tcfapi !== 'function') return;
+        try {
+            window.__tcfapi('getTCData', 2, function (tcData, success) {
+                if (done || !success || !tcData) return;
+                // TCF v2.5: nur bei vollstaendig geladenem / benutzerem Consent
+                // werten. Andere (cmpLoaded ohne Daten, scloaded etc) sind noch nicht
+                // aussagekraeftig. Purpose 1 = Information storage/access (Cookies,
+                // localStorage) — Mindestanforderung fuer GA4.
+                if ((tcData.eventStatus === 'tcloaded' || tcData.eventStatus === 'useractioncomplete') &&
+                    tcData.purpose && tcData.purpose.consents && tcData.purpose.consents[1]) {
+                    grant();
+                }
+            });
+        } catch (_) { /* __tcfapi geworfen → stillschweigend beenden */ }
+    }
+    // Primary-Pfad: SP-Wrapper feuert onConsentReady → sp_consent_ready (headtags.inc.php).
+    // Capture-Phase, damit der Listener so frueh wie moeglich laeuft.
+    window.addEventListener('sp_consent_ready', probe, true);
+    // Fallback: 2s warten, dann selbst pollen. Greift wenn SP-Wrapper nie laedt
+    // (Adblocker blockt sourcepoint.ligainsider.de oder Netzwerkfehler).
+    setTimeout(probe, 2000);
+})();
+</script>
+<!-- Meta Tags Ströer — wartet auf __tcfapi-Consent (Plan 99AbAsyncProbe).
+   Vorher: synchron <script async src="cdn.stroeerdigitalgroup.de/...">. Bei Adblocker +
+   Sourcepoint-Block kein CMP aber Ströer-Ads luden trotzdem (DSGVO-Drift).
+   Jetzt: poll __tcfapi('ping') bis cmpLoaded=true, dann auf tcloaded /
+   useractioncomplete warten, Purpose-1 Consent prüfen, erst dann Ströer laden. -->
+<script>
+    window.SDG = window.SDG || {};
+    window.SDG.cmd = window.SDG.cmd || [];
+    window.METATAG_CONFIG_URL = '/public/desktop/config/metatag-zones.json';
+    window.METATAG_CURRENT_ZONE = 'teamnews';
+
+    function loadStroeer() {
+        if (window.__liStroeerLoaded) return;
+        window.__liStroeerLoaded = true;
+        var s = document.createElement('script');
+        s.src = 'https://cdn.stroeerdigitalgroup.de/metatag/live/ligainsider/metaTag.min.js';
+        s.async = true;
+        s.setAttribute('fetchpriority', 'high');
+        (document.head || document.documentElement).appendChild(s);
+    }
+
+    function waitForCmp() {
+        if (typeof window.__tcfapi !== 'function') {
+            // Kein __tcfapi (Sourcepoint komplett geblockt) → kein Ströer-Load.
+            return;
+        }
+        var attempts = 0;
+        var maxAttempts = 15; // 15 * 100ms = 1.5s
+        function tryPing() {
+            if (typeof window.__tcfapi !== 'function') return;
+            try {
+                window.__tcfapi('ping', 2, function (tcData, success) {
+                    if (success && tcData && tcData.cmpLoaded) {
+                        window.__tcfapi('addEventListener', 2, function (tcData, success) {
+                            if (!success || !tcData) return;
+                            // Purpose 1 = Information storage/access (TCF-v2).
+                            if ((tcData.eventStatus === 'tcloaded' || tcData.eventStatus === 'useractioncomplete') &&
+                                tcData.purpose && tcData.purpose.consents && tcData.purpose.consents[1]) {
+                                loadStroeer();
+                            }
+                        });
+                    } else if (++attempts < maxAttempts) {
+                        setTimeout(tryPing, 100);
+                    }
+                    // Timeout / kein CMP-Ready → kein Ströer (DSGVO).
+                });
+            } catch (_) {
+                // __tcfapi geworfen → kein Ströer.
+            }
+        }
+        tryPing();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', waitForCmp);
+    } else {
+        waitForCmp();
+    }
+</script>
+        <script src="https://www.flashb.id/universal/8dd4f845-f5d7-5e18-a485-e2d89c399ff0.js" async data-cfasync="false"></script>
+<script type="text/javascript" data-cfasync="false">
+    window._hbdbrk = window._hbdbrk || [];
+    window._hbdbrk.push(['_vars', {"page_type":"category","custom1":"desktop","custom2":"loggedout","custom3":"team-news","no_ad":true}]);
+</script>
+                <!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-5FDBTH');</script>
+<!-- End Google Tag Manager -->
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+		<meta name="viewport" content="width=1360" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+				<meta name="csrf-comment-graph" content="c1b83a28d9e1f8536690a1a81af861d6cb3eaf8419568e678e4774890b3d8d51" />
+		        <meta name="title" content="1. FC Union Berlin | News | LigaInsider.de">
+        <title>1. FC Union Berlin | News | LigaInsider.de</title>
+		<meta name="description" content="Stündlich topaktuell: Alle News von 1. FC Union Berlin zu Gerüchten, Transfers oder Verletzungen aller Spieler der Saison saison-2026-2027">
+		<meta name="keywords" content="Fußball, Sport, 1. Bundesliga, saison-2026-2027, 1. FC Union Berlin, Gerüchte, Verletzungen, Sperren, News, Neuigkeiten, Nachrichten, Aktuell, Transfers, Wechsel, heute">
+		            <meta name="robots" content="index, follow" />
+            <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+            <meta name="bingbot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+												<link rel="publisher" href="https://plus.google.com/b/101208492341690312283/"  />
+		<meta name="msvalidate.01" content="69DE6F67D30B6A68C6FAF50B6D429EA6" />
+		<!-- Google Site Verification -->
+		<meta name="google-site-verification" content="RPf0tGjke_zMLzNuqBtGBf9T13FwTm4VZGaOu_cp9qw">
+		<meta name="google-site-verification" content="d4UhUatXupYOdb7jNj2nWPD8ry09Se1Pp7DFCk65Bc0" />
+
+				<meta property="article:publisher" content="https://www.facebook.com/ligainsider"/>
+			<meta property="og:title" content="1. FC Union Berlin | News | LigaInsider.de">
+			<meta property="og:type" content="website">
+			<meta property="og:url" content="/public/1-fc-union-berlin/1246/verein/news/">
+			<meta property="og:site_name" content="/public">
+			<meta property="og:description" content="Stündlich topaktuell: Alle News von 1. FC Union Berlin zu Gerüchten, Transfers oder Verletzungen aller Spieler der Saison saison-2026-2027">
+			<meta property="og:image" content="https://cdn.ligainsider.de/images/misc/logo_klein.jpg">
+		
+		<meta property="fb:admins" content="1285704853">
+
+
+				<link rel="image_src" href="https://cdn.ligainsider.de//images/misc/thumb_logo.png">
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="LigaInsider" />
+		<link rel="apple-touch-icon" sizes="57x57" href="https://cdn.ligainsider.de//images/favicon/apple-icon-57x57.png">
+		<link rel="apple-touch-icon" sizes="60x60" href="https://cdn.ligainsider.de//images/favicon/apple-icon-60x60.png">
+		<link rel="apple-touch-icon" sizes="72x72" href="https://cdn.ligainsider.de//images/favicon/apple-icon-72x72.png">
+		<link rel="apple-touch-icon" sizes="76x76" href="https://cdn.ligainsider.de//images/favicon/apple-icon-76x76.png">
+		<link rel="apple-touch-icon" sizes="114x114" href="https://cdn.ligainsider.de//images/favicon/apple-icon-114x114.png">
+		<link rel="apple-touch-icon" sizes="120x120" href="https://cdn.ligainsider.de//images/favicon/apple-icon-120x120.png">
+		<link rel="apple-touch-icon" sizes="144x144" href="https://cdn.ligainsider.de//images/favicon/apple-icon-144x144.png">
+		<link rel="apple-touch-icon" sizes="152x152" href="https://cdn.ligainsider.de//images/favicon/apple-icon-152x152.png">
+		<link rel="apple-touch-icon" sizes="180x180" href="https://cdn.ligainsider.de//images/favicon/apple-icon-180x180.png">
+		<link rel="icon" type="image/png" sizes="192x192"  href="https://cdn.ligainsider.de//images/favicon/android-icon-192x192.png">
+		<link rel="icon" type="image/png" sizes="32x32" href="https://cdn.ligainsider.de//images/favicon/favicon-32x32.png">
+		<link rel="icon" type="image/png" sizes="96x96" href="https://cdn.ligainsider.de//images/favicon/favicon-96x96.png">
+		<link rel="icon" type="image/png" sizes="16x16" href="https://cdn.ligainsider.de//images/favicon/favicon-16x16.png">
+		<link rel="manifest" href="https://cdn.ligainsider.de//images/favicon/manifest.json">
+		<!-- iPhone -->
+		<link rel="apple-touch-startup-image" media="(device-width: 320px)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-320x460.png">
+		<!-- iPhone (Retina) -->
+		<link rel="apple-touch-startup-image" media="(device-width: 320px) and (-webkit-device-pixel-ratio: 2)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-640x920.png">
+		<!-- iPad (portrait) -->
+		<link rel="apple-touch-startup-image" media="(device-width: 768px) and (orientation: portrait)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-768x1004.png">
+		<!-- iPad (landscape) -->
+		<link rel="apple-touch-startup-image" media="(device-width: 768px) and (orientation: landscape)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-748x1024.png">
+		<!-- iPad (Retina, portrait) -->
+		<link rel="apple-touch-startup-image" media="(device-width: 768px) and (orientation: portrait) and (-webkit-device-pixel-ratio: 2)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-1536x2008.png">
+		<!-- iPad (Retina, landscape) -->
+		<link rel="apple-touch-startup-image" media="(device-width: 768px) and (orientation: landscape) and (-webkit-device-pixel-ratio: 2)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-1496x2048.png">
+
+
+		<meta name="msapplication-TileColor" content="#ffffff">
+		<meta name="msapplication-TileImage" content="/ms-icon-144x144.png">
+		<meta name="theme-color" content="#ffffff">
+        <!-- INFONLINE -->
+        <!--script type="text/javascript" src="https://script.ioam.de/iam.js?m=1"> </script-->
+        <!-- begin preload of IOM web manager -->
+        
+		<!-- R4.0c: BS 3.3.7 -> BS 5.3.3 (Big-Bang Layout-Switch).
+		     Bundle enthaelt Popper.js, daher separater popper.min.js entfernt.
+		     non-responsive.css (BS3) entfaellt; BS5 ist Mobile-First. -->
+		<link rel="stylesheet" type="text/css" href="/public/vendor/bootstrap-5.3.3/css/bootstrap.min.css" />
+		<!--link rel="stylesheet" type="text/css" href="/public/desktop/css/font-awesome.min.css" /-->
+        <!-- R3.1.2: FA 6.2.0 cdnjs durch lokales FA 6.5.2 ersetzt.
+             R3.1.3 hat 21 FA-4-Aliase (fa-clock-o, fa-th, fa-cog, fa-star-o,
+             fa-long-arrow-up/down, fa-sort-amount-desc, etc., 103 Vorkommen)
+             auf FA-6+-Namen migriert. v4-shims.min.css bleibt als Defense-in-
+             Depth fuer externe Plugins. Quelle: public/vendor/fontawesome/ (R3.1.1). -->
+        <link rel="stylesheet" type="text/css" href="/public/vendor/fontawesome/css/all.min.css" />
+        <link rel="stylesheet" type="text/css" href="/public/vendor/fontawesome/css/v4-shims.min.css" />
+		<!-- R4.0b: bootstrap-select 1.13.x -> 1.14.0-beta3 (BS5-native, MIT). Datei
+		     umbenannt: bootstrap-select.css -> bootstrap-select.min.css. -->
+		<link rel="stylesheet" type="text/css" href="/public/desktop/css/bootstrap-select.min.css" />
+		<!-- R4.0b: bootstrap-datetimepicker (smalot, EOL seit 2019) durch
+		     tempus-dominus 6.10.4 (eonasdan, MIT) ersetzt. CSS+JS separat. -->
+		<link rel="stylesheet" type="text/css" href="/public/desktop/css/tempus-dominus.min.css" />
+		<link rel="stylesheet" type="text/css" href="/public/desktop/css/jquery.bxslider.css" />
+		<link rel="stylesheet" type="text/css" href="/public/desktop/css/jquery-te-1.4.0.css" />
+		<link rel="stylesheet" type="text/css" href="/public/desktop/css/uniform.default.css" />
+                <link rel="stylesheet" type="text/css" href="/public/desktop/css/style.css?version=190AbNamespaceRotateV1" />
+        <link rel="stylesheet" type="text/css" href="/public/desktop/css/extra_style.css?version=190AbNamespaceRotateV1" />
+		<link rel="stylesheet" type="text/css" href="/public/desktop/css/fileinput.css" />
+		<!-- R4.0b: bootstrap-toggle 2.2.0 (minikostka) durch bootstrap5-toggle
+		     5.3.3 (palcarazm) ersetzt. BS5-native, data-bs-toggle-Attribute. -->
+		<link rel="stylesheet" type="text/css" href="/public/desktop/css/bootstrap5-toggle.min.css" />
+		<link rel="stylesheet" type="text/css" href="/public/desktop/css/star-rating.min.css"  />
+        <!-- R2 C.1: flexslider.css entfernt (GPLv2+, ersetzt durch Owl Carousel MIT) -->
+    	<link rel="stylesheet" type="text/css" href="/public/desktop/css/theme.min.css" />
+        <script type="text/javascript" src="/public/desktop/js/jquery.min.js"></script>
+        <!-- R3.0.2: htmlPrefilter-Backport-Snippet entfernt. jQuery 3.5.0+ hat den
+             CVE-2020-11022/3-Fix nativ, der R1-Mitigation-Snippet ueberfluessig. -->
+        <!-- R3.0.5: 2-Zeilen-Shim fuer \$.proxy (jQuery 3.3 removed) und \$.error
+             (jQuery 3.0 removed). Vendored Plugins (Owl 2.2.1, touchSwipe,
+             fileinput, jquery-sortable, jquery.sticky, plugins.js) nutzen diese
+             API weiterhin. jQuery.proxy(fn, ctx) = fn.bind(ctx) ist der
+             de-facto-Standard-Ersatz. jQuery.error wirft ein JS-Error-Objekt,
+             identisch zur jQuery-1.x-Semantik. -->
+        <script>
+            jQuery.proxy = function(fn, ctx) { return fn.bind(ctx); };
+            jQuery.error = function(msg) { throw new Error(msg); };
+        </script>
+        <!-- added 2026-07-25, feat/show-password-toggle: globaler Helper fuer
+             data-li-pw-toggle-Buttons. Belegt ~1KB, ist no-op wenn kein Toggle
+             auf der Page existiert (event-delegated). Greift auf /login,
+             PasswordChange- und DeleteAccount-Modal. Plus-Card hat eigenen
+             Handler (data-plus-pw-toggle in li-plus.js), bleibt unberuehrt. -->
+        <script src="/public/desktop/js/li-pw-toggle.js?version=190AbNamespaceRotateV1" defer></script>
+
+        <!-- 2026-08-22: Phase 7 -- Comment-System v2 UI-Redesign (1:1 zu x-dc-Spec).
+             Poppins-Font wird nur geladen wenn feature_comments_v2_ui aktiv ist
+             (Default OFF). Scope: nur Comment-Container-V2 nutzt Poppins,
+             restliche Seite bleibt bei System-Default-Font. -->
+                <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+        
+	</head>
+	<body class=" startseite_page ">
+
+        <!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5FDBTH"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+
+        
+
+									<div id="div02983465904587" style="display: none;"></div>
+		    	    		<div id="wrapper">
+
+
+    <div class="wrapper_container">
+        <div class="container header_container">
+                <div class="row">
+                    <div class="col-md-12">
+                        <header  >
+                        	
+                            <div class="header_holder">
+                            	<!-- TOP BAR -->
+                            	                                <div class="top_header_fix">
+
+		                        	
+        
+                                                                            <div class="top_header_area">
+    <div class="logo float-start"><a href="/"><img src="https://cdn.ligainsider.de/images/menu/ligainsider-logo-white.png" width="254" height="30" alt="LigaInsider Logo" title="LigaInsider.de | Aktuellste News aus der Welt des Fußballs" /></a></div>
+
+            <div class="header_social float-start">
+            <a href="javascript:void(0)" class="login_btn text-uppercase"></a>
+        </div>
+        <div class="header_search float-start">
+
+        <div class="mb-3 "><input type="text" placeholder="Suche.." class="form-control search" data-toggle-search data-searchtype="player-verein-user" data-mode="pageview"/></div>
+        <div class="header_search_result searchvalues"></div>
+    </div>
+            <div class="login_register float-end">
+            <div class="register_btn float-start"><a href="/login?return=%2F1-fc-union-berlin%2F1246%2Fverein%2Fnews%2F" class="text-uppercase" title="Registrieren"><span>Registrieren</span></a></div>
+            <div class="login_btn float-end">
+                <a href="/login?return=%2F1-fc-union-berlin%2F1246%2Fverein%2Fnews%2F" class="text-uppercase" title="Login"><span>login</span></a>
+            </div>
+        </div>
+    </div>
+                                                                    </div>
+                            	
+                                
+                            </div>
+                        </header>
+                        <div class="menu_area">
+                            <div class="menu_bar"><a href="javascript:void(0)"></a></div>
+                            <div class="menu_area_hide">
+                                <!-- COMPETIION MENU -->
+                                
+<div class="main_menu">
+    <ul class="text-uppercase">
+        <li class="current_page_item"><a href="/bundesliga-news/uebersicht/" title="1. Bundesliga">1. Bundesliga</a></li>
+        <li class=""><a href="/wer-punktet-besser/"  title="WER PUNKTET BESSER" >WER PUNKTET BESSER?</a></li>
+                <li class=""><a href="/bundesliga/noten/spieltag/" title="NOTEN">NOTEN</a></li>
+                <li class=""><a href="/testspiele-news/uebersicht/" title="Testspiele">Testspiele</a></li>
+
+    </ul>
+</div>
+                                
+                                <!-- NAVBAR -->
+                                <nav class="navbar navbar-expand navbar-light" >
+    <div id="navbar" class="menu_bundesliga" itemscope="itemscope" itemtype="http://www.schema.org/SiteNavigationElement">
+        <ul class="nav navbar-nav text-uppercase">
+                    <li class=" ">
+                <a href="/bundesliga/spieltage/" title="SPIELTAGE">SPIELTAGE </a>
+                            </li>
+                    <li class=" ">
+                <a href="/bundesliga/tabelle/" title="TABELLE">TABELLE </a>
+                            </li>
+                    <li class=" ">
+                <a href="/bundesliga/torschuetzenliste/" title="TORSCHÜTZEN">TORSCHÜTZEN </a>
+                            </li>
+                    <li class="mega-dropdown ">
+                <a href="javascript:void(0);" title="RANKING">RANKING <i class="fa-solid fa-caret-down ms-1" aria-hidden="true"></i></a>
+                                                                                        <ul>
+                                                        <li>
+                                                            
+                                                        	<a href="/bundesliga/ranking-top-10/passquote/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img class="mx-auto d-block" src="https://cdn.ligainsider.de//images/stats/green/passquote.png" alt="Passquote" title="Passquote" width="41" height="41"/></span></div>
+                                                                <div class="ranking_info"><span>Passquote</span></div>
+                                                            </a>
+                                                            <a href="/bundesliga/ranking-top-10/zweikampfquote/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img class="mx-auto d-block" src="https://cdn.ligainsider.de//images/stats/green/zweikampfquote.png" alt="Zweikampfquote" title="Zweikampfquote" width="41" height="41"/></span></div>
+                                                                <div class="ranking_info"><span>Zweikampf- quote</span></div>
+                                                            </a>
+                                                            <a href="/bundesliga/ranking-top-10/luftkampfquote/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img class="mx-auto d-block" src="https://cdn.ligainsider.de//images/stats/green/luftkampfquote.png" alt="Luftkampfquote" title="Luftkampfquote" width="41" height="41"/></span></div>
+                                                                <div class="ranking_info"><span>Luftkampf- quote</span></div>
+                                                            </a>
+                                                             <a href="/bundesliga/ranking-top-10/tacklingquote/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img class="mx-auto d-block" src="https://cdn.ligainsider.de//images/stats/green/tacklingquote.png" alt="Tacklingquote" title="Tacklingquote" width="41" height="41"/></span></div>
+                                                                <div class="ranking_info"><span>Tacklingquote </span></div>
+                                                            </a>
+                                                             <a href="/bundesliga/ranking-top-10/fouls/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img class="mx-auto d-block" src="https://cdn.ligainsider.de//images/stats/green/fouls.png" alt="Begangene Fouls" title="Begangene Fouls" width="41" height="41"/></span></div>
+                                                                <div class="ranking_info"><span>Begangene Fouls</span></div>
+                                                            </a>
+                                                             <a href="/bundesliga/ranking-top-10/geklaerte-baelle/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img class="mx-auto d-block" src="https://cdn.ligainsider.de//images/stats/green/geklaerte-baelle.png" alt="Geklärte Bälle" title="Geklärte Bälle" width="41" height="41"/></span></div>
+                                                                <div class="ranking_info"><span>Geklärte Bälle</span></div>
+                                                            </a>
+                                                        </li>
+                                                        <li>
+                                                        	<a href="/bundesliga/ranking-top-10/abgefangene-baelle/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/abgefangene-baelle.png" alt="Abgefangene- Bälle" title="Abgefangene- Bälle" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Abgefangene- Bälle</span></div>
+                                                            </a>
+                                                            <a href="/bundesliga/ranking-top-10/balleroberungen/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/balleroberungen.png" alt="Balleroberungen" title="Balleroberungen" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Ball- eroberungen </span></div>
+                                                            </a>
+                                                            <a href="/bundesliga/ranking-top-10/ballverluste/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/ballverluste.png" alt="Ballverluste" title="Ballverluste" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Ballverluste</span></div>
+                                                            </a>
+                                                             <a href="/bundesliga/ranking-top-10/erfolgreiche-dribblings/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/erfolgreiche-dribblings.png" alt="Erfolgreiche Dribblings" title="Erfolgreiche Dribblings" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Erfolgreiche Dribblings</span></div>
+                                                            </a>
+                                                             <a href="/bundesliga/ranking-top-10/torschussvorlagen/" class="dropdown_column">
+                                                               <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/torschussvorlagen.png" alt="Torschussvorlagen"  title="Torschussvorlagen" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Torschuss- vorlagen </span></div>
+                                                            </a>
+                                                             <a href="/bundesliga/ranking-top-10/grosschancen-kreiert/" class="dropdown_column">
+                                                               <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/grosschancen-kreiert.png" alt="Kreierte Großchancen" title="Kreierte Großchancen" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Kreierte Großchancen</span></div>
+                                                            </a>
+                                                        </li> 
+                                                        <li>
+                                                        	<a href="/bundesliga/ranking-top-10/torschuesse/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/torschuesse.png" alt="Schüsse aufs Tor" title="Schüsse aufs Tor" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Schüsse aufs Tor</span></div>
+                                                            </a>
+                                                            <a href="/bundesliga/ranking-top-10/schussgenauigkeit/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/schussgenauigkeit.png" alt="Schussgenauigkeit" title="Schussgenauigkeit" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Schuss- genauigkeit </span></div>
+                                                            </a>
+                                                             <a href="/bundesliga/ranking-top-10/error/" class="dropdown_column">
+                                                               <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/fehler-vor-gegentoren.png" alt="Fehler vor Gegentoren" title="Fehler vor Gegentoren" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Fehler vor Schuss/Gegentor</span></div>
+                                                            </a>    
+                                                             <a href="/bundesliga/ranking-top-10/geblockte-baelle/" class="dropdown_column">
+                                                               <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/geblockte-baelle.png" alt="Geblockte Bälle" title="Geblockte Bälle" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Geblockte Bälle</span></div>
+                                                            </a>                                                             
+                                                            <a href="/bundesliga/ranking-top-10/abgewehrte-schuesse/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/abgewehrte-schuesse.png" alt="Abgewehrte Schüsse" title="Abgewehrte Schüsse" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Abgewehrte Schüsse</span></div>
+                                                            </a>
+                                                             <a href="/bundesliga/ranking-top-10/paraden/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/paraden.png" alt="Paraden" title="Paraden" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Paraden </span></div>
+                                                            </a>
+                                                        </li>
+                                                        <li>
+                                                             <a href="/bundesliga/ranking-top-10/weisse-weste/" class="dropdown_column">
+                                                               <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/weisse-weste.png" alt="Weiße Weste" title="Weiße Weste" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Weiße<br> Weste</span></div>
+                                                            </a>                                                            
+                                                        	<a href="/bundesliga/ranking-top-10/strafraumbeherrschung/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/strafraumbeherrschung.png" alt="Strafraumbeherrschung" title="Strafraumbeherrschung" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Strafraum- beherrschung</span></div>
+                                                            </a>
+                                                            <a href="/bundesliga/ranking-top-10/abgewehrte-elfmeter/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/abgewehrte-elfmeter.png" alt="Abgewehrte Elfmeter" title="Abgewehrte Elfmeter" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Abgewehrte Elfmeter</span></div>
+                                                            </a>
+                                                            <a href="/bundesliga/ranking-top-10/grosschancen-pariert/" class="dropdown_column">
+                                                                <div class="ranking_photo float-start"><span><img src="https://cdn.ligainsider.de//images/stats/green/grosschancen-vereitelt.png" alt="Grosschancen vereitelt" title="Grosschancen vereitelt" width="41" height="41"></span></div>
+                                                                <div class="ranking_info"><span>Grosschancen vereitelt</span></div>
+                                                            </a>                                           
+                                                            <a href="#" class="dropdown_column">&nbsp;</a>
+                                                            <a href="#" class="dropdown_column">&nbsp;</a>
+                                                        </li>
+                                                    </ul>                            </li>
+                    <li class=" ">
+                <a href="/bundesliga/verletzte-und-gesperrte-spieler/" title="VERLETZUNGEN & SPERREN">VERLETZUNGEN & SPERREN </a>
+                            </li>
+                    <li class=" ">
+                <a href="/bundesliga/transfers/" title="TRANSFERS">TRANSFERS </a>
+                            </li>
+        
+        </ul>
+        <div class="clearfix"></div>
+    </div><!--/.nav-collapse -->
+</nav>
+                                <!-- TEAMMENU -->
+                                                                                                                <div class="icon_holder">
+                                                                                        <ul>
+                                                                                                                                                                                                                <li>
+                                                        	<a href="/fc-bayern-muenchen/1/"><img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png"  alt="FC Bayern München" title="FC Bayern München" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/fc-bayern-muenchen/1/">Aufstellung</a></li>
+                                                                <li><a href="/fc-bayern-muenchen/1/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/fc-bayern-muenchen/1/verein/news/">News</a></li>
+                                                                <li><a href="/fc-bayern-muenchen/1/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/fc-bayern-muenchen/1/">Transfers</a></li>
+                                                                <li><a href="/fc-bayern-muenchen/1/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/borussia-dortmund/14/"><img src="https://cdn.ligainsider.de/images/teams/small/borussia-dortmund-wappen.png"  alt="Borussia Dortmund" title="Borussia Dortmund" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/borussia-dortmund/14/">Aufstellung</a></li>
+                                                                <li><a href="/borussia-dortmund/14/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/borussia-dortmund/14/verein/news/">News</a></li>
+                                                                <li><a href="/borussia-dortmund/14/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/borussia-dortmund/14/">Transfers</a></li>
+                                                                <li><a href="/borussia-dortmund/14/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/rb-leipzig/1311/"><img src="https://cdn.ligainsider.de/images/teams/small/rb-leipzig-wappen.png"  alt="RB Leipzig" title="RB Leipzig" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/rb-leipzig/1311/">Aufstellung</a></li>
+                                                                <li><a href="/rb-leipzig/1311/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/rb-leipzig/1311/verein/news/">News</a></li>
+                                                                <li><a href="/rb-leipzig/1311/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/rb-leipzig/1311/">Transfers</a></li>
+                                                                <li><a href="/rb-leipzig/1311/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/vfb-stuttgart/12/"><img src="https://cdn.ligainsider.de/images/teams/small/vfb-stuttgart-wappen.png"  alt="VfB Stuttgart" title="VfB Stuttgart" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/vfb-stuttgart/12/">Aufstellung</a></li>
+                                                                <li><a href="/vfb-stuttgart/12/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/vfb-stuttgart/12/verein/news/">News</a></li>
+                                                                <li><a href="/vfb-stuttgart/12/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/vfb-stuttgart/12/">Transfers</a></li>
+                                                                <li><a href="/vfb-stuttgart/12/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/tsg-hoffenheim/10/"><img src="https://cdn.ligainsider.de/images/teams/small/tsg-1899-hoffenheim-wappen.png"  alt="TSG Hoffenheim" title="TSG Hoffenheim" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/tsg-hoffenheim/10/">Aufstellung</a></li>
+                                                                <li><a href="/tsg-hoffenheim/10/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/tsg-hoffenheim/10/verein/news/">News</a></li>
+                                                                <li><a href="/tsg-hoffenheim/10/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/tsg-hoffenheim/10/">Transfers</a></li>
+                                                                <li><a href="/tsg-hoffenheim/10/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/bayer-04-leverkusen/4/"><img src="https://cdn.ligainsider.de/images/teams/small/bayer-04-leverkusen-wappen.png"  alt="Bayer 04 Leverkusen" title="Bayer 04 Leverkusen" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/bayer-04-leverkusen/4/">Aufstellung</a></li>
+                                                                <li><a href="/bayer-04-leverkusen/4/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/bayer-04-leverkusen/4/verein/news/">News</a></li>
+                                                                <li><a href="/bayer-04-leverkusen/4/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/bayer-04-leverkusen/4/">Transfers</a></li>
+                                                                <li><a href="/bayer-04-leverkusen/4/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/sc-freiburg/18/"><img src="https://cdn.ligainsider.de/images/teams/small/sc-freiburg-wappen.png"  alt="SC Freiburg" title="SC Freiburg" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/sc-freiburg/18/">Aufstellung</a></li>
+                                                                <li><a href="/sc-freiburg/18/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/sc-freiburg/18/verein/news/">News</a></li>
+                                                                <li><a href="/sc-freiburg/18/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/sc-freiburg/18/">Transfers</a></li>
+                                                                <li><a href="/sc-freiburg/18/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/eintracht-frankfurt/3/"><img src="https://cdn.ligainsider.de/images/teams/small/eintracht-frankfurt-wappen.png"  alt="Eintracht Frankfurt" title="Eintracht Frankfurt" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/eintracht-frankfurt/3/">Aufstellung</a></li>
+                                                                <li><a href="/eintracht-frankfurt/3/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/eintracht-frankfurt/3/verein/news/">News</a></li>
+                                                                <li><a href="/eintracht-frankfurt/3/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/eintracht-frankfurt/3/">Transfers</a></li>
+                                                                <li><a href="/eintracht-frankfurt/3/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/fc-augsburg/21/"><img src="https://cdn.ligainsider.de/images/teams/small/fc-augsburg-wappen.png"  alt="FC Augsburg" title="FC Augsburg" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/fc-augsburg/21/">Aufstellung</a></li>
+                                                                <li><a href="/fc-augsburg/21/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/fc-augsburg/21/verein/news/">News</a></li>
+                                                                <li><a href="/fc-augsburg/21/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/fc-augsburg/21/">Transfers</a></li>
+                                                                <li><a href="/fc-augsburg/21/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/1-fsv-mainz-05/17/"><img src="https://cdn.ligainsider.de/images/teams/small/fsv-mainz-05-wappen.png"  alt="1. FSV Mainz 05" title="1. FSV Mainz 05" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/1-fsv-mainz-05/17/">Aufstellung</a></li>
+                                                                <li><a href="/1-fsv-mainz-05/17/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/1-fsv-mainz-05/17/verein/news/">News</a></li>
+                                                                <li><a href="/1-fsv-mainz-05/17/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/1-fsv-mainz-05/17/">Transfers</a></li>
+                                                                <li><a href="/1-fsv-mainz-05/17/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/1-fc-union-berlin/1246/"><img src="https://cdn.ligainsider.de/images/teams/small/1fc-union-berlin-wappen.png"  alt="1. FC Union Berlin" title="1. FC Union Berlin" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/1-fc-union-berlin/1246/">Aufstellung</a></li>
+                                                                <li><a href="/1-fc-union-berlin/1246/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/1-fc-union-berlin/1246/verein/news/">News</a></li>
+                                                                <li><a href="/1-fc-union-berlin/1246/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/1-fc-union-berlin/1246/">Transfers</a></li>
+                                                                <li><a href="/1-fc-union-berlin/1246/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/borussia-moenchengladbach/5/"><img src="https://cdn.ligainsider.de/images/teams/small/borussia-moenchengladbach-wappen.png"  alt="Borussia Mönchengladbach" title="Borussia Mönchengladbach" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/borussia-moenchengladbach/5/">Aufstellung</a></li>
+                                                                <li><a href="/borussia-moenchengladbach/5/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/borussia-moenchengladbach/5/verein/news/">News</a></li>
+                                                                <li><a href="/borussia-moenchengladbach/5/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/borussia-moenchengladbach/5/">Transfers</a></li>
+                                                                <li><a href="/borussia-moenchengladbach/5/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/hamburger-sv/9/"><img src="https://cdn.ligainsider.de/images/teams/small/hamburger-sv-wappen.png"  alt="Hamburger SV" title="Hamburger SV" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/hamburger-sv/9/">Aufstellung</a></li>
+                                                                <li><a href="/hamburger-sv/9/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/hamburger-sv/9/verein/news/">News</a></li>
+                                                                <li><a href="/hamburger-sv/9/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/hamburger-sv/9/">Transfers</a></li>
+                                                                <li><a href="/hamburger-sv/9/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/1-fc-koeln/15/"><img src="https://cdn.ligainsider.de/images/teams/small/1-fc-koeln-wappen.png"  alt="1. FC Köln" title="1. FC Köln" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/1-fc-koeln/15/">Aufstellung</a></li>
+                                                                <li><a href="/1-fc-koeln/15/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/1-fc-koeln/15/verein/news/">News</a></li>
+                                                                <li><a href="/1-fc-koeln/15/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/1-fc-koeln/15/">Transfers</a></li>
+                                                                <li><a href="/1-fc-koeln/15/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/sv-werder-bremen/2/"><img src="https://cdn.ligainsider.de/images/teams/small/sv-werder-bremen-wappen.png"  alt="SV Werder Bremen" title="SV Werder Bremen" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/sv-werder-bremen/2/">Aufstellung</a></li>
+                                                                <li><a href="/sv-werder-bremen/2/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/sv-werder-bremen/2/verein/news/">News</a></li>
+                                                                <li><a href="/sv-werder-bremen/2/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/sv-werder-bremen/2/">Transfers</a></li>
+                                                                <li><a href="/sv-werder-bremen/2/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/fc-schalke-04/13/"><img src="https://cdn.ligainsider.de/images/teams/small/fc-schalke-04-wappen.png"  alt="FC Schalke 04" title="FC Schalke 04" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/fc-schalke-04/13/">Aufstellung</a></li>
+                                                                <li><a href="/fc-schalke-04/13/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/fc-schalke-04/13/verein/news/">News</a></li>
+                                                                <li><a href="/fc-schalke-04/13/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/fc-schalke-04/13/">Transfers</a></li>
+                                                                <li><a href="/fc-schalke-04/13/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/sv-07-elversberg/1331/"><img src="https://cdn.ligainsider.de/images/teams/small/sv-07-elversberg-wappen.png"  alt="SV 07 Elversberg" title="SV 07 Elversberg" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/sv-07-elversberg/1331/">Aufstellung</a></li>
+                                                                <li><a href="/sv-07-elversberg/1331/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/sv-07-elversberg/1331/verein/news/">News</a></li>
+                                                                <li><a href="/sv-07-elversberg/1331/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/sv-07-elversberg/1331/">Transfers</a></li>
+                                                                <li><a href="/sv-07-elversberg/1331/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                                                                                                                                    <li>
+                                                        	<a href="/sc-paderborn-07/1249/"><img src="https://cdn.ligainsider.de/images/teams/small/sc-paderborn-07-wappen.png"  alt="SC Paderborn 07" title="SC Paderborn 07" width="42" height="42" /></a>
+                                                            <ul>
+                                                            	<li><a href="/sc-paderborn-07/1249/">Aufstellung</a></li>
+                                                                <li><a href="/sc-paderborn-07/1249/kaderanalyse/">Kaderanalyse</a></li>
+                                                                <li><a href="/sc-paderborn-07/1249/verein/news/">News</a></li>
+                                                                <li><a href="/sc-paderborn-07/1249/kader/">Kader</a></li>
+                                                                <li><a href="/bundesliga/transfers/sc-paderborn-07/1249/">Transfers</a></li>
+                                                                <li><a href="/sc-paderborn-07/1249/fragen/">Fragen</a></li>
+                                                            </ul>
+                                                        </li>
+                                                        
+                                                                                                                                                </ul>
+                                                                                    </div>
+                                                                        
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="main_container"><!-- Main Container ANFANG -->
+            <!-- BILLBOARD -->
+            <div class="container">
+                <div class="row">
+                    <div class="col-md-12">
+                                                    <div class="topbar">
+                                <!-- BANNER & BILLBOARD bb_1 -->
+                                <div id="ad-banner" class="topbar_inner"></div>
+                            </div>
+                                            </div>
+                </div>
+            </div>
+            
+<script type="text/javascript" data-cfasync="false">
+    window._hbdbrk = window._hbdbrk || [];
+    window._hbdbrk.push(['_vars', {"page_type":"category","custom1":"desktop","custom2":"loggedout","custom3":"team-news","custom4":"fc-bayern-muenchen","custom5":"none","no_ad":true}]);
+</script>
+                <div class="container">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="content_main_area mx-auto d-block">
+                                                            <div class="content_top">
+                                <div class="top_content_menu  team_content_menu">
+                                    <ul class="text-uppercase">
+                                        <li ><a href="/fc-bayern-muenchen/1/">AUFSTELLUNG</a></li>
+                                        <li ><a href="/fc-bayern-muenchen/1/kaderanalyse/">KADERANALYSE</a></li>
+                                        <li class="active"><a href="/fc-bayern-muenchen/1/verein/news/">NEWS</a></li>
+                                        <li ><a href="/fc-bayern-muenchen/1/kader/">KADER</a></li>
+                                        <li ><a href="/bundesliga/transfers/fc-bayern-muenchen/1/">TRANSFERS</a></li>
+                                        <li ><a href="/fc-bayern-muenchen/1/fragen/">FRAGEN</a></li>
+                                    </ul>
+                                    <div class="table_form_btn float-end table_form_space text-center text-uppercase">
+                                                                                    <a href="/login?return=%2Ffc-bayern-muenchen%2F1%2Fverein%2Fnews%2F">NEWS POSTEN</a>
+                                                                            </div>
+                                </div>
+                            </div>
+                                <!-- NEWS OVERVIEW BOX -->
+                                <div class="feature_column_box border_bottom ">
+    <div class="feature_holder_box">
+                                                                <div class="feature_column_row space_for_banner">
+                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/jonas-urbig_26101/champions-league-urbig-fehlt-im-abschlusstraining-421799/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/jonas-urbig-bayern-2627.jpg" alt="Jonas Urbig" title="Jonas Urbig" width="180" height="184" ></a>
+        </div>
+                <div class="top_right_icon"><img src="https://cdn.ligainsider.de/images/misc/update.png" alt="Update" title="Update" class="lazy"></div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/jonas-urbig_26101/champions-league-urbig-fehlt-im-abschlusstraining-421799/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/jonas-urbig_26101/champions-league-urbig-fehlt-im-abschlusstraining-421799/"><span>Jonas Urbig</span></a>
+                    <a class="newsboxlink" href="/jonas-urbig_26101/champions-league-urbig-fehlt-im-abschlusstraining-421799/"><h3>Champions League: Urbig fehlt im Abschlusstrai&shy;ning</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon "><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 3 Std.</small>
+                <a class="small_comment_top popup_view float-end" href="/jonas-urbig_26101/champions-league-urbig-fehlt-im-abschlusstraining-421799/#comments"><i class="fa fa-comments"></i><small>4</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/serge-gnabry_4815/magen-darm-infekt-legt-gnabry-lahm-421798/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/serge-gnabry-bayern-2627.jpg" alt="Serge Gnabry" title="Serge Gnabry" width="180" height="184" ></a>
+        </div>
+                <div class="top_right_icon"><img src="https://cdn.ligainsider.de/images/misc/update.png" alt="Update" title="Update" class="lazy"></div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/serge-gnabry_4815/magen-darm-infekt-legt-gnabry-lahm-421798/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/serge-gnabry_4815/magen-darm-infekt-legt-gnabry-lahm-421798/"><span>Serge Gnabry</span></a>
+                    <a class="newsboxlink" href="/serge-gnabry_4815/magen-darm-infekt-legt-gnabry-lahm-421798/"><h3>Ma&shy;gen-Darm-Infekt legt Gnabry lahm</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon "><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 4 Std.</small>
+                <a class="small_comment_top popup_view float-end" href="/serge-gnabry_4815/magen-darm-infekt-legt-gnabry-lahm-421798/#comments"><i class="fa fa-comments"></i><small>25</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                        
+                <div class="feature_column float-start new_add">
+                                            <!-- RECTANGLE mr_1 -->
+                        <div id="ad-rectangle"></div>
+                                    </div>
+                                        <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/aleksandar-pavlovic_35918/pavlovi-waechst-beim-fc-bayern-in-eine-fuehrungsrolle-421795/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/aleksandar-pavlovic-bayern-2627.jpg" alt="Aleksandar Pavlović" title="Aleksandar Pavlović" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/aleksandar-pavlovic_35918/pavlovi-waechst-beim-fc-bayern-in-eine-fuehrungsrolle-421795/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/aleksandar-pavlovic_35918/pavlovi-waechst-beim-fc-bayern-in-eine-fuehrungsrolle-421795/"><span>Aleksandar Pavlović</span></a>
+                    <a class="newsboxlink" href="/aleksandar-pavlovic_35918/pavlovi-waechst-beim-fc-bayern-in-eine-fuehrungsrolle-421795/"><h3>Pavlović wächst beim FC Bayern in eine Führungsrol&shy;le</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon hidden"><img src="https://cdn.ligainsider.de//images/icons/new/small/boulevard.png" alt="Sonstiges / Interview / Persönliches" title="Sonstiges / Interview / Persönliches" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 6 Std.</small>
+                <a class="small_comment_top popup_view float-end" href="/aleksandar-pavlovic_35918/pavlovi-waechst-beim-fc-bayern-in-eine-fuehrungsrolle-421795/#comments"><i class="fa fa-comments"></i><small>15</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+                            <div class="clearfix"></div>
+                </div>
+                
+
+            
+                                                            <div class="feature_column_row ">
+                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/dayot-upamecano_11541/upamecano-einsatz-gegen-prag-noch-offen-421794/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/dayot-upamecano-bayern-2627.jpg" alt="Dayot Upamecano" title="Dayot Upamecano" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/dayot-upamecano_11541/upamecano-einsatz-gegen-prag-noch-offen-421794/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/dayot-upamecano_11541/upamecano-einsatz-gegen-prag-noch-offen-421794/"><span>Dayot Upamecano</span></a>
+                    <a class="newsboxlink" href="/dayot-upamecano_11541/upamecano-einsatz-gegen-prag-noch-offen-421794/"><h3>Upameca&shy;no-Ein&shy;satz gegen Prag noch offen</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon "><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 6 Std.</small>
+                <a class="small_comment_top popup_view float-end" href="/dayot-upamecano_11541/upamecano-einsatz-gegen-prag-noch-offen-421794/#comments"><i class="fa fa-comments"></i><small>12</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/serge-gnabry_4815/gnabry-noch-keine-option-gegen-slavia-prag-421793/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/serge-gnabry-bayern-2627.jpg" alt="Serge Gnabry" title="Serge Gnabry" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/serge-gnabry_4815/gnabry-noch-keine-option-gegen-slavia-prag-421793/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/serge-gnabry_4815/gnabry-noch-keine-option-gegen-slavia-prag-421793/"><span>Serge Gnabry</span></a>
+                    <a class="newsboxlink" href="/serge-gnabry_4815/gnabry-noch-keine-option-gegen-slavia-prag-421793/"><h3>Gnabry noch keine Option gegen Slavia Prag</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon hidden"><img src="https://cdn.ligainsider.de//images/icons/new/small/boulevard.png" alt="Sonstiges / Interview / Persönliches" title="Sonstiges / Interview / Persönliches" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 6 Std.</small>
+                <a class="small_comment_top popup_view float-end" href="/serge-gnabry_4815/gnabry-noch-keine-option-gegen-slavia-prag-421793/#comments"><i class="fa fa-comments"></i><small>16</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/jonas-urbig_26101/urbig-bayern-ueberlaesst-experten-die-entscheidung-421792/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/jonas-urbig-bayern-2627.jpg" alt="Jonas Urbig" title="Jonas Urbig" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/jonas-urbig_26101/urbig-bayern-ueberlaesst-experten-die-entscheidung-421792/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/jonas-urbig_26101/urbig-bayern-ueberlaesst-experten-die-entscheidung-421792/"><span>Jonas Urbig</span></a>
+                    <a class="newsboxlink" href="/jonas-urbig_26101/urbig-bayern-ueberlaesst-experten-die-entscheidung-421792/"><h3>Urbig: Bayern überlässt Experten die Entscheidung</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon "><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 6 Std.</small>
+                <a class="small_comment_top popup_view float-end" href="/jonas-urbig_26101/urbig-bayern-ueberlaesst-experten-die-entscheidung-421792/#comments"><i class="fa fa-comments"></i><small>3</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/alphonso-davies_20098/davies-kehrt-gegen-slavia-prag-in-den-kader-zurueck-421791/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/alphonso-davies-bayern-2627.jpg" alt="Alphonso Davies" title="Alphonso Davies" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/alphonso-davies_20098/davies-kehrt-gegen-slavia-prag-in-den-kader-zurueck-421791/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/alphonso-davies_20098/davies-kehrt-gegen-slavia-prag-in-den-kader-zurueck-421791/"><span>Alphonso Davies</span></a>
+                    <a class="newsboxlink" href="/alphonso-davies_20098/davies-kehrt-gegen-slavia-prag-in-den-kader-zurueck-421791/"><h3>Davies kehrt gegen Slavia Prag in den Kader zurück</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon hidden"><img src="https://cdn.ligainsider.de//images/icons/new/small/boulevard.png" alt="Sonstiges / Interview / Persönliches" title="Sonstiges / Interview / Persönliches" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 6 Std.</small>
+                <a class="small_comment_top popup_view float-end" href="/alphonso-davies_20098/davies-kehrt-gegen-slavia-prag-in-den-kader-zurueck-421791/#comments"><i class="fa fa-comments"></i><small>18</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+                            <div class="clearfix"></div>
+                </div>
+                                                            <div id="ad-banner2" class="topbar_inner"></div>
+                                    
+
+            
+                                                            <div class="feature_column_row ">
+                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/dayot-upamecano_11541/upamecano-stoesst-wieder-zur-mannschaft-421742/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/dayot-upamecano-bayern-2627.jpg" alt="Dayot Upamecano" title="Dayot Upamecano" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/dayot-upamecano_11541/upamecano-stoesst-wieder-zur-mannschaft-421742/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/dayot-upamecano_11541/upamecano-stoesst-wieder-zur-mannschaft-421742/"><span>Dayot Upamecano</span></a>
+                    <a class="newsboxlink" href="/dayot-upamecano_11541/upamecano-stoesst-wieder-zur-mannschaft-421742/"><h3>Upamecano stößt wieder zur Mannschaft</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon "><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Gestern</small>
+                <a class="small_comment_top popup_view float-end" href="/dayot-upamecano_11541/upamecano-stoesst-wieder-zur-mannschaft-421742/#comments"><i class="fa fa-comments"></i><small>7</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/jonas-urbig_26101/urbig-nimmt-torwarttraining-wieder-auf-421741/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/jonas-urbig-bayern-2627.jpg" alt="Jonas Urbig" title="Jonas Urbig" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/jonas-urbig_26101/urbig-nimmt-torwarttraining-wieder-auf-421741/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/jonas-urbig_26101/urbig-nimmt-torwarttraining-wieder-auf-421741/"><span>Jonas Urbig</span></a>
+                    <a class="newsboxlink" href="/jonas-urbig_26101/urbig-nimmt-torwarttraining-wieder-auf-421741/"><h3>Urbig nimmt Tor&shy;warttrai&shy;ning wieder auf</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon "><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Gestern</small>
+                <a class="small_comment_top popup_view float-end" href="/jonas-urbig_26101/urbig-nimmt-torwarttraining-wieder-auf-421741/#comments"><i class="fa fa-comments"></i><small>3</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/dayot-upamecano_11541/upamecano-legt-extraschicht-ein-421694/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/dayot-upamecano-bayern-2627.jpg" alt="Dayot Upamecano" title="Dayot Upamecano" width="180" height="184" ></a>
+        </div>
+                <div class="top_right_icon"><img src="https://cdn.ligainsider.de/images/misc/update.png" alt="Update" title="Update" class="lazy"></div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/dayot-upamecano_11541/upamecano-legt-extraschicht-ein-421694/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/dayot-upamecano_11541/upamecano-legt-extraschicht-ein-421694/"><span>Dayot Upamecano</span></a>
+                    <a class="newsboxlink" href="/dayot-upamecano_11541/upamecano-legt-extraschicht-ein-421694/"><h3>Upamecano legt Extraschicht ein</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon "><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 2 Tagen </small>
+                <a class="small_comment_top popup_view float-end" href="/dayot-upamecano_11541/upamecano-legt-extraschicht-ein-421694/#comments"><i class="fa fa-comments"></i><small>15</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/sven-ulreich_205/ulreich-glaenzt-bayern-zukunft-ueber-2027-hinaus-421689/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/sven-ulreich-bayern-2627.jpg" alt="Sven Ulreich" title="Sven Ulreich" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/sven-ulreich_205/ulreich-glaenzt-bayern-zukunft-ueber-2027-hinaus-421689/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/sven-ulreich_205/ulreich-glaenzt-bayern-zukunft-ueber-2027-hinaus-421689/"><span>Sven Ulreich</span></a>
+                    <a class="newsboxlink" href="/sven-ulreich_205/ulreich-glaenzt-bayern-zukunft-ueber-2027-hinaus-421689/"><h3>Ulreich glänzt: Bayern-Zu&shy;kunft über 2027 hinaus?</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon hidden"><img src="https://cdn.ligainsider.de//images/icons/new/small/boulevard.png" alt="Sonstiges / Interview / Persönliches" title="Sonstiges / Interview / Persönliches" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 2 Tagen </small>
+                <a class="small_comment_top popup_view float-end" href="/sven-ulreich_205/ulreich-glaenzt-bayern-zukunft-ueber-2027-hinaus-421689/#comments"><i class="fa fa-comments"></i><small>7</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+                            <div class="clearfix"></div>
+                </div>
+                
+
+            
+                                                            <div class="feature_column_row ">
+                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/jonas-urbig_26101/urbig-einsatz-gegen-prag-bleibt-offen-421692/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/jonas-urbig-bayern-2627.jpg" alt="Jonas Urbig" title="Jonas Urbig" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/jonas-urbig_26101/urbig-einsatz-gegen-prag-bleibt-offen-421692/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/jonas-urbig_26101/urbig-einsatz-gegen-prag-bleibt-offen-421692/"><span>Jonas Urbig</span></a>
+                    <a class="newsboxlink" href="/jonas-urbig_26101/urbig-einsatz-gegen-prag-bleibt-offen-421692/"><h3>Ur&shy;big-Ein&shy;satz gegen Prag bleibt offen</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon "><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 2 Tagen </small>
+                <a class="small_comment_top popup_view float-end" href="/jonas-urbig_26101/urbig-einsatz-gegen-prag-bleibt-offen-421692/#comments"><i class="fa fa-comments"></i><small>8</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/fc-bayern-muenchen/1/ueberragender-ulreich-rettet-bayern-den-sieg-421686/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/teams/minor/fc-bayern-muenchen-wappen.jpg" alt="FC Bayern München" title="FC Bayern München" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/fc-bayern-muenchen/1/ueberragender-ulreich-rettet-bayern-den-sieg-421686/"><span>FC Bayern München</span></a>
+                    <a class="newsboxlink" href="/fc-bayern-muenchen/1/ueberragender-ulreich-rettet-bayern-den-sieg-421686/"><h3>Über&shy;ra&shy;gen&shy;der Ulreich rettet Bayern den Sieg</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon hidden"><img src="https://cdn.ligainsider.de//images/icons/new/small/boulevard.png" alt="Sonstiges / Interview / Persönliches" title="Sonstiges / Interview / Persönliches" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 3 Tagen </small>
+                <a class="small_comment_top popup_view float-end" href="/fc-bayern-muenchen/1/ueberragender-ulreich-rettet-bayern-den-sieg-421686/#comments"><i class="fa fa-comments"></i><small>174</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/dayot-upamecano_11541/bayern-geht-bei-upamecano-kein-risiko-ein-421685/"><img class="img-circle lazy" src="https://cdn.ligainsider.de/images/player/team/minor/dayot-upamecano-bayern-2627.jpg" alt="Dayot Upamecano" title="Dayot Upamecano" width="180" height="184" ></a>
+        </div>
+                <div class="top_right_icon"><img src="https://cdn.ligainsider.de/images/misc/update.png" alt="Update" title="Update" class="lazy"></div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/dayot-upamecano_11541/bayern-geht-bei-upamecano-kein-risiko-ein-421685/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/dayot-upamecano_11541/bayern-geht-bei-upamecano-kein-risiko-ein-421685/"><span>Dayot Upamecano</span></a>
+                    <a class="newsboxlink" href="/dayot-upamecano_11541/bayern-geht-bei-upamecano-kein-risiko-ein-421685/"><h3>Bayern geht bei Upamecano kein Risiko ein</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon "><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 3 Tagen </small>
+                <a class="small_comment_top popup_view float-end" href="/dayot-upamecano_11541/bayern-geht-bei-upamecano-kein-risiko-ein-421685/#comments"><i class="fa fa-comments"></i><small>7</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+            
+                                                                                    <div class="feature_column float-start">
+        <div class="player_photo" >
+            <a href="/david-podar-stiube_38998/im-bayern-kader-podar-stiube-verlaengert-bis-2030-421661/"><img class="img-circle lazy" src="https://cdn.ligainsider.com/ligainsider/newsarticle/tr:w-550,h-512:tr:w-330,h-330,fo-face/david-podar-stiube-bayern-muenchen-2026-2027.jpg?updatedAt=1791920136751" alt="David Podar-Stiube" title="David Podar-Stiube" width="180" height="184" ></a>
+        </div>
+                <div class="lazy player_photo_bg text-start" src="https://cdn.ligainsider.de/images/misc/bgr_glow.png">
+            
+                <div class="player_left_icon">
+                                                                                                                                                                                                                    <a href="/david-podar-stiube_38998/im-bayern-kader-podar-stiube-verlaengert-bis-2030-421661/">
+                                    <img src="https://cdn.ligainsider.de/images/teams/small/fc-bayern-muenchen-wappen.png" alt="FC Bayern München" title="FC Bayern München" width="49" height="42" class="lazy">
+                                </a>
+                                                                                                                    </div>
+
+                                    <div class="feature_info_holder">
+
+                <div class="middle_info">
+                    <a class="profile_link_box" href="/david-podar-stiube_38998/im-bayern-kader-podar-stiube-verlaengert-bis-2030-421661/"><span>David Podar-Stiube</span></a>
+                    <a class="newsboxlink" href="/david-podar-stiube_38998/im-bayern-kader-podar-stiube-verlaengert-bis-2030-421661/"><h3>Im Bayern-Ka&shy;der: Podar-Stiube verlängert bis 2030</h3></a>
+                </div>
+
+            </div>
+
+            <div class="player_photo_social text-start">
+                <div class="social_left_icon hidden"><img src="https://cdn.ligainsider.de//images/icons/new/small/boulevard.png" alt="Sonstiges / Interview / Persönliches" title="Sonstiges / Interview / Persönliches" width="46" height="43" class="lazy" /></div>
+                <small class="float-start">Vor 3 Tagen </small>
+                <a class="small_comment_top popup_view float-end" href="/david-podar-stiube_38998/im-bayern-kader-podar-stiube-verlaengert-bis-2030-421661/#comments"><i class="fa fa-comments"></i><small>3</small> </a>
+                            </div>
+        </div>
+
+</div>
+            
+                            <div class="clearfix"></div>
+                </div>
+                
+
+            
+                            <!-- PAGINATION -->
+                                                                                                                    
+                                                                <div class="news_pagination text-uppercase">
+                                	<div class="news_pagination_left inactive">
+                                    	<a href="javascript:void(0);">&laquo; Anfang</a>
+                                        <a href="javascript: void(0);">&lt; Zurück</a>
+                                    </div>
+                                    <div class="news_pagination_item ">
+                                                                                    
+                                    	    <a href="javascript:void(0);" class="active">1</a>
+                                        	
+                                                                                    
+                                    	    <a href="/fc-bayern-muenchen/1/verein/news/2/" >2</a>
+                                        	
+                                                                                    
+                                    	    <a href="/fc-bayern-muenchen/1/verein/news/3/" >3</a>
+                                        	
+                                                                            </div>
+                                    <div class="news_pagination_right ">
+                                    	<a href="/fc-bayern-muenchen/1/verein/news/2/"> Weiter &gt;</a>
+                                        <a href="/fc-bayern-muenchen/1/verein/news/10/">Ende &raquo;</a>
+                                    </div>
+                                </div>
+                                                                                            </div>
+</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>    <div class="container">
+    <div class="row">
+        <div class="col-md-12">
+            <!-- BANNER & BILLBOARD 3 lb_3 -->
+            <div id="ad-banner4" class="topbar_inner"></div>
+        </div>
+    </div>
+</div>
+</div> <!-- Main Container ENDE -->
+<div class="container footer_container">
+    <div class="row">
+        <div class="footer_container_area">
+                    <footer>
+                <p>Version 7.3.6 &copy; <a href="/">LigaInsider.de</a>, 2010-2026 | <a href="/impressum/">Impressum</a> | <a href="/datenschutz/">Datenschutzerklärung</a> | <!--a href="javascript:Didomi.preferences.show()"--><a href="javascript:window._sp_.gdpr.loadPrivacyManagerModal(1503667);">Cookies & Tracking</a> | <a href="/netiquette/">Netiquette</a></p>
+            </footer>
+        </div>
+    </div>
+</div>
+    <!-- hor0 -->
+    <div id="ad-stickybanner" class="topbar_inner"></div>
+    <!-- SKY sky_1-->
+    <div class="add_pic" id="sidebar">
+        <div id="ad-sky" class="sliding-popup-bottom"></div>
+    </div>
+
+</div>
+        <div class="popup_area modal fade" id="reportlink" role="dialog">
+        <div class="modal-dialog"></div>
+    </div>
+
+
+<div class="popup_area modal fade" id="messagenew" role="dialog">
+    <div class="modal-dialog"></div>
+</div>
+<div class="popup_area modal fade" id="commentbox" role="dialog">
+    <div class="modal-dialog"></div>
+</div>
+<div class="popup_area modal fade" id="yesno" role="dialog">
+    <div class="modal-dialog"></div>
+</div>
+<div class="popup_area modal fade" id="filter" role="dialog">
+    <div class="modal-dialog"></div>
+</div>
+<div class="popup_area modal fade" id="newstatus" role="dialog">
+    <div class="modal-dialog"></div>
+</div>
+<div class="popup_area modal fade" id="sepa" role="dialog">
+    <div class="modal-dialog"></div>
+</div>
+<!--div class="popup_area modal fade" id="kickbaselogin" role="dialog"></div-->
+<div class="popup_area modal fade" id="adblockhelp" role="dialog">
+    <div class="modal-dialog"></div>
+</div>
+<div class="popup_area modal fade" id="infoboxmodal" role="dialog">
+    <div class="modal-dialog"></div>
+</div>
+<div class="popup_area modal fade" id="comment-player-search" role="dialog" aria-hidden="true">
+    <div class="modal-dialog"></div>
+</div>
+</div>
+
+
+<script>
+    $.each($('esi-include:not([data-stall])'), (i, e) => {
+        $.get($(e).attr('src'), (data) => {
+            $(e).replaceWith(data);
+        })
+    });
+    $(window).scroll(() => {
+        $.each($('esi-include[data-stall]'), (i, e) => {
+            if($(e).offset().top-20 < window.scrollY+$(window).height()){
+                setTimeout(() => {
+                    // give the user a chance to sroll up again
+                    if($(e).offset().top-20 < window.scrollY+$(window).height()) {
+                        $.get($(e).attr('src'), (data) => {
+                            $(e).replaceWith(data);
+                        })
+                    }
+                }, 500)
+            }
+        })
+    })
+</script>
+
+<!-- R4.0c: BS 3.3.7 -> BS 5.3.3 (Bundle enthaelt Popper.js, separater popper.min.js entfaellt). -->
+<script type="text/javascript" src="/public/vendor/bootstrap-5.3.3/js/bootstrap.bundle.min.js"></script>
+<!-- R4.0b: bootstrap-select 1.13.x -> 1.14.0-beta3 (BS5-native, MIT). Datei
+     umbenannt: bootstrap-select.js -> bootstrap-select.min.js. Init: .selectpicker() -->
+<script type="text/javascript" src="/public/desktop/js/bootstrap-select.min.js"></script>
+<script type="text/javascript" src="/public/desktop/js/classie.js"></script>
+<script type="text/javascript" src="/public/desktop/js/moment-with-locales.js"></script>
+<!-- 2026-07-28: Tempus Dominus popup mode needs Popper 2 as window.Popper;
+     bootstrap.bundle.min.js does not expose its internal Popper globally. -->
+<script type="text/javascript" src="/public/vendor/popperjs-core-2.11.8/js/popper.min.js"></script>
+<!-- R4.0b: bootstrap-datetimepicker (smalot, EOL 2019) -> tempus-dominus 6.10.4
+     (eonasdan, MIT). API: jQuery('#x').tempusDominus({...}); jQuery-API-Bridge
+     wird vom jQuery-provider.min.js bereitgestellt. -->
+<script type="text/javascript" src="/public/desktop/js/tempus-dominus.min.js"></script>
+<script type="text/javascript" src="/public/desktop/js/tempus-dominus-locale-de.js"></script>
+<script type="text/javascript" src="/public/desktop/js/tempus-dominus-jQuery-provider.min.js"></script>
+<script type="text/javascript" src="/public/desktop/js/owl.carousel.js"></script>
+<script type="text/javascript" src="/public/desktop/js/plugins.js"></script>
+<script type="text/javascript" src="/public/desktop/js/circletype.js"></script>
+<script type="text/javascript" src="/public/desktop/js/jquery.bxslider.js"></script>
+<script type="text/javascript" src="/public/desktop/js/jquery.uniform.js"></script>
+<script type="text/javascript" src="/public/desktop/js/list.js"></script>
+<script type="text/javascript" src="/public/desktop/js/fileinput.js"></script>
+<!-- R4.0b: bootstrap-toggle 2.2.0 (minikostka) -> bootstrap5-toggle 5.3.3
+     (palcarazm, MIT, jQuery-Bridge). Init: .bootstrapToggle(), data-bs-toggle. -->
+<script type="text/javascript" src="/public/desktop/js/bootstrap5-toggle.min.js"></script>
+<!-- R4.0b Bugfix 2026-08-27: bootstrap5-toggle 5.3.3 Auto-Init matched nur
+     [data-toggle^=toggle], aber R4.0b-Markup nutzt data-bs-toggle="toggle"
+     (9 Stellen: newsedit, newsnew, staticedit, staticnew, playdayedit, settings).
+     Ohne Shim bleibt der Toggle uninitialisiert (nichts sichtbar / nicht klickbar).
+     this.bsToggle-Idempotenz-Guard, damit Lib-eigene Auto-Init nicht doppelt laeuft. -->
+<script type="text/javascript">
+    $(function(){
+        $('input[type=checkbox][data-bs-toggle="toggle"]').each(function(){
+            if(!this.bsToggle){ $(this).bootstrapToggle(); }
+        });
+    });
+</script>
+<script type="text/javascript" src="/public/desktop/js/jquery.sticky.js"></script>
+<script type="text/javascript" src="/public/desktop/js/jquery.selection.js"></script>
+<script type="text/javascript" src="/public/desktop/js/jquery.lazy.min.js"></script>
+<script type="text/javascript" src="/public/desktop/js/star-rating.min.js"></script>
+<script type="text/javascript" src="/public/desktop/js/theme.min.js"></script>
+<!-- R7 V1: countdown.js entfernt — Flip-Library durch Inline-Counter ersetzt; siehe
+     #flip-counter-Block weiter unten (data-ends-at). -->
+<!-- R2 C.1: jquery.flexslider.js entfernt (GPLv2+, ersetzt durch Owl Carousel MIT) -->
+<script type="text/javascript" src="/public/desktop/js/jquery.dataTables.min.js"></script>
+<script type="text/javascript" src="/public/desktop/js/dataTables.bootstrap.min.js"></script>
+<script type="text/javascript" src="/public/desktop/js/dataTables.fixedHeader.min.js"></script>
+<script type="text/javascript" src="/public/desktop/js/dataTables.fixedColumns.min.js"></script>
+<!--script type="text/javascript" src="//imasdk.googleapis.com/js/sdkloader/ima3.js" onerror="test(message, source, lineno, colno, error)"></script>
+<script type="text/javascript" src="/public/desktop/js/vast.js"></script-->
+<script type="text/javascript" src="/public/desktop/js/javascript.js?version=190AbNamespaceRotateV1"></script>
+
+    <!--script>
+        var enabledEl = document.getElementById('div02983465904587');
+        var letsgoran = 0;
+        if(document.getElementById('QRfYkEEmXVIZ')){
+        } else {
+            letsGo();
+        }
+        if(document.getElementById('pEcwljiZsFTg')){
+        } else {
+            letsGo();
+        }
+        if(document.getElementById('ORfZkEamXaIU')){
+        } else {
+            letsGo();
+        }
+        function letsGo() {
+            if(letsgoran == 1)
+                return false;
+            letsgoran = 1;
+            $(enabledEl).load('/adblockpopup/');
+            enabledEl.style.display = 'block';
+            var target = document.querySelector('html');
+            target.style.overflowY = 'hidden';
+            if(document.querySelector('.superbanner'))
+                document.querySelector('.superbanner').style.display = 'none';
+            var observer = new MutationObserver(function(mutations) {
+                mutations.forEach(function(mutation) {
+                    target.style.overflowY = 'hidden';
+                });
+            });
+            var config = { attributes: true, characterData: true };
+            observer.observe(target, config);
+        }
+    </script-->
+    <!--script>
+        var enabledEl = document.getElementById('div02983465904587');
+        var letsgoran = 0;
+        function letsGo() {
+            if(letsgoran == 1)
+                return false;
+            letsgoran = 1;
+            $(enabledEl).load('/adblockpopup/');
+            enabledEl.style.display = 'block';
+            var target = document.querySelector('html');
+            target.style.overflowY = 'hidden';
+            if(document.querySelector('.superbanner'))
+                document.querySelector('.superbanner').style.display = 'none';
+            var observer = new MutationObserver(function(mutations) {
+                mutations.forEach(function(mutation) {
+                    target.style.overflowY = 'hidden';
+                });
+            });
+            var config = { attributes: true, characterData: true };
+            observer.observe(target, config);
+        }
+        let script = document.createElement('script');
+        script.src = "//imasdk.googleapis.com/js/sdkloader/ima3.js"; // no such script
+        document.head.append(script);
+
+        script.onerror = function() {
+            letsGo();
+        };
+    </script-->
+	
+
+
+    <script type="text/javascript">
+
+
+        function calculateAndDisplayForAllDivs() {
+
+
+            $('#BannerId').each(function () {
+                var div$ = $(this);
+                var percent = Math.round(calculateVisibilityForDiv(div$));
+                if (percent >= 70) {
+
+                    //SDG.Publisher.loadSlot('banner');
+
+                }
+            });
+
+            $('#Banner2Id').each(function () {
+                var div$ = $(this);
+                var percent = Math.round(calculateVisibilityForDiv(div$));
+                if (percent >= 70) {
+                    //SDG.Publisher.loadSlot('banner2');
+                }
+            });
+
+            $('#Billboard').each(function () {
+                var div$ = $(this);
+                var percent = Math.round(calculateVisibilityForDiv(div$));
+                if (percent >= 70) {
+                    //SDG.Publisher.loadSlot('billboard');
+                }
+            });
+
+            $('#SkyId').each(function () {
+                var div$ = $(this);
+                var percent = Math.round(calculateVisibilityForDiv(div$));
+                if (percent >= 70) {
+
+                    //SDG.Publisher.loadSlot('sky');
+
+                }
+            });
+
+        }
+
+        function calculateAndDisplayForPubperformDiv() {
+
+            $('#PubperformId').each(function () {
+                var div$ = $(this);
+                var percent = Math.round(calculateVisibilityForDiv(div$));
+                if (percent == 100) {
+                    //SDG.Publisher.registerSlot('pubperform', 'PubperformId').load();
+                }
+            });
+        }
+
+
+    </script>
+
+
+    <script type="text/javascript">
+
+        var isActive = true;
+
+        window.onfocus = function () {
+            isActive = true;
+        };
+
+        window.onblur = function () {
+            isActive = false;
+        };
+
+        /*setInterval(function () {
+          if(window.isActive){
+              calculateAndDisplayForAllDivs();
+          }
+        }, 20000);*/
+
+    </script>
+
+<script type="text/javascript">
+    
+    // R4.0b: Globaler Click-Handler fuer tempus-dominus-Icons.
+    // data-td-icon-for="<id>" oeffnet den Picker fuer das Input mit dieser ID.
+    // data-td-icon-for-section="<poll>" sucht das Input im gleichen Section-Poll-Container.
+    jQuery(document).on('click', '[data-td-icon-for]', function () {
+        var inputId = jQuery(this).attr('data-td-icon-for');
+        jQuery('#' + inputId).tempusDominus('toggle');
+    });
+    jQuery(document).on('click', '[data-td-icon-for-section]', function () {
+        var poll = jQuery(this).attr('data-td-icon-for-section');
+        jQuery(document).find('[data-section-poll="' + poll + '"]').find('input[data-td-section-poll="' + poll + '"]').tempusDominus('toggle');
+    });
+
+    // R4.0c: jQuery-Shim fuer BS3 .modal(...) API auf BS5 bootstrap.Modal.
+    // javascript.js verwendet 76x .modal({show: true}) und 1x .modal('hide').
+    // Ohne Shim wuerden diese als jQuery-Plugin-Aufrufe fehlschlagen.
+    jQuery.fn.modal = function (option) {
+        return this.each(function () {
+            var $el = jQuery(this);
+            if (typeof option === 'string') {
+                var inst = bootstrap.Modal.getOrCreateInstance(this);
+                if (typeof inst[option] === 'function') inst[option]();
+            } else if (option && option.show) {
+                // R7 V1.1: getOrCreateInstance statt new — sonst wirft BS5
+                // "Modal is already initialized" sobald .modal({show:true})
+                // ein zweites Mal auf demselben Element laeuft (z.B.
+                // resultedit: Spieler A's Minute aendern, dann Spieler B's).
+                bootstrap.Modal.getOrCreateInstance(this).show();
+            } else {
+                new bootstrap.Modal(this);
+            }
+        });
+    };
+
+    jQuery('.selectpicker').selectpicker();
+    jQuery('.selectpicker2').selectpicker();
+    jQuery('.lazy').show().lazy({
+        scrollDirection: 'vertical',
+        threshold: 1000,
+        visibleOnly: true,
+        chainable: false
+    });
+
+
+    (function () {
+        jQuery('.top_header_fix').sticky({
+            topSpacing: 0
+        });
+
+    }());
+
+    /*
+
+    var num = 40; //after num pixels, sticky doesn't move any more
+
+    $(window).bind('scroll', function () {
+        if(!$("#BannerTop").hasClass('banner_not_fix')){
+
+            if ($(window).scrollTop() > num) {
+                $('#BannerId').css({"position":"fixed", "top":"40px", 'background':'#0d3032', 'z-index': '667'});
+                $('#BannerId').find('i').removeClass('hidden');
+
+                setTimeout(function(){
+                       $('#BannerId').css({"position":"relative", "top":"0", 'background':'#f7fbfb','z-index': '0'});
+                       $('#BannerTop').addClass('banner_not_fix');
+                       $('#BannerId').find('i').addClass('hidden');
+
+                   }, 4000);
+
+            } else {
+                $('#BannerId').css({"position":"relative", "top":"0", 'background':'#f7fbfb'});
+            }
+        }
+
+    });
+
+    function closeAd(){
+        $('#BannerId').css({"position":"relative", "top":"0", 'background':'#f7fbfb', 'z-index': '0'});
+        $('#BannerId').find('i').addClass('hidden');
+        $("#BannerTop").addClass('banner_not_fix');
+    }
+
+    */
+
+    jQuery(window).scroll(function () {
+        function init() {
+            window.addEventListener('scroll', function (e) {
+
+                var distanceY = window.pageYOffset || document.documentElement.scrollTop,
+                    shrinkOn = 102,
+                    header = document.querySelector("body");
+                if (distanceY > shrinkOn) {
+                    classie.add(header, "smaller");
+                } else {
+                    if (classie.has(header, "smaller")) {
+                        classie.remove(header, "smaller");
+                    }
+                }
+            });
+        }
+
+        window.onload = init();
+    });
+
+
+    jQuery('.bxslider').bxSlider({
+        mode: 'vertical',
+        nextText: '',
+        prevText: '',
+        minSlides: 14,
+        maxSlides: 14,
+        moveSlides: 1,
+        infiniteLoop: false,
+        hideControlOnEnd: true,
+        dots: false,
+        slideMargin: 0
+    });
+
+    jQuery(function () {
+        jQuery(document).on('click', '.next_sub_button', function () {
+            var mainparents = jQuery(this).parents('.player_position_column');
+            if (jQuery(this).parents('.sub_child').next().is('.sub_child')) {
+                mainparents.children('.sub_child').hide();
+                jQuery(this).parents('.sub_child').next('.sub_child').show();
+            }
+        });
+        jQuery(document).on('click', '.prev_sub_button', function () {
+            var mainparents = jQuery(this).parents('.player_position_column');
+            if (jQuery(this).parents('.sub_child').prev().is('.sub_child')) {
+                mainparents.children('.sub_child').hide();
+                jQuery(this).parents('.sub_child').prev('.sub_child').show();
+            }
+        });
+    });
+
+</script>
+    
+    
+    <script type="text/javascript">
+        $(document).ready(function () {
+            $("*").dblclick(function (e) {
+                e.preventDefault();
+            });
+        });
+    </script>
+
+
+<script type="text/javascript">
+    jQuery(function () {
+
+        jQuery(document).on('click', '.popup_view', function () {
+            jQuery('body').addClass('popup_view_on');
+            var wheight = jQuery(window).height();
+            jQuery('body').css("height", wheight + "px");
+            jQuery('body').css("overflow", "hidden");
+            jQuery(document).on('click', '.close_btn', function () {
+                jQuery('body').removeClass('popup_view_on');
+                jQuery('body').css("height", "100%");
+                jQuery('body').css("overflow", "auto");
+            });
+        });
+
+        //haha gibts auch
+        jQuery(document).on('click', '.edit_btn_close', function () {
+            jQuery('body').css("height", "100%");
+            jQuery('body').css("overflow", "auto");
+        });
+
+        /*jQuery('.open_form_item').click(function () {
+            jQuery(this).toggleClass('active_btn');
+            jQuery(this).closest('.comment_table_row').next('.comment_form_box').slideToggle();
+            return false;
+        });
+        jQuery('.close_form_item').click(function () {
+            jQuery(this).closest('.comment_table').find('.open_form_item').toggleClass('active_btn');
+            jQuery(this).closest('.comment_form_box').slideToggle();
+            return false;
+        });*/
+    });
+</script>
+<script type="text/javascript">
+    jQuery('[data-circle]').circleType({radius: 370});
+    jQuery(".show_more_feature a").click(function () {
+        jQuery(".awards_feature").removeClass("hide");
+        jQuery(this).closest('.show_more_feature').addClass("hide");
+    });
+</script>
+<script type="text/javascript">
+    $(document).click(function () { //on page all
+        $('[data-bs-toggle=modal]').css('pointer-events', 'all'); //activate all pointer-events on body
+    });
+</script>
+
+<script type="text/javascript">
+    $(function () {
+        $('input').focusin(function () {
+            $(this).attr('placeholder', '');
+        });
+    });
+
+</script>
+
+
+<!-- GOOGLE STRUKTUR DATA -->
+<!-- GOOGLE STRUKTUR DATA -->
+<script type="application/ld+json">
+	[
+		{
+		  "@context" : "http://schema.org",
+		  "@type" : "WebSite",
+		  "name" : "LigaInsider",
+		  "url" : "https://www.ligainsider.de"
+		}
+			]
+</script>
+
+<script>window.pushMST_config={"vapidPK":"BLJU9f_gB2aT6qxX4sYc1hwtEdqIZRvtIhK_3rw51JK0jesSh3IUrnRw2yGBeJbW3KCHkRmuwebO8qv58CzKH9g","enableOverlay":true,"swPath":"/sw.js","i18n":{}};
+    var pushmasterTag = document.createElement('script');
+    pushmasterTag.src = "https://cdn.pushmaster-cdn.xyz/scripts/publishers/6474ba7297520200086c3cb7/SDK.js";
+    pushmasterTag.setAttribute('defer','');
+
+    var firstScriptTag = document.getElementsByTagName('script')[0];
+    firstScriptTag.parentNode.insertBefore(pushmasterTag, firstScriptTag);
+</script>
+
+<!-- TEST KOMMENT -->
+
+<script type="text/javascript">
+    function removeAllMarks(){
+        $('.markierung').removeClass('markierung');
+        $('.full-opacity').each(function () {
+            $(this).removeClass('full-opacity');
+        });
+    }
+</script>
+
+<script src="/public/desktop/js/metatag-loader.js"></script>
+
+<div id="wall-backdrop" class="wall-backdrop" aria-hidden="true" data-platform="desktop"
+     data-rc-key="strp_jCuKCdYbSzCJyvEhzYFVRhDUbpK"
+     data-rc-checkout-url=""
+     data-user-id="0">
+  <div class="wall-card" role="dialog" aria-modal="true" aria-labelledby="wall-title">
+
+    <div class="wall-header">
+      <h1 id="wall-title">Adblocker erkannt</h1>
+      <p class="intro">Wir arbeiten sieben Tage die Woche, um dich mit den besten Infos zu versorgen.<br>Das finanzieren wir mit Werbung &mdash; und die kommt gerade nicht bei dir an. Dein Support macht den Unterschied.</p>
+      <p class="decide">Entscheide du, wie du uns unterstützen möchtest:</p>
+    </div>
+
+    <div class="wall-grid">
+      <!-- Linke Spalte: Adblocker ausschalten -->
+      <div class="wall-col left">
+        <h2>LigaInsider weiterhin mit Werbung lesen</h2>
+        <p class="sub">Schalte deinen Adblocker für ligainsider.de aus und lies wie gewohnt kostenlos weiter. Wir zeigen dir wie.</p>
+        <div>
+          <a class="wall-redirect" href="/adblocker-deaktivieren/" data-gatrack="adblock-redirect-help">
+            <div class="wall-redirect__body">
+              <h3>So schaltest du den Adblocker aus</h3>
+              <p>Schritt-für-Schritt-Anleitung für uBlock Origin, AdBlock Plus, AdGuard, VPN-Apps, Browser-Blocker und mehr — und Hilfe, wenn das Banner trotz ausgeschaltetem Blocker erscheint.</p>
+            </div>
+            <span class="wall-redirect__arrow" aria-hidden="true">→</span>
+          </a>
+          <button class="btn btn-primary" id="btn-reload" type="button">&#8635; Ich hab's gemacht &mdash; Seite neu laden</button>
+        </div>
+      </div>
+
+      <div class="wall-vdivider" aria-hidden="true"></div>
+
+      <!-- Rechte Spalte: Plus-Abo -->
+      <div class="wall-col right">
+        <h2>LigaInsider ohne Werbung lesen</h2>
+        <p class="sub">Ein Abo, das mehr freischaltet als nur Werbefreiheit.</p>
+        <div>
+          <div class="price-row">
+            <span class="price" id="wall-price" data-wall-price="monthly">3,99&nbsp;€</span>
+            <span class="price-note">/ Monat &middot; jederzeit kündbar</span>
+          </div>
+          <div class="price-alt">oder <b id="wall-price-yearly" data-wall-price="yearly">34,99&nbsp;€/Jahr</b> &mdash; nur <b id="wall-price-monthly-equiv" data-wall-price="monthly-equiv">2,92&nbsp;€/Monat</b> <span class="badge" id="wall-save-pct" data-wall-price="save">27&nbsp;% SPAREN</span></div>
+        </div>
+        <ul class="benefits">
+          <li><span class="check">&#10003;</span><span>Komplett <b>werbefrei</b> &mdash; ohne Werbe-Cookies &amp; Tracking</span></li>
+          <li><span class="check">&#10003;</span><span>Die <b>LigaInsider App</b> für iOS &amp; Android inklusive</span></li>
+          <li><span class="check">&#10003;</span><span><b>Push zu deinen Spielern</b> &mdash; immer als Erster informiert</span></li>
+          <li><span class="check">&#10003;</span><span>Teste schon jetzt <b>das neue LigaInsider</b> &mdash; vor allen anderen</span></li>
+        </ul>
+        <div class="cta-wrap">
+          <a href="/plus/" class="btn btn-outline" id="btn-plus">Plus ansehen</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Login-Leiste (Zustand: ausgeloggt) -->
+    <!-- 2026-08-19: "Einloggen & weiterlesen" verlinkt jetzt auf /login/ statt
+         Inline-Login-Form. Inline-Form entfernt (User-Feedback: einfacherer
+         Login-Flow über die dedizierte Login-Seite). li-wall.js Click- und
+         Submit-Handler wurden ebenfalls entfernt. -->
+    <div id="bar-logged-out">
+      <div class="login-bar">
+        <span>Du hast bereits ein <b>Plus-Abo</b>? Kein Grund, hier etwas freizuschalten.</span>
+        <a href="/login/">Einloggen &amp; weiterlesen &rarr;</a>
+      </div>
+    </div>
+
+    <!-- Status-Leiste (Zustand: angemeldet, aber KEIN Plus-Abo) -->
+    <div id="bar-logged-in" class="" style="display:none">
+      <span class="msg"><span class="dot">&#9679;</span><span>Angemeldet als <b id="authed-name"></b> &mdash; für dieses Konto ist <b>kein Plus-Abo</b> aktiv. Erlaube Werbung oder hol dir Plus, um weiterzulesen.</span></span>
+      <a href="#" id="logout-link">Abmelden</a>
+    </div>
+
+    <div class="wall-footer">
+      <nav>
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+      </nav>
+    </div>
+  </div>
+</div>
+<script>
+window.__abSelfBlocked = null; /* null = unbekannt, true = gefiltert, false = ok */
+window.__abOnProbeLoad = function () { window.__abSelfBlocked = false; };
+window.__abOnProbeError = function () {
+    window.__abSelfBlocked = true;
+    try {
+        var wall = document.getElementById('wall-backdrop');
+        if (!wall) { return; }
+        wall.classList.add('is-visible');
+        wall.setAttribute('aria-hidden', 'false');
+        document.documentElement.classList.add('wall-locked');
+        if (document.body) { document.body.classList.add('wall-locked'); }
+    } catch (e) {}
+};
+</script>
+<script>
+window["reg1001fb36"] = window["reg1001fb36"] || {};
+(function (NS) {
+    NS.classes  = ["g_d386df","p_df56e5","b_e55e95","pub_86df56","adslot_56e55e","spons_d386df","sponsorlink_df56e5","adwrap_e55e95","promo_86df56","track_56e55e","bannerad_d386df","mrec_df56e5","hrec_e55e95"];
+    NS.probeUrl = "/8b49cb43.gif?d=2026-12-07";
+    NS.probes   = [{"id":"adsbygoogle","url":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js","method":"fetch","timeout":3000,"weight":2},{"id":"gpt","url":"https://securepubads.g.doubleclick.net/tag/js/gpt.js","method":"fetch","timeout":3000,"weight":2},{"id":"stroeer","url":"https://cdn.stroeerdigitalgroup.de/metatag/live/ligainsider/metaTag.min.js","method":"fetch","timeout":3000,"weight":3}];
+    NS.quorum   = 2;
+    NS.ready    = true;
+})(window["reg1001fb36"]);
+</script>
+<script src="/js/d585bb04.js" defer
+        data-ns="reg1001fb36"
+        onload="__abOnProbeLoad()" onerror="__abOnProbeError()"></script>
+<script src="/js/a1bd662c.js" defer
+        data-ns="reg1001fb36"></script>
+
+
+</body>
+</html>

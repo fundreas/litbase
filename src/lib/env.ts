@@ -34,6 +34,18 @@ function trimTrailingSlash(value: string): string {
 }
 
 /**
+ * A variable with **no default**: either a URL, or nothing at all.
+ *
+ * An unset variable and one set to the empty string mean the same thing here —
+ * a CI job that passes a missing secret through writes the second, and a
+ * feature switched on by an empty base URL would fetch the app's own origin.
+ */
+function optionalUrl(value: string | undefined): string | undefined {
+  const trimmed = trimTrailingSlash((value ?? '').trim())
+  return trimmed === '' ? undefined : trimmed
+}
+
+/**
  * **Where the card exporter fetches images from**, which is not where the app
  * shows them.
  *
@@ -135,6 +147,27 @@ export const env = {
   pointcastBaseUrl: trimTrailingSlash(
     import.meta.env.VITE_POINTCAST_BASE_URL || DEFAULT_POINTCAST_BASE_URL,
   ),
+  /**
+   * **`VITE_LIGAINSIDER_BASE_URL` — the hop in front of ligainsider.de**, and
+   * the switch that decides whether this app shows its news at all.
+   *
+   * ligainsider sends no `Access-Control-Allow-Origin` on anything, so its
+   * pages can only be read as HTML through a proxy of our own:
+   * `http://localhost:3018/li-web` in development, a host of its own in
+   * production — see [`openresty/nginx.conf`](../../openresty/nginx.conf).
+   *
+   * **Never derived from `apiBaseUrl`**, unlike {@link resolveCdnExportBaseUrl}
+   * above. The CDN prefix is a sibling of the API one on the same machine and
+   * always will be; ligainsider is a third party being read on its own terms
+   * and lives wherever the deployment puts it.
+   *
+   * **No default, deliberately.** `undefined` means there is no proxy, and the
+   * app then does what it did before there was one: the player and club pages
+   * link out to ligainsider.de instead of carrying a news page. A default
+   * pointing at the site itself would be a fetch the browser is guaranteed to
+   * refuse.
+   */
+  ligainsiderBaseUrl: optionalUrl(import.meta.env.VITE_LIGAINSIDER_BASE_URL),
   isDev: import.meta.env.DEV,
   devProfile: readDevProfile(),
 } as const

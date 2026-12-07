@@ -15,6 +15,13 @@ export const TEAM_TABS = {
   squad: 'squad',
   matches: 'matches',
   live: 'live',
+  /**
+   * LigaInsider's club news. Conditional like `live`, for a different reason:
+   * `live` comes and goes with the clock, `news` with whether a proxy in front
+   * of ligainsider is configured and the table knows this club — see
+   * [`useLigainsiderTarget`](../../api/hooks/useLigainsiderNews.ts).
+   */
+  news: 'news',
 } as const
 
 export type TeamTab = (typeof TEAM_TABS)[keyof typeof TEAM_TABS]
@@ -31,5 +38,6 @@ export function teamTabFromPath(pathname: string): TeamTab {
   if (pathname.endsWith(`/${TEAM_TABS.squad}`)) return TEAM_TABS.squad
   if (pathname.endsWith(`/${TEAM_TABS.matches}`)) return TEAM_TABS.matches
   if (pathname.endsWith(`/${TEAM_TABS.live}`)) return TEAM_TABS.live
+  if (pathname.endsWith(`/${TEAM_TABS.news}`)) return TEAM_TABS.news
   return TEAM_TABS.overview
 }

@@ -1,52 +1,57 @@
-import { ExternalLink, Newspaper } from 'lucide-react'
+import { ChevronRight, ExternalLink, Newspaper } from 'lucide-react'
+import { Link } from 'react-router'
 
-import { useLigainsider } from '@/api/hooks/useLigainsider'
+import { useLigainsiderTarget } from '@/api/hooks/useLigainsiderNews'
 
 /**
- * The way out to ligainsider.de — a player's page, or a club's news.
+ * The way to ligainsider's news — **into the app where that is possible, out
+ * to the site where it is not.**
  *
- * **A link, not the news itself**, because that is all a static app can do
- * with a site that sends no CORS headers; see
- * [`useLigainsider`](../api/hooks/useLigainsider.ts). It is a full-width row in
- * the same clothes as a card, so it reads as one more block of the page rather
- * than a footnote, and it sits last: it is where to go *next*, after the page
- * has said what it knows.
+ * It is one row either way, in the same clothes as a card, last on the page:
+ * where to go *next*, after the page has said what it knows. What changes is
+ * where it goes.
+ *
+ * | | |
+ * | --- | --- |
+ * | A proxy is configured | the app's own [news page](./ligainsider/LigainsiderNewsTab.tsx), one tap away and still in the app |
+ * | None is | ligainsider.de itself, in a new tab, exactly as before |
+ *
+ * The second is not a degraded mode to be ashamed of — it is what this row was
+ * for two months, and it lands the reader on the very page the headlines are
+ * on. See [the docs](../../docs/ligainsider.md).
  *
  * Renders nothing until the index has loaded, and nothing at all for an id the
  * index does not know — a player the pairing script could not place, or a
  * competition ligainsider does not cover. A row that said "no link" would be a
  * row about the app's shortcomings.
  *
- * Opens in a new tab: the reader is leaving the app for another site, and the
- * back gesture should bring them back to this page, not to wherever they went
- * on ligainsider.
+ * The external form opens in a new tab: the reader is leaving the app for
+ * another site, and the back gesture should bring them back to this page, not
+ * to wherever they went on ligainsider.
  */
 export function LigainsiderLink({
   kind,
   id,
   name,
+  leagueId,
 }: {
   kind: 'player' | 'team'
   /** The Kickbase id of the player or club. */
   id: string
   /** For the line under the title — "Aktuelle News zu Michael Olise". */
   name: string | undefined
+  /** The league the news page lives under; every route in the app is in one. */
+  leagueId: string | undefined
 }) {
-  const index = useLigainsider()
-  const url =
-    kind === 'player'
-      ? index.data?.playerUrl.get(id)
-      : index.data?.teamUrl.get(id)
+  const target = useLigainsiderTarget(kind, id)
 
-  if (url === undefined) return null
+  if (target.siteUrl === undefined) return null
 
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 transition-colors hover:bg-surface-2/60"
-    >
+  const className =
+    'flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 transition-colors hover:bg-surface-2/60'
+
+  const body = (
+    <>
       <Newspaper
         size={18}
         aria-hidden="true"
@@ -62,6 +67,34 @@ export function LigainsiderLink({
             : `Aktuelle News zu ${name}`}
         </span>
       </span>
+    </>
+  )
+
+  if (target.hasNews && leagueId !== undefined) {
+    const segment = kind === 'player' ? 'players' : 'teams'
+    return (
+      <Link
+        to={`/leagues/${leagueId}/${segment}/${id}/news`}
+        className={className}
+      >
+        {body}
+        <ChevronRight
+          size={16}
+          aria-hidden="true"
+          className="shrink-0 text-faint"
+        />
+      </Link>
+    )
+  }
+
+  return (
+    <a
+      href={target.siteUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={className}
+    >
+      {body}
       <ExternalLink
         size={14}
         aria-hidden="true"
