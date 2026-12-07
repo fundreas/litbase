@@ -1,6 +1,5 @@
 import { Binoculars, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { useSearchParams } from 'react-router'
 
 import { useScoutPlayer } from '@/api/hooks/useScoutedPlayers'
 import type { TeamSummary } from '@/api/hooks/useCompetition'
@@ -19,15 +18,10 @@ import {
   cutSummary,
   filterScouted,
   sortScouted,
-  SCOUT_FILTERS,
-  SCOUT_OWNERSHIPS,
   SCOUT_SORTS,
-  type ScoutCuts,
-  type ScoutFilter,
   type ScoutedRowModel,
-  type ScoutOwnership,
-  type ScoutSort,
 } from './scoutedList'
+import { useScoutedView } from './useScoutedView'
 
 /**
  * **The players you are watching** — Kickbase's *Scoutliste*, as a view of the
@@ -71,7 +65,9 @@ import {
  *
  * All three live in the query string (`?sort=`, `?on=`, `?own=`), so a list
  * sorted by value and cut to the free agents on the market is a thing that
- * survives a refresh and can be sent to somebody.
+ * survives a refresh and can be sent to somebody — and they are kept on the
+ * device besides, so the next visit opens on the view the last one left. A
+ * link still wins over that memory; see [`useScoutedView`](./useScoutedView.ts).
  *
  * The **position** chips the other market views carry are deliberately absent:
  * this list is already cut to a handful of players you chose, and cutting it
@@ -109,18 +105,13 @@ export function ScoutedListTab({
   error: Error | null
   onRetry: () => void
 }) {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const { sort, cuts, setSort, setCuts } = useScoutedView()
   const [isSheetOpen, setIsSheetOpen] = useState(false)
   const [isClearOpen, setIsClearOpen] = useState(false)
   /* **The player the last swipe took off**, kept only so he can be put back —
      the whole row, because that is what an optimistic undo needs and the
      server has already given it to us. `null` is "nothing to take back". */
   const [removed, setRemoved] = useState<ScoutedPlayer | null>(null)
-  const sort = toSort(searchParams.get('sort'))
-  const cuts: ScoutCuts = {
-    market: toFilter(searchParams.get('on')),
-    ownership: toOwnership(searchParams.get('own')),
-  }
   const scout = useScoutPlayer(leagueId)
   /* Stable, because the toast's dismissal timer is keyed on it: a fresh
      function each render would restart the six seconds on every tick of the
@@ -132,23 +123,6 @@ export function ScoutedListTab({
   const shown = sortScouted(filterScouted(rows, cuts), sort)
   const summary = cutSummary(cuts)
   const cutCount = activeCutCount(cuts)
-
-  /* The sheet is a filter, not a destination: twenty taps inside it should
-     leave one entry behind, so `back` means "off the scout list" rather than
-     "the previous choice". A default is never written — a parameter naming
-     the absence of a choice is noise in a shared link. */
-  const write = (next: Record<string, string | undefined>) => {
-    setSearchParams(
-      (params) => {
-        for (const [key, value] of Object.entries(next)) {
-          if (value === undefined) params.delete(key)
-          else params.set(key, value)
-        }
-        return params
-      },
-      { replace: true },
-    )
-  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -238,15 +212,8 @@ export function ScoutedListTab({
         onOpenChange={setIsSheetOpen}
         sort={sort}
         cuts={cuts}
-        onSort={(next) => {
-          write({ sort: next === 'added' ? undefined : next })
-        }}
-        onCuts={(next) => {
-          write({
-            on: next.market === 'all' ? undefined : next.market,
-            own: next.ownership === 'all' ? undefined : next.ownership,
-          })
-        }}
+        onSort={setSort}
+        onCuts={setCuts}
       />
 
       {isPending ? (
@@ -372,25 +339,4 @@ export function ScoutedListTab({
       )}
     </div>
   )
-}
-
-/** `?sort=` → an ordering. Anything unknown falls back to the default. */
-function toSort(raw: string | null): ScoutSort {
-  return SCOUT_SORTS.some((option) => option.key === raw)
-    ? (raw as ScoutSort)
-    : 'added'
-}
-
-/** `?on=` → the market cut. Anything unknown falls back to the whole list. */
-function toFilter(raw: string | null): ScoutFilter {
-  return SCOUT_FILTERS.some((option) => option.key === raw)
-    ? (raw as ScoutFilter)
-    : 'all'
-}
-
-/** `?own=` → the ownership cut, by the same rule. */
-function toOwnership(raw: string | null): ScoutOwnership {
-  return SCOUT_OWNERSHIPS.some((option) => option.key === raw)
-    ? (raw as ScoutOwnership)
-    : 'all'
 }
