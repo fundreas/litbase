@@ -30,8 +30,7 @@ it is what bookmarks and shared links point at. The drawer entry is
 ## Layout
 
 ```
-  MADMASSCREM Sunday Leauge
-  Was in der Liga passiert ist
+  Feed
 
   ( Alle ) ( 📰 News ) ( Transfers )
 
@@ -51,9 +50,14 @@ it is what bookmarks and shared links point at. The drawer entry is
   └─────────────────────────────┘
 ```
 
-The heading is the **league's name**, not "Aktivitäten": this is the league's
-front door, and the drawer entry beside it already says what kind of page it
-is.
+The heading is **Feed**, and there is no subtitle.
+
+It was the league's name over *Was in der Liga passiert ist* — the league's
+front door naming itself. Both came off: the league is named in the
+[header](../routing-and-layout.md#header) and at the top of the drawer on
+every screen, so repeating it here spent the widest line on the page on
+something the reader already knew, and the subtitle described a list that is
+directly underneath and describes itself.
 
 ## Data
 

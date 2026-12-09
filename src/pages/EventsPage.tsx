@@ -15,19 +15,22 @@ import { useActiveLeague } from '@/league/useActiveLeague'
  * The feed is the one thing here that exists nowhere else in the app: what has
  * happened in the league since you last looked. So it *is* the page.
  *
- * The heading is the league's name rather than "Aktivitäten" — the page is the
- * league's front door, and the drawer entry beside it already says what kind
- * of page it is.
+ * The heading is just **Feed**, and there is no subtitle.
+ *
+ * It was the league's name over *Was in der Liga passiert ist* — the league's
+ * front door naming itself. Both came off: the league is named in the header
+ * and at the top of the drawer on every screen, so repeating it here spent the
+ * widest line on the page on something the reader already knew, and the
+ * subtitle described a list that is directly underneath and describes itself.
+ * What is left says which of the app's pages this is, which is the one thing a
+ * heading is for.
  */
 export function EventsPage() {
-  const { league, leagueId } = useActiveLeague()
+  const { leagueId } = useActiveLeague()
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeading
-        title={league.name}
-        subtitle="Was in der Liga passiert ist"
-      />
+      <PageHeading title="Feed" />
       <ActivityFeed leagueId={leagueId} />
     </div>
   )
