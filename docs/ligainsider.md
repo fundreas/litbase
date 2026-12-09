@@ -76,23 +76,58 @@ the tab and the page can never disagree about which case this is.
 
 ## The two pages, and what is read off them
 
-Verified against the live markup on **2026-12-07**, which is also the date of
-the saved pages under [`test-data/ligainsider/`](../test-data/ligainsider/).
+Verified against the live markup on **2026-12-07** (desktop) and
+**2026-12-09** (mobile), which are the dates of the four saved pages under
+[`test-data/ligainsider/`](../test-data/ligainsider/).
 
 **Always request with a trailing slash** — without one ligainsider answers a
 301. (The proxy rewrites that redirect back into its own prefix, so it works
 either way; it is still a wasted round trip.)
 
+### A phone gets a different page, and the app does not get a say
+
+> This cost a release. The parser knew one template, the app is built for a
+> phone, and a phone is served the other one — so the News tab and the feed's
+> news rows read *keine News* on the one device the whole app is for, while a
+> `curl` from a laptop returned nine perfectly good articles.
+
+ligainsider answers a **mobile user agent with a `302` to `/mobile/…`** and
+serves that path entirely different markup:
+
+```
+GET /li-web/waldemar-anton_5837/        (iPhone UA)
+ → 302  Location: …/li-web/mobile/waldemar-anton_5837/      ← rewritten by the proxy
+ → 200  …different classes, different nesting, no comment counts
+```
+
+Three consequences, and all three are settled in
+[the parser](../src/lib/ligainsider/news.ts):
+
+- **It cannot be avoided.** `fetch` follows redirects, and the user agent is
+  the browser's to send. Asking for the desktop template would mean lying
+  about the device.
+- **So each parser tries the layouts it knows and takes the first that yields
+  anything** (`firstLayout`). Markup sniffing is not a hack here — it is the
+  only question there is to ask.
+- **The `/mobile/` prefix is stripped off every path.** It is a rendering
+  variant, not an identity, and the mobile page's own `<link rel="canonical">`
+  agrees; the app uses the path as the article's identity — the
+  de-duplication key, the feed row's id, the seen-set the
+  [toasts](#what-counts-as-new) are diffed against — so two devices must agree
+  on what an article is called. Nothing is lost: the plain path answers with
+  the mobile page on a phone anyway.
+
 ### A player — `<base>/<player path>/`, page *n* at `…/<n>/`
 
-Each item is a `.news_container .news_row`:
+| What | Desktop — `.news_container .news_row` | Mobile — `.news_post_row` |
+| ---- | ----- | ----- |
+| Title, and the article's link | `.news_column_left h3 a` | `.news_post_info a`, inside a `strong` |
+| Category | the `alt` of `.news_icon img` — "Sonstiges / Interview / Persönliches", "Angeschlagen", "Fit" | the same |
+| Date | `.news_column_mid span`, `03.12.2026 - 10:48` | `.news_post_column.float-end span`, `Gestern \| 08.12.2026 15:17` |
+| Comments | `.comment_item small` | **not printed at all** |
 
-| What | Where |
-| ---- | ----- |
-| Title, and the article's link | `.news_column_left h3 a` — `href` is site-relative |
-| Category | the `alt` of `.news_icon img` — "Sonstiges / Interview / Persönliches", "Angeschlagen", "Fit" |
-| Date | `.news_column_mid span`, `03.12.2026 - 10:48` (German local time) |
-| Comments | `.comment_item small` |
+Both `href`s are site-relative; the mobile one carries the `/mobile/` prefix,
+which comes off.
 
 A player's page carries **other players' articles** where he is mentioned in
 them, and the link is the article's — so a row on Olise's page may well open a
@@ -101,30 +136,33 @@ it.
 
 ### A club — `<base>/<team path>/verein/news/`
 
-Each item is a `.feature_column`:
+Each item is a `.feature_column` on **both** templates. Everything inside it
+moved:
 
-| What | Where |
-| ---- | ----- |
-| Title, and the article's link | `a.newsboxlink`, with the `h3` inside |
-| Player | `a.profile_link_box span` |
-| Status | the `alt` of `.social_left_icon img` — "Angeschlagen" |
-| Time | `.player_photo_social small.float-start`, **relative**: "Vor 1 Std.", "Gestern" |
-| Photo | `.player_photo img`, on `cdn.ligainsider.de` |
-| Comments | `a.small_comment_top small` |
+| What | Desktop | Mobile |
+| ---- | ----- | ----- |
+| Title, and the article's link | `a.newsboxlink`, with the `h3` inside | `.feature_column_info strong a` |
+| Player | `a.profile_link_box span` | `.feature_column_info span a` |
+| Status | the `alt` of `.social_left_icon img` — "Angeschlagen" | the `alt` of `.plus_icon img` |
+| Time | `.player_photo_social small.float-start`, **relative**: "Vor 1 Std.", "Gestern" | the same |
+| Photo | `.player_photo img`, `src`, on `cdn.ligainsider.de` | the same element, **lazy** — the address is in `data-original` |
+| Comments | `a.small_comment_top small` | `.feature_social_right a small` |
 
-**Not every `.feature_column` is an article.** The grid carries empty ones where
-the page puts its advertising; they have no link in them, which is what drops
-them.
+**Not every `.feature_column` is an article.** The desktop grid carries empty
+ones where the page puts its advertising; they have no link in them, which is
+what drops them. The first card of a club's list is the **club's own** news
+rather than a player's, on both templates.
 
 ### Both — the pagination
 
-`.news_pagination_right a` holds *Weiter* then *Ende*. The app follows the first
-of the two, as a path, and stops when there is none: on the last page both are
-`javascript:void(0)`. **Read, not counted** — the two lists number themselves
-differently (`/michael-olise_37170/2/` against
+`.news_pagination_right a` holds *Weiter* then *Ende*, on all four pages. The
+app follows the first of the two, as a path, and stops when there is none: on
+the last page both are `javascript:void(0)`. **Read, not counted** — the lists
+number themselves differently (`/michael-olise_37170/2/` against
 `/fc-bayern-muenchen/1/verein/news/2/`) and following the link the page offers
-needs to know neither shape. The player page's links carry a `#news` fragment,
-which is stripped.
+needs to know neither shape. The links carry a fragment — `#news` on the
+desktop template, `#newsarea` on the mobile one — which is stripped, as is the
+`/mobile/` prefix.
 
 ### Times are printed as ligainsider writes them
 
@@ -160,7 +198,12 @@ function**: an HTML string in, typed articles out. No fetching, no React, no
   themselves, and the character survives a copy-paste and a search.
 - **Markup that no longer matches yields an empty list, never a crash.** Every
   field is read through a selector that may match nothing, and the page says
-  "keine News" rather than failing.
+  "keine News" rather than failing. That is also its one weakness, and it is
+  worth saying plainly: a template nobody knew about is *indistinguishable*
+  from a player with no news. The mobile layout went unnoticed for exactly
+  that reason — see [the box above](#a-phone-gets-a-different-page-and-the-app-does-not-get-a-say)
+  — so when the News view is empty on a device, the first thing to check is
+  what that device was actually served.
 
 The [tests](../src/lib/ligainsider/news.test.ts) run the parser against the two
 saved pages in `test-data/ligainsider/` under `jsdom`, which parses HTML to the
@@ -227,9 +270,10 @@ side of it:
 
 ### Times become instants, but only here
 
-A player's page writes `03.12.2026 - 10:48` — German wall-clock time with no
-zone on it — and `LigainsiderArticle.time` keeps it exactly as written, because
-that is what the News tab shows. The **feed** needs the opposite: a news row
+A player's page writes `03.12.2026 - 10:48` on the desktop template and
+`Gestern | 08.12.2026 15:17` on the mobile one — German wall-clock time with no
+zone on it either way — and `LigainsiderArticle.time` keeps whichever arrived
+exactly as written, because that is what the News tab shows. The **feed** needs the opposite: a news row
 has to sort against transfers that arrive as UTC.
 
 So [`articleInstant`](../src/lib/ligainsider/news.ts) reads the stamp as
@@ -272,7 +316,12 @@ is supposed to find you elsewhere.
 | With the switch off | Nothing but what a reader opening the feed asks for |
 
 So a tab left in front for an hour is roughly 300 page reads; a phone in a
-pocket is zero. If that ever needs to come down, the knobs in order are the
+pocket is zero. **On a phone it is two hops per page**, because ligainsider
+redirects the plain path to `/mobile/…` — see
+[A phone gets a different page](#a-phone-gets-a-different-page-and-the-app-does-not-get-a-say).
+The redirect is cheap and the alternative would be storing a device-specific
+path in the table, which would be wrong the moment the same account opened the
+app on a laptop. If that ever needs to come down, the knobs in order are the
 interval, then the limiter, then reading fewer players.
 
 ### What counts as new

@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest'
 
 import PLAYER_PAGE from '../../../test-data/ligainsider/player-michael-olise_37170-20261207.html?raw'
+import PLAYER_MOBILE_PAGE from '../../../test-data/ligainsider/player-mobile-waldemar-anton_5837-20261209.html?raw'
 import TEAM_PAGE from '../../../test-data/ligainsider/team-fc-bayern-muenchen-1-news-20261207.html?raw'
+import TEAM_MOBILE_PAGE from '../../../test-data/ligainsider/team-mobile-fc-bayern-muenchen-1-news-20261209.html?raw'
 
 import {
   articleInstant,
@@ -15,7 +17,13 @@ import {
 /**
  * Unit tests for the two ligainsider parsers, against the **saved pages** in
  * `test-data/ligainsider/` — Michael Olise's player page and FC Bayern's club
- * news, both fetched 2026-12-07.
+ * news, both fetched 2026-12-07, and the **mobile** template of each, fetched
+ * 2026-12-09 after it turned out to exist.
+ *
+ * The mobile pages are the fixtures that matter most, because they are the
+ * ones that were missing: ligainsider redirects a phone to `/mobile/…` and
+ * serves it other markup, so every reader on a phone — which is what this app
+ * is built for — got an empty list and a *keine News*.
  *
  * This is the one piece of the news feature that reads somebody else's markup,
  * so it is the one piece that breaks without anybody deploying anything. The
@@ -265,7 +273,11 @@ describe('articleInstant', () => {
     expect(articleInstant('Vor 3 Std.')).toBeUndefined()
     expect(articleInstant('03.12.2026')).toBeUndefined()
     expect(articleInstant('2026-12-03T10:48:00Z')).toBeUndefined()
-    expect(articleInstant('03.12.2026 - 10:48:21')).toBeUndefined()
+    // Seconds have never been seen on either template; a stamp that carried
+    // them would still be read, to the minute.
+    expect(articleInstant('03.12.2026 - 10:48:21')).toBe(
+      Date.UTC(2026, 11, 3, 9, 48),
+    )
   })
 
   it('refuses a date the calendar does not have', () => {
@@ -274,5 +286,128 @@ describe('articleInstant', () => {
     expect(articleInstant('03.13.2026 - 10:00')).toBeUndefined()
     expect(articleInstant('03.12.2026 - 25:00')).toBeUndefined()
     expect(articleInstant('03.12.2026 - 10:61')).toBeUndefined()
+  })
+})
+
+/**
+ * The **mobile** player page — `/mobile/waldemar-anton_5837/`, which is where
+ * ligainsider sends a phone and what every reader of this app on one actually
+ * gets. Different rows, a different title element, a different time and no
+ * comment count at all.
+ */
+describe('parsePlayerNews — the mobile template', () => {
+  const page = parsePlayerNews(PLAYER_MOBILE_PAGE)
+
+  it('reads every row of the news list', () => {
+    expect(page.articles).toHaveLength(9)
+  })
+
+  it('reads a row whole', () => {
+    expect(first(page.articles)).toEqual({
+      // `/mobile/` is taken off: it is a rendering variant, not an identity.
+      path: '/waldemar-anton_5837/kova-hofft-auf-kurzfristige-anton-rueckkehr-421833/',
+      title: 'Kovač hofft auf kurzfristige Anton-Rückkehr',
+      time: 'Gestern | 08.12.2026 15:17',
+      tag: 'Angeschlagen',
+      playerName: undefined,
+      image: undefined,
+      // The mobile row prints none, where the desktop row does.
+      commentCount: undefined,
+    })
+  })
+
+  it('strips the soft hyphens out of every title', () => {
+    for (const article of page.articles) {
+      expect(article.title).not.toContain('­')
+    }
+  })
+
+  it('carries no /mobile/ prefix into any path', () => {
+    for (const article of page.articles) {
+      expect(article.path.startsWith('/mobile/')).toBe(false)
+      expect(article.path.startsWith('/')).toBe(true)
+    }
+  })
+
+  it('reads the category off every row', () => {
+    expect(new Set(page.articles.map((article) => article.tag))).toEqual(
+      new Set(['Angeschlagen', 'Fit', 'Sonstiges / Interview / Persönliches']),
+    )
+  })
+
+  it('follows the pagination, fragment and prefix removed', () => {
+    expect(page.nextPath).toBe('/waldemar-anton_5837/2/')
+  })
+
+  it('reads an instant out of every row', () => {
+    for (const article of page.articles) {
+      expect(articleInstant(article.time)).toEqual(expect.any(Number))
+    }
+    expect(articleInstant(first(page.articles).time)).toBe(
+      // 08.12.2026 15:17 Berlin, which is CET in December.
+      Date.UTC(2026, 11, 8, 14, 17),
+    )
+  })
+})
+
+/**
+ * The **mobile** club page. The cell is still `.feature_column`, and
+ * everything inside it moved: the title into a `strong`, the player into the
+ * `span` above it, the status icon into `.plus_icon`, the comment count into
+ * `.feature_social_right` — and the portrait into `data-original`, because
+ * the mobile template lazy-loads its pictures.
+ */
+describe('parseTeamNews — the mobile template', () => {
+  const page = parseTeamNews(TEAM_MOBILE_PAGE)
+
+  it('reads every card of the grid', () => {
+    // Fifteen cells, fifteen articles — this snapshot carries none of the
+    // empty advertising cells the desktop grid has. A cell without a link in
+    // it is still dropped; see the next test.
+    expect(page.articles).toHaveLength(15)
+  })
+
+  it('drops a cell with no article in it', () => {
+    const html = `
+      <div class="feature_column"></div>
+      <div class="feature_column">
+        <div class="feature_column_info"><strong>Kein Link</strong></div>
+      </div>`
+    expect(parseTeamNews(html).articles).toEqual([])
+  })
+
+  it('reads a row whole', () => {
+    expect(first(page.articles)).toEqual({
+      path: '/fc-bayern-muenchen/1/jurasek-ueberragt-bayern-blamiert-sich-gegen-prag-421869/',
+      title: 'Jurásek überragt: Bayern blamiert sich gegen Prag',
+      time: 'Gestern',
+      tag: 'Sonstiges / Interview / Persönliches',
+      // The club's own news, so the "player" is the club — the source's
+      // arrangement on both templates.
+      playerName: 'FC Bayern München',
+      image:
+        'https://cdn.ligainsider.de/images/teams/minor/fc-bayern-muenchen-wappen.jpg',
+      commentCount: 245,
+    })
+  })
+
+  it('reads the lazy-loaded portrait of every card that has one', () => {
+    const withImage = page.articles.filter(
+      (article) => article.image !== undefined,
+    )
+    expect(withImage.length).toBeGreaterThan(0)
+    for (const article of withImage) {
+      expect(article.image).toMatch(/^https:\/\//)
+    }
+  })
+
+  it('carries no /mobile/ prefix into any path', () => {
+    for (const article of page.articles) {
+      expect(article.path.startsWith('/mobile/')).toBe(false)
+    }
+  })
+
+  it('follows the pagination', () => {
+    expect(page.nextPath).toBe('/fc-bayern-muenchen/1/verein/news/2/')
   })
 })

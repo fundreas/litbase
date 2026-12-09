@@ -1,0 +1,1711 @@
+<!DOCTYPE HTML>
+<html lang="de">
+<head>
+    <!--link rel="stylesheet" href="https://cdn.consentmanager.mgr.consensu.org/delivery/cmp.min.css" /-->
+    <!-- Didomi -->
+                <script>"use strict";function _typeof(t){return(_typeof="function"==typeof Symbol&&"symbol"==typeof Symbol.iterator?function(t){return typeof t}:function(t){return t&&"function"==typeof Symbol&&t.constructor===Symbol&&t!==Symbol.prototype?"symbol":typeof t})(t)}!function(){var t=function(){var t,e,o=[],n=window,r=n;for(;r;){try{if(r.frames.__tcfapiLocator){t=r;break}}catch(t){}if(r===n.top)break;r=r.parent}t||(!function t(){var e=n.document,o=!!n.frames.__tcfapiLocator;if(!o)if(e.body){var r=e.createElement("iframe");r.style.cssText="display:none",r.name="__tcfapiLocator",e.body.appendChild(r)}else setTimeout(t,5);return!o}(),n.__tcfapi=function(){for(var t=arguments.length,n=new Array(t),r=0;r<t;r++)n[r]=arguments[r];if(!n.length)return o;"setGdprApplies"===n[0]?n.length>3&&2===parseInt(n[1],10)&&"boolean"==typeof n[3]&&(e=n[3],"function"==typeof n[2]&&n[2]("set",!0)):"ping"===n[0]?"function"==typeof n[2]&&n[2]({gdprApplies:e,cmpLoaded:!1,cmpStatus:"stub"}):o.push(n)},n.addEventListener("message",(function(t){var e="string"==typeof t.data,o={};if(e)try{o=JSON.parse(t.data)}catch(t){}else o=t.data;var n="object"===_typeof(o)&&null!==o?o.__tcfapiCall:null;n&&window.__tcfapi(n.command,n.version,(function(o,r){var a={__tcfapiReturn:{returnValue:o,success:r,callId:n.callId}};t&&t.source&&t.source.postMessage&&t.source.postMessage(e?JSON.stringify(a):a,"*")}),n.parameter)}),!1))};"undefined"!=typeof module?module.exports=t:t()}();</script>
+    <script>
+        window._sp_queue = [];
+        window._sp_ = {
+            config: {
+                accountId: 375,
+                baseEndpoint: 'https://sourcepoint.ligainsider.de',
+                gdpr: { },
+                events: { onMessageReady: function() {
+                        console.log('[event] onMessageReady', arguments);
+                    },
+                    onMessageReceiveData: function() {
+                        console.log('[event] onMessageReceiveData', arguments);
+                    },
+                    onSPReady: function() {
+                        console.log('[event] onSPReady', arguments);
+                    },
+                    onError: function() {
+                        console.log('[event] onError', arguments);
+                    },
+                    onMessageChoiceSelect: function() {
+                        console.log('[event] onMessageChoiceSelect', arguments);
+                    },
+                    onConsentReady: function(consentUUID, euconsent) {
+                        console.log('[event] onConsentReady', arguments);
+                        // 2026-09-02 fix(consent): sp_consent_ready dispatchen, damit der
+                        // Listener in googleads.inc.php den GA-Vendor-Grant via __tcfapi
+                        // aufloesen kann. Zuvor nur console.log → Event feuerte nie →
+                        // analytics_storage blieb 'denied' → GA4 sendete keine Hits.
+                        window.dispatchEvent(new CustomEvent('sp_consent_ready'));
+                    },
+                    onPrivacyManagerAction: function() {
+                        console.log('[event] onPrivacyManagerAction', arguments);
+                    },
+                    onPMCancel: function() {
+                        console.log('[event] onPMCancel', arguments);
+                    } }
+            }
+        }
+    </script>
+    <script>
+        window.__liLoadSourcepoint = function () {
+            if (window.__liSpLoaded) return;
+            window.__liSpLoaded = true;
+            var s = document.createElement('script');
+            s.src = 'https://sourcepoint.ligainsider.de/unified/wrapperMessagingWithoutDetection.js';
+            s.async = true;
+            (document.head || document.documentElement).appendChild(s);
+        };
+        (function () {
+            function boot() {
+                if (typeof window.__liLoadSourcepoint === 'function') {
+                    window.__liLoadSourcepoint();
+                }
+            }
+            function start() { boot(); }
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', start);
+            } else {
+                start();
+            }
+        })();
+    </script>
+        <script>
+    var dataLayer = [];
+        dataLayer.push({'zone': 'playerpage'});
+        dataLayer.push({'device': 'mobile'});
+</script>
+        
+    <script>
+        dataLayer.push({'ad_forms': ['ligainsider_mr_1','ligainsider_mr_2','ligainsider_lb_1']});
+    </script>
+
+<!-- 1. Consent Mode v2 Defaults setzen (VOR allem anderen) -->
+<script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+
+    gtag('consent', 'default', {
+        'analytics_storage': 'denied',
+        'ad_storage': 'denied',
+        'ad_user_data': 'denied',
+        'ad_personalization': 'denied'
+    });
+</script>
+
+<!-- 2. GA4 laden (kann sofort laden, feuert aber erst bei Consent) -->
+<!-- Google tag (gtag.js) -->
+<script type="text/javascript" async src="https://www.googletagmanager.com/gtag/js?id=G-3SLWKGE09R"></script>
+<script type="text/javascript">
+    gtag('js', new Date());
+    gtag('config', 'G-3SLWKGE09R');
+</script>
+
+<!-- 3. Sourcepoint Consent-Update: Bei Zustimmung analytics freischalten -->
+<script>
+(function () {
+    var done = false;
+    function grant() {
+        if (done) return;
+        done = true;
+        gtag('consent', 'update', { 'analytics_storage': 'granted' });
+    }
+    function probe() {
+        if (done || typeof window.__tcfapi !== 'function') return;
+        try {
+            window.__tcfapi('getTCData', 2, function (tcData, success) {
+                if (done || !success || !tcData) return;
+                // TCF v2.5: nur bei vollstaendig geladenem / benutzerem Consent
+                // werten. Andere (cmpLoaded ohne Daten, scloaded etc) sind noch nicht
+                // aussagekraeftig. Purpose 1 = Information storage/access (Cookies,
+                // localStorage) — Mindestanforderung fuer GA4.
+                if ((tcData.eventStatus === 'tcloaded' || tcData.eventStatus === 'useractioncomplete') &&
+                    tcData.purpose && tcData.purpose.consents && tcData.purpose.consents[1]) {
+                    grant();
+                }
+            });
+        } catch (_) { /* __tcfapi geworfen → stillschweigend beenden */ }
+    }
+    // Primary-Pfad: SP-Wrapper feuert onConsentReady → sp_consent_ready (headtags.inc.php).
+    // Capture-Phase, damit der Listener so frueh wie moeglich laeuft.
+    window.addEventListener('sp_consent_ready', probe, true);
+    // Fallback: 2s warten, dann selbst pollen. Greift wenn SP-Wrapper nie laedt
+    // (Adblocker blockt sourcepoint.ligainsider.de oder Netzwerkfehler).
+    setTimeout(probe, 2000);
+})();
+</script>
+<!-- Meta Tags Ströer — wartet auf __tcfapi-Consent (Plan 99AbAsyncProbe).
+   Vorher: synchron <script async src="cdn.stroeerdigitalgroup.de/...">. Bei Adblocker +
+   Sourcepoint-Block kein CMP aber Ströer-Ads luden trotzdem (DSGVO-Drift).
+   Jetzt: poll __tcfapi('ping') bis cmpLoaded=true, dann auf tcloaded /
+   useractioncomplete warten, Purpose-1 Consent prüfen, erst dann Ströer laden. -->
+<script>
+    window.SDG = window.SDG || {};
+    window.SDG.cmd = window.SDG.cmd || [];
+    window.METATAG_CONFIG_URL = 'https://www.ligainsider.de/public/mobile/config/metatag-zones.json';
+    window.METATAG_CURRENT_ZONE = 'teamplayer';
+
+    function loadStroeer() {
+        if (window.__liStroeerLoaded) return;
+        window.__liStroeerLoaded = true;
+        var s = document.createElement('script');
+        s.src = 'https://cdn.stroeerdigitalgroup.de/metatag/live/ligainsider/metaTag.min.js';
+        s.async = true;
+        s.setAttribute('fetchpriority', 'high');
+        (document.head || document.documentElement).appendChild(s);
+    }
+
+    function waitForCmp() {
+        if (typeof window.__tcfapi !== 'function') {
+            // Kein __tcfapi (Sourcepoint komplett geblockt) → kein Ströer-Load.
+            return;
+        }
+        var attempts = 0;
+        var maxAttempts = 15; // 15 * 100ms = 1.5s
+        function tryPing() {
+            if (typeof window.__tcfapi !== 'function') return;
+            try {
+                window.__tcfapi('ping', 2, function (tcData, success) {
+                    if (success && tcData && tcData.cmpLoaded) {
+                        window.__tcfapi('addEventListener', 2, function (tcData, success) {
+                            if (!success || !tcData) return;
+                            // Purpose 1 = Information storage/access (TCF-v2).
+                            if ((tcData.eventStatus === 'tcloaded' || tcData.eventStatus === 'useractioncomplete') &&
+                                tcData.purpose && tcData.purpose.consents && tcData.purpose.consents[1]) {
+                                loadStroeer();
+                            }
+                        });
+                    } else if (++attempts < maxAttempts) {
+                        setTimeout(tryPing, 100);
+                    }
+                    // Timeout / kein CMP-Ready → kein Ströer (DSGVO).
+                });
+            } catch (_) {
+                // __tcfapi geworfen → kein Ströer.
+            }
+        }
+        tryPing();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', waitForCmp);
+    } else {
+        waitForCmp();
+    }
+</script>
+    <script src="https://www.flashb.id/universal/8dd4f845-f5d7-5e18-a485-e2d89c399ff0.js" async data-cfasync="false"></script>
+<script type="text/javascript" data-cfasync="false">
+    window._hbdbrk = window._hbdbrk || [];
+    window._hbdbrk.push(['_vars', {"page_type":"player","custom1":"mobile","custom2":"loggedout","custom3":"teamplayer","custom4":"borussia-dortmund","custom5":"waldemar-anton","no_ad":true}]);
+</script>
+        <!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-5FDBTH');</script>
+<!-- End Google Tag Manager -->
+	<meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0"/>
+		<meta name="csrf-comment-graph" content="1452b4f9ae4c8d4365e09eb00c7ec55721308d15f92a1ed3d6b4e48b9790c095" />
+	        <meta name="title" content="Waldemar Anton: Spielerprofil Borussia Dortmund 2026/27 - alle News und Statistiken">
+        <title itemprop="name">Waldemar Anton: Spielerprofil Borussia Dortmund 2026/27 - alle News und Statistiken</title>
+		<meta name="description" content="Spielerprofil vom Fußballspieler Waldemar Anton Borussia Dortmund - Alle Statistiken und aktuelle News zu Verletzungen und Gerüchten.">
+		<meta name="keywords" content="Waldemar Anton, Gerüchte, Wechsel, Verletzungen, News, Bundesliga, LigaInsider">
+		            <meta name="robots" content="index, follow" />
+            <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+            <meta name="bingbot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+				        					<link rel="canonical" href="https://www.ligainsider.de/waldemar-anton_5837/" />
+				<link rel="publisher" href="https://plus.google.com/b/101208492341690312283/"  />
+		<meta name="msvalidate.01" content="69DE6F67D30B6A68C6FAF50B6D429EA6" />
+		<!-- Google Site Verification -->
+		<meta name="google-site-verification" content="RPf0tGjke_zMLzNuqBtGBf9T13FwTm4VZGaOu_cp9qw">
+		<meta name="google-site-verification" content="d4UhUatXupYOdb7jNj2nWPD8ry09Se1Pp7DFCk65Bc0" />
+
+					<meta property="article:publisher" content="https://www.facebook.com/ligainsider"/>
+			<meta property="og:title" content="Waldemar Anton: Spielerprofil Borussia Dortmund 2026/27 - alle News und Statistiken">
+			<meta property="og:type" content="website">
+            <meta property="og:image" content="https://cdn.ligainsider.de/images/misc/logo_klein.jpg">
+			<meta property="og:url" content="https://www.ligainsider.de/mobile/waldemar-anton_5837/">
+			<meta property="og:site_name" content="https://www.ligainsider.de">
+			<meta property="og:description" content="Spielerprofil vom Fußballspieler Waldemar Anton Borussia Dortmund - Alle Statistiken und aktuelle News zu Verletzungen und Gerüchten.">
+		
+		<meta property="fb:admins" content="1285704853">
+
+
+
+				<link rel="image_src" href="https://cdn.ligainsider.de/images/misc/thumb_logo.png">
+
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="LigaInsider" />
+		<link rel="apple-touch-icon" sizes="57x57" href="https://cdn.ligainsider.de/images/favicon/apple-icon-57x57.png">
+		<link rel="apple-touch-icon" sizes="60x60" href="https://cdn.ligainsider.de/images/favicon/apple-icon-60x60.png">
+		<link rel="apple-touch-icon" sizes="72x72" href="https://cdn.ligainsider.de/images/favicon/apple-icon-72x72.png">
+		<link rel="apple-touch-icon" sizes="76x76" href="https://cdn.ligainsider.de/images/favicon/apple-icon-76x76.png">
+		<link rel="apple-touch-icon" sizes="114x114" href="https://cdn.ligainsider.de/images/favicon/apple-icon-114x114.png">
+		<link rel="apple-touch-icon" sizes="120x120" href="https://cdn.ligainsider.de/images/favicon/apple-icon-120x120.png">
+		<link rel="apple-touch-icon" sizes="144x144" href="https://cdn.ligainsider.de/images/favicon/apple-icon-144x144.png">
+		<link rel="apple-touch-icon" sizes="152x152" href="https://cdn.ligainsider.de/images/favicon/apple-icon-152x152.png">
+		<link rel="apple-touch-icon" sizes="180x180" href="https://cdn.ligainsider.de/images/favicon/apple-icon-180x180.png">
+		<link rel="icon" type="image/png" sizes="192x192"  href="https://cdn.ligainsider.de/images/favicon/android-icon-192x192.png">
+		<link rel="icon" type="image/png" sizes="32x32" href="https://cdn.ligainsider.de//images/favicon/favicon-32x32.png">
+		<link rel="icon" type="image/png" sizes="96x96" href="https://cdn.ligainsider.de//images/favicon/favicon-96x96.png">
+		<link rel="icon" type="image/png" sizes="16x16" href="https://cdn.ligainsider.de//images/favicon/favicon-16x16.png">
+		<link rel="manifest" href="https://cdn.ligainsider.de/images/favicon/manifest.json">
+		<!-- iPhone -->
+		<link rel="apple-touch-startup-image" media="(device-width: 320px)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-320x460.png">
+		<!-- iPhone (Retina) -->
+		<link rel="apple-touch-startup-image" media="(device-width: 320px) and (-webkit-device-pixel-ratio: 2)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-640x920.png">
+		<!-- iPad (portrait) -->
+		<link rel="apple-touch-startup-image" media="(device-width: 768px) and (orientation: portrait)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-768x1004.png">
+		<!-- iPad (landscape) -->
+		<link rel="apple-touch-startup-image" media="(device-width: 768px) and (orientation: landscape)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-748x1024.png">
+		<!-- iPad (Retina, portrait) -->
+		<link rel="apple-touch-startup-image" media="(device-width: 768px) and (orientation: portrait) and (-webkit-device-pixel-ratio: 2)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-1536x2008.png">
+		<!-- iPad (Retina, landscape) -->
+		<link rel="apple-touch-startup-image" media="(device-width: 768px) and (orientation: landscape) and (-webkit-device-pixel-ratio: 2)" href="https://cdn.ligainsider.de//images/icons/webapp/apple-touch-startup-image-1496x2048.png">
+		<meta name="msapplication-TileColor" content="#ffffff">
+		<meta name="msapplication-TileImage" content="/ms-icon-144x144.png">
+		<meta name="theme-color" content="#ffffff">
+        	<!-- R4.0c: BS 3.3.7 -> BS 5.3.3 (Big-Bang Layout-Switch). -->
+	<link type="text/css" href="/public/vendor/bootstrap-5.3.3/css/bootstrap.min.css" rel="stylesheet" />
+	<!-- R4.0b: bootstrap-select 1.13.x -> 1.14.0-beta3 (BS5-native, MIT). Datei
+	     umbenannt: bootstrap-select.css -> bootstrap-select.min.css. -->
+	<link type="text/css" href="/public/mobile/css/bootstrap-select.min.css" rel="stylesheet" />
+	<!--link type="text/css" href="/public/mobile/css/font-awesome.min.css" rel="stylesheet"/-->
+    <!-- R3.1.2: FA 6.2.0 cdnjs durch lokales FA 6.5.2 ersetzt.
+         R3.1.3 hat 21 FA-4-Aliase auf FA-6+-Namen migriert. v4-shims.min.css
+         bleibt als Defense-in-Depth fuer externe Plugins.
+         Quelle: public/vendor/fontawesome/ (R3.1.1). -->
+    <link rel="stylesheet" type="text/css" href="/public/vendor/fontawesome/css/all.min.css" />
+    <link rel="stylesheet" type="text/css" href="/public/vendor/fontawesome/css/v4-shims.min.css" />
+    <!-- R4.0b: bootstrap-toggle 2.2.0 (minikostka) -> bootstrap5-toggle 5.3.3
+         (palcarazm, MIT). BS5-native, data-bs-toggle-Attribute. -->
+    <link type="text/css" href="/public/mobile/css/bootstrap5-toggle.min.css" rel="stylesheet"/>
+	<!-- R2 C.1: flexslider.css entfernt (GPLv2+, ersetzt durch Owl Carousel MIT) -->
+	<link type="text/css" href="/public/mobile/css/jquery.bxslider.css" rel="stylesheet"/>
+        <link rel="stylesheet" type="text/css" href="/public/mobile/css/style.css?version=190AbNamespaceRotateV1" />
+    <link rel="stylesheet" type="text/css" href="/public/mobile/css/extra_style.css?version=190AbNamespaceRotateV1" />
+	<link type="text/css" href="/public/mobile/css/star-rating.min.css" rel="stylesheet"  />
+	<link type="text/css" href="/public/mobile/css/theme.min.css" rel="stylesheet" />
+    <script type="text/javascript" src="/public/mobile/js/jquery.min.js"></script>
+    <!-- R3.0.2: htmlPrefilter-Backport-Snippet entfernt. jQuery 3.5.0+ hat den
+         CVE-2020-11022/3-Fix nativ, der R1-Mitigation-Snippet ueberfluessig. -->
+    <!-- R3.0.5: 2-Zeilen-Shim fuer \$.proxy (jQuery 3.3 removed) und \$.error
+         (jQuery 3.0 removed). Vendored Plugins (Owl 2.2.1, touchSwipe,
+         fileinput, jquery-sortable, jquery.sticky, plugins.js) nutzen diese
+         API weiterhin. jQuery.proxy(fn, ctx) = fn.bind(ctx) ist der
+         de-facto-Standard-Ersatz. jQuery.error wirft ein JS-Error-Objekt,
+         identisch zur jQuery-1.x-Semantik. -->
+    <script>
+        jQuery.proxy = function(fn, ctx) { return fn.bind(ctx); };
+        jQuery.error = function(msg) { throw new Error(msg); };
+    </script>
+    <!-- R4.0c: jQuery-Shim fuer BS3 .modal(...) API auf BS5 bootstrap.Modal.
+         javascript.js verwendet 4x .modal({show: true/hide}). Ohne Shim
+         wuerde der jQuery-Plugin-Aufruf fehlschlagen. -->
+    <script>
+        jQuery.fn.modal = function (option) {
+            return this.each(function () {
+                if (typeof option === 'string') {
+                    var inst = bootstrap.Modal.getOrCreateInstance(this);
+                    if (typeof inst[option] === 'function') inst[option]();
+                } else if (option && option.show) {
+                    new bootstrap.Modal(this).show();
+                } else {
+                    new bootstrap.Modal(this);
+                }
+            });
+        };
+    </script>
+    <!-- added 2026-07-25, feat/show-password-toggle: globaler Mobile-Spiegel
+         des Desktop-Helpers. Siehe public/mobile/js/li-pw-toggle.js. -->
+    <script src="/public/mobile/js/li-pw-toggle.js?version=190AbNamespaceRotateV1" defer></script>
+
+    <!-- 2026-08-22: Phase 7 -- Comment-System v2 UI-Redesign (1:1 zu x-dc-Spec).
+         Poppins-Font wird nur geladen wenn feature_comments_v2_ui aktiv ist
+         (Default OFF). Scope: nur Comment-Container-V2 nutzt Poppins,
+         restliche Seite bleibt bei System-Default-Font. -->
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+	<!--[if lt IE 9]><script src="js/modernizr.min.js" type="text/javascript"></script><![endif]-->
+</head>
+<body >
+
+    <!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5FDBTH"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+
+
+    	
+		<div id="wrapper" ><!--start wrapper-->
+		
+	
+
+
+<!-- Side-Menu Username-Leak Fix: Loginbar-ESI-Loading-State CSS. -->
+<style>
+body.li-loginbar-pending .menu_button .icon_bars { pointer-events: none; opacity: 0.5; }
+.li-loginbar-skeleton { min-height: 60px; }
+.li-loginbar-error { padding: 12px; color: #c00; }
+</style>
+
+<!-- TOP BAR -->
+<div class="container">
+    <div class="row">
+        <div class="col-md-12 ">
+            <div id="header_area">
+                <header class="header top_header_fix">
+                    <div class="seacrh ">
+                        <div class="icon_search_bars" onclick="openSearch()"><i class="fa fa-search" aria-hidden="true"></i></div>
+                        <a href="javascript:void(0)" class="closesearch" data-closesearch><i class="fa fa-times" aria-hidden="true"></i></a>
+                                                    <a href="/mobile/back" class="back_to_home"><i class="fa fa-arrow-left" aria-hidden="true"></i></a>
+                                            </div>
+                    <div class="logo"><a href="/mobile/"><img src="https://cdn.ligainsider.de//images/misc/logo.svg" alt="LigaInsider" title="LigaInsider" width="80" height="50" /></a></div>
+                                        <div class="menu_button">
+                        <div class="icon_bars" data-opennav><i class="fa fa-bars" aria-hidden="true"></i></div>
+                        <a href="javascript:void(0)" class="closebtn" onclick="closeNav()"><i class="fa fa-times" aria-hidden="true"></i></a>
+                    </div>
+                </header>
+                <div id="main">
+                    <esi-include class="li-loginbar-loading" data-li-loginbar-slot src="/apiesi/mobile/loginbar/?page=teamplayer&mainarea=bundesliga&parent=waldemar-anton_5837%2F">
+                        <div class="li-loginbar-skeleton" aria-hidden="true"></div>
+                    </esi-include>
+                    <div id="mySearchnav" class="searchnav">
+	<div class="header_container">
+    	<div class="header_search">
+        	<div class="header_close_brn"><i class="fa fa-times" aria-hidden="true"></i></div>
+        	<form action="#">
+            	<div class="mb-3"><input class="form-control text_box" type="text" placeholder="Suche .." data-toggle-search="" data-searchtype="player,tp,verein,user" data-parentname="header_container" data-bs-target="search_content_view" /></div>
+                <span class="header_submit"><input type="submit" value=""></span>
+            </form>
+        </div>
+        <div class="search_content_view"></div>
+    </div>
+</div>
+                            
+                                           </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="container">
+            <div class="row">
+                <div class="col-md-12">
+                	
+                	<div class="green_title text-center  text-uppercase">
+                        <h1><small class="team_icon"><img src="https://cdn.ligainsider.de/images/teams/small/borussia-dortmund-wappen.png" alt="Borussia Dortmund"  title="Borussia Dortmund" width="26" height="26"></small> <strong>W.</strong> Anton</h1>
+                        <div class="settings_icon text-start">
+                                                            <a href="/login?return=%2F" class="newspost"><i class="fa fa-exclamation-circle" aria-hidden="true"></i></a>
+                                                        <a href="javascript:void(0)" class="setting_open" onclick="openSettings()"><i class="fa fa-cog" aria-hidden="true"></i></a>
+                                                <div id="myMenunav" class="sidenav">
+                        <div class="header_container">
+                        <div class="green_title text-start">
+                        	<h2><small class="team_icon"><img src="https://cdn.ligainsider.de/images/teams/small/borussia-dortmund-wappen.png" alt="Borussia Dortmund"></small> <strong>W.</strong> Anton</h2>
+                        </div>
+                            <a href="javascript:void(0)" class="setting_close" onclick="closeSettings()"><i class="fa fa-times" aria-hidden="true"></i></a>
+                            <div class="menu">
+                                <ul>
+                                    <li class="active_item"><a href="/mobile/waldemar-anton_5837/">SPIELERPROFIL</a></li>
+                                    <li ><a href="/mobile/waldemar-anton_5837/noten_und_einsatzhistorie/">NOTEN UND EINSATZHISTORIE</a></li>
+                                    <li ><a href="/mobile/waldemar-anton_5837/fragen/">FRAGEN</a></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>                        </div>
+                    </div>
+                    
+                                        <div class="profile_photo_area">
+                    	<div class="profile_photo_holder">
+                    		<div class="profile_photo_box" ><img class="img-circle" src="https://cdn.ligainsider.de/images/player/team/large/waldemar-anton-dortmund-2627.jpg" alt="Waldemar Anton"  title="Waldemar Anton" width="418" height="427"/></div>
+                            <span class="copyright">© Simon Hofmann/Getty Images</span>
+                                                        <div class="profile_right_icon"><img  src="https://cdn.ligainsider.de//images/icons/new/big/angeschlagen-unsure.png"  alt="Angeschlagen" title="Angeschlagen"  width="110" height="105"/></div>
+                                                                                    <div class="info_top_title text-uppercase text-center"><span><small>Performance</small>Index</span></div>
+                            <div class="player_info_left">
+                            	<img src="https://cdn.ligainsider.de//images/stats/ranking/100.png" alt="Ranking" title="Ranking" width="133" height="133">
+                                <div class="player_progress_info">
+                                    <span>IV</span>
+                                    <strong>2</strong>
+                                    <small>PLATZ</small>
+                                </div>
+                            </div>
+                                                                                    <div class="player_note">
+                                <img src="https://cdn.ligainsider.de//images/rating/note-25.png" alt="Note 25" title="Note 25" width="133" height="114">
+                                <div class="player_note_info note_color_25">
+                                    <small>Ø-NOTE</small>
+                                    <span>3,<small>09</small></span>
+                                    <strong>600</strong>
+                                    <small>PUNKTE</small>
+                                </div>
+                            </div>
+                                                        <div class="left_photo_icon">
+                                                                                                                                                                                            </div>
+                        </div>
+                                                                                                            <div class="player_info"><span>        							        								 Fehlt seit 3 Tagen         							</span>
+        						</div>	
+        					        					
+        					
+						
+                    </div>
+
+                                                            <div class="injuries_column_feature position_up">
+                    	<div class="injuries_feature">
+                            <div class="table_row_holder">
+                                                                
+                                
+                                                            	<div class="column_feature_row">
+                                	<div class="table_feature float-start">
+                                    	<div class="middle_info"><span>Position</span></div>
+                                    </div>
+                                    <div class="table_feature float-end text-end"><div class="middle_info"><span> Abwehrspieler</span></div></div>
+                                </div>
+                                                                                                <div class="column_feature_row">
+                                	<div class="table_feature float-start">
+                                    	<div class="middle_info"><span>Geburtstag:</span></div>
+                                    </div>
+                                    <div class="table_feature float-end text-end"><div class="middle_info"><span>20.07.1996</span></div></div>
+                                </div>
+                                <div class="column_feature_row">
+                                	<div class="table_feature float-start">
+                                    	<div class="middle_info"><span>Alter:</span></div>
+                                    </div>
+                                    <div class="table_feature float-end text-end"><div class="middle_info"><span>30 Jahre</span></div></div>
+                                </div>
+                                                                                                <div class="column_feature_row">
+                                	<div class="table_feature float-start">
+                                    	<div class="middle_info"><span>Größe:</span></div>
+                                    </div>
+                                    <div class="table_feature float-end text-end"><div class="middle_info"><span>1.89 m</span></div></div>
+                                </div>
+                                                                                                <div class="column_feature_row">
+                                	<div class="table_feature float-start">
+                                    	<div class="middle_info"><span>Rückennummer:</span></div>
+                                    </div>
+                                    <div class="table_feature float-end text-end"><div class="middle_info"><span>3</span></div></div>
+                                </div>
+                                                                                                <div class="column_feature_row">
+                                	<div class="table_feature float-start">
+                                    	<div class="middle_info"><span>Nationalität:</span></div>
+                                    </div>
+                                    <div class="table_feature float-end text-end"><div class="middle_info"><span>Deutschland</span></div></div>
+                                </div>
+                                                                                                <div class="column_feature_row">
+                                	<div class="table_feature float-start">
+                                    	<div class="middle_info"><span>Verein:</span></div>
+                                    </div>
+                                    <div class="table_feature float-end text-end"><div class="middle_info"><span>Borussia Dortmund</span></div></div>
+                                </div>
+                                                                                                <div class="column_feature_row">
+                                	<div class="table_feature float-start">
+                                    	<div class="middle_info"><span>Vertrag bis:</span></div>
+                                    </div>
+                                    <div class="table_feature float-end text-end"><div class="middle_info"><span>2028</span></div></div>
+                                </div>
+                                                                                                
+                                <div class="column_feature_row auto_height_row">
+                                	<div class="table_feature table_feature_small">
+                                    	<div class="middle_info"><span>Links:</span></div>
+                                    </div>
+                                    <div class="table_feature table_feature_social auto_height_row">
+                                    	<div class="profile_social">
+                                    	                                                                                                                                                                                    <div class="social_box float-end">
+                                                <a href="https://www.instagram.com/wowaanton31/" target="_blank"><img src="https://cdn.ligainsider.de/images/misc/instagram_mobile_big.gif" alt="Waldemar Anton | Instagram"  title="Waldemar Anton | Instagram"  width="92" height="92"/></a>
+                                            </div>    
+                                                                                                                                    <div class="social_box float-end">
+                                                <a href="https://de.wikipedia.org/wiki/Waldemar_Anton"  target="_blank"><img src="https://cdn.ligainsider.de/images/misc/wikipedia_mobile_big.gif" alt="Waldemar Anton | Wikipedia" title="Waldemar Anton | Wikipedia"  width="92" height="92"/></a>
+                                            </div>    
+                                                                                    </div>
+                                    </div>
+                                </div>
+                                                            </div>
+                            
+                        </div>
+                    </div>                                        
+                                            <!-- RECTNAGLE mr_1 -->
+                        <div id="ad-topmobile" class="feature_banner"></div>
+                    
+					
+                                                                <div class="possible_positions_area">
+                    	<div class="green_title text-center text-uppercase"><h2>MÖGLICHE POSITIONEN</h2></div>
+                        <div class="small_stadium_area">
+                        	<div class="small_stadium">
+                            	<img src="https://cdn.ligainsider.de/images/misc/small_stadium.png"  alt="Stadion" title="Stadion" width="465" height="226"/>
+                            	
+                                                                <div class="player-big player_position8"></div>
+                                                            </div>
+                        </div>
+                        <div class="injuries_column_feature">
+                            <div class="injuries_feature">
+                                <div class="table_row_holder">
+                                    
+                                                                                                                                                                                                                                                                <div class="column_feature_row">
+                                            <div class="table_feature float-start">
+                                                <div class="middle_info"><strong>Innenverteidiger</strong></div>
+                                            </div>
+                                            <div class="table_feature float-end text-end"><div class="middle_info"><strong> 10x</strong></div></div>
+                                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                
+                                </div>    
+                            </div>
+                        </div>
+                    </div>                                                    <div id="ad-topmobile2" class="feature_banner"></div>
+                                                                                                                <div class="balance_sheet_table">
+                    	<div class="green_title text-center text-uppercase"><h2>SAISONBILANZ <small>2026/27</small></h2></div>
+                    	<div class="table_title_row text-center">
+                        	<div class="balance_sheet_col text-start float-start"><span>Kategorie</span></div>
+                            <div class="balance_sheet_col float-end">
+                            	<div class="table_slider owl-carousel">
+                            		<div class="item"><span>Gesamt</span></div>
+                            		                                	    <div class="item"><span>1. Bundesliga</span></div>
+                                	                                	    <div class="item"><span>DFB Pokal</span></div>
+                                	
+                                </div>
+                                <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                <div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                            </div>
+                        </div>
+                    	<div class="balance_sheet_holder">
+                        	<div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/va/einsaetze.png" alt="Einsätze" title="Einsätze" width="20" height="15"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Einsätze</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>12</span></div>
+                                                                                <div class="item"><span>11</span></div>
+                                                                                <div class="item"><span>1</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/va/goal.png" alt="Tore" title="Tore" width="14" height="13"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Tore</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>-</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/va/assist_new.png" alt="Vorlagen" title="Vorlagen" width="19" height="15"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Vorlagen</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>1</span></div>
+                                                                                <div class="item"><span>1</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/va/trikot.png" alt="Startelf" title="Startelf" width="14" height="19"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Startelf</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>11</span></div>
+                                                                                <div class="item"><span>10</span></div>
+                                                                                <div class="item"><span>1</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/va/in.gif"  alt="Einwechslungen" title="Einwechslungen" width="14" height="14"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Einwechslungen</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>1</span></div>
+                                                                                <div class="item"><span>1</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/va/out.gif" alt="Auswechslungen" title="Auswechslungen" width="14" height="14"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Auswechslungen</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>2</span></div>
+                                                                                <div class="item"><span>1</span></div>
+                                                                                <div class="item"><span>1</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/icons/icon/ersatzbank.png" alt="Bank" title="Bank" width="20" height="18"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Bank</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>-</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/icons/icon/verbannung.png"  alt="Nicht im Kader" title="Nicht im Kader" width="20" height="18"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Nicht im Kader</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>1</span></div>
+                                                                                <div class="item"><span>1</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/va/yellow.png"   alt="Gelbe Karten" title="Gelbe Karten" width="12" height="18"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Gelbe Karten</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>3</span></div>
+                                                                                <div class="item"><span>3</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/va/yellowred.png"  alt="Gelb-Rote Karten" title="Gelb-Rote Karten" width="12" height="18"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Gelb-Rote Karten</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>-</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="balance_sheet_row">
+                            	<div class="balance_sheet_col float-start">
+									<div class="table_icon float-start"><small><img src="https://cdn.ligainsider.de//images/va/red.png" alt="Rote Karten" title="Rote Karten" width="12" height="18"></small></div>
+                                    <div class="balance_sheet_info"><div class="middle_info"><strong>Rote Karten</strong></div></div>
+                                </div>
+                                <div class="balance_sheet_col float-end text-center">
+                                    <div class="table_slider owl-carousel">
+                                        <div class="item"><span>-</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                                <div class="item"><span>-</span></div>
+                                                                            </div>
+                                    <div class="prev_btn"><div class="middle_info"><div class="cus-prev"></div></div></div>
+                                	<div class="next_btn"><div class="middle_info"><div class="cus-next"></div></div></div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                    </div>
+                    
+                                            <div class="liga_ranking_table space_btn_none">
+                        <div class="green_title text-center text-uppercase"><h2>EINSATZQUOTE</h2></div>
+                        <div class="liga_table_holder">
+                            <div class="cost_ratio_row">
+                                <div class="progress">
+                                    <div class="progress-bar" role="progressbar" aria-valuenow="83.8" aria-valuemin="0" aria-valuemax="100" style="width:84%">
+                                        <span class="sr-only">84% Complete</span>
+                                        <strong class="progress_signal float-end">84% <span>(1043 / 1245)</span></strong>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="cost_ratio_row">
+                                <div class="cost_ratio_column">
+                                    <strong class="float-start">Startelf:</strong>
+                                    <span class="float-end">80% <small>(994/1245)</small></span>
+                                </div>
+                            </div>
+                            <div class="cost_ratio_row">
+                                <div class="cost_ratio_column cost_ratio_bg2">
+                                    <strong class="float-start">Einwechslungen:</strong>
+                                    <span class="float-end">4% <small>(49/1245)</small></span>
+                                </div>
+                            </div>
+                            <div class="cost_ratio_row">
+                                <div class="cost_ratio_column cost_ratio_bg3">
+                                    <strong class="float-start">Bank:</strong>
+                                    <span class="float-end">4% <small>(46/1245)</small></span>
+                                </div>
+                            </div>
+                            <div class="cost_ratio_row">
+                                <div class="cost_ratio_column cost_ratio_bg4">
+                                    <strong class="float-start">Ausgewechselt:</strong>
+                                    <span class="float-end">4% <small>(50/1245)</small></span>
+                                </div>
+                            </div>
+                            <div class="cost_ratio_row">
+                                <div class="cost_ratio_column cost_ratio_bg5">
+                                    <strong class="float-start">Verletzt / Gesperrt:</strong>
+                                    <span class="float-end">0% <small>(0/1245)</small></span>
+                                </div>
+                            </div>
+                            <div class="cost_ratio_row">
+                                <div class="cost_ratio_column cost_ratio_bg6">
+                                    <strong class="float-start">Nicht im Kader:</strong>
+                                    <span class="float-end">8% <small>(96/1245)</small></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    
+                                                                                        <div class="liga_ranking_table">
+                    	<div class="green_title text-center text-uppercase"><h2>LIGA-RANKING <small>2026/27</small></h2></div>
+                    	<div class="liga_table_holder">
+                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/passquote">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Passquote</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 89,3% </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="90.909090909091" aria-valuemin="0" aria-valuemax="100" style="width:90.909090909091%">
+                                                	<span class="sr-only">90.909090909091% Complete</span>
+                                                </div>
+                                                                                                <small>23.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/zweikampfquote">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Zweikampfquote</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 55,9% </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="72.540983606557" aria-valuemin="0" aria-valuemax="100" style="width:72.540983606557%">
+                                                	<span class="sr-only">72.540983606557% Complete</span>
+                                                </div>
+                                                                                                <small>68.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/luftkampfquote">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Luftkämpfe</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 61,9% </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="79.372197309417" aria-valuemin="0" aria-valuemax="100" style="width:79.372197309417%">
+                                                	<span class="sr-only">79.372197309417% Complete</span>
+                                                </div>
+                                                                                                <small>47.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/tacklingquote">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Tacklingquote</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 43,5% </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="58.050847457627" aria-valuemin="0" aria-valuemax="100" style="width:58.050847457627%">
+                                                	<span class="sr-only">58.050847457627% Complete</span>
+                                                </div>
+                                                                                                <small>100.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/fouls">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Begangene Fouls</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 1,38 ⌀ </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="76.106194690265" aria-valuemin="0" aria-valuemax="100" style="width:76.106194690265%">
+                                                	<span class="sr-only">76.106194690265% Complete</span>
+                                                </div>
+                                                                                                <small>55.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/geklaerte-baelle">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Geklärte Bälle</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 7,19 ⌀ </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="95.360824742268" aria-valuemin="0" aria-valuemax="100" style="width:95.360824742268%">
+                                                	<span class="sr-only">95.360824742268% Complete</span>
+                                                </div>
+                                                                                                <small>10.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/abgefangene-baelle">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Abgefangene Bälle</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 2,4 ⌀ </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="97.474747474747" aria-valuemin="0" aria-valuemax="100" style="width:97.474747474747%">
+                                                	<span class="sr-only">97.474747474747% Complete</span>
+                                                </div>
+                                                                                                <small>6.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/balleroberungen">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Balleroberungen</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 0,92 ⌀ </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="44.392523364486" aria-valuemin="0" aria-valuemax="100" style="width:44.392523364486%">
+                                                	<span class="sr-only">44.392523364486% Complete</span>
+                                                </div>
+                                                                                                <small>120.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/ballverluste">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Ballverluste</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 0,46 ⌀ </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="6.3414634146341" aria-valuemin="0" aria-valuemax="100" style="width:6.3414634146341%">
+                                                	<span class="sr-only">6.3414634146341% Complete</span>
+                                                </div>
+                                                                                                <small>193.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/erfolgreiche-dribblings">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Erfolgreiche Dribblings</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 40,0% </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="13.705583756345" aria-valuemin="0" aria-valuemax="100" style="width:13.705583756345%">
+                                                	<span class="sr-only">13.705583756345% Complete</span>
+                                                </div>
+                                                                                                <small>171.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/torschussvorlagen">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Torschussvorlagen</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 0,28 ⌀ </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="4.1025641025641" aria-valuemin="0" aria-valuemax="100" style="width:4.1025641025641%">
+                                                	<span class="sr-only">4.1025641025641% Complete</span>
+                                                </div>
+                                                                                                <small>188.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/grosschancen-kreiert">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Kreierte Großchancen</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 0,09 ⌀ </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="5.6962025316456" aria-valuemin="0" aria-valuemax="100" style="width:5.6962025316456%">
+                                                	<span class="sr-only">5.6962025316456% Complete</span>
+                                                </div>
+                                                                                                <small>150.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/torschuesse">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Schüsse aufs Tor</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 0,09 ⌀ </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item progress_bg">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width:100%">
+                                                	<span class="sr-only">100.47619047619% Complete</span>
+                                                </div>
+                                                                                                <p>Zu wenig Aktionen/Minuten</p>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/schussgenauigkeit">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Schussgenauigkeit</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 33,3% </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item progress_bg">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width:100%">
+                                                	<span class="sr-only">100.48780487805% Complete</span>
+                                                </div>
+                                                                                                <p>Zu wenig Aktionen/Minuten</p>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/error">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Fehler vor Schuss/Gegentor</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 0 ⌀ </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item progress_bg">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" style="width:100%">
+                                                	<span class="sr-only">100.8547008547% Complete</span>
+                                                </div>
+                                                                                                <p>Zu wenig Aktionen/Minuten</p>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                        	                                <div class="liga_ranking_row">
+                                <a href="/mobile/bundesliga/ranking-top-10/geblockte-baelle">
+                            	<div class="liga_ranking_column float-start">
+                                	<div class="middle_info"><strong>Geblockte Bälle</strong></div>
+                                </div>
+                                <div class="liga_ranking_column float-start">
+                                    <div class="middle_info">
+                                                                            	<strong> 0,46 ⌀ </strong>
+                                    	                                        
+                                    </div>
+                                </div>
+                                <div class="liga_ranking_column float-end">
+                                	<div class="middle_info">
+                                        <div class="progress_item ">
+                                            <div class="progress">
+                                                <div class="progress-bar" role="progressbar" aria-valuenow="33.727810650888" aria-valuemin="0" aria-valuemax="100" style="width:33.727810650888%">
+                                                	<span class="sr-only">33.727810650888% Complete</span>
+                                                </div>
+                                                                                                <small>113.</small>
+                                                                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                </a>
+                        	</div>                        	                         </div>
+                         
+                         
+                    </div>
+                                                                                    
+                                                                <div class="news_post_area" id="newsarea">
+                    	<div class="green_title text-center text-uppercase"><h2>News</h2></div>
+                    	<div class="news_post_holder">
+                    	                        	                            	<div class="news_post_row">
+                            	<div class="news_post_column float-start">
+                                	<div class="news_icon float-start"><div class="middle_info"><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43"></div></div>
+                                	<div class="news_post_info"><div class="middle_info"><strong><a href="/mobile/waldemar-anton_5837/kova-hofft-auf-kurzfristige-anton-rueckkehr-421833/">Kovač hofft auf kurzfristige An&shy;ton-Rückkehr</a></strong></div></div>
+                                </div>
+                                <div class="news_post_column float-end text-end"><div class="middle_info"><span>Gestern | 08.12.2026 15:17</span></div></div>
+                            </div>
+                                                    	<div class="news_post_row">
+                            	<div class="news_post_column float-start">
+                                	<div class="news_icon float-start"><div class="middle_info"><img src="https://cdn.ligainsider.de//images/icons/new/small/boulevard.png" alt="Sonstiges / Interview / Persönliches" title="Sonstiges / Interview / Persönliches" width="46" height="43"></div></div>
+                                	<div class="news_post_info"><div class="middle_info"><strong><a href="/mobile/waldemar-anton_5837/vier-bvb-spieler-verpassen-abschlusstraining-421816/">Vier BVB-Spieler verpassen Abschlusstrai&shy;ning</a></strong></div></div>
+                                </div>
+                                <div class="news_post_column float-end text-end"><div class="middle_info"><span>Gestern | 08.12.2026 12:00</span></div></div>
+                            </div>
+                                                    	<div class="news_post_row">
+                            	<div class="news_post_column float-start">
+                                	<div class="news_icon float-start"><div class="middle_info"><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43"></div></div>
+                                	<div class="news_post_info"><div class="middle_info"><strong><a href="/mobile/waldemar-anton_5837/anton-meldet-sich-nach-warm-up-fuer-schalke-spiel-ab-421753/">Anton meldet sich nach Warm-up für Schal&shy;ke-Spiel ab</a></strong></div></div>
+                                </div>
+                                <div class="news_post_column float-end text-end"><div class="middle_info"><span>Vor 3 Tagen  | 06.12.2026 20:00</span></div></div>
+                            </div>
+                                                    	<div class="news_post_row">
+                            	<div class="news_post_column float-start">
+                                	<div class="news_icon float-start"><div class="middle_info"><img src="https://cdn.ligainsider.de//images/icons/new/small/boulevard.png" alt="Sonstiges / Interview / Persönliches" title="Sonstiges / Interview / Persönliches" width="46" height="43"></div></div>
+                                	<div class="news_post_info"><div class="middle_info"><strong><a href="/mobile/waldemar-anton_5837/anton-steht-vor-startelf-rueckkehr-gegen-arsenal-421034/">Anton steht vor Star&shy;telf-Rückkehr gegen Arsenal</a></strong></div></div>
+                                </div>
+                                <div class="news_post_column float-end text-end"><div class="middle_info"><span>Vor 2 Wochen  | 22.11.2026 16:28</span></div></div>
+                            </div>
+                                                    	<div class="news_post_row">
+                            	<div class="news_post_column float-start">
+                                	<div class="news_icon float-start"><div class="middle_info"><img src="https://cdn.ligainsider.de//images/icons/new/small/fit.png" alt="Fit" title="Fit" width="46" height="43"></div></div>
+                                	<div class="news_post_info"><div class="middle_info"><strong><a href="/mobile/waldemar-anton_5837/anton-reist-mit-dem-bvb-nach-moenchengladbach-420962/">Anton reist mit dem BVB nach Mönchenglad&shy;bach</a></strong></div></div>
+                                </div>
+                                <div class="news_post_column float-end text-end"><div class="middle_info"><span>Vor 2 Wochen  | 20.11.2026 20:03</span></div></div>
+                            </div>
+                                                    	<div class="news_post_row">
+                            	<div class="news_post_column float-start">
+                                	<div class="news_icon float-start"><div class="middle_info"><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43"></div></div>
+                                	<div class="news_post_info"><div class="middle_info"><strong><a href="/mobile/waldemar-anton_5837/kova-laesst-anton-einsatz-gegen-gladbach-offen-420860/">Kovač lässt An&shy;ton-Ein&shy;satz gegen Gladbach offen</a></strong></div></div>
+                                </div>
+                                <div class="news_post_column float-end text-end"><div class="middle_info"><span>Vor 2 Wochen  | 19.11.2026 13:09</span></div></div>
+                            </div>
+                                                    	<div class="news_post_row">
+                            	<div class="news_post_column float-start">
+                                	<div class="news_icon float-start"><div class="middle_info"><img src="https://cdn.ligainsider.de//images/icons/new/small/angeschlagen-unsure.png" alt="Angeschlagen" title="Angeschlagen" width="46" height="43"></div></div>
+                                	<div class="news_post_info"><div class="middle_info"><strong><a href="/mobile/waldemar-anton_5837/hoffnung-auf-anton-einsatz-in-moenchengladbach-420802/">Hoffnung auf An&shy;ton-Ein&shy;satz in Mönchenglad&shy;bach</a></strong></div></div>
+                                </div>
+                                <div class="news_post_column float-end text-end"><div class="middle_info"><span>Vor 3 Wochen  | 17.11.2026 20:23</span></div></div>
+                            </div>
+                                                    	<div class="news_post_row">
+                            	<div class="news_post_column float-start">
+                                	<div class="news_icon float-start"><div class="middle_info"><img src="https://cdn.ligainsider.de//images/icons/new/small/boulevard.png" alt="Sonstiges / Interview / Persönliches" title="Sonstiges / Interview / Persönliches" width="46" height="43"></div></div>
+                                	<div class="news_post_info"><div class="middle_info"><strong><a href="/mobile/waldemar-anton_5837/erstes-bvb-angebot-reicht-anton-nicht-aus-420780/">Erstes BVB-Angebot reicht Anton nicht aus</a></strong></div></div>
+                                </div>
+                                <div class="news_post_column float-end text-end"><div class="middle_info"><span>Vor 3 Wochen  | 17.11.2026 18:55</span></div></div>
+                            </div>
+                                                    	<div class="news_post_row">
+                            	<div class="news_post_column float-start">
+                                	<div class="news_icon float-start"><div class="middle_info"><img src="https://cdn.ligainsider.de//images/icons/new/small/boulevard.png" alt="Sonstiges / Interview / Persönliches" title="Sonstiges / Interview / Persönliches" width="46" height="43"></div></div>
+                                	<div class="news_post_info"><div class="middle_info"><strong><a href="/mobile/waldemar-anton_5837/bvb-will-mit-anton-verlaengern-angebot-liegt-vor-420587/">BVB will mit Anton verlängern: Angebot liegt vor</a></strong></div></div>
+                                </div>
+                                <div class="news_post_column float-end text-end"><div class="middle_info"><span>Vor 4 Wochen  | 10.11.2026 09:45</span></div></div>
+                            </div>
+                                                    </div>
+                                                                            
+                                                                <div class="news_pagination text-uppercase">
+                                	<div class="news_pagination_left inactive">
+                                    	
+                                        <a href="javascript: void(0);">&lt; Zurück</a>
+                                    </div>
+                                    <div class="news_pagination_item ">
+                                                                                    
+                                    	    <a href="/mobile/waldemar-anton_5837/" class="active">1</a>
+                                        	
+                                                                            </div>
+                                    <div class="news_pagination_right ">
+                                    	<a href="/mobile/waldemar-anton_5837/2/#newsarea"> Weiter &gt;</a>
+                                    
+                                    </div>
+                                </div>
+                                                    </div>                                                                <div id="ad-topmobile3" class="feature_banner"></div>
+                   	                                        <div class="transfer_balance_table">
+                    	                    <div class="green_title text-center text-uppercase"><h2>TRANSFERBILANZ</h2></div>
+                        <div class="transfers_table">
+                            <div class="table_title_row">
+                                <div class="transfers_column float-start"><span>Saison</span></div>
+                                <div class="transfers_column text-start float-start"><span>Verein</span></div>
+                                <div class="transfers_column text-end float-end"><span>Ablöse</span></div>
+                            </div>  
+                            <div class="transfers_table_holder">
+                                                                <div class="transfers_table_row">
+                                    <div class="transfers_column float-start"><div class="middle_info"><small>2025/26</small></div></div>
+                                    <div class="transfers_column float-start">
+                                        <div class="small_left_icon float-start"><div class="middle_info"><img class="nationicon" src="https://cdn.ligainsider.de/images/nations/small/deutschland.png" alt="Deutschland" title="Deutschland" width="30" height="26"/></div></div>
+                                        <div class="content_info"><div class="middle_info"><span>Borussia Dortmund</span></div></div>
+                                    </div>
+                                    <div class="transfers_column float-end text-end">
+                                    	<div class="content_info"><div class="middle_info"><span>22.500.000 €</span></div></div>
+                                    </div>
+                                </div>
+                                                                <div class="transfers_table_row">
+                                    <div class="transfers_column float-start"><div class="middle_info"><small>2020/21</small></div></div>
+                                    <div class="transfers_column float-start">
+                                        <div class="small_left_icon float-start"><div class="middle_info"><img class="nationicon" src="https://cdn.ligainsider.de/images/nations/small/deutschland.png" alt="Deutschland" title="Deutschland" width="30" height="26"/></div></div>
+                                        <div class="content_info"><div class="middle_info"><span>VfB Stuttgart</span></div></div>
+                                    </div>
+                                    <div class="transfers_column float-end text-end">
+                                    	<div class="content_info"><div class="middle_info"><span>4.000.000 €</span></div></div>
+                                    </div>
+                                </div>
+                                                                <div class="transfers_table_row">
+                                    <div class="transfers_column float-start"><div class="middle_info"><small>2015/16</small></div></div>
+                                    <div class="transfers_column float-start">
+                                        <div class="small_left_icon float-start"><div class="middle_info"><img class="nationicon" src="https://cdn.ligainsider.de/images/nations/small/deutschland.png" alt="Deutschland" title="Deutschland" width="30" height="26"/></div></div>
+                                        <div class="content_info"><div class="middle_info"><span>Hannover 96</span></div></div>
+                                    </div>
+                                    <div class="transfers_column float-end text-end">
+                                    	<div class="content_info"><div class="middle_info"><span></span></div></div>
+                                    </div>
+                                </div>
+                                                                <div class="transfers_table_row">
+                                    <div class="transfers_column float-start"><div class="middle_info"><small>2013/14</small></div></div>
+                                    <div class="transfers_column float-start">
+                                        <div class="small_left_icon float-start"><div class="middle_info"><img class="nationicon" src="https://cdn.ligainsider.de/images/nations/small/deutschland.png" alt="Deutschland" title="Deutschland" width="30" height="26"/></div></div>
+                                        <div class="content_info"><div class="middle_info"><span>Hannover 96 U19</span></div></div>
+                                    </div>
+                                    <div class="transfers_column float-end text-end">
+                                    	<div class="content_info"><div class="middle_info"><span></span></div></div>
+                                    </div>
+                                </div>
+                                                                <div class="transfers_table_row">
+                                    <div class="transfers_column float-start"><div class="middle_info"><small>2011/12</small></div></div>
+                                    <div class="transfers_column float-start">
+                                        <div class="small_left_icon float-start"><div class="middle_info"><img class="nationicon" src="https://cdn.ligainsider.de/images/nations/small/deutschland.png" alt="Deutschland" title="Deutschland" width="30" height="26"/></div></div>
+                                        <div class="content_info"><div class="middle_info"><span>Hannover 96 U17</span></div></div>
+                                    </div>
+                                    <div class="transfers_column float-end text-end">
+                                    	<div class="content_info"><div class="middle_info"><span></span></div></div>
+                                    </div>
+                                </div>
+                                                                <div class="transfers_table_row">
+                                    <div class="transfers_column float-start"><div class="middle_info"><small>2008/09</small></div></div>
+                                    <div class="transfers_column float-start">
+                                        <div class="small_left_icon float-start"><div class="middle_info"><img class="nationicon" src="https://cdn.ligainsider.de/images/nations/small/deutschland.png" alt="Deutschland" title="Deutschland" width="30" height="26"/></div></div>
+                                        <div class="content_info"><div class="middle_info"><span>Hannover 96 Jugend</span></div></div>
+                                    </div>
+                                    <div class="transfers_column float-end text-end">
+                                    	<div class="content_info"><div class="middle_info"><span>Ablösefrei</span></div></div>
+                                    </div>
+                                </div>
+                                                                <div class="transfers_table_row">
+                                    <div class="transfers_column float-start"><div class="middle_info"><small>2025/26</small></div></div>
+                                    <div class="transfers_column float-start">
+                                        <div class="small_left_icon float-start"><div class="middle_info"><img class="nationicon" src="https://cdn.ligainsider.de/images/nations/small/deutschland.png" alt="Deutschland" title="Deutschland" width="30" height="26"/></div></div>
+                                        <div class="content_info"><div class="middle_info"><span>Mühlenberger SV Jugend</span></div></div>
+                                    </div>
+                                    <div class="transfers_column float-end text-end">
+                                    	<div class="content_info"><div class="middle_info"><span></span></div></div>
+                                    </div>
+                                </div>
+                                                                
+                                
+                            </div> 
+                        </div>
+                    	<div class="more_link">
+                        	<h3 class="text-center text-uppercase">WEITERE LINKS</h3>
+                            <ul>
+                            	<li><a href="/mobile/waldemar-anton_5837/noten_und_einsatzhistorie/">NOTEN UND EINSATZHISTORIE</a></li>
+                                
+                            </ul>
+                            
+                        </div>
+                    </div>
+                                                                <div id="ad-topmobile4" class="feature_banner"></div>
+                                    
+                                        
+                </div>
+            </div>
+        </div>
+
+
+<div class="popup_area modal fade" id="tip2winplaydayagb" role="dialog" style="z-index: 9999"></div>
+<div class="popup_area modal fade" id="tip2winguthaben" role="dialog" style="z-index: 9999"></div>
+<div class="popup_area modal fade" id="infoboxmodal" role="dialog" style="z-index: 9999"></div>
+<div class="popup_area modal fade" id="reportlink" role="dialog" style="z-index: 9996"></div>
+<div class="popup_area modal fade" id="m-comment-player-search" role="dialog" aria-hidden="true"></div>
+
+
+
+</div><!--//end #wrapper-->
+
+
+<script>
+// Loginbar-ESI: Loading-State togglen + Error-Fallback.
+// Verhindert, dass der User das leere Menu oeffnet waehrend die ESI noch laedt,
+// und zeigt eine Fehlermeldung falls der Fetch scheitert.
+$.each($('[data-li-loginbar-slot]'), (i, e) => {
+    $('body').addClass('li-loginbar-pending');
+    $.get($(e).attr('src'))
+        .done((data) => {
+            $(e).replaceWith(data);
+            $('body').removeClass('li-loginbar-pending');
+        })
+        .fail(() => {
+            $(e).html('<div class="li-loginbar-error">Login-Bereich konnte nicht geladen werden. <a href="javascript:location.reload()">Neu laden</a></div>');
+            $('body').removeClass('li-loginbar-pending');
+        });
+});
+
+// Bestehende JS fuer andere esi-include-Elemente (z.B. desktop/topbargreen, mobile/topbar).
+$.each($('esi-include:not([data-stall]):not([data-li-loginbar-slot])'), (i, e) => {
+    $.get($(e).attr('src'), (data) => {
+        $(e).replaceWith(data);
+    })
+});
+$(window).scroll(() => {
+    $.each($('esi-include[data-stall]'), (i, e) => {
+        if($(e).offset().top-20 < window.scrollY+$(window).height()){
+            setTimeout(() => {
+                // give the user a chance to sroll up again
+                if($(e).offset().top-20 < window.scrollY+$(window).height()) {
+                    $.get($(e).attr('src'), (data) => {
+                        $(e).replaceWith(data);
+                    })
+                }
+            }, 500)
+        }
+    })
+})
+</script>
+
+<!-- R4.0c: BS 3.3.7 -> BS 5.3.3 (Bundle enthaelt Popper.js). -->
+<script type="text/javascript" src="/public/vendor/bootstrap-5.3.3/js/bootstrap.bundle.min.js"></script>
+<!-- R2 C.1: jquery.flexslider.js entfernt (GPLv2+, ersetzt durch Owl Carousel MIT) -->
+<script type="text/javascript" src="/public/mobile/js/owl.carousel.js"></script>
+<script type="text/javascript" src="/public/mobile/js/plugins.js"></script>
+<script type="text/javascript" src="/public/mobile/js/circletype.js"></script>
+<script type="text/javascript" src="/public/mobile/js/jquery.bxslider.js"></script>
+<script type="text/javascript" src="/public/mobile/js/lazyload.js"></script>
+<script type="text/javascript" src="/public/mobile/js/jquery.sticky.js"></script>
+<!-- R4.0b: bootstrap-select 1.13.x -> 1.14.0-beta3 (BS5-native, MIT). Datei
+     umbenannt: bootstrap-select.js -> bootstrap-select.min.js. -->
+<script type="text/javascript" src="/public/mobile/js/bootstrap-select.min.js"></script>
+<!-- R4.0b: bootstrap-toggle 2.2.0 (minikostka) -> bootstrap5-toggle 5.3.3
+     (palcarazm, MIT, jQuery-Bridge). data-bs-toggle-Attribute. -->
+<script type="text/javascript" src="/public/mobile/js/bootstrap5-toggle.min.js"></script>
+<script type="text/javascript" src="/public/mobile/js/moment-with-locales.js"></script>
+<script type="text/javascript" src="/public/mobile/js/star-rating.min.js" ></script>
+<script type="text/javascript" src="/public/mobile/js/theme.min.js" ></script>
+<script type="text/javascript" src="/public/mobile/js/jquery.touchSwipe.min.js" ></script>
+<script type="text/javascript" src="/public/mobile/js/jquery.ui.ipad.js" ></script>
+<!-- R7 V1: countdown.js entfernt — Flip-Library durch Inline-Counter ersetzt; siehe
+     #flip-counter-Block weiter unten (data-ends-at). -->
+<script type="text/javascript" src="/public/mobile/js/jquery.dataTables.min.js"></script>
+<script type="text/javascript" src="/public/mobile/js/dataTables.bootstrap.min.js?123"></script>
+<script type="text/javascript" src="/public/mobile/js/dataTables.fixedHeader.min.js"></script>
+<script type="text/javascript" src="/public/mobile/js/dataTables.fixedColumns.min.js"></script>
+<script type="text/javascript" src="/public/mobile/js/dataTables.scroller.min.js?123"></script>
+<!--script type="text/javascript" src="//imasdk.googleapis.com/js/sdkloader/ima3.js"></script>
+<script type="text/javascript" src="/public/mobile/js/vast.js"></script-->
+<script type="text/javascript" src="/public/mobile/js/javascript.js?version=190AbNamespaceRotateV1"></script>
+
+
+<script type="text/javascript">
+
+
+
+(function () {
+        jQuery('.top_header_fix').sticky({
+            topSpacing: 0
+        });
+
+}());
+/*
+var num = 46; //after num pixels, sticky doesn't move any more
+
+$(window).bind('scroll', function () {
+    if($(".banner_not_fix").length == 0){
+        if ($(window).scrollTop() > num) {
+           $('.banner_ad').css({"position":"fixed","top":"46"});
+           setTimeout(function(){
+                $('.banner_ad').css({"position":"relative", "top":"46"});
+                $('#sidebar').addClass('banner_not_fix');
+            }, 3000);
+        } else {
+            $('.banner_ad').css({"position":"relative", "top":"46"});
+        }
+    }
+
+});
+*/
+</script>
+
+<script type="text/javascript">
+jQuery(function(){
+    jQuery('.mobile_carousel').owlCarousel({
+    loop:false,
+    margin:0,
+    items:4,
+    centerClass:true,
+    responsiveClass:true,
+        responsive:{
+        0:{
+            items:4,
+            nav:true,
+            loop:false,
+            mouseDrag:true,
+        },
+        }
+    });
+});
+</script>
+<script type="text/javascript">
+
+if (window.location.hash == '#_=_'){
+
+    // Check if the browser supports history.replaceState.
+    if (history.replaceState) {
+
+        // Keep the exact URL up to the hash.
+        var cleanHref = window.location.href.split('#')[0];
+
+        // Replace the URL in the address bar without messing with the back button.
+        history.replaceState(null, null, cleanHref);
+
+    } else {
+
+        // Well, you're on an old browser, we can get rid of the _=_ but not the #.
+        window.location.hash = '';
+
+    }
+
+}
+</script>
+
+
+
+    
+            <script>window.pushMST_config={"vapidPK":"BLJU9f_gB2aT6qxX4sYc1hwtEdqIZRvtIhK_3rw51JK0jesSh3IUrnRw2yGBeJbW3KCHkRmuwebO8qv58CzKH9g","enableOverlay":true,"swPath":"/sw.js","i18n":{}};
+            var pushmasterTag = document.createElement('script');
+            pushmasterTag.src = "https://cdn.pushmaster-cdn.xyz/scripts/publishers/6474ba7297520200086c3cb7/SDK.js";
+            pushmasterTag.setAttribute('defer','');
+
+            var firstScriptTag = document.getElementsByTagName('script')[0];
+            firstScriptTag.parentNode.insertBefore(pushmasterTag, firstScriptTag);
+        </script>
+    
+    
+    <!-- GOOGLE STRUKTUR DATA -->
+    <script type="application/ld+json">
+        [
+            {
+              "@context" : "http://schema.org",
+              "@type" : "WebSite",
+              "name" : "LigaInsider",
+              "url" : "https://www.ligainsider.de"
+            }
+                    ]
+    </script>
+
+            <!--script>
+            function clearIntent() {
+                            }
+            var clearintent = true;
+            var enabledEl = document.getElementById('div02983465904587');
+            var letsgoran = 0;
+            if(document.getElementById('QRfYkEEmXVIZ')){
+            } else {
+                clearintent = false;
+                letsGo();
+            }
+            if(document.getElementById('pEcwljiZsFTg')){
+            } else {
+                clearintent = false;
+                letsGo();
+            }
+            if(document.getElementById('ORfZkEamXaIU')){
+            } else {
+                clearintent = false;
+                letsGo();
+            }
+            if(clearintent)
+                clearIntent();
+            function letsGo() {
+                if(letsgoran == 1)
+                    return false;
+                letsgoran = 1;
+                                window.location.href = '/werbung/?ref=blocked';
+                            }
+        </script-->
+        <!--script>
+            var enabledEl = document.getElementById('div02983465904587');
+            var letsgoran = 0;
+            function clearIntent() {
+                            }
+            function letsGo() {
+                if(letsgoran == 1)
+                    return false;
+                letsgoran = 1;
+                                window.location.href = '/werbung/?ref=blocked';
+                            }
+            let script = document.createElement('script');
+            script.src = "//imasdk.googleapis.com/js/sdkloader/ima3.js"; // no such script
+            document.head.append(script);
+
+            script.onerror = function() {
+                letsGo();
+            };
+            script.onload = function (){
+                clearIntent();
+            }
+        </script-->
+
+
+
+
+
+                        <div id="ad-topmobile5" class="feature_banner"></div>
+            
+
+    
+<div id="wall-backdrop" class="wall-backdrop" aria-hidden="true" data-platform="mobile"
+     data-rc-key="strp_jCuKCdYbSzCJyvEhzYFVRhDUbpK"
+     data-rc-checkout-url=""
+     data-user-id="0">
+  <div class="wall-card" role="dialog" aria-modal="true" aria-labelledby="wall-title">
+
+    <div class="wall-header">
+      <h1 id="wall-title">Adblocker erkannt</h1>
+      <p class="intro">Unsere Arbeit finanzieren wir mit Werbung &mdash; und die kommt gerade nicht bei dir an. Dein Support macht den Unterschied.</p>
+      <p class="decide">Entscheide du, wie du uns unterstützen möchtest:</p>
+    </div>
+
+    <!-- Sektion 1: Adblocker ausschalten (Redirect-Card direkt sichtbar, parallel zu Desktop) -->
+    <div class="wall-section">
+      <h2>LigaInsider weiterhin mit Werbung lesen</h2>
+      <p class="sub">Schalte deinen Adblocker für ligainsider.de aus und lies wie gewohnt kostenlos weiter. Wir zeigen dir wie.</p>
+      <a class="wall-redirect" href="/mobile/adblocker-deaktivieren/" data-gatrack="adblock-redirect-help">
+        <div class="wall-redirect__body">
+          <h3>So schaltest du den Adblocker aus</h3>
+          <p>Schritt-für-Schritt-Anleitung für uBlock Origin, AdBlock Plus, AdGuard, VPN-Apps, Browser-Blocker und mehr — und Hilfe, wenn das Banner trotz ausgeschaltetem Blocker erscheint.</p>
+        </div>
+        <span class="wall-redirect__arrow" aria-hidden="true">→</span>
+      </a>
+      <button class="btn btn-primary" id="btn-reload" type="button">&#8635; Ich hab's gemacht &mdash; Seite neu laden</button>
+    </div>
+
+    <div class="wall-hdivider" aria-hidden="true"></div>
+
+    <!-- Sektion 2: Plus-Abo (Mobile: nur 2 stärkste Vorteile) -->
+    <div class="wall-section">
+      <h2>LigaInsider ohne Werbung lesen</h2>
+      <p class="sub">Ein Abo, das mehr freischaltet als nur Werbefreiheit.</p>
+      <div>
+        <div class="price-row">
+          <span class="price" id="wall-price" data-wall-price="monthly">3,99&nbsp;€</span>
+          <span class="price-note">/ Monat &middot; jederzeit kündbar</span>
+        </div>
+        <div class="price-alt">oder <b id="wall-price-yearly" data-wall-price="yearly">34,99&nbsp;€/Jahr</b> &mdash; nur <b id="wall-price-monthly-equiv" data-wall-price="monthly-equiv">2,92&nbsp;€/Monat</b> <span class="badge" id="wall-save-pct" data-wall-price="save">27&nbsp;% SPAREN</span></div>
+      </div>
+      <ul class="benefits">
+        <li><span class="check">&#10003;</span><span>Komplett <b>werbefrei</b> &mdash; ohne Werbe-Cookies &amp; Tracking</span></li>
+        <li><span class="check">&#10003;</span><span>Die <b>LigaInsider App</b> für iOS &amp; Android inklusive</span></li>
+      </ul>
+      <a href="/plus/" class="btn btn-outline" id="btn-plus">Plus ansehen</a>
+    </div>
+
+    <!-- Login-Leiste (Zustand: ausgeloggt) -->
+    <!-- 2026-08-19: "Einloggen" verlinkt jetzt auf /login/ statt
+         Inline-Login-Form. Inline-Form entfernt (User-Feedback: einfacherer
+         Login-Flow über die dedizierte Login-Seite). li-wall.js Click- und
+         Submit-Handler wurden ebenfalls entfernt. -->
+    <div id="bar-logged-out">
+      <div class="login-bar">
+        <span>Du hast bereits ein <b>Plus-Abo</b>?</span>
+        <a href="/login/">Einloggen &rarr;</a>
+      </div>
+    </div>
+
+    <!-- Status-Leiste (Zustand: angemeldet, aber KEIN Plus-Abo) -->
+    <div id="bar-logged-in" class="" style="display:none">
+      <span class="msg"><span class="dot">&#9679;</span><span>Angemeldet als <b id="authed-name"></b> &mdash; für dieses Konto ist <b>kein Plus-Abo</b> aktiv. Erlaube Werbung oder hol dir Plus, um weiterzulesen.</span></span>
+      <a href="#" id="logout-link">Abmelden</a>
+    </div>
+
+    <div class="wall-footer">
+      <nav>
+        <a href="/impressum">Impressum</a>
+        <a href="/datenschutz">Datenschutz</a>
+      </nav>
+    </div>
+  </div>
+</div>
+<script>
+window.__abSelfBlocked = null; /* null = unbekannt, true = gefiltert, false = ok */
+window.__abOnProbeLoad = function () { window.__abSelfBlocked = false; };
+window.__abOnProbeError = function () {
+    window.__abSelfBlocked = true;
+    try {
+        var wall = document.getElementById('wall-backdrop');
+        if (!wall) { return; }
+        wall.classList.add('is-visible');
+        wall.setAttribute('aria-hidden', 'false');
+        document.documentElement.classList.add('wall-locked');
+        if (document.body) { document.body.classList.add('wall-locked'); }
+    } catch (e) {}
+};
+</script>
+<script>
+window["ctx4867c6d2"] = window["ctx4867c6d2"] || {};
+(function (NS) {
+    NS.classes  = ["g_0b38eb","p_ebbce9","b_e9503f","pub_38ebbc","adslot_bce950","spons_0b38eb","sponsorlink_ebbce9","adwrap_e9503f","promo_38ebbc","track_bce950","bannerad_0b38eb","mrec_ebbce9","hrec_e9503f"];
+    NS.probeUrl = "/2ee1f6d2.gif?d=2026-12-09";
+    NS.probes   = [{"id":"adsbygoogle","url":"https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js","method":"fetch","timeout":3000,"weight":2},{"id":"gpt","url":"https://securepubads.g.doubleclick.net/tag/js/gpt.js","method":"fetch","timeout":3000,"weight":2},{"id":"stroeer","url":"https://cdn.stroeerdigitalgroup.de/metatag/live/ligainsider/metaTag.min.js","method":"fetch","timeout":3000,"weight":3}];
+    NS.quorum   = 2;
+    NS.ready    = true;
+})(window["ctx4867c6d2"]);
+</script>
+<script src="/js/036b11e3.js" defer
+        data-ns="ctx4867c6d2"
+        onload="__abOnProbeLoad()" onerror="__abOnProbeError()"></script>
+<script src="/js/1eba9f1d.js" defer
+        data-ns="ctx4867c6d2"></script>
+
+    
+    <div id="ad-stickyfooter" class="feature_banner"></div>
+
+
+<script src="https://www.ligainsider.de/public/mobile/js/metatag-loader.js"></script>
+
+</body>
+</html>

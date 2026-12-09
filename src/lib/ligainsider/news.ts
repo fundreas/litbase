@@ -7,14 +7,21 @@
  * pages in [`test-data/ligainsider/`](../../../test-data/ligainsider/) and what
  * keeps a markup change a failing test rather than a blank screen.
  *
- * Two pages, two shapes — see
+ * Two pages — and **two layouts each**, because ligainsider redirects a phone
+ * to `/mobile/…` and serves it entirely different markup. See
  * [the docs](../../../docs/ligainsider.md#the-two-pages-and-what-is-read-off-them):
  *
- *  - a **player's** page lists `.news_row`s, each a title, a category and an
+ *  - a **player's** page lists `.news_row`s on the desktop template and
+ *    `.news_post_row`s on the mobile one, each a title, a category and an
  *    absolute timestamp;
- *  - a **club's** `verein/news/` lists `.feature_column`s, each a title, the
- *    player it is about, his portrait, an availability status and a *relative*
- *    time ("Vor 3 Std.").
+ *  - a **club's** `verein/news/` lists `.feature_column`s on both, but the
+ *    title, the player, his portrait and the comment count are read out of
+ *    different elements on each.
+ *
+ * Which arrives is **not this module's business and cannot be chosen**: the
+ * redirect is decided upstream from the reader's user agent, and `fetch`
+ * follows it. So each parser tries the layouts it knows and takes the first
+ * that yields anything — see {@link firstLayout}.
  *
  * **Parsed, never injected.** `DOMParser` builds an inert document — no script
  * runs, no image loads, nothing is fetched — and only text and hrefs are read
@@ -76,6 +83,38 @@ const SITE_ORIGIN = 'https://www.ligainsider.de'
 const EMPTY: LigainsiderNewsPage = { articles: [], nextPath: undefined }
 
 /**
+ * One layout's reader: a document in, that layout's items out.
+ *
+ * **An empty list means "this is not that layout"**, which is the same thing
+ * it means for a layout that *is* right and simply has no news on it — and
+ * that conflation is harmless, because both answers lead to the same place:
+ * try the next reader, and say "keine News" when none of them matched.
+ */
+type ReadLayout = (page: Document) => LigainsiderArticle[]
+
+/**
+ * The first layout that yields anything.
+ *
+ * ligainsider serves a **different template to a phone** — a `302` to
+ * `/mobile/…` decided from the user agent — and the app cannot choose which
+ * it gets: `fetch` follows the redirect and hands over whatever came back.
+ * Sniffing the markup is therefore not a hack here, it is the only question
+ * that can be asked. Readers are ordered desktop first for no better reason
+ * than that it is the one the fixtures were first saved from; they match
+ * disjoint selectors, so the order changes nothing.
+ */
+function firstLayout(
+  page: Document,
+  layouts: ReadLayout[],
+): LigainsiderArticle[] {
+  for (const read of layouts) {
+    const articles = read(page)
+    if (articles.length > 0) return articles
+  }
+  return []
+}
+
+/**
  * A player's own page — `<base>/<player path>/`, page *n* at `…/<n>/`.
  *
  * The rows carry no portrait and no name, because the whole page is about one
@@ -85,6 +124,14 @@ export function parsePlayerNews(html: string): LigainsiderNewsPage {
   const page = parseDocument(html)
   if (page === undefined) return EMPTY
 
+  return {
+    articles: firstLayout(page, [playerRows, playerPosts]),
+    nextPath: nextPathOf(page),
+  }
+}
+
+/** The desktop player page: `.news_container` holding `.news_row`s. */
+function playerRows(page: Document): LigainsiderArticle[] {
   const articles: LigainsiderArticle[] = []
   for (const row of Array.from(
     page.querySelectorAll('.news_container .news_row'),
@@ -103,8 +150,39 @@ export function parsePlayerNews(html: string): LigainsiderNewsPage {
       commentCount: countOf(row.querySelector('.comment_item small')),
     })
   }
+  return articles
+}
 
-  return { articles, nextPath: nextPathOf(page) }
+/**
+ * The **mobile** player page: `.news_post_row`s under `#newsarea`.
+ *
+ * Same four facts, three of them somewhere else — and one of them gone: these
+ * rows carry **no comment count** at all, where the desktop row prints one.
+ * Absent rather than zero, as everywhere else in this module.
+ *
+ * The time is written as *"Gestern | 08.12.2026 15:17"* — ligainsider's own
+ * relative wording, then the stamp. It is carried through whole, the way the
+ * desktop's is; [`articleInstant`](#articleInstant) is what finds the moment
+ * inside it.
+ */
+function playerPosts(page: Document): LigainsiderArticle[] {
+  const articles: LigainsiderArticle[] = []
+  for (const row of Array.from(page.querySelectorAll('.news_post_row'))) {
+    const link = row.querySelector('.news_post_info a')
+    const path = pathOf(link)
+    if (link === null || path === undefined) continue
+
+    articles.push({
+      path,
+      title: plainText(link),
+      time: optionalText(row.querySelector('.news_post_column.float-end span')),
+      tag: altOf(row.querySelector('.news_icon img')),
+      playerName: undefined,
+      image: undefined,
+      commentCount: undefined,
+    })
+  }
+  return articles
 }
 
 /**
@@ -113,11 +191,21 @@ export function parsePlayerNews(html: string): LigainsiderNewsPage {
  * The list is a grid of cards rather than rows, and **not every cell is a
  * card**: the markup carries empty `.feature_column`s where the page puts its
  * advertising. They have no link in them, which is what drops them below.
+ *
+ * Both templates call the cell `.feature_column`; everything inside it moved.
  */
 export function parseTeamNews(html: string): LigainsiderNewsPage {
   const page = parseDocument(html)
   if (page === undefined) return EMPTY
 
+  return {
+    articles: firstLayout(page, [teamCards, teamColumns]),
+    nextPath: nextPathOf(page),
+  }
+}
+
+/** The desktop club page: each card an `a.newsboxlink` with an `h3` in it. */
+function teamCards(page: Document): LigainsiderArticle[] {
   const articles: LigainsiderArticle[] = []
   for (const column of Array.from(page.querySelectorAll('.feature_column'))) {
     const link = column.querySelector('a.newsboxlink')
@@ -136,8 +224,44 @@ export function parseTeamNews(html: string): LigainsiderNewsPage {
       commentCount: countOf(column.querySelector('a.small_comment_top small')),
     })
   }
+  return articles
+}
 
-  return { articles, nextPath: nextPathOf(page) }
+/**
+ * The **mobile** club page: the same `.feature_column`, rebuilt inside.
+ *
+ * The title is the `strong` of `.feature_column_info` and the player the
+ * `span` above it; the status icon moved to `.plus_icon`, the comment count to
+ * `.feature_social_right`, and the portrait is **lazy-loaded** — its real
+ * address is in `data-original`, which is why {@link imageOf} reads both.
+ *
+ * The first card of the list is the **club's own** news rather than a
+ * player's, so its "player" is the club. That is the source's arrangement on
+ * both templates and the app keeps it.
+ */
+function teamColumns(page: Document): LigainsiderArticle[] {
+  const articles: LigainsiderArticle[] = []
+  for (const column of Array.from(page.querySelectorAll('.feature_column'))) {
+    const info = column.querySelector('.feature_column_info')
+    const link = info?.querySelector('strong a') ?? null
+    const path = pathOf(link)
+    if (link === null || path === undefined) continue
+
+    articles.push({
+      path,
+      title: plainText(link),
+      time: optionalText(
+        column.querySelector('.player_photo_social small.float-start'),
+      ),
+      tag: altOf(column.querySelector('.plus_icon img')),
+      playerName: optionalText(info?.querySelector('span a') ?? null),
+      image: imageOf(column.querySelector('.player_photo img')),
+      commentCount: countOf(
+        column.querySelector('.feature_social_right a small'),
+      ),
+    })
+  }
+  return articles
 }
 
 /* -------------------------------------------------------------------------- */
@@ -194,9 +318,20 @@ function altOf(image: Element | null): string | undefined {
   return alt === undefined || alt === '' ? undefined : alt
 }
 
-/** A portrait, only ever over `https:` and never a `data:` payload. */
+/**
+ * A portrait, only ever over `https:` and never a `data:` payload.
+ *
+ * `data-original` is the mobile template's doing: its portraits are
+ * lazy-loaded, so `src` is a placeholder or absent entirely and the real
+ * address sits in the attribute the loader reads. Both are vetted the same
+ * way, and anything that is not an `https:` URL is nothing.
+ */
 function imageOf(image: Element | null): string | undefined {
-  const src = image?.getAttribute('src')?.trim()
+  const src = (
+    image?.getAttribute('src') ??
+    image?.getAttribute('data-original') ??
+    undefined
+  )?.trim()
   if (src === undefined || !src.startsWith('https://')) return undefined
   return src
 }
@@ -209,25 +344,44 @@ function countOf(node: Element | null): number | undefined {
 }
 
 /**
+ * The prefix the **mobile** template writes in front of every one of its own
+ * links, and which {@link pathOf} takes back off again.
+ */
+const MOBILE_PREFIX = '/mobile/'
+
+/**
  * An `href` as a path of ligainsider's own, or `undefined`.
  *
- * Three things are thrown away here, and each of them is a thing the app must
- * never follow: the pagination's `javascript:void(0)`, anything pointing at
- * another host, and the `#news` fragment the page hangs off its page links —
- * which is a scroll target on *their* page and would otherwise ride into this
- * app's own URLs.
+ * Four things are dealt with here, and each of them is a thing the app must
+ * not carry around: the pagination's `javascript:void(0)`, anything pointing
+ * at another host, the fragment the page hangs off its own links (`#news` on
+ * the desktop template, `#newsarea` on the mobile one) — a scroll target on
+ * *their* page that would otherwise ride into this app's URLs — and the
+ * `/mobile/` prefix.
+ *
+ * **The prefix is dropped on purpose.** It is a rendering variant, not an
+ * identity: the mobile page's own `<link rel="canonical">` names the plain
+ * path, and this app uses the path as the article's identity — the
+ * de-duplication key, the feed row's id, the seen-set the news toasts are
+ * diffed against. Two devices reading the same article must agree on what it
+ * is called. Nothing is lost by it either: ligainsider decides from the user
+ * agent which template to serve, so the plain path answers with the mobile
+ * page on a phone, whether the app follows it or a reader opens it.
  */
 function pathOf(link: Element | null): string | undefined {
   const href = link?.getAttribute('href')?.trim()
   if (href === undefined || href === '') return undefined
 
-  const path = href.startsWith(`${SITE_ORIGIN}/`)
+  const absolute = href.startsWith(`${SITE_ORIGIN}/`)
     ? href.slice(SITE_ORIGIN.length)
     : href
   // A protocol-relative `//host/…` is another host, not a path of ours.
-  if (!path.startsWith('/') || path.startsWith('//')) return undefined
+  if (!absolute.startsWith('/') || absolute.startsWith('//')) return undefined
 
-  return path.split('#')[0] ?? path
+  const path = absolute.split('#')[0] ?? absolute
+  return path.startsWith(MOBILE_PREFIX)
+    ? path.slice(MOBILE_PREFIX.length - 1)
+    : path
 }
 
 /**
@@ -249,8 +403,19 @@ function nextPathOf(page: Document): string | undefined {
 /* The player page's stamp, as an instant                                     */
 /* -------------------------------------------------------------------------- */
 
-/** `03.12.2026 - 10:48`, and nothing else. */
-const STAMP = /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s*[-–]\s*(\d{1,2}):(\d{2})$/
+/**
+ * `03.12.2026 - 10:48` on the desktop template, `08.12.2026 15:17` on the
+ * mobile one — **found anywhere in the string**, because the mobile row writes
+ * its own relative wording in front of the stamp: *"Gestern | 08.12.2026
+ * 15:17"*.
+ *
+ * Deliberately not anchored, and deliberately specific enough that it does not
+ * have to be: a day, a month, a four-digit year and a time is not a shape
+ * another part of these pages prints by accident. `(?!\d)` is what keeps a
+ * three-digit minute from being read as a two-digit one.
+ */
+const STAMP =
+  /(\d{1,2})\.(\d{1,2})\.(\d{4})(?:\s*[-–]\s*|\s+)(\d{1,2}):(\d{2})(?!\d)/
 
 /** The zone a player page's timestamps are written in. */
 const SITE_ZONE = 'Europe/Berlin'
@@ -300,9 +465,9 @@ const IN_SITE_ZONE = new Intl.DateTimeFormat('en-GB', {
  *    comes out as the **second** of the two, which is the one that is still
  *    running when the page is written.
  *
- * Anything that is not that exact shape is `undefined`, and that includes a
+ * Anything that does not **contain** that shape is `undefined`, and so is a
  * date the calendar does not have (`31.02.2026`) — `Date.UTC` would roll it
- * silently into March. A club page's *"Vor 3 Std."* is not this shape either,
+ * silently into March. A club page's *"Vor 3 Std."* holds no stamp either,
  * which is correct: it is relative to a fetch, not to a clock.
  */
 export function articleInstant(time: string | undefined): number | undefined {
