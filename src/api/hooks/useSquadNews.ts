@@ -146,7 +146,11 @@ export function useSquadNews(leagueId: string | undefined): SquadNews {
                 {
                   path,
                   playerId: player.id,
-                  playerName: `${player.firstName} ${player.lastName}`.trim(),
+                  // `firstName` is optional and the squad endpoint leaves it out —
+                  // interpolated, a missing one reads "undefined Anton".
+                  playerName: [player.firstName, player.lastName]
+                    .filter(Boolean)
+                    .join(' '),
                   playerImage: player.image,
                 },
               ]
