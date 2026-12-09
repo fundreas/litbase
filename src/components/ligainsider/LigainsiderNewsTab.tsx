@@ -4,6 +4,7 @@ import {
   useLigainsiderNews,
   type LigainsiderNewsKind,
 } from '@/api/hooks/useLigainsiderNews'
+import { NewsCategoryIcon } from '@/components/ligainsider/NewsCategoryIcon'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
@@ -207,8 +208,9 @@ function ArticleRow({
           {article.title}
         </span>
         {meta.length > 0 && (
-          <span className="mt-0.5 block truncate text-xs text-muted">
-            {meta.join(' · ')}
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+            <NewsCategoryIcon tag={article.tag} />
+            <span className="truncate">{meta.join(' · ')}</span>
           </span>
         )}
       </span>

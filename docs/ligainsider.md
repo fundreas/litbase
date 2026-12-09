@@ -421,6 +421,45 @@ links.
 The script fetches with half a second between squad pages and a user agent
 that names this repository. `robots.txt` disallows nothing.
 
+## Categories, as icons
+
+ligainsider files every article under one category and marks it with an icon;
+the parser reads that icon's `alt` into `tag` as free text.
+[`lib/ligainsider/category.ts`](../src/lib/ligainsider/category.ts) maps the
+text onto a closed set of keys and
+[`NewsCategoryIcon`](../src/components/ligainsider/NewsCategoryIcon.tsx) draws
+them — as the corner badge of a news row in the [feed](pages/events.md), and in
+front of the meta line of the *News* tab.
+
+Counted on 2026-12-09 over the first news page of 90 players and three pages of
+every club's news, some 1,450 articles:
+
+| Label on ligainsider | Share | Icon | Colour |
+| --- | --- | --- | --- |
+| Sonstiges / Interview / Persönliches | 57 % | speech bubbles | neutral |
+| Angeschlagen | 22 % | bandage | warning |
+| Fit | 7 % | pulse | positive |
+| Aufbautraining | 5 % | dumbbell | warning |
+| Verletzung | 4 % | medical cross | negative |
+| Schwerer angeschlagen | 2 % | bandage | negative |
+| Rote Karte | 1 % | card | negative |
+| Nicht im Kader · Tribünengast / Nicht im Kader | 1 % | crossed-out person | negative |
+| Einsatzchancen | < 1 % | shirt | accent |
+| Verhandlungen / Verträge / Rechtliches | < 1 % | signed document | neutral |
+| Raus aus der Liga | < 1 % | exit | neutral |
+| Gerüchte | < 1 % | question bubble | neutral |
+| 5. Gelbe Karte | < 1 % | card | gold |
+| Gelb-Rote Karte | < 1 % | card | gold and negative |
+| *anything else, or none* | — | **newspaper** | accent |
+
+The labels are matched loosely — lower-cased, on the word that identifies them
+— because the two pages spell the same category differently and one label
+carries a trailing space. **A label that matches nothing gets the newspaper**:
+the list is a sample of a site that can add a category any day, and a new one
+must not cost a row its icon. Adding one is a line in each of the two files
+above and a case in
+[`category.test.ts`](../src/lib/ligainsider/category.test.ts).
+
 ## Keeping it current
 
 The table goes stale at the two transfer windows and whenever a youth player is

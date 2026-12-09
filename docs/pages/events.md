@@ -91,7 +91,7 @@ The others are opened by the sheet a row opens.
 | Achievement | **Tormaschine** | `+250.000 €` in green, when it paid anything | Trophy, accent | A sheet: description, reward, how often earned |
 | Login bonus | **Auflaufprämie** kassiert | Amount · day | Gift, accent — from the spec, never seen live | — |
 | Founded | Liga **JSG Königslutter** gegründet | — | Tag | — |
-| **News** | The **article's headline** | The player's name, and the category from `sm` up | His portrait with a **newspaper in the corner** | That player's [News tab](player-detail.md#news) — a link, not a sheet |
+| **News** | The **article's headline** | The player's name, and the category from `sm` up | His portrait with the article's **category icon in the corner** — a bandage for *Angeschlagen*, a pulse for *Fit*, a newspaper for a category the app does not know; see [the table](../ligainsider.md#categories-as-icons) | That player's [News tab](player-detail.md#news) — a link, not a sheet |
 
 **Listings are left out.** A player going up for sale is nine feed entries in
 ten — Kickbase lists one about every hour — and the market page is where those

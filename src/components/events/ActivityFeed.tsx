@@ -46,6 +46,7 @@ import {
   SaleDialog,
   TransferDialog,
 } from '@/components/events/ActivityDialogs'
+import { NewsCategoryIcon } from '@/components/ligainsider/NewsCategoryIcon'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -884,17 +885,20 @@ function DritteHalbzeitRow({
  *
  * A news row and a transfer row about the same player are the same face in the
  * same place, and at a glance that is one thing twice. So the portrait carries
- * a **newspaper in its corner** — small, and in the accent, which is the
- * colour this app uses for "this is the app's own addition". It is the row's
- * only ornament: a *lineup-probability* badge on an avatar was tried
- * elsewhere and rejected, and this is deliberately not that — it says what
- * kind of row this is, not how likely the player is to play.
+ * a **mark in its corner** that says what sort of news it is: the article's
+ * [category](../ligainsider/NewsCategoryIcon.tsx) as an icon, coloured by
+ * whether it is good or bad for whoever owns him — a bandage for
+ * *Angeschlagen*, a pulse for *Fit* — and a plain newspaper for a category the
+ * app has never seen. It is the row's only ornament: a *lineup-probability*
+ * badge on an avatar was tried elsewhere and rejected, and this is
+ * deliberately not that — it says what kind of row this is and what the
+ * article is about, not how likely the player is to play.
  *
  * The headline leads and the player's name sits under it, because the
  * headline is what is being offered; the face has already said whom it is
  * about. The **category** — *Angeschlagen*, *Fit* — rides at the end of that
  * second line from `sm` up, and is dropped on a phone, where the line is
- * needed for the name.
+ * needed for the name and the mark on the portrait already says it.
  */
 function NewsRow({
   news,
@@ -916,15 +920,11 @@ function NewsRow({
       >
         <span className="relative shrink-0">
           <Avatar src={news.playerImage} name={news.playerName} size={36} />
-          <span
-            aria-hidden="true"
-            className={cn(
-              'absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center',
-              'rounded-full bg-accent text-canvas ring-2 ring-surface',
-            )}
-          >
-            <Newspaper size={9} strokeWidth={2.5} />
-          </span>
+          <NewsCategoryIcon
+            tag={news.tag}
+            variant="badge"
+            className="absolute -right-1 -bottom-1"
+          />
         </span>
 
         <span className="min-w-0 flex-1">
