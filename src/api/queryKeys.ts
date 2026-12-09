@@ -61,6 +61,21 @@ export const qk = {
    */
   ligainsiderNews: (path: string) => [...qk.ligainsider, 'news', path] as const,
 
+  /**
+   * **One player's first page of ligainsider news**, by that page's path —
+   * what [`useSquadNews`](./hooks/useSquadNews.ts) reads for the
+   * [activity feed](./hooks/useActivities.ts).
+   *
+   * A **sibling** of {@link ligainsiderNews} and deliberately not the same
+   * key, though it fetches the same URL: that one holds an *infinite* query,
+   * whose cache entry is `{ pages, pageParams }`, and a plain query writing a
+   * single page under it would leave the news tab reading a shape it does not
+   * have. One page is also all this one ever wants, so there is nothing to
+   * share but a request.
+   */
+  squadNewsPage: (path: string) =>
+    [...qk.ligainsider, 'squadNews', path] as const,
+
   league: (leagueId: string) => ['league', leagueId] as const,
   leagueMe: (leagueId: string) => [...qk.league(leagueId), 'me'] as const,
   leagueOverview: (leagueId: string) =>
@@ -195,6 +210,17 @@ export const qk = {
    */
   activities: (leagueId: string) =>
     [...qk.league(leagueId), 'activities'] as const,
+  /**
+   * The feed itself, **by the type filter it was asked with**.
+   *
+   * The filter is a server-side `?filter=` of type codes, so two selections
+   * are two different sequences of pages and cannot share one entry — see
+   * [`useActivities`](./hooks/useActivities.ts). A child of {@link activities}
+   * rather than a replacement for it, so invalidating the feed still drops
+   * every filter's pages, the comment threads and the entry details with it.
+   */
+  activitiesFeed: (leagueId: string, filter: string) =>
+    [...qk.activities(leagueId), 'feed', filter] as const,
   /**
    * One feed entry's comment thread. Hung under {@link activities}, so
    * invalidating the feed drops every thread read from it — which is what

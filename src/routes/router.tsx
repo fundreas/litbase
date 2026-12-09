@@ -53,6 +53,8 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *                                when the account has none
  *   /join                        browse and join leagues
  *   /leagues/:leagueId/<page>    every league-scoped page
+ *   /leagues/:leagueId/events              the activity feed,
+ *                                          `?filter=news|transfers`
  *   /leagues/:leagueId/league              the league itself: rules, members,
  *                                          battles
  *   /leagues/:leagueId/squad/lineup        the pitch, under the squad

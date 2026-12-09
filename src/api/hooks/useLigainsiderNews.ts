@@ -22,7 +22,40 @@ import { env } from '@/lib/env'
  * enough that flicking between the tabs of a player costs one request, short
  * enough that coming back after lunch does not show lunchtime's list.
  */
-const NEWS_STALE_MS = 5 * 60_000
+export const NEWS_STALE_MS = 5 * 60_000
+
+/**
+ * **One ligainsider page, as a string** — the fetch the whole feature is built
+ * on, in one place because two hooks make it.
+ *
+ * [`api/client.ts`](../client.ts) attaches the reader's Kickbase bearer to
+ * every request it makes. **That token has no business on a third party's
+ * server**, and the proxy in front of ligainsider strips it on the way out for
+ * the same reason — so the app does not send it in the first place. This is a
+ * bare `fetch`: no `Authorization`, no cookies, `text/html` in and a string
+ * out. Nothing in this module may be routed through the axios instance, and
+ * keeping the one call here is what makes that checkable.
+ *
+ * The caller parses. A page that no longer matches the selectors is an empty
+ * list rather than an error — see [the parser](../../lib/ligainsider/news.ts)
+ * — and only a *transport* failure throws, which is the thing a query can
+ * retry and a page can fall back from.
+ */
+export async function fetchLigainsiderPage(
+  baseUrl: string,
+  path: string,
+): Promise<string> {
+  const response = await fetch(`${baseUrl}${path}`, {
+    headers: { Accept: 'text/html' },
+    // Nothing here is per-reader, and a cookie sent to ligainsider would be
+    // one more thing this app is responsible for.
+    credentials: 'omit',
+  })
+  if (!response.ok) {
+    throw new Error(`LigaInsider antwortete mit ${String(response.status)}.`)
+  }
+  return response.text()
+}
 
 /** Which of the two pages is being read, and so which parser applies. */
 export type LigainsiderNewsKind = 'player' | 'team'
@@ -86,20 +119,8 @@ export function useLigainsiderNews(
     // page below has a link out to offer the moment it is not.
     retry: 1,
     initialPageParam: path ?? '',
-    queryFn: async ({ pageParam }) => {
-      const response = await fetch(`${baseUrl ?? ''}${pageParam}`, {
-        headers: { Accept: 'text/html' },
-        // Nothing here is per-reader, and a cookie sent to ligainsider would
-        // be one more thing this app is responsible for.
-        credentials: 'omit',
-      })
-      if (!response.ok) {
-        throw new Error(
-          `LigaInsider antwortete mit ${String(response.status)}.`,
-        )
-      }
-      return parse(await response.text())
-    },
+    queryFn: async ({ pageParam }) =>
+      parse(await fetchLigainsiderPage(baseUrl ?? '', pageParam)),
     getNextPageParam: (lastPage) => lastPage.nextPath,
     select: selectArticles,
   })

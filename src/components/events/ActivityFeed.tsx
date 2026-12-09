@@ -8,6 +8,7 @@ import {
   Flag,
   Gift,
   MessageCircle,
+  Newspaper,
   Tag,
   Trophy,
   UserMinus,
@@ -15,7 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import { useAchievement } from '@/api/hooks/useAchievements'
 import { useActivityTransferDetail } from '@/api/hooks/useActivityDetail'
@@ -24,11 +25,15 @@ import { useMatchdayStandings } from '@/api/hooks/useDuels'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
 import { usePlayerTransfers } from '@/api/hooks/usePlayer'
 import { useRanking } from '@/api/hooks/useRanking'
+import { hasLigainsider, useSquadNews } from '@/api/hooks/useSquadNews'
 import {
   matchdayState,
   mergeFlips,
+  mergeNews,
   saleLedger,
+  toFeedNews,
   type ActivityFlip,
+  type FeedNews,
   type FeedRow,
   type LeagueActivity,
   type RankedManager,
@@ -44,12 +49,20 @@ import {
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { CHIP_ROW, FilterChip } from '@/components/ui/FilterChip'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
 import { nowMs } from '@/lib/clock'
+import {
+  FEED_FILTERS,
+  FEED_FILTER_LABEL,
+  FEED_FILTER_PARAM,
+  toFeedFilter,
+  type FeedFilter,
+} from '@/lib/feedFilter'
 import {
   money,
   moneyDelta,
@@ -128,7 +141,46 @@ export function ActivityFeed({
   /** Show only what happened to this manager — see above. */
   manager?: ActivityManagerFilter
 }) {
-  const query = useActivities(leagueId)
+  /**
+   * The [manager page](../../pages/ManagerDetailPage.tsx)'s variant is one
+   * manager's history and nothing else: **no chips and no news**. A chip row
+   * there would filter a list that is already a filter, and an article about
+   * a player in somebody else's squad is not that manager's history.
+   */
+  const isNarrowed = manager !== undefined
+
+  const [searchParams, setSearchParams] = useSearchParams()
+  const asked = isNarrowed
+    ? 'all'
+    : toFeedFilter(searchParams.get(FEED_FILTER_PARAM))
+  /* A link to `?filter=news` into a build with no proxy configured would
+     otherwise show an empty view with no chip to leave it by. */
+  const filter: FeedFilter =
+    asked === 'news' && !hasLigainsider() ? 'all' : asked
+
+  const setFilter = (next: FeedFilter) => {
+    setSearchParams(
+      (params) => {
+        // *Alle* is the default, and a parameter naming the absence of a
+        // choice is noise in a shared link.
+        if (next === 'all') params.delete(FEED_FILTER_PARAM)
+        else params.set(FEED_FILTER_PARAM, next)
+        return params
+      },
+      // Twenty taps on the chips should leave one entry behind, so `back`
+      // means "off the feed" rather than "the previous chip".
+      { replace: true },
+    )
+  }
+
+  const isNewsOnly = filter === 'news'
+  const query = useActivities(leagueId, {
+    scope: filter === 'transfers' ? 'transfers' : 'all',
+    // *News* shows ligainsider's articles and nothing of Kickbase's, so the
+    // feed is not paged at all while it is selected.
+    enabled: !isNewsOnly,
+  })
+  const news = useSquadNews(isNarrowed ? undefined : leagueId)
   const ranking = useRanking(leagueId)
   const { user } = useAuth()
   const now = nowMs()
@@ -167,7 +219,7 @@ export function ActivityFeed({
    * sale can sit on different pages, and the sale is the one that comes
    * first.
    */
-  const rows = useMemo(
+  const entries = useMemo(
     () =>
       mergeFlips(
         (query.data ?? []).filter(
@@ -180,6 +232,22 @@ export function ActivityFeed({
     [query.data, manager],
   )
 
+  /**
+   * ligainsider's articles about the reader's own players, as rows.
+   *
+   * **An addition, never a dependency.** The merge takes whatever has arrived
+   * — nothing while the pages are in flight, nothing if they fail — so the
+   * feed draws, scrolls and pages exactly as it did before there was any
+   * news at all. Nothing in this component reads `news.isError`.
+   */
+  const newsRows = useMemo(() => toFeedNews(news.items), [news.items])
+
+  const rows = useMemo(() => {
+    if (isNewsOnly) return newsRows
+    if (isNarrowed || filter === 'transfers') return entries
+    return mergeNews(entries, newsRows, query.hasNextPage !== true)
+  }, [entries, newsRows, isNewsOnly, isNarrowed, filter, query.hasNextPage])
+
   /* `#activity:<id>` still resolves when the entry it names has been merged
      away: a link to the purchase opens the flip it became. */
   const openRow = rows.find(
@@ -190,18 +258,21 @@ export function ActivityFeed({
     sheet.open(row.id)
   }
 
-  return (
+  const isPending = isNewsOnly ? news.isPending : query.isPending
+  const empty = emptyState(filter, manager)
+
+  const card = (
     <Card>
       {/* No card header: this is the whole page now, and the page's own
           heading already names it. */}
-      {query.isPending ? (
+      {isPending ? (
         <div className="flex flex-col gap-2 p-3">
           <Skeleton className="h-14" />
           <Skeleton className="h-14" />
           <Skeleton className="h-14" />
           <Skeleton className="h-14" />
         </div>
-      ) : query.isError ? (
+      ) : !isNewsOnly && query.isError ? (
         <ErrorState
           error={query.error}
           className="py-8"
@@ -209,7 +280,7 @@ export function ActivityFeed({
             void query.refetch()
           }}
         />
-      ) : rows.length === 0 && query.hasNextPage ? (
+      ) : rows.length === 0 && query.hasNextPage === true ? (
         /* Nothing matched *yet*. With a manager filter that is the normal
            opening state — the first pages of a busy league can be all
            transfers between other people — so the sentinel stays and keeps
@@ -225,14 +296,8 @@ export function ActivityFeed({
       ) : rows.length === 0 ? (
         <EmptyState
           className="py-8"
-          title={
-            manager === undefined ? 'Noch nichts passiert' : 'Nichts passiert'
-          }
-          description={
-            manager === undefined
-              ? 'Transfers, Spieltage und Erfolge erscheinen hier.'
-              : `Für ${manager.name} hat die Liga keine Transfers verzeichnet.`
-          }
+          title={empty.title}
+          description={empty.description}
         />
       ) : (
         <>
@@ -249,7 +314,7 @@ export function ActivityFeed({
             ))}
           </ul>
           <LoadMore
-            hasMore={query.hasNextPage}
+            hasMore={!isNewsOnly && query.hasNextPage}
             isLoading={query.isFetchingNextPage}
             isError={query.isFetchNextPageError}
             onLoad={() => {
@@ -304,6 +369,66 @@ export function ActivityFeed({
       )}
     </Card>
   )
+
+  if (isNarrowed) return card
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className={CHIP_ROW} role="group" aria-label="Filter">
+        {FEED_FILTERS.map((option) =>
+          /* No proxy configured means no news anywhere in the app, so the
+             chip is not merely disabled — it is not a view this build has. */
+          option === 'news' && !hasLigainsider() ? null : (
+            <FilterChip
+              key={option}
+              isActive={filter === option}
+              onClick={() => {
+                setFilter(option)
+              }}
+              leading={
+                option === 'news' ? (
+                  <Newspaper size={12} aria-hidden="true" />
+                ) : undefined
+              }
+            >
+              {FEED_FILTER_LABEL[option]}
+            </FilterChip>
+          ),
+        )}
+      </div>
+      {card}
+    </div>
+  )
+}
+
+/** What each view says when it has nothing to show. */
+function emptyState(
+  filter: FeedFilter,
+  manager: ActivityManagerFilter | undefined,
+): { title: string; description: string } {
+  if (manager !== undefined) {
+    return {
+      title: 'Nichts passiert',
+      description: `Für ${manager.name} hat die Liga keine Transfers verzeichnet.`,
+    }
+  }
+  switch (filter) {
+    case 'news':
+      return {
+        title: 'Keine News',
+        description: 'Zu deinen Spielern hat LigaInsider gerade nichts.',
+      }
+    case 'transfers':
+      return {
+        title: 'Keine Transfers',
+        description: 'In dieser Liga wurde noch nicht gehandelt.',
+      }
+    case 'all':
+      return {
+        title: 'Noch nichts passiert',
+        description: 'Transfers, Spieltage und Erfolge erscheinen hier.',
+      }
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -454,6 +579,8 @@ function ActivityRow({
   )
 
   switch (activity.kind) {
+    case 'news':
+      return <NewsRow news={activity} leagueId={leagueId} when={when} />
     case 'flip':
       return (
         <FlipRow
@@ -737,6 +864,84 @@ function DritteHalbzeitRow({
           </span>
         </span>
         <ChevronRight size={16} className="shrink-0 text-faint" />
+      </Link>
+    </li>
+  )
+}
+
+/**
+ * **An article about one of your own players**, from
+ * [ligainsider](../../../docs/ligainsider.md) — the one row in this feed that
+ * Kickbase knows nothing about.
+ *
+ * It is a **link**, not a sheet: the article itself is on somebody else's
+ * site, and the app's own answer to "show me this" is that player's
+ * [News tab](../../pages/PlayerDetailPage.tsx), where the headline sits with
+ * the rest of his news and with the way out to the article. A sheet here would
+ * be a dialog whose only content is a second way to leave it.
+ *
+ * ## The mark on the portrait
+ *
+ * A news row and a transfer row about the same player are the same face in the
+ * same place, and at a glance that is one thing twice. So the portrait carries
+ * a **newspaper in its corner** — small, and in the accent, which is the
+ * colour this app uses for "this is the app's own addition". It is the row's
+ * only ornament: a *lineup-probability* badge on an avatar was tried
+ * elsewhere and rejected, and this is deliberately not that — it says what
+ * kind of row this is, not how likely the player is to play.
+ *
+ * The headline leads and the player's name sits under it, because the
+ * headline is what is being offered; the face has already said whom it is
+ * about. The **category** — *Angeschlagen*, *Fit* — rides at the end of that
+ * second line from `sm` up, and is dropped on a phone, where the line is
+ * needed for the name.
+ */
+function NewsRow({
+  news,
+  leagueId,
+  when,
+}: {
+  news: FeedNews
+  leagueId: string
+  when: ReactNode
+}) {
+  return (
+    <li>
+      <Link
+        to={`/leagues/${leagueId}/players/${news.playerId}/news`}
+        className={cn(
+          'flex w-full items-center gap-3 px-4 py-3 text-left',
+          'transition-colors hover:bg-surface-2',
+        )}
+      >
+        <span className="relative shrink-0">
+          <Avatar src={news.playerImage} name={news.playerName} size={36} />
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center',
+              'rounded-full bg-accent text-canvas ring-2 ring-surface',
+            )}
+          >
+            <Newspaper size={9} strokeWidth={2.5} />
+          </span>
+        </span>
+
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm leading-snug text-ink">
+            {news.title}
+          </span>
+          <span className="mt-0.5 flex items-baseline gap-1.5 text-xs">
+            <span className="truncate text-muted">{news.playerName}</span>
+            {news.tag !== undefined && (
+              <span className="hidden shrink-0 truncate text-faint sm:inline">
+                · {news.tag}
+              </span>
+            )}
+          </span>
+        </span>
+
+        {when}
       </Link>
     </li>
   )

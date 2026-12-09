@@ -18,7 +18,8 @@ Defined in [`routes/router.tsx`](../src/routes/router.tsx) using
    └─ /leagues/:leagueId            <LeagueProvider>
       └─                            <AppShell>
          ├─ (index)                 → events
-         ├─ events
+         ├─ events      ?filter=news|transfers — the feed's chips, Alle
+         │               being the absent default
          ├─ league      the league itself: rules, members, battles
          ├─ squad     ┐ same component, tab from the segment
          │  ├─ lineup │
@@ -455,6 +456,58 @@ belong to the chrome.
   opened the view, and took the count out of the chrome at the moment the
   reader was working through it.
 
+### The squad news toast
+
+[`SquadNewsToasts`](../src/components/layout/SquadNewsToasts.tsx) is the shell's
+other arrival-while-you-are-elsewhere surface, and the app's **only global
+toast host**. It sits at the foot of the shell rather than inside the header,
+because unlike a standing bid a headline is a thing that happened once:
+
+```
+┌─────────────────────────────────────┐
+│           <Outlet />                │
+│                                     │
+│ ┌─────────────────────────────────┐ │  ← raised lane: the news toast
+│ │ Michael Olise: Fit und bereit ✕ │ │
+│ └─────────────────────────────────┘ │
+│ ┌─────────────────────────────────┐ │  ← base lane: a page's own toast
+│ │ Spieler entfernt   Rückgängig ✕ │ │
+│ └─────────────────────────────────┘ │
+└─────────────────────────────────────┘
+```
+
+- **It is mounted here so the poll runs everywhere.** The queries it observes
+  are [`useSquadNews`](../src/api/hooks/useSquadNews.ts), LigaInsider's news
+  about the reader's own players, re-read every three minutes and **paused
+  while the tab is in the background**. On the feed those same query keys are
+  what draws the [news rows](pages/events.md#news-in-the-feed), so the two
+  share one cache entry and one timer. See
+  [the docs](ligainsider.md#the-squads-news-in-the-feed-and-in-a-toast) —
+  including the one constant that turns the whole thing off.
+- **Two lanes, so nothing covers anything.** [`Toast`](../src/components/ui/Toast.tsx)
+  takes a `raised` prop, and the global host is the only caller that passes it:
+  a page's own toast — the scout list's undo, the report's share — keeps the
+  lane above the bottom bar, and a news toast sits clear above it. The header's
+  `OfferNotice` is at the other end of the screen entirely.
+- **Tapping it navigates *and* closes**; the ✕ closes and does nothing else. A
+  toast left standing over the page it just opened is the thing it was pointing
+  at, covered up.
+- **More than three articles in one tick become one toast** — *"N neue News zu
+  deinem Kader"* — linking to `/leagues/:leagueId/events?filter=news`.
+
+## The feed's filter is in the query string
+
+`?filter=news` · `?filter=transfers` on `/leagues/:leagueId/events`, with
+*Alle* as the absent default — [`lib/feedFilter.ts`](../src/lib/feedFilter.ts)
+owns the spelling and the parsing.
+
+It is in the URL for the reason every chip row in this app is (a filtered list
+survives a refresh and can be sent to someone), and for one reason of its own:
+the news toast above is raised on **some other page**, and the only way it can
+point at *the feed, showing news* is a link. A filter held in component state
+would have had nothing to link to. Unknown values fall back to *Alle*, so a
+mangled link lands on the whole feed rather than on nothing.
+
 ## Navigation
 
 Both surfaces read one config,
@@ -823,6 +876,7 @@ based.
 | `SwitchBar`, `SWITCH_CHIP` | The strip of siblings above a detail page — [match](pages/match-detail.md#the-switch-bar), [duel](pages/duel-detail.md#the-switch-bar) |
 | `Card`, `CardHeader`, `StatTile` | Panels and the label-over-value tile |
 | `PlacementChange` | Up/down mark for a table movement; nothing at all when it held |
+| `Toast` | One line at the foot of the screen — an undo, or a headline that arrived. `raised` puts it in the lane above a page's own; see [The squad news toast](#the-squad-news-toast) |
 | `Skeleton`, `SkeletonList` | Loading placeholders |
 | `Spinner` | Inline SVG spinner |
 | `LoadingState`, `ErrorState`, `EmptyState` | The three shared page states |

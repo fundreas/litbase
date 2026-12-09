@@ -33,7 +33,11 @@ it is what bookmarks and shared links point at. The drawer entry is
   MADMASSCREM Sunday Leauge
   Was in der Liga passiert ist
 
+  ( Alle ) ( 📰 News ) ( Transfers )
+
   ┌─────────────────────────────┐
+  │ (📰) Olise fit für Samstag  │
+  │      Michael Olise · Fit    │
   │ (🏆) Tormaschine            │
   │      +250.000 €  vor 5 Min. │
   │ (🏳) Spieltag 2 ist beendet │
@@ -63,6 +67,7 @@ is.
 | [`useActivityTransferDetail(leagueId, activityId)`](../../src/api/hooks/useActivityDetail.ts) | Per **purchase row**: the market value standing when the deal went through (`data.mv`), which is what the row's Aufpreis is measured against. On the sheet, also your own **beaten** bid |
 | [`usePlayerMarketValue(leagueId, playerId)`](../../src/api/hooks/usePlayer.ts) | The market value on the day of the transfer — the same year of history the [player page](player-detail.md)'s market tab draws, from the same cache entry |
 | [`usePlayerTransfers(leagueId, playerId)`](../../src/api/hooks/usePlayer.ts) | Per **sale row**, and again on the sale sheet: every hand the player has passed through — which is where the price the seller once paid is written down |
+| [`useSquadNews(leagueId)`](../../src/api/hooks/useSquadNews.ts) | **LigaInsider's news about your own players** — one page per squad player, as feed rows. See [News in the feed](#news-in-the-feed) |
 
 Only the first two load with the page. Of the rest, **two are asked per
 transfer row** — the detail on a purchase, the transfer history on a sale —
@@ -82,6 +87,7 @@ The others are opened by the sheet a row opens.
 | Achievement | **Tormaschine** | `+250.000 €` in green, when it paid anything | Trophy, accent | A sheet: description, reward, how often earned |
 | Login bonus | **Auflaufprämie** kassiert | Amount · day | Gift, accent — from the spec, never seen live | — |
 | Founded | Liga **JSG Königslutter** gegründet | — | Tag | — |
+| **News** | The **article's headline** | The player's name, and the category from `sm` up | His portrait with a **newspaper in the corner** | That player's [News tab](player-detail.md#news) — a link, not a sheet |
 
 **Listings are left out.** A player going up for sale is nine feed entries in
 ten — Kickbase lists one about every hour — and the market page is where those
@@ -523,24 +529,6 @@ browser without `IntersectionObserver` gets, and it is what a *failed* page
 falls back to — it reads *Erneut versuchen* and waits to be tapped, rather
 than retrying itself from a sentinel that never left the screen.
 
-### Why there is no filter on it
-
-The API's `filter` parameter takes event-type codes and nothing else — no
-manager, no date window; see
-[the API notes](../api/leagues.md#what-filter-can-and-cannot-do). A type
-filter (chips for *Transfers* · *Spieltage* · *Erfolge*) would be one query
-key per selection and is the obvious next step, and is not built.
-
-**A manager filter is** — not here, but as the
-[manager page](manager-detail.md#verlauf)'s Verlauf tab, which mounts this very
-component with a `manager` prop. It does exactly what this section calls the
-less honest option: picks the rows out of the pages already fetched, and pages
-itself forward while nothing has matched. What makes it worth it there is that
-the tab is *about* one manager, so a list that fills in as it walks the feed is
-answering the question the page asked; a filter chip on this page would have
-looked like the API doing the work. The costs are written down where the
-feature is.
-
 ### The feed is about you
 
 Two types are **personalised** by Kickbase: the matchday entry carries *your*
@@ -553,6 +541,114 @@ That is also why those entries appear on the **viewer's own**
 [manager page](manager-detail.md#verlauf) and on nobody else's: attributing the
 reader's own achievements to a rival would be worse than leaving them out.
 
+## News in the feed
+
+[LigaInsider](../ligainsider.md) writes up what Kickbase does not — injuries,
+line-up hints, transfer talk — and the app already reads it per
+[player](player-detail.md#news) and per [club](team.md#news). What it did not
+do was *tell* anybody: a reader had to open a player to find out that he had
+been ruled out on Thursday.
+
+So the news about **your own squad** is a kind of feed row.
+[`useSquadNews`](../../src/api/hooks/useSquadNews.ts) reads **the first page
+of each squad player's own LigaInsider page**, and
+[`toFeedNews`](../../src/api/models.ts) turns the articles into rows. Everything
+about it fails quietly: no proxy configured, a player the table does not know,
+a page that will not load — the feed is the feed it always was. **Nothing here
+blocks or breaks the list**, and the feed renders while the news is still in
+flight.
+
+A news row carries the player's **portrait with a newspaper in its corner**,
+because a news row and a transfer row about the same player are otherwise the
+same face in the same place. (It is not, and must not become, a
+*lineup-probability* badge — that was tried on avatars and rejected.) Tapping
+it opens **that player's News tab in the app**, not the article: the article is
+on somebody else's site, and the tab is where the app keeps it, with the way
+out to LigaInsider in its heading.
+
+Articles are **de-duplicated by path** — a player's page carries other players'
+articles where he is mentioned in them, so one transfer story can sit on two
+squad pages — and an article whose timestamp does not parse is **left out**
+rather than guessed at. The stamp is German wall-clock time with no zone on it
+(`03.12.2026 - 10:48`), so
+[`articleInstant`](../../src/lib/ligainsider/news.ts) reads it as
+`Europe/Berlin` through `Intl`, DST and all. The article's own `time` string is
+untouched: the News tab still shows exactly what the page wrote.
+
+### Where a news row sits, and why that depends on the paging
+
+The two lists are paged on completely different terms. Kickbase's feed runs
+back to the league's founding, twenty-five entries at a time; the news is one
+page per player and that is all there is. Merging them naively would put
+three-day-old news at the **bottom** of the loaded feed — and then, the moment
+the next page arrived, those rows would **jump upwards** past the entries that
+belong above them.
+
+So [`mergeNews`](../../src/api/models.ts) states it as a rule:
+
+| The Kickbase feed | What is shown |
+| ----------------- | ------------- |
+| **Has more pages** | Only news **newer than the oldest loaded entry** |
+| **Exhausted** | Everything that is left |
+
+The merge itself is a stable two-pointer walk, not a sort: Kickbase's own order
+is left exactly as it arrived, with news inserted between entries. It is
+covered by [unit tests](../../src/api/mergeNews.test.ts), because order is the
+one property of a feed nobody checks and everybody relies on.
+
+### The filter
+
+Three chips above the card, and the selection lives in the URL as
+`?filter=` — [`lib/feedFilter.ts`](../../src/lib/feedFilter.ts). *Alle* is the
+default and writes no parameter.
+
+| Chip | Shows | How |
+| ---- | ----- | --- |
+| **Alle** | Today's feed, with news merged into it | The decoded types as `?filter=`, plus the squad's news |
+| **News** | Only the articles, newest first | **The Kickbase feed is not paged at all** — the query is disabled |
+| **Transfers** | Only transfers, flips included | **Server-side**: type `15` alone as the API's `?filter=`, and part of the query key |
+
+**Transfers is a server-side filter and had to be.** The API's `filter`
+parameter takes event-type codes (see
+[the API notes](../api/leagues.md#what-filter-can-and-cannot-do)), so narrowing
+there means the pages that arrive are the rows that render, and a short page is
+still the end of the feed. Picking transfers out of full pages here would have
+produced empty screens that stop the scroll while the league's history goes on
+below them. The filter is **part of the query key**, because entry 25 of the
+whole feed and entry 25 of the transfers are different entries and `?start=` is
+an offset into whichever list the server built.
+
+**The News chip is absent where LigaInsider is not configured**, which is the
+same condition that takes the News tabs off the player and club pages — see
+[the variable is the switch](../ligainsider.md#the-variable-is-the-switch). A
+link to `?filter=news` arriving in such a build falls back to *Alle* rather
+than showing an empty view with no chip to leave it by.
+
+Each chip has its own empty state: *Noch nichts passiert*, *Keine News*,
+*Keine Transfers*.
+
+**The URL is where the filter lives** for the reason every other chip row in
+this app keeps its state there — a filtered list survives a refresh and can be
+linked to — and for one reason of its own: the
+[news toast](../routing-and-layout.md#the-squad-news-toast) raised on some
+other page has to be able to point at *the feed, showing news*, and a link is
+the only thing it can point with.
+
+### The manager page's feed has none of this
+
+**A manager filter is** the [manager page](manager-detail.md#verlauf)'s Verlauf
+tab, which mounts this very component with a `manager` prop — and that variant
+gets **no chips and no news**. A chip row there would filter a list that is
+already a filter, and an article about a player in somebody else's squad is not
+that manager's history.
+
+It is also the one filter the API does not have: `userId`, `managerId` and a
+dozen other spellings all answer the unfiltered feed, so that tab picks the
+rows out of the pages already fetched and pages itself forward while nothing
+has matched. What makes it worth it there is that the tab is *about* one
+manager, so a list that fills in as it walks the feed is answering the question
+the page asked. The costs are written down where the feature is.
+
 ## States
 
 The whole page is one card, so its states are the feed's:
@@ -561,8 +657,13 @@ The whole page is one card, so its states are the feed's:
   league name comes from context, not from a query.
 - **Error**: an `ErrorState` with a retry, inside the card. Nothing else on the
   page can fail, since nothing else on the page loads.
-- **Empty**: *Noch nichts passiert*. A league founded minutes ago genuinely has
-  one entry, and after the type filter it can have none.
+- **Empty**: *Noch nichts passiert*, or the chip's own line — see
+  [The filter](#the-filter). A league founded minutes ago genuinely has one
+  entry, and after the type filter it can have none.
+- **News failing costs nothing.** The articles are an addition to the feed, so
+  a proxy that is down, a page that no longer parses and a squad that has not
+  loaded yet all read the same way: a feed with no news rows in it. Nothing in
+  the component reads the news query's error.
 
 The manager avatars are the deliberate soft edge: `useRanking` failing costs
 the transfer rows their faces and falls back to initials, and the feed reads
@@ -570,10 +671,9 @@ correctly without it.
 
 ## Possible extensions
 
-- A **type filter** — chips for *Transfers* · *Spieltage* · *Erfolge* — maps
-  straight onto the API's `filter` parameter and would be one query key per
-  selection. The obvious next step, and the reason `FEED_TYPES` is a list
-  rather than a constant string.
+- **More chips.** *Spieltage* and *Erfolge* are the same mechanism as
+  *Transfers* — one type code as `?filter=`, one query key — and are left out
+  only because nobody has asked for them.
 - A matchday row could expand into the **whole matchday table** without
   `/ranking`:
   [`GET …/activitiesFeed/{activityId}`](../api/leagues.md#get-v4leaguesleagueidactivitiesfeedactivityid)

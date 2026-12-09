@@ -685,8 +685,12 @@ export interface ActivityFlip {
   sell: TransferActivity
 }
 
-/** A row of the drawn feed: an entry, or two entries merged into a flip. */
-export type FeedRow = LeagueActivity | ActivityFlip
+/**
+ * A row of the drawn feed: an entry, two entries merged into a
+ * {@link ActivityFlip}, or a {@link FeedNews} item that never was an entry at
+ * all.
+ */
+export type FeedRow = LeagueActivity | ActivityFlip | FeedNews
 
 /**
  * How long after the purchase a sale still counts as a flip — **24 hours**.
@@ -823,6 +827,166 @@ function toFlip(buy: TransferActivity, sell: TransferActivity): ActivityFlip {
     buy,
     sell,
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* News in the feed                                                           */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **One ligainsider article about one squad player**, as
+ * [`useSquadNews`](./hooks/useSquadNews.ts) reads it off the player's page.
+ *
+ * Not a feed row yet: an article whose stamp did not parse has no place in a
+ * list sorted by time, and it is {@link toFeedNews} that drops it. It is still
+ * a perfectly good article for a toast, which is why the undated ones survive
+ * this far.
+ */
+export interface SquadNewsItem {
+  /** The Kickbase id, which is what the row links by. */
+  playerId: string
+  playerName: string
+  playerImage?: string
+  /**
+   * The article's path on ligainsider — **its identity**, here as everywhere
+   * else in this feature: the lists are paged over a feed still being written,
+   * so the same item arrives more than once.
+   */
+  path: string
+  title: string
+  /** The category icon's label — *Angeschlagen*, *Fit*. */
+  tag?: string
+  /**
+   * When it was published, or `undefined` where the page's stamp did not read
+   * as one — see [`articleInstant`](../lib/ligainsider/news.ts).
+   */
+  atMs: number | undefined
+}
+
+/**
+ * **A news item as a feed row.**
+ *
+ * It is the one row in this feed that Kickbase knows nothing about, so it
+ * carries no comment thread and opens no sheet: it is a link to the player's
+ * own [News tab](../pages/PlayerDetailPage.tsx), where the article is.
+ *
+ * `commentCount` is `0` rather than absent so that the row renders through the
+ * same right-hand end as every other — ligainsider's own comment count is a
+ * count on *their* page, and printing it beside Kickbase's would be two
+ * different conversations under one icon.
+ */
+export interface FeedNews {
+  kind: 'news'
+  /** `news:<path>` — unique across the feed, and stable across refetches. */
+  id: string
+  /** ISO 8601, as every other row's time is. */
+  at: string
+  commentCount: number
+  playerId: string
+  playerName: string
+  playerImage?: string
+  title: string
+  tag?: string
+  /** The article on ligainsider, site-relative. Not linked to — see above. */
+  path: string
+}
+
+/**
+ * The dated articles, as rows, **newest first and one row per article**.
+ *
+ * Two things happen here and both are deliberate:
+ *
+ *  - **An article with no instant is left out.** The feed is a list in time
+ *    order; a row with no time would have to be put somewhere, and putting it
+ *    anywhere is a claim about when it happened. The player's News tab shows
+ *    it with the stamp the page wrote, which is the honest place for it.
+ *  - **Articles are de-duplicated by path**, because a player page carries
+ *    other players' articles where he is mentioned in them — so one article
+ *    about a transfer can be on both squad players' pages, and would
+ *    otherwise be two rows saying the same thing.
+ */
+export function toFeedNews(items: readonly SquadNewsItem[]): FeedNews[] {
+  const seen = new Set<string>()
+  const rows: FeedNews[] = []
+
+  for (const item of items) {
+    if (item.atMs === undefined || seen.has(item.path)) continue
+    seen.add(item.path)
+    rows.push({
+      kind: 'news',
+      id: `news:${item.path}`,
+      at: new Date(item.atMs).toISOString(),
+      commentCount: 0,
+      playerId: item.playerId,
+      playerName: item.playerName,
+      playerImage: item.playerImage,
+      title: item.title,
+      tag: item.tag,
+      path: item.path,
+    })
+  }
+
+  rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  return rows
+}
+
+/**
+ * **News folded into the loaded feed, in time order.**
+ *
+ * The two lists are paged on entirely different terms: Kickbase's feed runs
+ * back to the league's founding twenty-five entries at a time, and the news is
+ * one page per squad player and that is all there is. So the honest ordering
+ * depends on how much of the feed has been loaded:
+ *
+ *  - **While the feed has more pages**, only news **newer than the oldest
+ *    loaded entry** is shown. Older news would otherwise pile up at the bottom
+ *    of the list and then *jump upwards* when the next page arrived and
+ *    overtook it — a list that re-orders itself under the thumb is worse than
+ *    one that is incomplete.
+ *  - **Once the feed is exhausted** there is nothing left to overtake
+ *    anything, so every remaining article is shown.
+ *
+ * The merge itself is a **stable two-pointer walk**, not a sort: the feed's
+ * own order is Kickbase's and is left exactly as it arrived, with news
+ * inserted between entries. An entry whose timestamp does not parse keeps its
+ * place and news sorts ahead of it rather than around it.
+ */
+export function mergeNews(
+  rows: readonly FeedRow[],
+  news: readonly FeedNews[],
+  /** Has the Kickbase feed run out of pages? */
+  isFeedComplete: boolean,
+): FeedRow[] {
+  if (news.length === 0) return [...rows]
+
+  const at = (row: FeedRow) => {
+    const parsed = Date.parse(row.at)
+    return Number.isNaN(parsed) ? -Infinity : parsed
+  }
+
+  const oldest = rows.reduce(
+    (low, row) => Math.min(low, at(row)),
+    Number.POSITIVE_INFINITY,
+  )
+  const shown = isFeedComplete
+    ? [...news]
+    : news.filter((item) => at(item) > oldest)
+  if (shown.length === 0) return [...rows]
+
+  shown.sort((a, b) => at(b) - at(a))
+
+  const merged: FeedRow[] = []
+  let next = 0
+  for (const row of rows) {
+    while (next < shown.length && at(shown[next] as FeedNews) > at(row)) {
+      merged.push(shown[next] as FeedNews)
+      next += 1
+    }
+    merged.push(row)
+  }
+  merged.push(...shown.slice(next))
+
+  return merged
 }
 
 /**

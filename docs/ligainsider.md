@@ -17,9 +17,9 @@ https://www.ligainsider.de/fc-bayern-muenchen/1/verein/news/  ← a club's news
 | --- | --- |
 | Table | [`public/ligainsider.json`](../public/ligainsider.json), shipped with the app |
 | Built by | `npm run ligainsider` — [`scripts/ligainsider/build.mjs`](../scripts/ligainsider/build.mjs) |
-| Read by | [`useLigainsider`](../src/api/hooks/useLigainsider.ts) (the table), [`useLigainsiderNews`](../src/api/hooks/useLigainsiderNews.ts) (the pages) |
+| Read by | [`useLigainsider`](../src/api/hooks/useLigainsider.ts) (the table), [`useLigainsiderNews`](../src/api/hooks/useLigainsiderNews.ts) (the pages), [`useSquadNews`](../src/api/hooks/useSquadNews.ts) (your own squad, for the [feed](pages/events.md#news-in-the-feed)) |
 | Parsed by | [`lib/ligainsider/news.ts`](../src/lib/ligainsider/news.ts), tested against [`test-data/ligainsider/`](../test-data/ligainsider/) |
-| Rendered by | [`LigainsiderNewsTab`](../src/components/ligainsider/LigainsiderNewsTab.tsx) — the *News* tab of both pages |
+| Rendered by | [`LigainsiderNewsTab`](../src/components/ligainsider/LigainsiderNewsTab.tsx) — the *News* tab of both pages; [`ActivityFeed`](../src/components/events/ActivityFeed.tsx) — news rows in the [activity feed](pages/events.md#news-in-the-feed); [`SquadNewsToasts`](../src/components/layout/SquadNewsToasts.tsx) — the toast |
 | Fallback | [`LigainsiderLink`](../src/components/LigainsiderLink.tsx), the link out where there is no proxy |
 | Refresh | By hand, after a transfer window — see [Keeping it current](#keeping-it-current) |
 
@@ -129,9 +129,16 @@ which is stripped.
 ### Times are printed as ligainsider writes them
 
 `Vor 3 Std.` on a club's page, `03.12.2026 - 10:48` on a player's. Neither is
-turned into an instant: the first is already relative to the moment the page was
-fetched, the second is German local time with no zone on it. Re-deriving either
-would be inventing precision the source did not offer.
+turned into an instant **by the parser**: the first is already relative to the
+moment the page was fetched, the second is German local time with no zone on
+it, and a News tab that re-printed either would be inventing precision the
+source did not offer.
+
+The [activity feed](pages/events.md#news-in-the-feed) is the one reader that
+cannot live with a string — a row has to sort against transfers — so it reads
+the player page's stamp through a function of its own,
+[`articleInstant`](#times-become-instants-but-only-here). `time` on the article
+stays exactly as written.
 
 ## How it is parsed, and why that is safe
 
@@ -189,6 +196,116 @@ that token has no business on a third party's server; the proxy strips it on the
 way out for the same reason, so the app should not be sending it in the first
 place. Same division as [`usePointcast`](../src/api/hooks/usePointcast.ts) and
 the table hook itself, neither of which is Kickbase either.
+
+## The squad's news, in the feed and in a toast
+
+The two tabs above are pull: you open a player, you read his news. The third
+reading of the same pages is **push** — the news about *your own* players,
+shown as rows in the [activity feed](pages/events.md#news-in-the-feed) and
+raised as a toast when one arrives while you are somewhere else.
+
+[`useSquadNews(leagueId)`](../src/api/hooks/useSquadNews.ts) is the whole data
+side of it:
+
+- the squad comes from [`useSquad`](../src/api/hooks/useSquad.ts), each
+  player's path from the table above, and **a player the table does not know is
+  skipped silently** — there is no row to apologise in;
+- **the first page only, ever.** Page two is yesterday's, and the player's own
+  News tab is the archive;
+- `useQueries`, through [`Limiter`](../src/lib/limiter.ts) at **four at a
+  time**. Six is the figure the limiter was probed at against Kickbase; four
+  here, because the far end is somebody else's web server;
+- the same bare `fetch` the news tab uses, extracted as
+  [`fetchLigainsiderPage`](../src/api/hooks/useLigainsiderNews.ts) — **no
+  `Authorization`, `credentials: 'omit'`**. The axios client attaches the
+  reader's Kickbase bearer to everything it sends, and that token has no
+  business on a third party's server;
+- under **`qk.squadNewsPage`**, a sibling of `qk.ligainsiderNews` and
+  deliberately not the same key: that one holds an *infinite* query whose cache
+  entry is `{ pages, pageParams }`, and a single page written under it would
+  leave the News tab reading a shape it does not have.
+
+### Times become instants, but only here
+
+A player's page writes `03.12.2026 - 10:48` — German wall-clock time with no
+zone on it — and `LigainsiderArticle.time` keeps it exactly as written, because
+that is what the News tab shows. The **feed** needs the opposite: a news row
+has to sort against transfers that arrive as UTC.
+
+So [`articleInstant`](../src/lib/ligainsider/news.ts) reads the stamp as
+`Europe/Berlin`, DST-correct, with **no date library** — `Intl` has the zone's
+rules, so a guess is formatted back into Berlin, the distance is read off, and
+the guess is corrected by it. Twice, because the first correction can cross a
+DST boundary. The nonexistent hour in March shifts forward; the doubled hour in
+October is taken as the second of the two. Anything that is not that exact
+shape — a club page's *"Vor 3 Std."*, a date the calendar does not have —
+yields `undefined`, and **an article with no instant is left out of the feed**
+rather than placed at a guessed time. The
+[tests](../src/lib/ligainsider/news.test.ts) cover a winter date, a summer
+date, both switch days and the rubbish.
+
+### Polling, and the one switch
+
+```ts
+// src/api/hooks/useSquadNews.ts
+export const SQUAD_NEWS_POLLING: boolean = true
+export const SQUAD_NEWS_POLL_MS = 3 * 60_000
+```
+
+`SQUAD_NEWS_POLLING = false` turns off **both** the polling and the toasts and
+nothing else: no interval, no watcher, nothing on screen. News in the feed and
+the *News* chip keep working, refreshed by the ordinary five-minute staleness.
+
+The queries are mounted by
+[`SquadNewsToasts`](../src/components/layout/SquadNewsToasts.tsx) in the
+[app shell](routing-and-layout.md#the-squad-news-toast), so the poll runs on
+**every page**, not only on the feed — which is the whole point of a thing that
+is supposed to find you elsewhere.
+
+**What that costs LigaInsider**, stated plainly:
+
+| | |
+| --- | --- |
+| Per tick | One page per squad player — about **15 requests** |
+| Interval | **3 minutes**, four in flight at a time |
+| While the tab is hidden | **Nothing.** `refetchIntervalInBackground` is left off deliberately, and React Query pauses the interval |
+| With the switch off | Nothing but what a reader opening the feed asks for |
+
+So a tab left in front for an hour is roughly 300 page reads; a phone in a
+pocket is zero. If that ever needs to come down, the knobs in order are the
+interval, then the limiter, then reading fewer players.
+
+### What counts as new
+
+[`newArticles`](../src/lib/ligainsider/newArticles.ts) is a pure function with
+[its own tests](../src/lib/ligainsider/newArticles.test.ts), because every way
+it can be wrong is a way the reader would see — most of all nine toasts at once
+from a baseline that was dropped and rebuilt.
+
+- **The first successful page per player is the baseline and emits nothing.**
+  Opening the app must not announce everything that has ever happened.
+- **A player bought mid-session gets his own silent baseline** on his first
+  fetch.
+- **A failed fetch is not a baseline and does not clear one** — the proxy being
+  down for a minute is not news.
+- **Neither is a success that parsed to nothing.** A redesign yields an empty
+  list rather than an error, and treating that as a baseline would arm the same
+  nine toasts for the next good fetch.
+- Articles are identified by **`path`**, and the set only ever grows — an item
+  that scrolls off the first page and comes back is not new the second time.
+
+**Nothing is persisted.** The seen-set is a ref and dies with the tab, which is
+the honest reading of what these toasts are: *"this arrived while you were
+here"*, not *"you have not read this"*. Switching leagues starts over.
+
+### The toast
+
+Player name, then the headline, on whatever page the reader is on. Tapping it
+opens **that player's News tab and closes the toast**; the ✕ closes it and does
+nothing else. Several in one tick show one after another; **more than three**
+become a single *"N neue News zu deinem Kader"* that links to the feed with the
+*News* filter selected — which is why that filter lives in the URL.
+
 
 ## The table
 

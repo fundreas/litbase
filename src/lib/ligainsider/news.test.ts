@@ -6,6 +6,7 @@ import PLAYER_PAGE from '../../../test-data/ligainsider/player-michael-olise_371
 import TEAM_PAGE from '../../../test-data/ligainsider/team-fc-bayern-muenchen-1-news-20261207.html?raw'
 
 import {
+  articleInstant,
   parsePlayerNews,
   parseTeamNews,
   type LigainsiderArticle,
@@ -193,5 +194,85 @@ describe('markup that no longer matches', () => {
         </div>
       </div>`
     expect(parsePlayerNews(html).nextPath).toBeUndefined()
+  })
+})
+
+/**
+ * {@link articleInstant} is the one piece of the news feature that does
+ * arithmetic nobody can check by looking at it: the player page writes German
+ * wall-clock time with no zone, and the feed sorts news against transfers that
+ * arrive as UTC. An hour's error would not look like an error — it would look
+ * like an article that landed before the transfer it is about.
+ *
+ * Written as UTC instants rather than `new Date(...)`, because the test runner
+ * is not necessarily in Berlin either.
+ */
+describe('articleInstant', () => {
+  it('reads a winter stamp as CET', () => {
+    // 03.12.2026 10:48 +01:00
+    expect(articleInstant('03.12.2026 - 10:48')).toBe(
+      Date.UTC(2026, 11, 3, 9, 48),
+    )
+  })
+
+  it('reads a summer stamp as CEST', () => {
+    // 15.07.2026 10:48 +02:00
+    expect(articleInstant('15.07.2026 - 10:48')).toBe(
+      Date.UTC(2026, 6, 15, 8, 48),
+    )
+  })
+
+  it('switches to summer time on the last Sunday in March', () => {
+    // The change is at 01:00 UTC, so 01:30 is still CET and 10:00 is CEST.
+    expect(articleInstant('29.03.2026 - 01:30')).toBe(
+      Date.UTC(2026, 2, 29, 0, 30),
+    )
+    expect(articleInstant('29.03.2026 - 10:00')).toBe(
+      Date.UTC(2026, 2, 29, 8, 0),
+    )
+  })
+
+  it('shifts the hour that does not exist forward rather than inventing one', () => {
+    // 02:30 is skipped by the change; it comes out as 03:30 CEST.
+    expect(articleInstant('29.03.2026 - 02:30')).toBe(
+      Date.UTC(2026, 2, 29, 1, 30),
+    )
+  })
+
+  it('switches back on the last Sunday in October', () => {
+    // 00:30 is still CEST; 10:00 is CET again.
+    expect(articleInstant('25.10.2026 - 00:30')).toBe(
+      Date.UTC(2026, 9, 24, 22, 30),
+    )
+    expect(articleInstant('25.10.2026 - 10:00')).toBe(
+      Date.UTC(2026, 9, 25, 9, 0),
+    )
+  })
+
+  it('takes the second reading of the hour that happens twice', () => {
+    // 02:30 runs through once as CEST (00:30 UTC) and again as CET (01:30
+    // UTC). The later one is the one still on the clock when a page is
+    // written, so that is the one taken.
+    expect(articleInstant('25.10.2026 - 02:30')).toBe(
+      Date.UTC(2026, 9, 25, 1, 30),
+    )
+  })
+
+  it('refuses anything that is not that exact shape', () => {
+    expect(articleInstant(undefined)).toBeUndefined()
+    expect(articleInstant('')).toBeUndefined()
+    // A club page's time, which is relative to a fetch and not to a clock.
+    expect(articleInstant('Vor 3 Std.')).toBeUndefined()
+    expect(articleInstant('03.12.2026')).toBeUndefined()
+    expect(articleInstant('2026-12-03T10:48:00Z')).toBeUndefined()
+    expect(articleInstant('03.12.2026 - 10:48:21')).toBeUndefined()
+  })
+
+  it('refuses a date the calendar does not have', () => {
+    // `Date.UTC` would roll these into the following month, silently.
+    expect(articleInstant('31.02.2026 - 10:00')).toBeUndefined()
+    expect(articleInstant('03.13.2026 - 10:00')).toBeUndefined()
+    expect(articleInstant('03.12.2026 - 25:00')).toBeUndefined()
+    expect(articleInstant('03.12.2026 - 10:61')).toBeUndefined()
   })
 })

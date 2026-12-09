@@ -5,6 +5,7 @@ import { Header } from '@/components/layout/Header'
 import { NavDrawer } from '@/components/layout/NavDrawer'
 import { NavMoreFab } from '@/components/layout/NavMoreFab'
 import { NavSidebar } from '@/components/layout/NavSidebar'
+import { SquadNewsToasts } from '@/components/layout/SquadNewsToasts'
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary'
 import { LoadingState } from '@/components/ui/States'
 
@@ -49,6 +50,15 @@ const SIDEBAR_QUERY = '(min-width: 64rem)'
  * appears with its data (the market's does, once it has two views to offer)
  * takes the floating button away with it in the same frame, and a page that
  * has no bar while it loads gets the button for exactly that long.
+ *
+ * ## The news that arrives while you are elsewhere
+ *
+ * The shell is also where [`SquadNewsToasts`](./SquadNewsToasts.tsx) is
+ * mounted — the queries that read ligainsider's news about the reader's own
+ * squad, and the toast that says when one has appeared. It is here for the
+ * same reason [`OfferNotice`](./OfferNotice.tsx) is in the header: it is about
+ * something that lands while you are looking at something else, so it has to
+ * be on every page rather than on the one page it is also listed on.
  *
  * The well's padding is **not** touched for it. A bar reserves its own
  * footprint in the flow because it is a solid row across the screen; the
@@ -121,6 +131,13 @@ export function AppShell() {
       </div>
 
       <NavMoreFab className="group-has-[[data-bottom-bar]]/shell:hidden" />
+
+      {/* The app's one global toast, and the one poll that feeds it — see
+          [`SquadNewsToasts`](./SquadNewsToasts.tsx). It lives here rather than
+          on the feed because an article about one of your own players should
+          find you wherever you are, which is the whole point of it. It sits a
+          lane above a page's own toast, so the two cannot cover each other. */}
+      <SquadNewsToasts />
     </div>
   )
 }

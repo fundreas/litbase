@@ -244,3 +244,111 @@ function nextPathOf(page: Document): string | undefined {
   }
   return undefined
 }
+
+/* -------------------------------------------------------------------------- */
+/* The player page's stamp, as an instant                                     */
+/* -------------------------------------------------------------------------- */
+
+/** `03.12.2026 - 10:48`, and nothing else. */
+const STAMP = /^(\d{1,2})\.(\d{1,2})\.(\d{4})\s*[-–]\s*(\d{1,2}):(\d{2})$/
+
+/** The zone a player page's timestamps are written in. */
+const SITE_ZONE = 'Europe/Berlin'
+
+/**
+ * The parts of an instant **as Berlin reads them**, which is the only way to
+ * learn what the zone's offset was at a given moment without a table of its
+ * own. `Intl` ships that table; this is how it is asked.
+ */
+const IN_SITE_ZONE = new Intl.DateTimeFormat('en-GB', {
+  timeZone: SITE_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+})
+
+/**
+ * **A player page's timestamp as an instant**, or `undefined`.
+ *
+ * {@link LigainsiderArticle.time} is kept as the page wrote it, because that is
+ * what the news tab shows and re-deriving it there would be inventing
+ * precision. The **feed** needs the opposite: a news row has to sort against
+ * transfers and matchdays, and *"03.12.2026 - 10:48"* does not sort against
+ * anything. So this is the one place the string is read as a moment, and it is
+ * a function of its own rather than a field on the article — the tab must keep
+ * seeing the string.
+ *
+ * The stamp is **German local time with no zone on it**, which is an hour off
+ * the truth for half the year unless the zone's own rules are applied. There
+ * is no date library here and there is not going to be one, so `Intl` supplies
+ * the rules: format a guess *back* into Berlin, read how far it moved, and
+ * correct by that much.
+ *
+ * **Twice**, because the first correction can cross a DST boundary and change
+ * which offset applies. Two passes settle every case the calendar has:
+ *
+ *  - an ordinary winter or summer date converges on the first pass and the
+ *    second changes nothing;
+ *  - the hour that **does not exist** (02:30 on the last Sunday in March) has
+ *    no honest answer, and comes out as 03:30 — the same instant the clock
+ *    would have been showing, shifted forward by the change;
+ *  - the hour that happens **twice** (02:30 on the last Sunday in October)
+ *    comes out as the **second** of the two, which is the one that is still
+ *    running when the page is written.
+ *
+ * Anything that is not that exact shape is `undefined`, and that includes a
+ * date the calendar does not have (`31.02.2026`) — `Date.UTC` would roll it
+ * silently into March. A club page's *"Vor 3 Std."* is not this shape either,
+ * which is correct: it is relative to a fetch, not to a clock.
+ */
+export function articleInstant(time: string | undefined): number | undefined {
+  const match = STAMP.exec((time ?? '').trim())
+  if (match === null) return undefined
+
+  const day = Number(match[1])
+  const month = Number(match[2])
+  const year = Number(match[3])
+  const hour = Number(match[4])
+  const minute = Number(match[5])
+  if (month < 1 || month > 12 || hour > 23 || minute > 59) return undefined
+
+  // Read first as if the wall clock were UTC; the offset correction follows.
+  const naive = Date.UTC(year, month - 1, day, hour, minute)
+  const rolled = new Date(naive)
+  if (
+    rolled.getUTCFullYear() !== year ||
+    rolled.getUTCMonth() !== month - 1 ||
+    rolled.getUTCDate() !== day
+  ) {
+    return undefined
+  }
+
+  const once = naive - zoneOffsetAt(naive)
+  return naive - zoneOffsetAt(once)
+}
+
+/**
+ * How far ahead of UTC Berlin was at `instant`, in milliseconds — `+1h` on a
+ * winter day, `+2h` on a summer one.
+ */
+function zoneOffsetAt(instant: number): number {
+  const parts = new Map(
+    IN_SITE_ZONE.formatToParts(new Date(instant)).map((part) => [
+      part.type,
+      Number(part.value),
+    ]),
+  )
+  const local = Date.UTC(
+    parts.get('year') ?? 0,
+    (parts.get('month') ?? 1) - 1,
+    parts.get('day') ?? 1,
+    parts.get('hour') ?? 0,
+    parts.get('minute') ?? 0,
+    parts.get('second') ?? 0,
+  )
+  return local - instant
+}

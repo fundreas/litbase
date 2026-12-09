@@ -55,6 +55,27 @@ const FEED_TYPES = [
 ].join(',')
 
 /**
+ * **Transfers and nothing else**, for the feed's *Transfers* chip.
+ *
+ * Sent as the API's `filter` for exactly the reason the list above is: a page
+ * narrowed *here* is a page of rows that render, and the sentinel at the
+ * bottom can trust that a short page is the end of the feed. Picking transfers
+ * out of a full page client-side would produce empty screens that stop the
+ * scroll while the league's history goes on below them — the same trap the
+ * [manager page](../../components/events/ActivityFeed.tsx)'s Verlauf tab lives
+ * with, and only lives with because the API has no manager filter at all.
+ */
+const TRANSFER_TYPES = String(ACTIVITY_TYPE.TRANSFER)
+
+/** Which slice of the feed is being read — see {@link useActivities}. */
+export type ActivityScope = 'all' | 'transfers'
+
+const SCOPE_FILTER: Record<ActivityScope, string> = {
+  all: FEED_TYPES,
+  transfers: TRANSFER_TYPES,
+}
+
+/**
  * The league's event log, one page at a time.
  *
  * An **infinite query**: `?start=` is the page parameter, the offset of the
@@ -70,10 +91,28 @@ const FEED_TYPES = [
  */
 export function useActivities(
   leagueId: string | undefined,
+  options: {
+    /**
+     * Which type codes to ask for. **Part of the query key**, because two
+     * scopes are two different sequences of pages: entry 25 of the whole feed
+     * and entry 25 of the transfers are different entries, and `?start=` is
+     * an offset into whichever list the server built.
+     */
+    scope?: ActivityScope
+    /**
+     * Off entirely. The feed's *News* chip shows ligainsider articles and
+     * nothing from Kickbase, so it does not page this feed at all — and a
+     * query left running under it would keep loading pages nobody is looking
+     * at.
+     */
+    enabled?: boolean
+  } = {},
 ): UseInfiniteQueryResult<LeagueActivity[]> {
+  const scope = options.scope ?? 'all'
+
   return useInfiniteQuery({
-    queryKey: qk.activities(leagueId ?? 'none'),
-    enabled: leagueId !== undefined,
+    queryKey: qk.activitiesFeed(leagueId ?? 'none', scope),
+    enabled: leagueId !== undefined && options.enabled !== false,
     staleTime: 60_000,
     initialPageParam: 0,
     queryFn: async ({ pageParam }) =>
@@ -83,7 +122,7 @@ export function useActivities(
           params: {
             start: pageParam,
             max: ACTIVITIES_PAGE_SIZE,
-            filter: FEED_TYPES,
+            filter: SCOPE_FILTER[scope],
           },
         },
       ),
