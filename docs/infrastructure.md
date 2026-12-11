@@ -385,7 +385,7 @@ chunk split pay off, are in [Building and deploying](deployment.md).
 | ------ | ---- |
 | `npm run dev` | Dev server with HMR |
 | `npm run dev:host` | Same, exposed on the local network |
-| `npm run dev:live` | Same, but **inside a matchday** — see [Development profiles](#development-profiles) |
+| `npm run dev:live` | Same, but **inside the last played matchday** — see [Development profiles](#development-profiles) |
 | `npm run dev:live:host` | The live profile, exposed on the local network |
 | `npm run build` | Typecheck, then production build to `dist/` |
 | `npm run preview` | Serve the production build |
@@ -403,117 +403,184 @@ chunk split pay off, are in [Building and deploying](deployment.md).
 
 ## Development profiles
 
-Two, and the normal one is unchanged:
+Plain `npm run dev` is the normal profile: the real clock, exactly what
+Kickbase returns, and nothing installed. Everything else is the **time
+machine** — a dev-only way to make the app behave as if it were any instant of
+the season so far.
 
-| Profile | Command | Time | Data |
-| ------- | ------- | ---- | ---- |
-| **normal** | `npm run dev` | the real clock | exactly what Kickbase returns |
-| **live** | `npm run dev:live` | inside a matchday | Kickbase's, with one flag and one number bent |
+```bash
+VITE_NOW=2026-12-05T16:30:00+01:00 VITE_CLOCK_SPEED=10 npm run dev
+```
 
-The live profile exists because the app's most interesting screens — the squad
-page's [Live tab](pages/squad.md#live-tab), a running
-[duel](pages/duel-detail.md), every *Läuft* / *Offen* state — only appear for a
-few hours a week. It makes the **most recently played matchday** behave as if
-it were being played right now, so those screens can be built on a Tuesday
-morning with real players and real points on them.
+opens the app on that Saturday at 16:30, with the 15:30 matches near half-time,
+running ten times faster than real time. Matches that were running then are
+running, events after that instant do not exist yet, and every total agrees
+with the events that are left.
 
-`dev:live` is nothing but `vite --mode live`, which the app reads back as
-`import.meta.env.MODE`. No `.env` file is needed or committed — every `.env*`
-is gitignored here as a secret, and a shared dev profile should not be a file
-each of us has to recreate. `loadEnv` still picks up a personal
-`.env.live.local`, and any of these can be set inline:
+It exists because the app's most interesting screens — the squad page's
+[Live tab](pages/squad.md#live-tab), a running [duel](pages/duel-detail.md),
+every *Läuft* / *Offen* state — only appear for a few hours a week.
+
+### The variables
+
+All optional, all read only in a dev build (`env.devProfile` is `undefined` in
+a production build), and all settable inline — `.env*` files are gitignored as
+secrets, though `loadEnv` still reads a personal `.env.development.local`.
 
 | Variable | Default | Means |
 | -------- | ------- | ----- |
-| `VITE_SIMULATE_MATCHDAY` | the last played matchday (`day - 1`) | which matchday to replay |
-| `VITE_SIMULATE_MINUTE` | `60` | how far past its first kick-off to start |
-| `VITE_NOW` | — | put the clock at an exact instant: `2026-08-29T15:45:00Z`, or an offset like `+36h` / `-90m` |
+| `VITE_NOW` | — | where the clock starts: an instant (`2026-12-05T15:30:00Z`) or an offset from now (`+36h`, `-90m`, `2d`) |
+| `VITE_CLOCK_SPEED` | `1` | simulated seconds per real second; `10` or `60` replay a matchday at watchable pace |
+| `VITE_CLOCK_PAUSED` | `false` | `true` starts the clock frozen |
+| `VITE_SIMULATE_MATCHDAY` | the last played matchday (`day − 1`) | shorthand: that matchday's first kick-off… |
+| `VITE_SIMULATE_MINUTE` | `60` | …plus this many minutes |
+
+`npm run dev:live` is `vite --mode live`, and means the same shorthand with
+its defaults: an hour into the most recently played matchday.
 
 ```bash
-npm run dev:live                                    # last played matchday, an hour in
-VITE_SIMULATE_MATCHDAY=1 VITE_SIMULATE_MINUTE=200 npm run dev:live
-VITE_NOW=2026-08-30T16:20:00Z npm run dev:live      # that matchday, at that moment
-VITE_NOW=+36h npm run dev                           # clock only, no payload rewrite
+VITE_NOW=2026-12-05T15:30:00Z npm run dev          # that instant, real speed
+VITE_NOW=2026-12-05T14:00:00Z VITE_CLOCK_SPEED=60 npm run dev   # a Saturday in four minutes
+npm run dev:live                                   # last played matchday, an hour in
+VITE_SIMULATE_MATCHDAY=12 VITE_SIMULATE_MINUTE=-30 npm run dev:live
+VITE_NOW=+36h npm run dev                          # clock only — nothing to rewind
 ```
 
-**`VITE_NOW` wins.** An exact instant is a more specific instruction than "an
-hour into the matchday", so the two compose rather than fight: the simulation
-still makes its matchday live, and `VITE_NOW` decides where inside it you are
-standing — `VITE_SIMULATE_MINUTE` is then ignored. That is how you reach a
-particular state on purpose:
+### On and off: one rule
 
-| `VITE_NOW` | What you get |
-| ---------- | ------------ |
-| 30 min before the first kick-off | the matchday reads `upcoming`, the Live tab is correctly **absent** |
-| an hour after it | early matches *running*, later ones *offen*, points arriving |
-| Sunday afternoon | Friday and Saturday **finished** with real scores, the late match *running* |
-| after the last final whistle | every fixture finished, so the matchday is over and the tab disappears |
+**The time machine is on while the clock sits before the real present.** Then
+every payload is rewound to `nowMs()`, writes are refused, and repeat GETs may
+be answered from a raw cache.
 
-The badge and the console line report the **measured** minute relative to the
-first kick-off, not the configured one, so they stay honest when the clock is
-pinned (and go negative before kick-off).
+- `VITE_NOW` in the past is enough on its own. No matchday is configured: a
+  fixture is upcoming, running or finished depending on its kick-off.
+- The `dev:live` / `VITE_SIMULATE_*` shorthand resolves to an instant once the
+  fixture list is known, and counts as on until then, so no write slips out
+  in the first second. A `VITE_NOW` (or a jump from the panel) outranks it.
+- A clock in the future only moves the clock. There is nothing to cut.
+- With none of the variables set nothing is installed and nothing intercepted.
 
-### How it works, and why it is not just a clock
+A clock run fast enough overtakes the present, and the machine then switches
+itself off — consistently, since from there on nothing would be cut.
 
-Two pieces, both dev-gated:
+### How it works
 
-- **[`clock.ts`](../src/lib/clock.ts)** owns *now*. The four predicates that
-  ask what time it is — `matchdayState`, `liveMatchday`, `fixtureState`,
-  `duelPlayerStatus` in [`models.ts`](../src/api/models.ts) — read `nowMs()`
-  instead of `Date.now()`, and each still takes `now` as a parameter. The
-  offset is **added** to the real clock rather than freezing it, so a simulated
-  matchday progresses while you watch it.
-- **[`simulation.ts`](../src/dev/simulation.ts)** owns the payload.
-  `simulateMatchdays()` wraps the response in `useMatchdaysQuery`'s `queryFn` —
-  the single place the fixture list enters the app, before mapping and before
-  the cache, so every consumer sees one consistent answer.
+[`src/dev/timeMachine/`](../src/dev/timeMachine/index.ts), loaded by a dynamic
+import behind `import.meta.env.DEV` and **awaited in
+[`main.tsx`](../src/main.tsx) before the first render**, so no request can leave
+before it is in place.
 
-The clock alone is not enough, and it looks like it should be. Whether a
-matchday is over is **not** a comparison against time:
-`SeasonMatchday.isFinished` comes from every fixture reporting `st === 2`, a
-flag the server sets. So shifting the clock *forward* into next week's matchday
-does go live — but `ph` holds no points for a matchday nobody has played, so
-every row reads `–`; and shifting it *back* into a played matchday leaves every
-fixture saying finished, so nothing is live at all, with the real points
-sitting unreachable in `ph`. The profile therefore does both: the clock moves,
-**and** the chosen matchday's fixtures have `st` recomputed from that clock
-(finished once a match would be over at 110 minutes, upcoming otherwise, with
-goals stripped from anything that has not kicked off yet).
+- **The clock** — [`clock.ts`](../src/lib/clock.ts) is an anchor pair
+  (simulated instant, real instant), a speed and a paused flag:
+  `nowMs()` = anchor + real elapsed × speed, frozen while paused. `setClock`,
+  `setSpeed`, `pause`, `resume` and `subscribe`; a jump notifies subscribers,
+  and the time machine invalidates every query on one. In a build the clock is
+  created disabled: setters are no-ops, `nowMs()` is `Date.now()`.
+- **The middleware** — [`middleware.ts`](../src/dev/timeMachine/middleware.ts)
+  wraps the axios adapter of `api`, see the
+  [API layer](api-layer.md#the-time-machine-dev-only).
+- **The rewinders** — one file per endpoint under
+  [`transforms/`](../src/dev/timeMachine/transforms/index.ts), each a pattern
+  and a `rewind(raw, ctx)` that may read other raw payloads through the same
+  cache.
+- **One match clock** — [`matchClock.ts`](../src/dev/timeMachine/matchClock.ts)'s
+  `matchPhaseAt(kickoff, instant)` holds the model every rewinder uses: a
+  match lasts 110 replayed minutes, the second half starts at 63 and its `mt`
+  restarts at 45. The fixture list, the match page and the event cut all ask
+  it, so "running" on one page and the minute on another cannot disagree.
 
-Everything downstream is then real: real fixtures, real per-player points out of
-`ph`, real standings for that `dayNumber`. Nothing is mocked — one flag and one
-number are bent, which is why adding a screen needs no work here. The lookup
-inside `ph` is anchored on the *player* payload's own `day`, which the profile
-does not touch, so a replayed matchday reads its own points rather than
-following the bent number.
+**Real time stays real where it guards real things.** Every `Date.now()` in
+`src/` was checked: `auth/` (token expiry, refresh timer, fallback lifetime)
+and the daily-bonus timer in `useDailyBonus` keep the real clock on purpose;
+the time machine uses it to decide what the real present is. Everything that
+asks about football time reads `nowMs()`.
 
-### What it does not fake
+### The inventory
 
-- **Auth time.** Session expiry and token refresh keep reading `Date.now()`
-  deliberately: a clock a week in the past makes a good token look expired, and
-  one in the future fires the refresh timer immediately.
-- **Nothing about the squad, any more.** A replayed matchday shows the players
-  who were actually fielded, from the
-  [matchday snapshot](pages/duel-detail.md#the-squad-it-shows-is-the-matchdays)
-  — so fixtures, lineups, players and points are all real and the clock is the
-  only fiction left.
-- **Match progress between refetches.** `st` is computed when the fixture list
-  is fetched (cached an hour), so a match crosses its final whistle on the next
-  refetch rather than to the second. The clock itself always ticks.
-- **Market countdowns and the player page's fixture list**, which come from
-  their own endpoints with their own server-side notion of now.
+Every endpoint in [`endpoints.ts`](../src/api/endpoints.ts), sorted by whether
+its payload carries matchday facts that depend on the instant. Probed against
+a real league on 2026-12-11 (matchdays 11 and 12); the captures behind the
+tests are in [`test-data/time-machine`](../test-data/time-machine/README.md).
 
-A **warning chip in the header** ([`SimulationBadge`](../src/dev/SimulationBadge.tsx))
-shows the simulated matchday and the app's clock, ticking, whenever either is
-faked. The profile is convincing enough to be mistaken for a real result an
-hour later, so the app says so while it is doing it.
+| Endpoint | Instant-dependent fields | Rewound from |
+| -------- | ------------------------ | ------------ |
+| `/competitions/{id}/matchdays` | `day`; per fixture `st`, `t1g`/`t2g` | match clock; score from the match's own feed |
+| `/matches/{id}/details` | `mst`, `mt`, `mtd`, `t1g`/`t2g`, `events`; team sheets (`t1lp`…, `ts1`/`ts2`) | feed cut by minute and half; sheets by their publication time `ts1`/`ts2` |
+| `/leagues/{l}/playercenter/{p}?dayNumber` | `events`, `p`, `mst`, `mt`, `t1g`/`t2g`, `k` | cut on `ei` (exact); score and codes from the match feed |
+| `/leagues/{l}/ranking[?dayNumber]` | `mdp`, `mdpl`, `sp`, `spl`; duel `hhmp`, `hhsp`, `hhpl` | `mdp` = Σ cut player centres of that day's `lp` − 100 per empty slot (0 if `pa: false`); `sp` = raw `sp` − raw `mdp` + derived |
+| `/leagues/{l}/users/{u}/teamcenter?dayNumber` | per row `p`, `mst`, `mt`, `mtd`, `k` | the player's cut centre and the match feed |
+| `/leagues/{l}/players/{p}` | `day`, `ph` (5-day window), `tp`, `ap`, `g`, `a`, `y`, `r`, `sec`, `mdsum` | the player's performance |
+| `/leagues/{l}/players/{p}/performance` | current season: per match `p`, `mp`, `k`, `st`, `mdst`, score, `cur`; repeated `tp`/`ap` | match clock; season sums minus later matches |
+| `/leagues/{l}/managers/{u}/performance` | `mdp` per day, `cur`, `tp`, `ap`, `tw`, `mdw` | derived `mdp` for the running day, sums again |
+| `/leagues/{l}/managers/{u}/squad`, `/leagues/{l}/squad` | per player `p`, `ap` (season) | each player's performance |
+| `/competitions/{id}/table` | `cp`, `mc`, `gd`, `cpl` | results not finished by the instant given back; running ones in at their cut score |
+| `/leagues/{l}/activitiesFeed` | entries after the instant | filter on `dt`, re-paged so `start`/`max` still work |
+| `/competitions/{id}/players`, `…/players/search`, `/teams/{t}/teamprofile` | season points per player | **not rewound** — one performance read per listed player |
+| `/leagues/{l}/battles/{type}/users` | battle figures | **not rewound** |
+| market, offers, scouting, `marketvalue`, `transferHistory`, `transfers` | prices, owners, values | **not rewound** (not matchday facts) |
+| `/leagues/{l}/me`, `/overview`, `/lineup*`, `/user/*`, `/bonus/collect`, achievements, `/live/eventtypes`, league joining | — | nothing matchday-dependent, or today's state by nature |
 
-**None of `src/dev/` reaches a production build.** Both call sites — the
-`queryFn` and the header — are guarded by the `import.meta.env.DEV` literal
-rather than by `env.isDev`, which is what lets the bundler fold the branch and
-drop the modules instead of shipping them switched off; verified by grepping
-`dist/`. `clock.ts` does ship, because `nowMs()` is what production reads too —
-with the offset nailed to zero, since `env.devProfile` is `undefined` there.
+What the probes settled, beyond the table:
+
+- **`sp` on `?dayNumber=N` is the season total as of N** — `sp(12) = sp(11) +
+  mdp(12)` for every manager — so a season total never needs later matchdays
+  subtracted.
+- **`mdp` = the eleven − 100 per empty slot**, exactly, on two matchdays; a
+  manager with `pa: false` scores 0 whatever his eleven did. When Kickbase
+  charges the penalty during a live matchday was not observed; the time
+  machine charges it from the first kick-off.
+- **After the last whistle a replayed matchday shows the settled payload.**
+  On matchdays 11 and 12 the settled player-centre `p` summed to the settled
+  `mdp` exactly, so the hand-over from derived to settled is seamless there.
+  The −8/−14 drift in `test-data/live-points` is a reading *during* a
+  matchday and does not survive settlement.
+- **The match feed has no `ei` and is sorted by `mt`**, so the half of an
+  entry is read from its minute and the `ke` 11/12 markers. Half-time
+  substitutions sit at `mt` 45 and arrive with the restart; anything else
+  between 45 and the first half's last minute is ambiguous and taken as first
+  half (none occurred on matchday 12).
+- **Duel fields are derived but unverified.** No league available for probing
+  plays duels; `hhmp` is 3/1/0 from the two derived totals.
+- **Not measured yet: the cost of the first ranking load.** It reads the
+  player centre of every fielded player (≈ managers × 11) through a limiter of
+  six. The raw cache makes every load after the first free.
+
+### Not rewound
+
+Shown as they are today, and listed in the panel: the transfer market, bids
+and offers; market and team values; transfers, ownership, squads and the
+current lineup; injuries, status and lineup probability; season points in
+competition, club and search lists; the clubs' Kickbase points in the table;
+battles and achievements; LigaInsider news.
+
+### Writes are refused
+
+While the machine is on, every non-GET is rejected in the middleware with an
+`ApiError` saying the app is replaying a past moment — a bid or a lineup change
+on a replayed Saturday must not reach the real account. The login is
+allowlisted, because re-authentication after an expired token is a login.
+
+### The raw cache
+
+While the machine is on **and no match is really being played** (kicked off in
+the last three hours, or kicking off within seventy minutes, and not `st` 2),
+the middleware keeps every untransformed GET for the session and answers
+repeats from it, re-running the rewinder each time. Polls cost nothing, a
+scrub is instant, a 60× replay sends no traffic. With the cache on, the live
+poll rate is divided by the clock speed (`livePollMs()`: 10 s ÷ speed, never
+under a second; the fixture list's minute likewise).
+
+### The panel
+
+The header chip ([`TimeMachineBadge`](../src/dev/timeMachine/TimeMachineBadge.tsx),
+lazy-loaded so a build does not contain it) opens a panel: the simulated date
+and time, pause / play, 1× / 10× / 60×, a scrubber across the replayed matchday
+with every kick-off marked, the not-rewound list, and whether the cache is on.
+Changes live in `sessionStorage`, keyed by the env values they started from,
+so editing the env wins over a stale session; **zurück zu .env** forgets them.
+
+**None of `src/dev/` reaches a production build** — verified by building and
+grepping `dist/` for the time machine's strings. `clock.ts` ships, disabled.
 
 ## Error containment
 

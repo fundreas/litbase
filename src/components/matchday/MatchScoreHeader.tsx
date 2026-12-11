@@ -25,9 +25,8 @@ import { kickoff as kickoffLabel, minute as minuteLabel } from '@/lib/format'
  *
  * **The state is the fixture list's; the score, the minute and the names are
  * the match payload's.** `st` on the season's fixtures is what the app treats
- * as the truth about whether a match is on — and what
- * [the live development profile](../../dev/simulation.ts) rewrites — while
- * `mst` on the match itself would disagree with a simulated matchday. The
+ * as the truth about whether a match is on — and what the dev
+ * [time machine](../../dev/timeMachine/index.ts) rewinds first. The
  * detail payload is the only source of the club *names* and the only fresh
  * source of the score, so the header shows both once it lands and falls back to
  * the fixture's symbols and goals until then.

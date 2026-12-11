@@ -465,6 +465,14 @@ export interface RankingUser {
   lp?: Array<number | null>
   /** Is admin. */
   adm?: boolean
+  /**
+   * **Taking part.** `false` on the two managers of a probed league
+   * (2026-12-11) whose `sp` and `mdp` were `0` on every matchday although
+   * their `lp` named nine or eleven players who scored — so a manager with
+   * `pa: false` is not scored at all. Read by the dev time machine, which
+   * derives `mdp` from the eleven and must give these managers `0` too.
+   */
+  pa?: boolean
   /** Placement change vs. previous matchday. */
   ppc?: number
 

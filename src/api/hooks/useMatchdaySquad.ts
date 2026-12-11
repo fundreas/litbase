@@ -13,7 +13,7 @@ import {
   type MatchdaySquad,
   type PositionKey,
 } from '@/api/models'
-import { LIVE_POLL_MS } from '@/api/polling'
+import { livePollMs } from '@/api/polling'
 import { qk } from '@/api/queryKeys'
 import type { TeamcenterPlayer, TeamcenterResponse } from '@/api/types'
 
@@ -131,7 +131,7 @@ export function useMatchdaySquad(
     enabled:
       leagueId !== undefined && userId !== undefined && day !== undefined,
     staleTime: isLive ? 0 : SETTLED_STALE_MS,
-    refetchInterval: isLive ? LIVE_POLL_MS : (false as const),
+    refetchInterval: isLive ? livePollMs() : (false as const),
     // Positions are a render-time back-fill, not part of what is cached: they
     // arrive from a different query and must not re-key this one. `select`
     // re-runs when either input changes, which is exactly the behaviour

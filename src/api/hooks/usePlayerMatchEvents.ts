@@ -15,7 +15,6 @@ import type {
   PlayerCenterEvent,
   PlayerCenterResponse,
 } from '@/api/types'
-import { simulatePlayerCenter } from '@/dev/simulation'
 import { eventPhase, type EventPhase } from '@/lib/duelLive/eventCodes'
 
 /**
@@ -308,7 +307,7 @@ export function usePlayerMatchEvents(
       get<PlayerCenterResponse>(
         endpoints.leagues.playerCenter(leagueId as string, playerId as string),
         { params: { dayNumber: day, seasonId } },
-      ).then(simulatePlayerCenter),
+      ),
   })
 
   return {

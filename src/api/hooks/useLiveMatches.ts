@@ -3,7 +3,7 @@ import { useQueries } from '@tanstack/react-query'
 import { get } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
 import { fixtureState, toEventTallies, type LiveMatch } from '@/api/models'
-import { LIVE_POLL_MS } from '@/api/polling'
+import { livePollMs } from '@/api/polling'
 import { qk } from '@/api/queryKeys'
 import type { MatchDetailsResponse } from '@/api/types'
 
@@ -70,7 +70,7 @@ export function useLiveMatches(
     queries: asked.map(([matchId, { isRunning }]) => ({
       queryKey: qk.matchDetails(matchId),
       staleTime: isRunning ? 0 : Infinity,
-      refetchInterval: isRunning ? LIVE_POLL_MS : (false as const),
+      refetchInterval: isRunning ? livePollMs() : (false as const),
       queryFn: () =>
         get<MatchDetailsResponse>(endpoints.matches.details(matchId)),
     })),

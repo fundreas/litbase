@@ -9,7 +9,7 @@ import {
   type PositionKey,
   type TableRow,
 } from '@/api/models'
-import { LIVE_POLL_MS } from '@/api/polling'
+import { livePollMs } from '@/api/polling'
 import { qk } from '@/api/queryKeys'
 import type {
   CompetitionPlayersResponse,
@@ -123,7 +123,7 @@ export function useCompetitionPlayers(
     // While a matchday runs the list reorders every few minutes; between
     // matchdays it cannot change at all until the next one kicks off.
     staleTime: isLive ? 0 : HOUR,
-    refetchInterval: isLive ? LIVE_POLL_MS : (false as const),
+    refetchInterval: isLive ? livePollMs() : (false as const),
     queryFn: async () => {
       const data = await get<CompetitionPlayersResponse>(
         endpoints.competitions.players(competitionId as string, {

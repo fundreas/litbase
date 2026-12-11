@@ -4,8 +4,19 @@ import { ApiError } from '@/api/errors'
 
 const MINUTE = 60_000
 
+/**
+ * The client the app created last — a dev seam: the
+ * [time machine](../dev/timeMachine/index.ts) invalidates every query through
+ * it when the clock jumps. Nothing else reads it.
+ */
+let latest: QueryClient | undefined
+
+export function latestQueryClient(): QueryClient | undefined {
+  return latest
+}
+
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
+  latest = new QueryClient({
     defaultOptions: {
       queries: {
         // Kickbase data (market values, points) moves on the order of minutes,
@@ -34,4 +45,5 @@ export function createQueryClient(): QueryClient {
       },
     },
   })
+  return latest
 }

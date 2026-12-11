@@ -12,7 +12,7 @@ import {
   type MatchdayDuels,
   type MatchdayStandings,
 } from '@/api/models'
-import { LIVE_POLL_MS } from '@/api/polling'
+import { livePollMs } from '@/api/polling'
 import { qk } from '@/api/queryKeys'
 import type { RankingResponse, RankingUser } from '@/api/types'
 
@@ -169,7 +169,7 @@ export function rankingDayQueryOptions(
     queryKey: qk.rankingDay(leagueId ?? 'none', day ?? 0),
     enabled: leagueId !== undefined && day !== undefined,
     staleTime: isLive ? 0 : SETTLED_STALE_MS,
-    refetchInterval: isLive ? LIVE_POLL_MS : (false as const),
+    refetchInterval: isLive ? livePollMs() : (false as const),
     queryFn: () =>
       get<RankingResponse>(endpoints.leagues.ranking(leagueId as string), {
         params: { dayNumber: day },

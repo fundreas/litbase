@@ -15,7 +15,7 @@ import {
   type MatchTeam,
   type MatchTimelineEvent,
 } from '@/api/models'
-import { LIVE_POLL_MS } from '@/api/polling'
+import { livePollMs } from '@/api/polling'
 import { qk } from '@/api/queryKeys'
 import { nowMs } from '@/lib/clock'
 import {
@@ -85,9 +85,8 @@ const MATCH_FINISHED = 2
  *
  * `match` rather than a bare id, because every rule above is decided by the
  * *fixture list's* state (`st` plus the clock) rather than by `mst` on the
- * response — which is what keeps
- * [the live development profile](../../dev/simulation.ts) in charge of what
- * counts as running.
+ * response — one source of truth for what counts as running, which the dev
+ * [time machine](../../dev/timeMachine/index.ts) rewinds along with the rest.
  */
 export function useMatchDetails(
   match: MatchdayMatch | undefined,
@@ -125,13 +124,13 @@ function pollInterval(match: MatchdayMatch | undefined): number | false {
     case 'finished':
       return false
     case 'running':
-      return LIVE_POLL_MS
+      return livePollMs()
     default: {
       // Close to kick-off, poll as if live: the switch-over should not have to
       // wait out a five-minute tick, and the team sheets land in this window.
       const untilKickoff = Date.parse(match.kickoff) - nowMs()
       return Number.isNaN(untilKickoff) || untilKickoff <= KICKOFF_SOON_MS
-        ? LIVE_POLL_MS
+        ? livePollMs()
         : UPCOMING_POLL_MS
     }
   }

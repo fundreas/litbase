@@ -21,11 +21,11 @@ import {
  *
  * **The state comes from the fixture, the minute from the match.** `st` on the
  * season's fixture list is what the app treats as the truth about whether a
- * match is on — it is what
- * [the live development profile](../../dev/simulation.ts) rewrites — while the
+ * match is on — it is what the dev
+ * [time machine](../../dev/timeMachine/index.ts) rewinds first — while the
  * minute exists only on the match's own payload. Mixing the two is deliberate:
- * `mst` would disagree with a simulated matchday, and the fixture list has no
- * clock.
+ * the fixture list has no clock. The time machine rewinds both from one
+ * [match clock](../../dev/timeMachine/matchClock.ts), so they agree.
  */
 export function MatchClock({
   match,

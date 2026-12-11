@@ -4,10 +4,9 @@ import { get } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
 import { useEventTypeNames } from '@/api/hooks/usePlayerMatchEvents'
 import { fixtureState, type DuelRoster } from '@/api/models'
-import { LIVE_POLL_MS } from '@/api/polling'
+import { livePollMs } from '@/api/polling'
 import { qk } from '@/api/queryKeys'
 import type { PlayerCenterEvent, PlayerCenterResponse } from '@/api/types'
-import { simulatePlayerCenter } from '@/dev/simulation'
 
 export interface DuelLiveEvents {
   /** Raw player-centre entries per fielded player whose match has begun. */
@@ -83,12 +82,12 @@ export function useDuelLiveEvents(
       queryKey: qk.playerCenter(leagueId ?? 'none', id, day ?? 0),
       enabled: leagueId !== undefined && day !== undefined,
       staleTime: isRunning ? 0 : Infinity,
-      refetchInterval: isRunning ? LIVE_POLL_MS : (false as const),
+      refetchInterval: isRunning ? livePollMs() : (false as const),
       queryFn: () =>
         get<PlayerCenterResponse>(
           endpoints.leagues.playerCenter(leagueId as string, id),
           { params: { dayNumber: day } },
-        ).then(simulatePlayerCenter),
+        ),
     })),
   })
 

@@ -63,6 +63,49 @@ touch the axios response envelope.
 The recovery path is documented in full in
 [Authentication](authentication.md#renewal-two-paths).
 
+## The time machine (dev only)
+
+In a dev build with any time-machine variable set (see
+[Development profiles](infrastructure.md#development-profiles)),
+[`src/dev/timeMachine/middleware.ts`](../src/dev/timeMachine/middleware.ts)
+replaces `api.defaults.adapter` with a wrapper around the real one. It is
+installed by [`main.tsx`](../src/main.tsx) before the first render and never
+reaches a production build.
+
+The adapter is the last step before the network: the request interceptor has
+already attached the token, the response interceptor (re-authentication,
+`ApiError`) has not run yet. So one place sees every request before it leaves
+and every response before any hook does — **no hook knows about the time
+machine**, and a new hook cannot forget it.
+
+```
+axios ─ request interceptor ─ adapter wrapper ─────────────── real adapter ─ Kickbase
+                                 │ machine off → pass through
+                                 │ non-GET     → ApiError (login allowlisted)
+                                 │ GET         → raw payload: cache / in flight / network
+                                 │             → rewinder for the path, on a copy
+      ─ response interceptor ◄───┘
+```
+
+- **The registry** — [`transforms/index.ts`](../src/dev/timeMachine/transforms/index.ts)
+  lists one `Rewinder` per endpoint: an anchored path pattern and
+  `rewind(raw, ctx, request)`. `ctx.instant` is the instant to rewind to,
+  `ctx.read(path, params)` reads another **raw** payload through the same
+  cache and auth (a request flagged `meta.raw`, at most six at a time), and
+  `ctx.fixtures()` is the raw season fixture list. Rewinders may be async and
+  must not mutate the raw payload.
+- **The raw cache** keys by method, path and sorted query (URL and `params`
+  merged), holds only GETs, and only while no match is really being played.
+  The real `bonus/collect` GET is never cached.
+- **A rewinder that throws fails the request** with an `ApiError` — it never
+  falls back to the raw payload, which would show the future.
+- **Parsing.** The adapter hands back text; axios parses JSON after it. The
+  wrapper parses itself and returns an object, which `transformResponse`
+  leaves alone.
+
+A recorder for live matchdays would hook into `fetchRaw`, the single seam
+between the wrapper and the network. None is built.
+
 ## Endpoint registry
 
 [`endpoints.ts`](../src/api/endpoints.ts) is the single source of truth for

@@ -494,7 +494,7 @@ matchday spread over three days must not give. The full kick-off rides along as
 the tooltip and the screen-reader text.
 
 "Today" is read against the app's own clock (`nowMs()`), so the
-[live development profile](../../src/dev/simulation.ts) sees the same one
+dev [time machine](../../src/dev/timeMachine/index.ts) sees the same one
 everything else does.
 
 **The bench is a mark, not a word.** The armchair — the same glyph the squad
@@ -1362,14 +1362,14 @@ open, which is the poll this design keeps off those tabs.
 
 ### In development
 
-`npm run dev:live` replays a played matchday, and a replayed player centre
-would hand over the whole match at once. `simulatePlayerCenter` in
-[`simulation.ts`](../../src/dev/simulation.ts) cuts each payload at the
-simulated minute — on `ei`, with the second half told by its `ke` 12 marker —
-so rows arrive, leads change and the divider has something to mark. The header
-totals are **not** simulated (they come from the standings and are final), so
-in that profile the oldest row starts from a baseline equal to what the cut
-removed; the arithmetic is right, the figures are a final total wound back.
+The [time machine](../infrastructure.md#development-profiles) replays a
+played matchday, and a replayed player centre would hand over the whole match
+at once. Its [player-centre rewinder](../../src/dev/timeMachine/transforms/playerCenter.ts)
+cuts each payload at the instant — on `ei`, with the second half told by its
+`ke` 12 marker — so rows arrive, leads change and the divider has something to
+mark. The header totals come from the standings, which the
+[ranking rewinder](../../src/dev/timeMachine/transforms/ranking.ts) derives
+from the same cut player centres, so log and header agree at every instant.
 
 ## States
 

@@ -14,11 +14,10 @@ import {
   type TeamRecord,
   type TeamSeasonFixture,
 } from '@/api/models'
-import { MATCHDAY_STATE_POLL_MS } from '@/api/polling'
+import { matchdayStatePollMs } from '@/api/polling'
 import { qk } from '@/api/queryKeys'
 import type { FixtureItem, MatchdaysResponse } from '@/api/types'
 import { FORM_LENGTH } from '@/components/ui/formDepth'
-import { simulateMatchdays } from '@/dev/simulation'
 import { nowMs } from '@/lib/clock'
 
 export interface CurrentMatchday {
@@ -45,7 +44,7 @@ const KICKOFF_SOON_MS = 10 * 60_000
  *
  * "Running" is kick-off having passed without the API reporting the match
  * finished — the same reading as {@link fixtureState}, and it goes through
- * `nowMs()` so the [development profile's clock](../../dev/simulation.ts) moves
+ * `nowMs()` so the [dev clock](../../lib/clock.ts) moves
  * it too.
  *
  * **The "about to be" half is what makes the poll self-starting.** This decides
@@ -83,11 +82,10 @@ function isMatchdayLive(data: MatchdaysResponse | undefined): boolean {
  * read the same cache entry through `select` rather than fetching twice.
  *
  * **This payload is where "when are we?" comes from** — the current matchday,
- * every kick-off, and whether each match is over. That makes it the one place
- * the [live development profile](../../dev/simulation.ts) has to touch to put
- * the app inside a matchday, so `simulateMatchdays` wraps the response here,
- * before mapping and before the cache: every consumer then sees one consistent
- * answer. It returns its input unchanged unless `npm run dev:live` is running.
+ * every kick-off, and whether each match is over. That makes it the payload
+ * the dev [time machine](../../dev/timeMachine/index.ts) rewinds first; it
+ * does so in the API client's adapter, before this hook sees the response, so
+ * nothing here knows about it.
  */
 function useMatchdaysQuery<T>(
   competitionId: string | undefined,
@@ -111,17 +109,12 @@ function useMatchdaysQuery<T>(
      */
     staleTime: (query) => (isMatchdayLive(query.state.data) ? 0 : HOUR),
     refetchInterval: (query) =>
-      isMatchdayLive(query.state.data) ? MATCHDAY_STATE_POLL_MS : false,
+      isMatchdayLive(query.state.data) ? matchdayStatePollMs() : false,
     select,
-    queryFn: async () => {
-      const data = await get<MatchdaysResponse>(
+    queryFn: () =>
+      get<MatchdaysResponse>(
         endpoints.competitions.matchdays(competitionId as string),
-      )
-      // `import.meta.env.DEV` directly, rather than `env.isDev` — a literal is
-      // what lets the bundler fold this branch away and drop the dev module
-      // from the build entirely, instead of shipping it switched off.
-      return import.meta.env.DEV ? simulateMatchdays(data) : data
-    },
+      ),
   })
 }
 

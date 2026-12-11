@@ -229,7 +229,7 @@ never "not 0 means running".
 
 **The app still decides "is this match running" from the clock**, not from
 `st: 1` — deliberately. `st` is what
-[the live development profile](../../src/dev/simulation.ts) rewrites to replay a
+the dev [time machine](../../src/dev/timeMachine/index.ts) rewinds to replay a
 played matchday, and a clock reading is what lets it; a page that trusted `st: 1`
 would be untestable outside the few hours a week a real match is on.
 

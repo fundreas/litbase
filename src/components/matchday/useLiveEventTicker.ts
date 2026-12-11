@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { useEventTypeNames } from '@/api/hooks/usePlayerMatchEvents'
 import type { MatchLineup } from '@/api/models'
-import { LIVE_POLL_MS } from '@/api/polling'
+import { livePollMs } from '@/api/polling'
 import type { PlayerCenterEvent } from '@/api/types'
 
 /**
@@ -30,7 +30,7 @@ export const REPLAY_MAX_MS = 3000
  * moving when the next one starts.
  *
  * It is a **floor, not a target**: ten seconds of window divided by this is
- * {@link QUEUE_MAX}, and a window with more announceable actions than that
+ * {@link queueMax}, and a window with more announceable actions than that
  * cannot be replayed whole however it is sliced.
  */
 export const REPLAY_MIN_MS = 400
@@ -69,7 +69,11 @@ export const REPLAY_MIN_MS = 400
  * [breakdown](../player/PlayerMatchEventsDialog.tsx). This bar is the glance,
  * not the record.
  */
-const QUEUE_MAX = Math.floor(LIVE_POLL_MS / REPLAY_MIN_MS)
+function queueMax(): number {
+  // Read per batch, because a fast dev replay shortens the poll; never below
+  // one, or a one-second poll would announce nothing at all.
+  return Math.max(1, Math.floor(livePollMs() / REPLAY_MIN_MS))
+}
 
 /**
  * How long each of `count` actions may hold the bar, to drain one poll's batch
@@ -81,7 +85,7 @@ const QUEUE_MAX = Math.floor(LIVE_POLL_MS / REPLAY_MIN_MS)
  * window is twelve seconds long by the end of a ten-second poll.
  */
 function slotMs(count: number): number {
-  const share = LIVE_POLL_MS / Math.max(1, count)
+  const share = livePollMs() / Math.max(1, count)
   return Math.min(REPLAY_MAX_MS, Math.max(REPLAY_MIN_MS, share))
 }
 
@@ -183,8 +187,8 @@ function toLiveEvent(
 /** Keep what is on screen; window the rest onto the newest. */
 function append(queue: LiveEvent[], fresh: LiveEvent[]): LiveEvent[] {
   const showing = queue[0]
-  if (showing === undefined) return fresh.slice(-QUEUE_MAX)
-  return [showing, ...[...queue.slice(1), ...fresh].slice(-(QUEUE_MAX - 1))]
+  if (showing === undefined) return fresh.slice(-queueMax())
+  return [showing, ...[...queue.slice(1), ...fresh].slice(-(queueMax() - 1))]
 }
 
 /**
@@ -210,7 +214,7 @@ export interface LiveReplay {
    *
    *  - **Reversals are never announced** ({@link toLiveEvent}), so a player can
    *    gain or lose points with no announceable event at all.
-   *  - **Over-budget windows drop notifications** ({@link QUEUE_MAX}).
+   *  - **Over-budget windows drop notifications** ({@link queueMax}).
    *  - Any arithmetic disagreement between the summed `p` of the actions and
    *    the total Kickbase states for the player — which is not guaranteed and
    *    has not been measured to the last point.
@@ -271,7 +275,7 @@ export interface LiveReplay {
  *
  * The replay is paced to drain inside one poll — see {@link slotMs} — so it is
  * caught up, not merely behind: a quiet window holds each action for three
- * seconds, a busy one hurries, and one busier than {@link QUEUE_MAX} drops
+ * seconds, a busy one hurries, and one busier than {@link queueMax} drops
  * notifications rather than falling behind the match.
  *
  * ## It costs nothing

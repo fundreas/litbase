@@ -18,13 +18,28 @@ document.addEventListener('contextmenu', (event) => {
   if (event.target instanceof HTMLImageElement) event.preventDefault()
 })
 
-const container = document.getElementById('root')
-if (container === null) {
-  throw new Error('Root element #root is missing from index.html.')
+/**
+ * Dev only: the [time machine](./dev/timeMachine/index.ts) wraps the API
+ * client before anything can send a request, so it is awaited before the
+ * first render. The `import.meta.env.DEV` literal folds the whole branch — and
+ * with it the dynamic import — out of a production build.
+ */
+async function prepare(): Promise<void> {
+  if (import.meta.env.DEV) {
+    const { installTimeMachine } = await import('@/dev/timeMachine')
+    await installTimeMachine()
+  }
 }
 
-createRoot(container).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+void prepare().then(() => {
+  const container = document.getElementById('root')
+  if (container === null) {
+    throw new Error('Root element #root is missing from index.html.')
+  }
+
+  createRoot(container).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+})

@@ -9,6 +9,11 @@ export interface RequestMeta {
   skipAuth?: boolean
   /** Set internally once a request has already been retried after a 401. */
   retriedAfterReauth?: boolean
+  /**
+   * Dev only: the [time machine](../dev/timeMachine/index.ts) reading a
+   * payload for its own arithmetic, which must come back **un**rewound.
+   */
+  raw?: boolean
 }
 
 declare module 'axios' {

@@ -1,11 +1,16 @@
 import { Menu, Search } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import { Link } from 'react-router'
 
 import { LeagueSwitcher } from '@/components/layout/LeagueSwitcher'
 import { OfferNotice } from '@/components/layout/OfferNotice'
 import { UserMenu } from '@/components/layout/UserMenu'
-import { SimulationBadge } from '@/dev/SimulationBadge'
 import { useActiveLeague } from '@/league/useActiveLeague'
+
+/** Dev only — see the header's render. `null` in a build. */
+const TimeMachineBadge = import.meta.env.DEV
+  ? lazy(() => import('@/dev/timeMachine/TimeMachineBadge'))
+  : null
 
 /**
  * The app bar: hamburger on the left, league context in the middle, search and
@@ -59,12 +64,15 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
           <LeagueSwitcher />
         </div>
 
-        {/* Dev only. A page showing a simulated matchday as if it were live
-            has to say so somewhere that does not scroll away — and the
-            `import.meta.env.DEV` literal (rather than `env.isDev`) is what
-            lets the bundler drop the badge out of a production build rather
-            than ship it rendering `null`. */}
-        {import.meta.env.DEV && <SimulationBadge />}
+        {/* Dev only. A page replaying a past matchday as if it were live
+            has to say so somewhere that does not scroll away. Loaded lazily
+            behind the `import.meta.env.DEV` literal, so a production build
+            does not contain it. */}
+        {TimeMachineBadge !== null && (
+          <Suspense fallback={null}>
+            <TimeMachineBadge />
+          </Suspense>
+        )}
 
         {/* A link, not a button opening a sheet: the search is a page, so it
             is linkable, bookmarkable and leaves the bar behind rather than

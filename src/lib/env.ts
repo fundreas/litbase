@@ -89,7 +89,8 @@ export function resolveCdnExportBaseUrl({
  *
  * Raw strings, deliberately: this module's job is to *read* the env, and what
  * `+36h` or a matchday number means belongs to [`clock`](./clock.ts) and
- * [`simulation`](../dev/simulation.ts) respectively. Everything is optional —
+ * the [time machine](../dev/timeMachine/index.ts) respectively. Everything is
+ * optional —
  * `npm run dev` sets none of it and behaves exactly as it always has.
  *
  * The gate is `import.meta.env.DEV`, so none of this can be switched on in a
@@ -102,25 +103,33 @@ function readDevProfile() {
     /**
      * Started with `npm run dev:live`, which is nothing but `--mode live`.
      *
-     * On its own it turns the [simulation](../dev/simulation.ts) on with its
-     * defaults, so the profile needs no env file to work — and none is
+     * Shorthand for an instant: an hour into the most recently played
+     * matchday, which the [time machine](../dev/timeMachine/index.ts) resolves
+     * once the fixture list is known. Needs no env file to work — and none is
      * committed, since `.gitignore` (rightly) treats every `.env*` as a
-     * secret. Override any of the three below to tune it.
+     * secret. Override any of the variables below to tune it.
      */
     isLiveProfile: import.meta.env.MODE === LIVE_MODE,
-    /** `VITE_SIMULATE_MATCHDAY` — which matchday to replay as if it were live. */
+    /** `VITE_SIMULATE_MATCHDAY` — which matchday's first kick-off to anchor on. */
     matchday: import.meta.env.VITE_SIMULATE_MATCHDAY,
-    /** `VITE_SIMULATE_MINUTE` — how far into that matchday to start. */
+    /** `VITE_SIMULATE_MINUTE` — how many minutes after that kick-off. */
     minute: import.meta.env.VITE_SIMULATE_MINUTE,
     /**
-     * `VITE_NOW` — move the clock and change nothing else.
+     * `VITE_NOW` — where the clock starts.
      *
      * Either an absolute instant (`2026-08-29T15:45:00Z`) or an offset from
-     * the real one (`+36h`, `-90m`, `+2d`). Useful without the rest of the
-     * simulation when the question is only "what does this look like at
-     * kick-off?"; see [`clock`](./clock.ts).
+     * the real one (`+36h`, `-90m`, `+2d`); see [`clock`](./clock.ts). An
+     * instant in the past turns the time machine on by itself; one in the
+     * future only moves the clock.
      */
     now: import.meta.env.VITE_NOW,
+    /**
+     * `VITE_CLOCK_SPEED` — how many simulated seconds pass per real one.
+     * `1` when unset; `10` or `60` replay a matchday at watchable pace.
+     */
+    clockSpeed: import.meta.env.VITE_CLOCK_SPEED,
+    /** `VITE_CLOCK_PAUSED` — `true` starts the clock frozen at `VITE_NOW`. */
+    clockPaused: import.meta.env.VITE_CLOCK_PAUSED,
   }
 }
 

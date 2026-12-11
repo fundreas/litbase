@@ -34,6 +34,32 @@
  */
 export const LIVE_POLL_MS = 10_000
 
+/** The fastest {@link livePollMs} goes, however fast a replay runs. */
+const MIN_LIVE_POLL_MS = 1000
+
+let livePollDivisor: () => number = () => 1
+
+/**
+ * Dev seam for the [time machine](../dev/timeMachine/index.ts): while it
+ * replays a matchday from its raw cache it divides the live rate by the clock
+ * speed, so a 10× replay still moves smoothly — and costs Kickbase nothing,
+ * because every one of those polls is answered from the cache. Never set in a
+ * build.
+ */
+export function setLivePollDivisor(divisor: () => number): void {
+  livePollDivisor = divisor
+}
+
+/**
+ * The live rate to poll at **now**: {@link LIVE_POLL_MS}, or less during a
+ * cached fast replay — never under a second.
+ */
+export function livePollMs(): number {
+  const divisor = livePollDivisor()
+  if (!(divisor > 1)) return LIVE_POLL_MS
+  return Math.max(MIN_LIVE_POLL_MS, Math.round(LIVE_POLL_MS / divisor))
+}
+
 /**
  * The rate for the **season fixture list**, which stays at a minute.
  *
@@ -48,3 +74,17 @@ export const LIVE_POLL_MS = 10_000
  * [`useLiveMatches`](./hooks/useLiveMatches.ts).
  */
 export const MATCHDAY_STATE_POLL_MS = 60_000
+
+/**
+ * {@link MATCHDAY_STATE_POLL_MS} **now** — shortened, like {@link livePollMs},
+ * during a cached fast replay, where a minute of real time is an hour of
+ * matchday and a final whistle would otherwise land long after the fact.
+ */
+export function matchdayStatePollMs(): number {
+  const divisor = livePollDivisor()
+  if (!(divisor > 1)) return MATCHDAY_STATE_POLL_MS
+  return Math.max(
+    MIN_LIVE_POLL_MS,
+    Math.round(MATCHDAY_STATE_POLL_MS / divisor),
+  )
+}

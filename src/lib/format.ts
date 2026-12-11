@@ -275,7 +275,7 @@ const weekdayFormatter = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' })
  * wherever this is drawn.
  *
  * Read against {@link nowMs}, not `Date.now()`, so the
- * [live development profile](../dev/simulation.ts) sees the same "today"
+ * dev [time machine](../dev/timeMachine/index.ts) sees the same "today"
  * everything else does.
  */
 export function kickoffShort(
