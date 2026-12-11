@@ -18,6 +18,7 @@ import type {
   PlayerDetailResponse,
   PlayerMatchdayPoints,
 } from '@/api/types'
+import { simulatePlayerCenter } from '@/dev/simulation'
 
 /**
  * One matchday's entry out of a player's points history.
@@ -374,7 +375,7 @@ export function useMatchdayPoints(
         get<PlayerCenterResponse>(
           endpoints.leagues.playerCenter(leagueId as string, subject.id),
           { params: { dayNumber: day } },
-        ),
+        ).then(simulatePlayerCenter),
     })),
   })
 

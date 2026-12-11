@@ -251,11 +251,11 @@ returns the same payload.
 | ----- | ---- | ----------- |
 | `eti` | number | Event **type** id, on the big [`/v4/live/eventtypes`](matches.md#get-v4liveeventtypes) scale — *not* the `ke` scale. This is the join that catalogue exists for |
 | `p` | number | Points this action was worth |
-| `ke` | number | The small-scale kind, on structural events only — see below |
+| `ke` | number | The small-scale kind — on the structural events, **and on the scoring entries that are also match events**: goals, own goals, cards, saved penalties, substitutions. See [below](#ei-is-one-clock-for-the-whole-matchday-and-ke-rides-on-the-big-events) |
 | `mt` | number | The minute |
 | `ddp` | object | Template data for the sub-line, e.g. `{ "goalBy": "Schick" }` |
 | `ddi` | string | Which template — the key into `dds` on `/v4/live/eventtypes`. Observed `"100"` on a goal, resolving against that object |
-| `ei` | string | This entry's own id, unique within the match |
+| `ei` | string | This entry's own id — **one global, time-ordered sequence across every match**, not a per-match counter. See [below](#ei-is-one-clock-for-the-whole-matchday-and-ke-rides-on-the-big-events) |
 | `cei` | string | **The `ei` this entry takes back** — see below |
 | `att` | number | **The attribution phase** — *when Kickbase decided the entry*, not when it happened. `0` in play, `1` during the match, `2` **at the final whistle**, `3` after it; absent on structural entries. See below |
 
@@ -338,6 +338,54 @@ twenty-two belong to nobody.
 > half, but the real full-time event carried `eti: -12`, which is not in the
 > catalogue at all. A lookup miss there means the catalogue is short, not that
 > the event is unknown.
+
+### `ei` is one clock for the whole matchday, and `ke` rides on the big events
+
+Probed **2026-12-11** against a settled matchday 12 — five players in four
+matches spread over three days (Friday 20:30, Saturday 15:30 and 18:30,
+Sunday 17:30), five reads:
+
+| Player | Match | Kick-off (UTC) | `ei` range |
+| ------ | ----- | -------------- | ---------- |
+| Olise, Ito | `12235` | Fri 19:30 | `23132188` – `23146912`, one revision at `23273752` |
+| Rönnow | `12217` | Sat 14:30 | `23160976` – `23207173` |
+| Friedl | `12223` | Sat 17:30 | `23191660` – `23213239` |
+| Undav | `12211` | Sun 16:30 | `23243068` – `23261200` |
+
+- **`ei` is a global sequence**, the order Kickbase wrote the entries in. Each
+  match's ids sit in their own band, the bands follow kick-off, two matches
+  playing at once interleave, and **the structural entries of one match carry
+  the same `ei` on every player in it** — kick-off `23136892` and full time
+  `23144506` on both Olise and Ito. Within a match the in-play (`att: 0`)
+  entries follow the minute with one inversion in roughly a hundred. So
+  sorting on `ei` orders a Saturday's parallel matches with no kick-off
+  arithmetic, and a revision credited after the whistle sorts where it moved
+  the score. The [duel's live log](../pages/duel-detail.md#live) is ordered on
+  it.
+- **`ke` is not only on the structure.** The entries that are also match
+  events carry the small-scale code beside their `eti`:
+
+  | `ke` | `eti` | `p` | Entry |
+  | ---- | ----- | --- | ----- |
+  | `1` | `4288` · `4294` | +90 · +80 | Goal (Midfielder), Goal (Striker) |
+  | `2` | `4168` | −60 | Own goal |
+  | `4` | `4234` | −10 | Yellow card |
+  | `7` | `4174` | +100 | Penalty saved (GK) |
+  | `8` | `-1` | 0 | Substituted on (*Eingewechselt*), preceded by an `eti: 0` entry in the same minute |
+  | `9` | `-2` | 0 | Substituted off (*Ausgewechselt*) |
+  | `13` | `-12` | 0 | Full time |
+
+  `-7` *Auf Bank* and `-8` *Von Anfang an gespielt* carry no `ke`. An assist
+  (`ke` 3) and the red cards (`5`, `6`) were not in the sample (**?**); the app
+  falls back to their `eti` for those.
+- **Substitutions and the whistle are in this payload.** No match feed is
+  needed to say who went off when, or when a match ended — and the awards
+  (`att: 2`) are written *after* the full-time entry, a few ids later.
+- **A goal conceded is booked at the scorer's minute.** Rönnow's two
+  `eti 4282`/`4249` entries (−5 each) sit at minutes 16 and 91, the minutes
+  the opposing goals were scored; Friedl's own goal at 28 has his
+  goal-conceded at 28 too.
+- The response carries a key **`mc`** not documented before (**✗**, unread).
 
 ### Reading it as a live feed
 
@@ -433,6 +481,12 @@ throttling, which is where Dritte Halbzeit's
 [Duel detail](../pages/duel-detail.md) and
 [Match detail](../pages/match-detail.md), polled every **ten seconds** for
 players whose own match is under way.
+
+[`useDuelLiveEvents`](../../src/api/hooks/useDuelLiveEvents.ts) → the
+[duel's Live tab](../pages/duel-detail.md#live): both elevens, polled at the
+same rate **only while that tab is open** — the rest of the duel page reads
+points from the matchday snapshot and never asks this endpoint. Same cache
+key, so the breakdown a row opens costs nothing.
 
 The two squad-shaped pages mostly do **not** reach it: the same running tally
 arrives per-squad on

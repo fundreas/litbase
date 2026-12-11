@@ -115,8 +115,11 @@ table above appears in it. It is **not** the `ke` scale and the two must not be
 crossed — with one deliberate exception below.
 
 Where the two scales meet is the **player centre**, whose `events[]` carries
-both: `eti` on this catalogue's scale and, on structural events only, a `ke` on
-the scale above. That pairing is what named `ke: 11`. See
+both: `eti` on this catalogue's scale and a `ke` on the scale above — on the
+structural events, and (probed 2026-12-11) on the scoring entries that are
+match events too: goals `1`, own goals `2`, yellow cards `4`, saved penalties
+`7`, and the substitutions `8`/`9` as `eti` `-1`/`-2`. See
+[players.md](players.md#ei-is-one-clock-for-the-whole-matchday-and-ke-rides-on-the-big-events). That pairing is what named `ke: 11`. See
 [players.md](players.md) for the endpoint and
 [the negative ids](matches.md#the-negative-ids-are-the-match-structure-scale)
 for the mapping.

@@ -1,12 +1,13 @@
 # Duel detail — "Duell"
 
 [← Back to index](../README.md) ·
-Routes `/leagues/:leagueId/duels/:duelId?day=N`, `…/:duelId/ranking` and
-`…/:duelId/h2h` ·
+Routes `/leagues/:leagueId/duels/:duelId?day=N`, `…/:duelId/ranking`,
+`…/:duelId/h2h` and `…/:duelId/live` ·
 [`src/pages/DuelDetailPage.tsx`](../../src/pages/DuelDetailPage.tsx)
 
 One duel from the [Duels](duels.md) list, opened: both elevens, a combined
-player ranking, and the two squads [compared](#vergleich).
+player ranking, the two squads [compared](#vergleich), and — while the matches
+run — a [live log](#live) of what both elevens are doing to the score.
 
 ## Layout
 
@@ -336,13 +337,14 @@ tap away. A league of two has only this duel and gets no bar.
 /leagues/:leagueId/duels/:duelId          → Aufstellung (the pitch)
 /leagues/:leagueId/duels/:duelId/ranking  → Rangliste
 /leagues/:leagueId/duels/:duelId/h2h      → Vergleich
+/leagues/:leagueId/duels/:duelId/live     → Live, see below
 ```
 
-Three routes, one component, the view derived from the segment — the same
+Four routes, one component, the view derived from the segment — the same
 convention as the [squad page](squad.md), for the same reason: each is linkable
 and survives a refresh. Switching uses `replace`, so back leaves the page
 rather than walking through every visit. The **pitch stays the default** and is
-the one view with no segment of its own; the other two are named by theirs
+the one view with no segment of its own; the others are named by theirs
 ([`SEGMENT`](../../src/pages/DuelDetailPage.tsx) is the one table both the tab
 links and the [switch bar](#the-switch-bar) read it out of, so a pairing
 switched on *Vergleich* lands on *Vergleich*).
@@ -361,7 +363,7 @@ The toggle did not disappear so much as move down a level — the
 is the division this page should have had all along: **the bar for where you
 are, a toggle for how it is arranged.**
 
-`?day=` is on **all three tab links**, not just the current URL. A tab that dropped
+`?day=` is on **every tab link**, not just the current URL. A tab that dropped
 it would land on the competition's current matchday while the reader was
 looking at another one — the same duel id, a different week, and no visible
 sign of the switch.
@@ -1211,6 +1213,164 @@ needing `/leagues/{id}/players/{pid}` beyond what the page already fetches.
 The rosters' own loading, error and empty states are the page's and are shared
 with the other two views — see [States](#states).
 
+## Live
+
+```
+  (A) Danger du   834 : 824   GOATstaller (A)      ← the header, unchanged
+  ████████████████▌░░░░░░░░░░░░░░                  ← tug of war
+  ⌖ 1.240 · 4 laufend · 2 offen      3 laufend · 1 offen ⌖ 1.180
+  ╭ gap over the matchday, dots on highlights ╮
+  EREIGNISSE                                    ✳
+      (Kane) Tor  +100   72'  │
+                  834 : 824   │
+  ══ Führungswechsel — du führst 834:824 ══
+                              │  68'  −18  Rote Karte (Tah)
+  ── ↑ seit du weg warst: du +84 · GOATstaller +31 ──
+      (Sané) ← ausgewechselt · endet bei 12
+  ── Abpfiff BVB–FCB: du +312 · GOATstaller +198 ──
+```
+
+**What the duel is doing right now**, as a log: every action of both elevens
+that moved the score, newest on top, the first manager's on the left and the
+second's on the right of a spine — the
+[match timeline](match-detail.md)'s arrangement, with the duel's two managers
+where a match has two clubs. Each row carries the player, the action, its
+points, the minute and **the duel's score after it**; tapping one opens that
+player's [breakdown](player-detail.md#the-match-breakdown). The viewer's
+players wear the accent ring, as on the pitch.
+
+It exists because the pitch answers *where do we stand* and nothing answered
+*what just happened*: a total moving by 18 with no word about why is the most
+common question a live duel raises.
+
+### When it is in the bar
+
+**Only while a fielded player of either side has a match running** — the
+eleven, not the bench, which scores nothing. The URL stays valid after the last
+whistle and then shows the finished log, so a reader is never thrown off the
+page mid-read, and the tab stays in the bar while it is the one being read. A
+past matchday opened with `?day=` gets no Live tab; its URL still works and
+shows the log if the events can be read. Before the matchday's first kick-off
+the tab says so in an `EmptyState`.
+
+### What is on it
+
+- **Tug of war.** One bar split by each side's share of the combined total,
+  sliding when it changes; under it, per side, the
+  [projected final](#the-expected-points-in-the-header-of-the-breakdown) (`⌖`,
+  `projectedPointsTotal`) while any match is still to come, and *n laufend ·
+  n offen*. A negative total counts as nothing for the split.
+- **Momentum sparkline.** The gap (first minus second manager) after every
+  entry, zero in the middle, each half washed in its side's colour, a dot on
+  every highlight with the row as its tooltip. The x-axis is entries, not
+  minutes — a Saturday's five matches share no minute — so a busy stretch is
+  wide and a quiet one narrow. Inline SVG.
+- **Event rows**, filtered as the breakdown is: actions worth five or more
+  either way by default, the ✳ toggle for everything, ten and up in heavy type
+  — the same [thresholds](../../src/lib/eventFilter.ts) and the same
+  [toggle](../../src/components/player/EventFilterToggle.tsx), not a copy. An
+  emptied list says how many rows it is hiding and offers them.
+- **Highlights instead of notifications.** A goal, assist, own goal, red or
+  yellow-red card, saved or missed penalty gets a tinted row (green or red by
+  its points), its mark from the shared
+  [glyphs](../../src/components/player/statGlyphs.tsx), and a short pop when it
+  arrives while the tab is open. No push, no sound, no vibration. They are
+  shown at either filter setting.
+- **Double-edged rows.** A goal and the goals conceded it cost the *other*
+  manager's keeper and defenders — same match, same minute (±1) — are one row
+  across the spine with every impact on its side, because it was one thing that
+  happened. A striker scoring against his own manager's keeper stays two
+  ordinary rows: one score moved, and two rows say that.
+- **Substitutions**, worth nothing and shown regardless of the filter:
+  *eingewechselt*, and *ausgewechselt · endet bei 12* with the points he leaves
+  on (the awards at the whistle can still add to them).
+- **Lead changes**, a full-width divider every time the leader flips or the
+  sides draw level, with the score at that moment and worded from the reader's
+  side — *du führst*, *GOATstaller führt*, *Ausgleich*.
+- **Final whistles**, one divider per finished match with a fielded player from
+  either side, with what each manager took out of it. It waits for the awards
+  Kickbase writes just after the whistle.
+- **"Seit du weg warst"** — the newest row seen is remembered per league, duel
+  and matchday (localStorage, `litbase.duelLive.lastSeen.v1`, the last forty
+  kept). On return a dashed divider sits **under everything new**, above the
+  first row already seen, with each side's swing since. The marker advances
+  when the tab is left or the document is hidden — never while it is being
+  read, which would sweep the divider away the moment something arrived.
+
+A reversal (`cei`) is **never a row and always in the arithmetic**: the entry it
+takes back stays where its points arrived, struck through, and the takeback
+moves the score later without a row of its own.
+
+### The order is `ei`, and it is exact
+
+`ei` turned out to be one global sequence — the order Kickbase wrote the
+entries in, across every match of the matchday
+([probed 2026-12-11](../api/players.md#ei-is-one-clock-for-the-whole-matchday-and-ke-rides-on-the-big-events)).
+So the log sorts on it and needs no kick-off arithmetic: two matches playing at
+once interleave correctly, a 10th-minute goal in the 18:30 game sits above an
+80th-minute one in the 15:30 game, and a revision credited after the whistle
+sits where it moved the score. The minute printed on a row is the payload's
+`mt`; a revised entry (`att` 1 or 3) carries the breakdown's ↻ beside it.
+
+### The scores are derived backwards
+
+The score after the newest entry **is the header's total**, and each older one
+subtracts everything newer on its side — reversals included. Summed forwards
+from zero, the log would drift from the header with every entry it does not
+hold (a payload still in flight, an entry with no `ei`, a header that already
+counts a point the poll has not brought); derived backwards, the top row agrees
+with the header by construction and any gap collects at the bottom. The lead
+changes, the sparkline and the "seit du weg warst" swing all read the same
+series, so none of them can disagree with the header either. The header's total
+is Kickbase's own running figure (the standings), which is the tally the player
+centre's `p` sums to while the matchday is open — see
+[Which one wins](../api/players.md#which-one-wins).
+
+### Codes, not names
+
+What counts as a highlight, a substitution, a whistle and a goal conceded is
+read off the codes in [`eventCodes.ts`](../../src/lib/duelLive/eventCodes.ts):
+`ke` first — the player centre carries it on goals (`1`), own goals (`2`),
+cards, saved penalties (`7`), substitutions (`8`/`9`) and full time (`13`) —
+and `eti` sets for what has no `ke` (a missed penalty, a goal conceded) or was
+not in the sample (an assist, a red card). Never the catalogue's titles, which
+are localised and move.
+
+### Data, and what it costs
+
+| What | Endpoint | Rate |
+| ---- | -------- | ---- |
+| Every action of a fielded player whose match runs | `/v4/leagues/{lid}/playercenter/{pid}?dayNumber=` | every **10 s**, per player, only while this tab is open and the window visible; stops at his whistle |
+| …whose match is over | the same | **once**, then held |
+| The names | `/v4/live/eventtypes` | once, cached a day |
+
+**This tab pays for its own poll**, and that was a decision rather than a
+default. The rest of the page reads its points from the
+[matchday snapshot](#where-the-points-come-from) — one request per manager —
+which switches the per-player poll off, so `eventsByPlayerId` is empty
+everywhere else on this page. The actions exist only per player. Three options
+were on the table (2026-12-11): poll the player centre while the tab is open, do
+it at 30 s, or build the log from the match feed alone, which has goals, cards
+and substitutions but no points. Andreas chose the first. The hook is
+[`useDuelLiveEvents`](../../src/api/hooks/useDuelLiveEvents.ts), mounted by the
+tab and nothing else, keyed `qk.playerCenter` — the entry the breakdown reads,
+so opening a row costs nothing. The match feed is not read at all: the
+substitutions and the whistle are in the player centre too.
+
+**No count badge on the tab.** It would need the events while another tab is
+open, which is the poll this design keeps off those tabs.
+
+### In development
+
+`npm run dev:live` replays a played matchday, and a replayed player centre
+would hand over the whole match at once. `simulatePlayerCenter` in
+[`simulation.ts`](../../src/dev/simulation.ts) cuts each payload at the
+simulated minute — on `ei`, with the second half told by its `ke` 12 marker —
+so rows arrive, leads change and the divider has something to mark. The header
+totals are **not** simulated (they come from the standings and are final), so
+in that profile the oldest row starts from a baseline equal to what the cut
+removed; the arithmetic is right, the figures are a final total wound back.
+
 ## States
 
 | State | Rendering |
@@ -1220,6 +1380,9 @@ with the other two views — see [States](#states).
 | Error | `ErrorState` with retry |
 | Pairing not on this matchday | `EmptyState` with a link back to the list |
 | Matchday the API has no squads for | `EmptyState` — `isEmpty`, not an error; see [above](#the-squad-it-shows-is-the-matchdays) |
+| Live, before the first kick-off | `EmptyState` *Noch kein Anpfiff* |
+| Live, events loading | `SkeletonList rows={6}` under the header |
+| Live, filter hides every row | One line naming the threshold and the count, with *Alle zeigen* |
 | Vergleich, past matchdays still arriving | The tab is drawn; the two history cards carry a spinner line — see [When each card appears](#when-each-card-appears) |
 
 Points arriving late do **not** block the rows: a player renders with `–` and

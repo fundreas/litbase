@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  CircleOff,
   Footprints,
   Hand,
   ShieldCheck,
@@ -129,6 +130,28 @@ export function EventGlyph({
     case 'redCard':
       return <CardGlyph tone="red" size={size} className={className} />
   }
+}
+
+/**
+ * **A penalty missed** — the one highlight of the
+ * [duel's live log](../duels/DuelLiveTab.tsx) that the match feed has no code
+ * for, and so {@link EventGlyph} no kind for. A crossed-out circle in the
+ * negative ink: the ball that did not go in.
+ */
+export function PenaltyMissedGlyph({
+  size = 14,
+  className,
+}: {
+  size?: number
+  className?: string
+}) {
+  return (
+    <CircleOff
+      size={size}
+      aria-hidden="true"
+      className={cn('text-negative', className)}
+    />
+  )
 }
 
 /**

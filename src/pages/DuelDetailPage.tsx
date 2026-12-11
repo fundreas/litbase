@@ -1,4 +1,4 @@
-import { Scale, Shirt, Trophy } from 'lucide-react'
+import { Activity, Scale, Shirt, Trophy } from 'lucide-react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 
 import { useDuelRosters } from '@/api/hooks/useDuelRosters'
@@ -17,6 +17,7 @@ import {
 import { useAuth } from '@/auth/useAuth'
 import { DuelCompareTab } from '@/components/duels/DuelCompareTab'
 import { DuelLineupTab } from '@/components/duels/DuelLineupTab'
+import { DuelLiveTab } from '@/components/duels/DuelLiveTab'
 import { DuelRankingTab } from '@/components/duels/DuelRankingTab'
 import { DuelSwitchBar } from '@/components/duels/DuelSwitchBar'
 import { Avatar } from '@/components/ui/Avatar'
@@ -30,11 +31,16 @@ import { points } from '@/lib/format'
 /**
  * Tab value ⇄ route segment, following the squad page's convention.
  *
- * The pitch is the default and has **no** segment of its own; the other two
- * are the segment they are named by, which is what the tab derivation below
- * and the switch bar's links both read.
+ * The pitch is the default and has **no** segment of its own; the others are
+ * the segment they are named by, which is what the tab derivation below and
+ * the switch bar's links both read.
  */
-const TABS = { lineup: 'lineup', ranking: 'ranking', compare: 'h2h' } as const
+const TABS = {
+  lineup: 'lineup',
+  ranking: 'ranking',
+  compare: 'h2h',
+  live: 'live',
+} as const
 type TabValue = (typeof TABS)[keyof typeof TABS]
 
 /** The path segment a view lives under — nothing at all for the pitch. */
@@ -42,6 +48,7 @@ const SEGMENT: Record<TabValue, string> = {
   [TABS.lineup]: '',
   [TABS.ranking]: `/${TABS.ranking}`,
   [TABS.compare]: `/${TABS.compare}`,
+  [TABS.live]: `/${TABS.live}`,
 }
 
 /**
@@ -51,8 +58,9 @@ const SEGMENT: Record<TabValue, string> = {
  *   /leagues/:leagueId/duels/:duelId         → Aufstellung
  *   /leagues/:leagueId/duels/:duelId/ranking → Rangliste
  *   /leagues/:leagueId/duels/:duelId/h2h     → Vergleich
+ *   /leagues/:leagueId/duels/:duelId/live    → Live
  *
- * Three routes, one component — the view is read out of the segment, so each
+ * Four routes, one component — the view is read out of the segment, so each
  * is linkable and survives a refresh, and they are switched by a
  * [`BottomTabBar`](../components/ui/BottomTabBar.tsx), the app's control for
  * views of one page. The scoreline above them belongs to neither and does not
@@ -62,7 +70,7 @@ const SEGMENT: Record<TabValue, string> = {
  * `duelId` is both manager ids joined with `-`, which is what the list page
  * already uses as a React key — so the URL needs no lookup table and a shared
  * link resolves for anyone in the league. The matchday rides along in `?day=`,
- * exactly as on the list, and **on all three tab links**, so switching views
+ * exactly as on the list, and **on every tab link**, so switching views
  * cannot quietly drop you onto the current matchday.
  *
  * The pairing itself is read from `useDuels`, the same query the list page
@@ -126,15 +134,21 @@ export function DuelDetailPage() {
     ? TABS.ranking
     : location.pathname.endsWith(`/${TABS.compare}`)
       ? TABS.compare
-      : TABS.lineup
+      : location.pathname.endsWith(`/${TABS.live}`)
+        ? TABS.live
+        : TABS.lineup
 
   const backTo = `/leagues/${leagueId}/duels?day=${String(selectedDay ?? '')}`
 
   /*
-   * The matchday rides along in `?day=` on all three tabs, so switching views
+   * The matchday rides along in `?day=` on every tab, so switching views
    * never drops it — a tab that landed on the current matchday instead of the one
    * being looked at would be a quiet way to show the wrong duel.
    */
+  /** A fielded player of either side is on the pitch right now. */
+  const isLiveNow =
+    rosters.data?.some((roster) => roster.activeMatches > 0) === true
+
   const base = `/leagues/${leagueId}/duels/${duelId ?? ''}`
   const day = `?day=${String(selectedDay ?? '')}`
   const tabs: BottomTab[] = [
@@ -158,6 +172,21 @@ export function DuelDetailPage() {
       icon: Scale,
       to: `${base}${SEGMENT[TABS.compare]}${day}`,
     },
+    /* **Live** — what both elevens are doing right now. In the bar only while
+       a fielded player of either side has a match running, and while it is
+       the tab being read: the URL stays valid after the last whistle and
+       shows the finished log, so a reader is never thrown off mid-read. See
+       [`DuelLiveTab`](../components/duels/DuelLiveTab.tsx). */
+    ...(isLiveNow || tab === TABS.live
+      ? [
+          {
+            value: TABS.live,
+            label: 'Live',
+            icon: Activity,
+            to: `${base}${SEGMENT[TABS.live]}${day}`,
+          },
+        ]
+      : []),
   ]
 
   if (schedule.isPending || duels.isPending) {
@@ -281,7 +310,20 @@ export function DuelDetailPage() {
             title="Keine Aufstellung für diesen Spieltag"
             description="Kickbase hat für diesen Spieltag keine Kader — vermutlich lag er vor der Gründung der Liga."
           />
-        ) : rosters.data === undefined ? null : tab === TABS.ranking ? (
+        ) : rosters.data === undefined ? null : tab === TABS.live ? (
+          /* Keyed on the pairing and the matchday: its "seit du weg warst"
+             marker is per duel, read on mount and saved on unmount, so
+             switching duels in the bar above must start it afresh. */
+          <DuelLiveTab
+            key={`${duel.id}:${String(selectedDay ?? '')}`}
+            rosters={rosters.data}
+            viewerId={user?.id}
+            leagueId={leagueId}
+            competitionId={competitionId}
+            day={selectedDay}
+            duelId={duel.id}
+          />
+        ) : tab === TABS.ranking ? (
           <DuelRankingTab
             rosters={rosters.data}
             leagueId={leagueId}

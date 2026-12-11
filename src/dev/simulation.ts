@@ -43,10 +43,13 @@
  * One function per wire payload, called from that payload's `queryFn` — the
  * single place it enters the app, before mapping, so every consumer and the
  * query cache see the same thing. {@link simulateMatchdays} is the only one
- * needed so far: it is what `day`, `st` and the clock all come from.
+ * needed for the clock: it is what `day`, `st` and the clock all come from.
+ * {@link simulatePlayerCenter} is the second, and the one exception to "one
+ * place": the player centre is read by three hooks sharing one cache entry,
+ * so each of their `queryFn`s applies it.
  */
 
-import type { MatchdaysResponse } from '@/api/types'
+import type { MatchdaysResponse, PlayerCenterResponse } from '@/api/types'
 import { isClockPinned, nowMs, shiftClockTo } from '@/lib/clock'
 import { env } from '@/lib/env'
 
@@ -201,5 +204,87 @@ export function simulateMatchdays(data: MatchdaysResponse): MatchdaysResponse {
             }),
           },
     ),
+  }
+}
+
+/**
+ * When a simulated match's **second half** begins, in minutes after kick-off:
+ * a first half with stoppage, then the break. Together with
+ * {@link MATCH_MINUTES} it maps the simulated clock onto the payload's own
+ * `mt`, which restarts at 45 for the second half.
+ */
+const SECOND_HALF_STARTS = 63
+const SECOND_HALF_FIRST_MINUTE = 45
+
+/** `ke` 12 — the second half starts; see Codes. */
+const KE_SECOND_HALF = 12
+
+/**
+ * A player's centre, **cut at the simulated minute**.
+ *
+ * Without this a replayed match hands over its whole event list from the
+ * first poll — kick-off and final whistle at once — which tests the layout of
+ * the [duel's live log](../components/duels/DuelLiveTab.tsx) and nothing that
+ * moves: no arrivals, no lead changing hands, no "seit du weg warst".
+ *
+ * The cut is made on `ei`, which is the order Kickbase wrote things in (see
+ * [the log](../lib/duelLive/log.ts)): the newest in-play entry whose minute
+ * the clock has reached sets the cut-off, and everything written up to it
+ * stays — the structural markers and the revisions in between included. A
+ * half is told by the `ke` 12 marker rather than by `mt`, because the first
+ * half's stoppage runs to 48 while the second restarts at 45. The awards and
+ * the whistle arrive when the simulated match ends, and `p` is recomputed from
+ * what is left, so the total and its events agree as they do live.
+ *
+ * Untouched outside a simulation, and for any match the simulated clock has
+ * already seen to the end — every other matchday, in practice.
+ */
+export function simulatePlayerCenter(
+  data: PlayerCenterResponse,
+): PlayerCenterResponse {
+  if (active === null || data.md === undefined) return data
+  const kickoff = Date.parse(data.md)
+  if (Number.isNaN(kickoff)) return data
+
+  const elapsed = (nowMs() - kickoff) / MINUTE_MS
+  if (elapsed >= MATCH_MINUTES) return data
+  if (elapsed < 0) {
+    return { ...data, mst: STATUS_UPCOMING, p: undefined, events: [] }
+  }
+
+  const events = data.events ?? []
+  const secondHalfFrom = events.find((event) => event.ke === KE_SECOND_HALF)
+  const isSecondHalf = (ei: number) =>
+    secondHalfFrom?.ei !== undefined && ei >= Number(secondHalfFrom.ei)
+
+  const reached = (ei: number, minute: number): boolean => {
+    if (isSecondHalf(ei)) {
+      return (
+        elapsed >= SECOND_HALF_STARTS &&
+        minute <= SECOND_HALF_FIRST_MINUTE + (elapsed - SECOND_HALF_STARTS)
+      )
+    }
+    return minute <= elapsed
+  }
+
+  let cutoff = -1
+  for (const event of events) {
+    const ei = Number(event.ei)
+    // In play, or the match's own structure — the entries whose minute is a
+    // real minute. Revisions and awards follow the cut, they do not set it.
+    const isClock = event.att === undefined || event.att === 0
+    if (!isClock || !Number.isFinite(ei)) continue
+    if (reached(ei, event.mt ?? 0)) cutoff = Math.max(cutoff, ei)
+  }
+
+  const kept = events.filter((event) => Number(event.ei) <= cutoff)
+  const total = kept.reduce((sum, event) => sum + (event.p ?? 0), 0)
+
+  return {
+    ...data,
+    // In play: the payload's own running value.
+    mst: 8,
+    p: kept.some((event) => (event.p ?? 0) !== 0) ? total : undefined,
+    events: kept,
   }
 }

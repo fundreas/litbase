@@ -127,8 +127,9 @@ What follows from that is the shape of
 [the match pitch's event stream](../pages/match-detail.md#the-event-stream):
 a screen that wants live actions has to already be paying for the per-player
 fan-out, because on its own the feature would cost twenty-two requests every
-ten seconds. The full-screen lineup is, which is why the ticker is free there
-and exists nowhere else.
+ten seconds. The full-screen lineup is, which is why the ticker is free there.
+The [duel's Live tab](../pages/duel-detail.md#live) is the one place that pays
+for it on purpose — only while that tab is open.
 
 ### `il` means nothing here — the sheet itself is the signal
 

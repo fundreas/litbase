@@ -15,6 +15,8 @@ import type {
   PlayerCenterEvent,
   PlayerCenterResponse,
 } from '@/api/types'
+import { simulatePlayerCenter } from '@/dev/simulation'
+import { eventPhase, type EventPhase } from '@/lib/duelLive/eventCodes'
 
 /**
  * The catalogue only moves when Kickbase revises its scoring — `lcud` read a
@@ -161,7 +163,7 @@ export function breakdownFixtureFrom(
  *    when the match ended, which is why these cannot be left in a list sorted
  *    by minute — see {@link PlayerMatchBreakdown.events}.
  */
-export type PlayerMatchEventKind = 'action' | 'revised' | 'fulltime'
+export type PlayerMatchEventKind = EventPhase
 
 /** One scoring action, resolved and ready to draw. */
 export interface PlayerMatchEvent {
@@ -306,7 +308,7 @@ export function usePlayerMatchEvents(
       get<PlayerCenterResponse>(
         endpoints.leagues.playerCenter(leagueId as string, playerId as string),
         { params: { dayNumber: day, seasonId } },
-      ),
+      ).then(simulatePlayerCenter),
   })
 
   return {
@@ -370,21 +372,6 @@ export function usePlayerMatchEvents(
  * "unknown" — every one of the 121 scoring events in the probed match resolved,
  * so a miss means the catalogue is short and the number is the only lead.
  */
-/**
- * `att` → the phase, with everything unrecognised treated as an ordinary
- * action.
- *
- * Open rather than exhaustive on purpose: a fifth value appearing would show up
- * as a normal row in the timeline, which is wrong in a small way. Mapping it to
- * the full-time block instead would be wrong in a large one — it would hoist an
- * unknown entry above the match and out of its minute.
- */
-function kindOf(att: number | undefined): PlayerMatchEventKind {
-  if (att === 2) return 'fulltime'
-  if (att === 1 || att === 3) return 'revised'
-  return 'action'
-}
-
 export function toPlayerMatchBreakdown(
   data: PlayerCenterResponse,
   names: Map<number, string> | undefined,
@@ -420,7 +407,7 @@ export function toPlayerMatchBreakdown(
         event.eti === undefined
           ? 'Unbekannte Aktion'
           : (names?.get(event.eti) ?? `Aktion ${String(event.eti)}`),
-      kind: kindOf(event.att),
+      kind: eventPhase(event.att),
       typeId: event.eti,
     }))
     .sort((a, b) => b.minute - a.minute || Number(b.id) - Number(a.id) || 0)

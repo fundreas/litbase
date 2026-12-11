@@ -40,6 +40,7 @@ or jump straight to a screen in the [Pages](#pages) table.
 | `/leagues/:leagueId/duels/:duelId` | [Duel detail](pages/duel-detail.md) | Implemented — duel leagues only |
 | `/leagues/:leagueId/duels/:duelId/ranking` | [Duel detail — Rangliste](pages/duel-detail.md#the-ranking-tab) | Implemented — duel leagues only |
 | `/leagues/:leagueId/duels/:duelId/h2h` | [Duel detail — Vergleich](pages/duel-detail.md#vergleich) | Implemented — duel leagues only |
+| `/leagues/:leagueId/duels/:duelId/live` | [Duel detail — Live](pages/duel-detail.md#live) | Implemented — duel leagues only |
 | `/leagues/:leagueId/matchday` | [Matchday](pages/matchday.md) | Implemented |
 | `/leagues/:leagueId/matchday/ranking` | [Matchday — Rangliste](pages/matchday.md#rangliste) | Implemented |
 | `/leagues/:leagueId/matchday/:matchId` | [Match detail](pages/match-detail.md) | Implemented |
