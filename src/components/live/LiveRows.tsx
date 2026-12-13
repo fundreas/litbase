@@ -25,14 +25,16 @@ import { delta, points as formatPoints } from '@/lib/format'
  * Everything about *which* rows exist and *what score* each carries is the
  * [pure log](../../lib/duelLive/log.ts)'s; these only draw.
  *
- * **One column, the minutes on a spine down the left.** The log used to split
- * around a centre spine — the first side's rows left, the second's right — and
- * that halved the room every row had: a name and "Torschuss aufs Tor
- * (Mittelfeld)" side by side in 170px truncated both. Now each row has the
- * whole width but the spine's, so the action's name reads in full and there is
- * room for what the player stands on after it. Whose row it is is said by the
- * stripe down its left edge, in that side's colour, and by the side's figure
- * being the bold one in the score under it.
+ * **The minutes on a spine down the left, the rows left and right of what
+ * remains.** The log used to split around a centre spine — the first side's
+ * rows left, the second's right — and that halved the room every row had: a
+ * name and "Torschuss aufs Tor (Mittelfeld)" side by side in 170px truncated
+ * both. Now the minute sits in its own column on the left and each row gets
+ * most of the rest of the width, but **keeps its side**: the first side's rows
+ * against the spine, the second's against the right edge and mirrored, the
+ * same left-and-right the header and the tug of war above use. A stripe on the
+ * row's outer edge in that side's colour, and that side's figure in bold in
+ * the score under it, say whose row it is a second and a third time.
  *
  * The spine is drawn once behind the list by the [log](./LiveLog.tsx), through
  * the middle of {@link SPINE_COLUMN}, so every row's minute sits on it by
@@ -185,6 +187,7 @@ function PlayerLine({
   total,
   isStruck,
   isViewer,
+  isRight = false,
   avatarSize = 30,
 }: {
   image?: string
@@ -194,10 +197,17 @@ function PlayerLine({
   total?: number
   isStruck?: boolean
   isViewer: boolean
+  /** The second side's row: mirrored, the face against the right edge. */
+  isRight?: boolean
   avatarSize?: number
 }) {
   return (
-    <span className="flex min-w-0 items-start gap-2">
+    <span
+      className={cn(
+        'flex min-w-0 items-start gap-2',
+        isRight && 'flex-row-reverse text-right',
+      )}
+    >
       <Avatar
         src={image}
         name={name}
@@ -212,7 +222,12 @@ function PlayerLine({
         <span className="block text-xs break-words text-muted">{line}</span>
       </span>
       {points !== undefined && (
-        <span className="flex shrink-0 flex-col items-end pt-0.5">
+        <span
+          className={cn(
+            'flex shrink-0 flex-col pt-0.5',
+            isRight ? 'items-start' : 'items-end',
+          )}
+        >
           <PointsFigure points={points} isStruck={isStruck} />
           {total !== undefined && <PlayerTotal total={total} />}
         </span>
@@ -236,22 +251,37 @@ function Body({
   children: ReactNode
 }) {
   const stripe = context.tones[side]?.border
+  const isRight = isRightSide(side)
   const classes = cn(
-    'min-w-0 flex-1 rounded-lg border-l-2 px-2 py-1.5 text-left',
+    'w-[88%] min-w-0 rounded-lg px-2 py-1.5',
+    isRight ? 'border-r-2 text-right' : 'border-l-2 text-left',
     stripe,
     className,
   )
-  return onClick === undefined ? (
-    <div className={classes}>{children}</div>
-  ) : (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(classes, 'block transition-colors hover:bg-surface-2')}
-    >
-      {children}
-    </button>
+  return (
+    <div className={cn('flex min-w-0 flex-1', isRight && 'justify-end')}>
+      {onClick === undefined ? (
+        <div className={classes}>{children}</div>
+      ) : (
+        <button
+          type="button"
+          onClick={onClick}
+          className={cn(classes, 'block transition-colors hover:bg-surface-2')}
+        >
+          {children}
+        </button>
+      )}
+    </div>
   )
+}
+
+/**
+ * **The second side's rows sit against the right edge**, mirrored, the first
+ * side's against the spine — the left-and-right of the header above, kept,
+ * with the minutes moved out of the middle so neither half is squeezed.
+ */
+function isRightSide(side: number): boolean {
+  return side % 2 === 1
 }
 
 /**
@@ -310,6 +340,7 @@ export function LiveEventRow({
           image={row.playerImage}
           name={row.playerName}
           isViewer={row.side === context.viewerSide}
+          isRight={isRightSide(row.side)}
           points={row.points}
           total={row.playerTotal}
           isStruck={row.isReversed}
@@ -325,7 +356,12 @@ export function LiveEventRow({
             </span>
           }
         />
-        <span className="mt-0.5 block pl-[38px]">
+        <span
+          className={cn(
+            'mt-0.5 block',
+            isRightSide(row.side) ? 'pr-[38px]' : 'pl-[38px]',
+          )}
+        >
           <Score score={row.score} side={row.side} />
         </span>
       </Body>
@@ -363,6 +399,7 @@ export function LiveSubstitutionRow({
           name={row.playerName}
           avatarSize={24}
           isViewer={row.side === context.viewerSide}
+          isRight={isRightSide(row.side)}
           line={
             <span className="inline-flex items-center gap-1">
               <SwapMark direction={isOff ? 'out' : 'in'} size={11} />
@@ -409,7 +446,7 @@ export function LiveDoubleEdgedRow({
         {row.impacts.map((impact) => (
           <ImpactLine key={impact.eventId} impact={impact} context={context} />
         ))}
-        <p className="pt-0.5 pb-0.5 pl-[48px]">
+        <p className="py-0.5 text-center">
           <Score score={row.score} side={scorer?.side} />
         </p>
       </div>
@@ -431,12 +468,13 @@ function ImpactLine({
       onClick={() => {
         context.onOpen(impact.playerId)
       }}
-      className="w-full py-1"
+      className="py-1"
     >
       <PlayerLine
         image={impact.playerImage}
         name={impact.playerName}
         isViewer={impact.side === context.viewerSide}
+        isRight={isRightSide(impact.side)}
         points={impact.points}
         total={impact.playerTotal}
         line={impact.name}

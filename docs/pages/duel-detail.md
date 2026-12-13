@@ -1221,12 +1221,13 @@ with the other two views — see [States](#states).
   ⌖ 1.240 · 4 laufend · 2 offen      3 laufend · 1 offen ⌖ 1.180
   ╭ gap over the matchday, dots on highlights ╮
   EREIGNISSE                                    ✳
-   ⚽  ┃(Kane) Kane                         +100
-  72' ┃       Tor (Stürmer)                Σ 118
+   ⚽  ┃(Kane) Kane                  +100
+  72' ┃       Tor (Stürmer)         Σ 118
    │  ┃       834 : 824
   ══ Führungswechsel — du führst 834:824 ══
-  68' ┃(Tah) Tah                            −18
-   │  ┃      Rote Karte                     Σ −9
+  68'      −18                       Tah (Tah)┃
+   │       Σ −9               Rote Karte      ┃
+   │                          834 : 824       ┃
   ── ↑ seit du weg warst: du +84 · GOATstaller +31 ──
   61' ┃(Sané) ← ausgewechselt · endet bei 12
   ── Abpfiff BVB–FCB: du +312 · GOATstaller +198 ──
@@ -1234,20 +1235,22 @@ with the other two views — see [States](#states).
 
 **What the duel is doing right now**, as a log: every action of both elevens
 that moved the score, newest on top, **the minutes on a spine down the left**
-and the rows taking the rest of the width. Each row carries the player, the
-action — in full, wrapping rather than truncated — its points, **the player's
-own match total after it** (`Σ`), and **the duel's score after it**; tapping
-one opens that player's [breakdown](player-detail.md#the-match-breakdown).
-Whose row it is is said twice: by the stripe down its left edge in that
-manager's colour (the viewer's is the accent; with no viewer, muted and gold),
-and by that manager's figure being the bold one in the score under it. The
-viewer's players also wear the accent ring, as on the pitch.
+and the rows in the width that remains — **the first manager's against the
+spine, the second's against the right edge**, mirrored, so the left-and-right
+of the header is kept. Each row carries the player, the action — in full,
+wrapping rather than truncated — its points, **the player's own match total
+after it** (`Σ`), and **the duel's score after it**; tapping one opens that
+player's [breakdown](player-detail.md#the-match-breakdown). A stripe on the
+row's outer edge in its manager's colour (the viewer's is the accent; with no
+viewer, muted and gold) and that manager's figure in bold in the score say
+whose row it is again. The viewer's players also wear the accent ring, as on
+the pitch.
 
 The log used to split around a centre spine — the first manager's rows left,
 the second's right, as the [match timeline](match-detail.md) draws a match. It
 halved the room every row had, and a name beside *Torschuss aufs Tor
-(Mittelfeld)* in 170px truncated both; Andreas asked for the spine on the left
-on 2026-12-13.
+(Mittelfeld)* in 170px truncated both. Andreas asked for the spine on the left
+on 2026-12-13, and the same day for the rows to keep their sides.
 
 The same log, over a match's two clubs, is the
 [match detail's Live tab](match-detail.md#live--the-kickbase-log). Both are

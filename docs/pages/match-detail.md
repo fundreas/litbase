@@ -1021,7 +1021,8 @@ same [`LiveLog`](../../src/components/live/LiveLog.tsx) as the
 [duel's Live tab](duel-detail.md#live), with the two clubs where the duel has
 two managers: a tug-of-war bar of the clubs' Kickbase totals, a sparkline of
 the gap, and every Kickbase action of every player who has been on the pitch,
-newest first — the minute on a spine down the left, the row striped in its
+newest first — the minute on a spine down the left, the home club's rows
+against it and the away club's against the right edge, each striped in its
 club's colour (home muted, away gold), the action in full, its points, **the
 player's own total after it** (`Σ`) and both clubs' totals after it. A goal
 and the goals conceded it cost the other club's keeper and defenders are one
