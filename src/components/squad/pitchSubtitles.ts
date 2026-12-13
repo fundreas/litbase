@@ -17,12 +17,12 @@ export const PITCH_SUBTITLE = {
   points: {
     icon: Hash,
     label: 'Punkte',
-    title: 'Punkte — erzielt, laufend oder erwartet',
+    title: 'Punkte — erzielt oder laufend, vor dem Anpfiff erwartet',
   },
   kickoff: {
     icon: Clock3,
     label: 'Anpfiff',
-    title: 'Anpfiff — die Uhrzeit heute, sonst der Wochentag',
+    title: 'Gegner und Anpfiff — die Uhrzeit heute, sonst der Wochentag',
   },
   marketValue: {
     icon: Coins,

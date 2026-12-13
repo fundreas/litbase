@@ -1,4 +1,5 @@
 import { Coins } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import type { PlayerFigure, TeamFixture } from '@/api/models'
 import {
@@ -17,6 +18,7 @@ import {
   nextPitchSubtitle,
   PITCH_SUBTITLE,
 } from '@/components/squad/pitchSubtitles'
+import { nowMs } from '@/lib/clock'
 import { cn } from '@/lib/cn'
 import { kickoff, kickoffShort, money, moneyPlate, points } from '@/lib/format'
 import type { ExpectedPointsEntry } from '@/lib/expectedPoints'
@@ -32,20 +34,22 @@ import { usePreferences } from '@/preferences/usePreferences'
  * on his own squad, on a rival's, and on both halves of a duel, or a reader
  * comparing two screens is comparing two vocabularies.
  *
- * ## The crest is always there
+ * ## The crest only on the kick-off reading
  *
- * *Who is he playing* is the question a pitch of eleven different clubs raises
- * on every single card, and it is the one thing on the plate that no other
- * part of the screen answers. So the [fixture badge](./FixtureBadge.tsx) — the
- * crest with the home-or-away chip on it, the same mark the Kader's rows carry
- * — holds the left of the line unconditionally, and the chip in the corner
- * only decides what stands next to it.
+ * It used to hold the left of the line on every reading. Beside a score it was
+ * a second fact crowding the one the reader chose, so since 2026-12-13 it is
+ * drawn only where the plate is about the match to come — the kick-off
+ * reading, where *who against* is half the answer. The line keeps the crest's
+ * height either way, so no card changes size with the setting.
  *
- * It was briefly a third reading of its own, one the reader had to switch to.
- * That was the wrong shape: a pitch of crests answered *is this a good
- * weekend* beautifully and cost you the points to do it, when the two fit side
- * by side at every size the sizing search produces. The editor's plate had
- * been drawing exactly this pair — *Bayern away, 141* — for its whole life.
+ * ## Points: what he scored, or what he is expected to
+ *
+ * Once his match has kicked off — a score, a running match, or a kick-off in
+ * the past — the plate shows **what he has scored**, and `0` where nothing has
+ * arrived yet (a substitute still on the club's bench, a starter who has not
+ * scored, a figure still in flight) rather than a blank. Before kick-off it
+ * shows **only the [pointcast](../../api/hooks/usePointcast.ts) prediction**,
+ * or a quiet dash where there is none.
  *
  * ## What rides beside it
  *
@@ -151,47 +155,40 @@ export function PitchSubtitleLine({
   isRunning: boolean
 }) {
   const { preferences } = usePreferences()
-  /* The money reading, where there is money to show. It does not consult the
-     fixture at all — a player whose club has no match this matchday is still
-     worth what he is worth. */
-  const wantsMarketValue = preferences.pitchSubtitle === 'marketValue'
-  const showsMarketValue = wantsMarketValue && marketValue !== undefined
-  /* The kick-off reading, but only while the kick-off is still the news —
-     see "A real score overrules `kickoff`" above. */
-  const showsKickoff =
-    preferences.pitchSubtitle === 'kickoff' &&
-    !isScore(figure) &&
-    fixture !== undefined
-  /* Nothing to put beside the crest: a chip set to money with no figure for
-     this player, or — on the two readings that *are* about the match — no
-     match at all, or a match with neither a score nor a prediction behind it.
-     The badge already draws the dash for that case, and a second one next to
-     it would read as two facts. */
-  const isBare = wantsMarketValue
-    ? !showsMarketValue
-    : fixture === undefined ||
-      (!showsKickoff && expected === undefined && figure.kind === 'unknown')
+  const mode = preferences.pitchSubtitle
+
+  /* **Has his match begun?** A score says so, a running match says so, and
+     otherwise the clock does — a kick-off in the past is a match that is on or
+     over. From then on the plate is about what he *has* scored, and a player
+     with nothing on the board yet — still on the club's bench, or simply not
+     scored — reads `0` rather than a blank (Andreas, 2026-12-13). */
+  const hasStarted =
+    isScore(figure) ||
+    isRunning ||
+    (fixture !== undefined && Date.parse(fixture.kickoff) <= nowMs())
+  const scored: PlayerFigure | undefined = hasStarted
+    ? isScore(figure)
+      ? figure
+      : { kind: 'points', points: 0 }
+    : undefined
+
   /* The marked model — only ever beside a real score, and only where the
-     caller found one (every caller asks `isSettled` first). `expected` cannot
-     be set at the same time: one is the window before kick-off, the other the
-     window after the whistle. */
+     caller found one (every caller asks `isSettled` first). */
   const marked =
     forecast !== undefined && figure.kind === 'points'
       ? { scored: figure.points, forecast }
       : undefined
 
-  return (
-    <span
-      style={{ fontSize: metrics.nameFontSize }}
-      className="flex max-w-full items-center justify-center gap-0.5 leading-none"
-    >
-      <FixtureBadge
-        fixture={fixture}
-        tone="onPitch"
-        size={metrics.badgeCrest}
-      />
+  /* **The crest only on the kick-off reading** (Andreas, 2026-12-13): it is
+     the one reading about *the match to come*, and there the opponent is half
+     the answer. Beside a score or a market value it was a second fact
+     crowding the one the reader chose. */
+  const showsCrest = mode === 'kickoff'
 
-      {isBare ? null : showsMarketValue ? (
+  let content: ReactNode = null
+  if (mode === 'marketValue') {
+    content =
+      marketValue === undefined ? null : (
         <span
           title={`Marktwert: ${money(marketValue)}`}
           className="nums flex min-w-0 items-center gap-0.5 font-bold text-white/75"
@@ -203,68 +200,111 @@ export function PitchSubtitleLine({
           />
           <span className="min-w-0 truncate">{moneyPlate(marketValue)}</span>
         </span>
-      ) : showsKickoff ? (
+      )
+  } else if (scored !== undefined) {
+    // Begun: what he has scored, on either reading — the whistle he has been
+    // through is no longer the news.
+    content = (
+      <ScoreFigure figure={scored} marked={marked} isRunning={isRunning} />
+    )
+  } else if (mode === 'kickoff') {
+    content =
+      fixture === undefined ? null : (
         <span
           title={`Anpfiff ${kickoff(fixture.kickoff)}`}
           className="nums min-w-0 truncate font-bold text-white/70"
         >
           {kickoffShort(fixture.kickoff)}
         </span>
+      )
+  } else {
+    // Points, before kick-off: the prediction and nothing else.
+    content =
+      expected === undefined || fixture === undefined ? (
+        <span
+          title={fixture === undefined ? 'Kein Spiel' : 'Keine Prognose'}
+          className="font-bold text-white/55"
+        >
+          –
+        </span>
       ) : (
         <span
-          title={
-            marked === undefined
-              ? figureDescription(figure)
-              : forecastComparison(marked.scored, marked.forecast)
-          }
+          title={figureDescription(figure)}
           className={cn(
-            /* A flex row rather than one truncating line, because the expected
-               figure is two things — the target and the number — and the
-               number is the half that may be clipped. */
             'nums flex min-w-0 items-center gap-0.5 font-bold',
-            isRunning
-              ? 'text-accent'
-              : expected !== undefined
-                ? expectedTextClass(expected)
-                : isScore(figure)
-                  ? 'text-white'
-                  : 'text-white/55',
+            expectedTextClass(expected),
           )}
         >
-          {expected !== undefined ? (
-            <ExpectedPointsFigure
-              value={expected.value}
-              fontSize={metrics.nameFontSize}
-            />
-          ) : (
-            <>
-              {/* The score never gives way: `shrink-0` on the half that is a
-                  fact, so a narrow plate eats the prediction from the right
-                  rather than clipping the number the reader came for. */}
-              <span
-                className={cn(
-                  'min-w-0 truncate',
-                  marked !== undefined && 'shrink-0',
-                )}
-              >
-                {figureLabel(figure)}
-              </span>
-              {/* Separator and prediction as **one** shrinking unit, so the
-                  pair costs a single gap rather than two — four pixels of a
-                  42px plate are a whole digit. The model's orange, and no
-                  target glyph: the target is what tells a prediction from a
-                  score *before* a match, and after one the score is standing
-                  right beside it saying the same thing in half the width. */}
-              {marked !== undefined && (
-                <span className="min-w-0 truncate text-warning">
-                  <span aria-hidden="true" className="text-white/35">
-                    ·
-                  </span>
-                  {points(marked.forecast)}
-                </span>
-              )}
-            </>
-          )}
+          <ExpectedPointsFigure
+            value={expected.value}
+            fontSize={metrics.nameFontSize}
+          />
+        </span>
+      )
+  }
+
+  return (
+    <span
+      // The crest's height whether or not it is drawn, so the card the
+      // sizing search measured keeps its shape on every reading.
+      style={{ fontSize: metrics.nameFontSize, minHeight: metrics.badgeCrest }}
+      className="flex max-w-full items-center justify-center gap-0.5 leading-none"
+    >
+      {showsCrest && (
+        <FixtureBadge
+          fixture={fixture}
+          tone="onPitch"
+          size={metrics.badgeCrest}
+        />
+      )}
+      {content}
+    </span>
+  )
+}
+
+/**
+ * A score on the plate — the running figure in the accent, a settled one in
+ * white with the model's prediction beside it where it was marked.
+ */
+function ScoreFigure({
+  figure,
+  marked,
+  isRunning,
+}: {
+  figure: PlayerFigure
+  marked: { scored: number; forecast: number } | undefined
+  isRunning: boolean
+}) {
+  return (
+    <span
+      title={
+        marked === undefined
+          ? figureDescription(figure)
+          : forecastComparison(marked.scored, marked.forecast)
+      }
+      className={cn(
+        'nums flex min-w-0 items-center gap-0.5 font-bold',
+        isRunning ? 'text-accent' : 'text-white',
+      )}
+    >
+      {/* The score never gives way: `shrink-0` on the half that is a fact, so
+          a narrow plate eats the prediction from the right rather than
+          clipping the number the reader came for. */}
+      <span
+        className={cn('min-w-0 truncate', marked !== undefined && 'shrink-0')}
+      >
+        {figureLabel(figure)}
+      </span>
+      {/* Separator and prediction as **one** shrinking unit, so the pair costs
+          a single gap rather than two — four pixels of a 42px plate are a
+          whole digit. The model's orange, and no target glyph: after the match
+          the score beside it already says which is which. */}
+      {marked !== undefined && (
+        <span className="min-w-0 truncate text-warning">
+          <span aria-hidden="true" className="text-white/35">
+            ·
+          </span>
+          {points(marked.forecast)}
         </span>
       )}
     </span>
@@ -305,8 +345,8 @@ export function PitchSubtitleToggle({ className }: { className?: string }) {
       onClick={() => {
         setPreference('pitchSubtitle', next)
       }}
-      title={`Neben dem Gegner: ${PITCH_SUBTITLE[current].title} · tippen für: ${PITCH_SUBTITLE[next].label}`}
-      aria-label={`Neben dem Gegner: ${PITCH_SUBTITLE[current].title}. Wechseln zu: ${PITCH_SUBTITLE[next].title}`}
+      title={`Unter dem Namen: ${PITCH_SUBTITLE[current].title} · tippen für: ${PITCH_SUBTITLE[next].label}`}
+      aria-label={`Unter dem Namen: ${PITCH_SUBTITLE[current].title}. Wechseln zu: ${PITCH_SUBTITLE[next].title}`}
       className={cn(
         'z-10 flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5',
         'bg-black/45 text-[0.6875rem] font-semibold text-white/85 backdrop-blur-sm',

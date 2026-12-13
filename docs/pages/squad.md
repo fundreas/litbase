@@ -1440,23 +1440,21 @@ including re-measuring after a delay to prove the layout settles.
 
 #### Was unter dem Namen steht
 
-Every plate has two lines: **who he is**, and one line about his matchday. That
-second line always starts with the **opponent's crest** — the
-[fixture badge](#next-fixture), with the home-or-away chip on it — and a chip in
-the pitch's top-right corner decides what stands beside it, *Punkte*,
-*Anpfiff* or *Marktwert*:
+Every plate has two lines: **who he is**, and one line about his matchday. A
+chip in the pitch's top-right corner decides what that second line says,
+*Punkte*, *Anpfiff* or *Marktwert*:
 
-| Reading | Beside the crest | Answers |
-| ------- | ---------------- | ------- |
-| **Punkte** (default) | the score — with the [Prognose](#die-prognose-nachgerechnet) beside it once the match is over — the running figure, or the [expected points](#erwartete-punkte) with their target glyph | how is this eleven doing, and how right was the model |
-| **Anpfiff** | the kick-off: the time if it is **today**, the weekday otherwise | who is already done, who plays Sunday |
+| Reading | The line | Answers |
+| ------- | -------- | ------- |
+| **Punkte** (default) | once his match has kicked off, **what he has scored** — the running figure, the score with the [Prognose](#die-prognose-nachgerechnet) beside it once the match is over, and `0` while nothing has arrived; before kick-off **only** the [expected points](#erwartete-punkte) with their target glyph, or `–` | how is this eleven doing, and how right was the model |
+| **Anpfiff** | the opponent's crest ([fixture badge](#next-fixture), home-or-away chip on it) and the kick-off: the time if it is **today**, the weekday otherwise — or his score once it has begun | who is already done, who plays whom on Sunday |
 | **Marktwert** | what he was worth **on that matchday** — today's figure where the matchday has not been played — behind a coin glyph, abbreviated to `12,3 M` | what is this eleven made of |
 
 ```
          (Kane)                  (Kane)                  (Kane)
        ┌─────────┐             ┌─────────┐             ┌─────────┐
        │  Kane   │             │  Kane   │             │  Kane   │
-       │ (BVB)215│             │ (BVB) Sa│             │(BVB)12,3M
+       │   215   │             │ (BVB) Sa│             │  12,3M  │
        └─────────┘             └─────────┘             └─────────┘
          Punkte                  Anpfiff                Marktwert
 ```
@@ -1472,19 +1470,22 @@ force is today's.
 
 **Where there is no value, there is nothing** — a player whose year of history
 does not reach that far back, one sold since, or a pitch whose lookups are
-still in flight. The plate falls back to the crest alone rather than quietly
+still in flight. The line stays empty rather than quietly
 showing points instead, which would be the chip saying one thing and the plates
 another. It is also the one reading that neither overrules nor is overruled: a
 market value is as true after the final whistle as before it.
 
-**The crest is not part of the choice.** *Who is he playing* is the question a
-pitch of eleven different clubs raises on every card, and nothing else on the
-screen answers it — so it is always there, and the chip only spends the slot
-next to it. It was briefly a third reading you had to switch to, which was the
-wrong shape: a pitch of crests answered *is this a good weekend* and took the
-points away to do it, when both fit side by side at every size the sizing search
-produces. The editor's plate had been drawing exactly this pair — *Bayern away,
-141* — since long before the chip existed.
+**The crest is only on the *Anpfiff* reading** (Andreas, 2026-12-13). It used
+to lead the line on all three; beside a score or a value it was a second fact
+crowding the one the reader had chosen, so it now stands only where the plate
+is about the match to come and *who against* is half the answer. The line keeps
+the crest's height on every reading, so the cards do not change size with the
+chip.
+
+**Kicked off means a number.** A player whose match is on or over shows what he
+has scored, and `0` while there is nothing yet — a substitute still on his
+club's bench, a starter who has not scored — rather than a blank that could
+mean anything (Andreas, 2026-12-13).
 
 **Points beat the whistle.** A player who already has points has already kicked
 off, so his plate shows the points whichever way the chip is set: printing the
