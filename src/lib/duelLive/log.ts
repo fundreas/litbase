@@ -35,6 +35,8 @@ interface Entry {
   event: PlayerCenterEvent
   seq: number
   points: number
+  /** The player's own match total once this entry has landed. */
+  playerTotal: number
 }
 
 /**
@@ -80,7 +82,14 @@ export function buildDuelLog(
         if (event.ei === undefined) continue
         const seq = Number(event.ei)
         if (!Number.isFinite(seq)) continue
-        entries.push({ side, player, event, seq, points: event.p ?? 0 })
+        entries.push({
+          side,
+          player,
+          event,
+          seq,
+          points: event.p ?? 0,
+          playerTotal: 0,
+        })
       }
     }
   }
@@ -90,6 +99,18 @@ export function buildDuelLog(
       a.side - b.side ||
       a.player.id.localeCompare(b.player.id),
   )
+
+  // ---- Each player's own total after every entry, forwards. ----
+  // Forwards is right here where it is wrong for the duel's score: a
+  // player's payload is the whole of his match, so his sum starts at zero
+  // and cannot drift. `ei`-less entries are the exception and are rare
+  // enough to leave out — the breakdown dialog has the exact figure.
+  const playerRunning = new Map<string, number>()
+  for (const entry of entries) {
+    const total = (playerRunning.get(entry.player.id) ?? 0) + entry.points
+    playerRunning.set(entry.player.id, total)
+    entry.playerTotal = total
+  }
 
   // ---- The score after every entry, backwards from the header. ----
   const after: number[][] = new Array<number[]>(entries.length)
@@ -168,6 +189,7 @@ export function buildDuelLog(
       eventId: member.event.ei as string,
       name: eventName(member.event, names),
       points: member.points,
+      playerTotal: member.playerTotal,
       highlight: highlightOf(member.event),
     }))
     const row: DoubleEdgedRow = {
@@ -338,6 +360,7 @@ function eventRow(
     playerImage: player.image,
     name: eventName(event, names),
     points: entry.points,
+    playerTotal: entry.playerTotal,
     minute: event.mt ?? 0,
     phase: eventPhase(event.att),
     highlight: highlightOf(event),

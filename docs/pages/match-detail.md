@@ -6,22 +6,24 @@
 /leagues/:leagueId/matchday/:matchId           → Events
 /leagues/:leagueId/matchday/:matchId/lineup    → Aufstellung
 /leagues/:leagueId/matchday/:matchId/ranking   → Ranking
+/leagues/:leagueId/matchday/:matchId/live      → Live, from kick-off on
 ```
 
 One match: the scoreline, everything that happened in it, and both team sheets
 with **the league's own managers marked against the players they had**.
 
-Three routes, one component — the active tab is read out of the segment, so each
+Four routes, one component — the active tab is read out of the segment, so each
 view is linkable and survives a refresh, the same convention the
 [squad](squad.md), [duel detail](duel-detail.md) and
 [player](player-detail.md) pages follow. The tabs are a
 [`BottomTabBar`](../../src/components/ui/BottomTabBar.tsx), which is the app's
 control for switching between views of one page.
 
-The three answer three different questions about the same match — *what
+The first three answer three different questions about the same match — *what
 happened*, *how were the two teams set up*, *who actually scored the points* —
 and the last is the duel page's combined ranking applied to a fixture instead of
-a pairing.
+a pairing. **Live** is the fourth, and the duel's too: what happened, in
+Kickbase points rather than in football.
 
 ## The URL carries a match id and nothing else
 
@@ -1011,6 +1013,49 @@ is the [Aufstellung](#aufstellung--both-team-sheets) tab's fallback.
 **It shares the pitch's queries.** Both tabs are rendered by one `SquadsView`
 inside the page, so flicking between them costs nothing — they are two readings
 of the same set of requests, exactly as the duel page's two views are.
+
+## Live — the Kickbase log
+
+[`MatchLiveTab`](../../src/components/matchday/MatchLiveTab.tsx), drawn by the
+same [`LiveLog`](../../src/components/live/LiveLog.tsx) as the
+[duel's Live tab](duel-detail.md#live), with the two clubs where the duel has
+two managers: a tug-of-war bar of the clubs' Kickbase totals, a sparkline of
+the gap, and every Kickbase action of every player who has been on the pitch,
+newest first — the minute on a spine down the left, the row striped in its
+club's colour (home muted, away gold), the action in full, its points, **the
+player's own total after it** (`Σ`) and both clubs' totals after it. A goal
+and the goals conceded it cost the other club's keeper and defenders are one
+card. Lead changes, substitutions, the whistle with what each club took out of
+the match, and the "seit du weg warst" divider (keyed per match) all behave as
+on the duel's. Tapping a row opens the player's breakdown.
+
+Where the [Events](#events--the-timeline) tab is the match as football
+reports it — goals, cards, swaps — this is the match as Kickbase scores it:
+the shot on target, the tackle won, the goal conceded that cost a keeper five.
+
+**In the bar from kick-off on, and for good after.** Before kick-off it is not;
+the URL works and says there is nothing yet.
+
+**The clubs' totals are the sums of their players' actions.** There is no
+Kickbase figure for a club, so there is nothing to derive backwards from as the
+duel does from its header; a player's payload is the whole of his match, so
+the sum cannot drift.
+
+### Who is asked about, and who is polled
+
+| Who | Rate |
+| --- | ---- |
+| A starter, or a substitute the feed brought on, **on the pitch** of a running match | every **10 s**, while this tab is open and the window visible |
+| …taken off ([who came off](#who-came-off)) | **once**, then not until the match is over |
+| Everyone who played, once the match is over | until his payload holds the whistle and its awards, then held |
+| The bench that never came on | **never** |
+
+Who started and who came on are the team sheets and the match feed this page
+already polls — [`resolveSwaps`](../../src/api/hooks/useMatchLineup.ts), the
+same resolution the pitch follows. The policy itself is the shared
+[`useLiveEvents`](../../src/api/hooks/useLiveEvents.ts). Keyed
+`qk.playerCenter`, so a payload the Aufstellung tab's points fan-out has already
+fetched is not fetched again, and opening a row's breakdown costs nothing.
 
 ## States
 

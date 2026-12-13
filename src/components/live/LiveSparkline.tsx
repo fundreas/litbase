@@ -24,7 +24,7 @@ const HEIGHT = 48
  * with the row it stands for as a tooltip. Inline SVG and no chart library;
  * the line is stretched to the width, the dots are HTML so they stay round.
  */
-export function DuelLiveSparkline({
+export function LiveSparkline({
   series,
   names,
   colors,

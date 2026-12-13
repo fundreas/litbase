@@ -44,6 +44,7 @@ or jump straight to a screen in the [Pages](#pages) table.
 | `/leagues/:leagueId/matchday` | [Matchday](pages/matchday.md) | Implemented |
 | `/leagues/:leagueId/matchday/ranking` | [Matchday — Rangliste](pages/matchday.md#rangliste) | Implemented |
 | `/leagues/:leagueId/matchday/:matchId` | [Match detail](pages/match-detail.md) | Implemented |
+| `/leagues/:leagueId/matchday/:matchId/live` | [Match detail — Live](pages/match-detail.md#live--the-kickbase-log) | Implemented |
 | `/leagues/:leagueId/dritte-halbzeit` | [Dritte Halbzeit](pages/dritte-halbzeit.md) | Implemented — closed matchdays only |
 | `/leagues/:leagueId/vorgluehen` | [Vorglühen](pages/vorgluehen.md) | Implemented — the current matchday only |
 | `/leagues/:leagueId/market` | [Market](pages/market.md) | Implemented |

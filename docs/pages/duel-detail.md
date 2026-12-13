@@ -1221,23 +1221,37 @@ with the other two views — see [States](#states).
   ⌖ 1.240 · 4 laufend · 2 offen      3 laufend · 1 offen ⌖ 1.180
   ╭ gap over the matchday, dots on highlights ╮
   EREIGNISSE                                    ✳
-      (Kane) Tor  +100   72'  │
-                  834 : 824   │
+   ⚽  ┃(Kane) Kane                         +100
+  72' ┃       Tor (Stürmer)                Σ 118
+   │  ┃       834 : 824
   ══ Führungswechsel — du führst 834:824 ══
-                              │  68'  −18  Rote Karte (Tah)
+  68' ┃(Tah) Tah                            −18
+   │  ┃      Rote Karte                     Σ −9
   ── ↑ seit du weg warst: du +84 · GOATstaller +31 ──
-      (Sané) ← ausgewechselt · endet bei 12
+  61' ┃(Sané) ← ausgewechselt · endet bei 12
   ── Abpfiff BVB–FCB: du +312 · GOATstaller +198 ──
 ```
 
 **What the duel is doing right now**, as a log: every action of both elevens
-that moved the score, newest on top, the first manager's on the left and the
-second's on the right of a spine — the
-[match timeline](match-detail.md)'s arrangement, with the duel's two managers
-where a match has two clubs. Each row carries the player, the action, its
-points, the minute and **the duel's score after it**; tapping one opens that
-player's [breakdown](player-detail.md#the-match-breakdown). The viewer's
-players wear the accent ring, as on the pitch.
+that moved the score, newest on top, **the minutes on a spine down the left**
+and the rows taking the rest of the width. Each row carries the player, the
+action — in full, wrapping rather than truncated — its points, **the player's
+own match total after it** (`Σ`), and **the duel's score after it**; tapping
+one opens that player's [breakdown](player-detail.md#the-match-breakdown).
+Whose row it is is said twice: by the stripe down its left edge in that
+manager's colour (the viewer's is the accent; with no viewer, muted and gold),
+and by that manager's figure being the bold one in the score under it. The
+viewer's players also wear the accent ring, as on the pitch.
+
+The log used to split around a centre spine — the first manager's rows left,
+the second's right, as the [match timeline](match-detail.md) draws a match. It
+halved the room every row had, and a name beside *Torschuss aufs Tor
+(Mittelfeld)* in 170px truncated both; Andreas asked for the spine on the left
+on 2026-12-13.
+
+The same log, over a match's two clubs, is the
+[match detail's Live tab](match-detail.md#live--the-kickbase-log). Both are
+[`LiveLog`](../../src/components/live/LiveLog.tsx).
 
 It exists because the pitch answers *where do we stand* and nothing answered
 *what just happened*: a total moving by 18 with no word about why is the most
@@ -1245,13 +1259,11 @@ common question a live duel raises.
 
 ### When it is in the bar
 
-**Only while a fielded player of either side has a match running** — the
-eleven, not the bench, which scores nothing. The URL stays valid after the last
-whistle and then shows the finished log, so a reader is never thrown off the
-page mid-read, and the tab stays in the bar while it is the one being read. A
-past matchday opened with `?day=` gets no Live tab; its URL still works and
-shows the log if the events can be read. Before the matchday's first kick-off
-the tab says so in an `EmptyState`.
+**From the matchday's first kick-off on, and for good after** — the matchday
+is `live` or `finished`. It used to be in the bar only while a fielded player
+had a match running; a finished matchday's log is its story, so it stays
+(Andreas, 2026-12-13). Before the first kick-off it is not in the bar; its URL
+still works and says so in an `EmptyState`.
 
 ### What is on it
 
@@ -1277,9 +1289,9 @@ the tab says so in an `EmptyState`.
   arrives while the tab is open. No push, no sound, no vibration. They are
   shown at either filter setting.
 - **Double-edged rows.** A goal and the goals conceded it cost the *other*
-  manager's keeper and defenders — same match, same minute (±1) — are one row
-  across the spine with every impact on its side, because it was one thing that
-  happened. A striker scoring against his own manager's keeper stays two
+  manager's keeper and defenders — same match, same minute (±1) — are one card
+  with every impact in it, each striped in its own side's colour and each with
+  its own `Σ`, because it was one thing that happened. A striker scoring against his own manager's keeper stays two
   ordinary rows: one score moved, and two rows say that.
 - **Substitutions**, worth nothing and shown regardless of the filter:
   *eingewechselt*, and *ausgewechselt · endet bei 12* with the points he leaves
@@ -1292,7 +1304,7 @@ the tab says so in an `EmptyState`.
   Kickbase writes just after the whistle.
 - **"Seit du weg warst"** — the newest row seen is remembered per league, duel
   and matchday (localStorage, `litbase.duelLive.lastSeen.v1`, the last forty
-  kept). On return a dashed divider sits **under everything new**, above the
+  kept, shared with the match page's log). On return a dashed divider sits **under everything new**, above the
   first row already seen, with each side's swing since. The marker advances
   when the tab is left or the document is hidden — never while it is being
   read, which would sweep the divider away the moment something arrived.
@@ -1340,9 +1352,19 @@ are localised and move.
 
 | What | Endpoint | Rate |
 | ---- | -------- | ---- |
-| Every action of a fielded player whose match runs | `/v4/leagues/{lid}/playercenter/{pid}?dayNumber=` | every **10 s**, per player, only while this tab is open and the window visible; stops at his whistle |
-| …whose match is over | the same | **once**, then held |
+| Every action of a fielded player **on the pitch** of a running match | `/v4/leagues/{lid}/playercenter/{pid}?dayNumber=` | every **10 s**, per player, only while this tab is open and the window visible |
+| …taken off (the feed's substituted-off event, or his own payload's) | the same | **once**, then not until his match is over |
+| …whose match is over | the same | until his payload holds the whistle (the awards come with it — a player taken off still gets them), at most three hours past kick-off; then held |
+| …whose match has not kicked off | — | nothing |
 | The names | `/v4/live/eventtypes` | once, cached a day |
+
+**Only the players on the pitch are polled** (Andreas, 2026-12-13). A duel has
+no team sheet in hand, so a fielded player is assumed on until something says
+otherwise: the match feed naming him as substituted off, or a substituted-off
+entry in his own payload — the first poll after he leaves stops his. The
+policy is one predicate, `isPolled` in
+[`useLiveEvents`](../../src/api/hooks/useLiveEvents.ts), shared with the
+match page and unit-tested.
 
 **This tab pays for its own poll**, and that was a decision rather than a
 default. The rest of the page reads its points from the
@@ -1352,7 +1374,8 @@ everywhere else on this page. The actions exist only per player. Three options
 were on the table (2026-12-11): poll the player centre while the tab is open, do
 it at 30 s, or build the log from the match feed alone, which has goals, cards
 and substitutions but no points. Andreas chose the first. The hook is
-[`useDuelLiveEvents`](../../src/api/hooks/useDuelLiveEvents.ts), mounted by the
+[`useDuelLiveEvents`](../../src/api/hooks/useDuelLiveEvents.ts) over the shared
+[`useLiveEvents`](../../src/api/hooks/useLiveEvents.ts), mounted by the
 tab and nothing else, keyed `qk.playerCenter` — the entry the breakdown reads,
 so opening a row costs nothing. The match feed is not read at all: the
 substitutions and the whistle are in the player centre too.

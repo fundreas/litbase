@@ -78,7 +78,7 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *   /leagues/:leagueId/vorgluehen          the coming matchday, forecast
  *   /leagues/:leagueId/duels               the matchday's duels
  *   /leagues/:leagueId/duels/ranking       the matchday's manager standings
- *   /leagues/:leagueId/matchday/:matchId   one match, three tabs
+ *   /leagues/:leagueId/matchday/:matchId   one match, four tabs
  *   /leagues/:leagueId/preferences         the reader's own settings
  *   /leagues/:leagueId/players/:playerId   one player, four tabs
  *   /leagues/:leagueId/players/:playerId/news  …and LigaInsider's news, where
@@ -216,7 +216,7 @@ export const router = createBrowserRouter(
                 { path: 'ranking', element: <RankingPage /> },
                 { path: 'ranking/battles', element: <RankingPage /> },
                 // The competition's own fixtures, and one match in detail.
-                // Three routes for the detail, one component — the tab comes
+                // Four routes for the detail, one component — the tab comes
                 // from the segment, as on the squad and duel-detail pages.
                 //
                 // `:matchId` alone is enough: the matchday is resolved from
@@ -235,6 +235,13 @@ export const router = createBrowserRouter(
                 },
                 {
                   path: 'matchday/:matchId/ranking',
+                  element: <MatchDetailPage />,
+                },
+                // **Live** — the match's Kickbase actions as a log. Registered
+                // unconditionally like `duels/:duelId/live`: before kick-off
+                // the tab is off the bar and the page says so itself.
+                {
+                  path: 'matchday/:matchId/live',
                   element: <MatchDetailPage />,
                 },
                 // The matchday's report, as a swipeable story. `?day=N`

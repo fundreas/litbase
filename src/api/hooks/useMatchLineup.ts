@@ -336,7 +336,7 @@ function benchTheArrivals(
 }
 
 /** What the feed says happened to one player, and when. */
-interface MatchSwap {
+export interface MatchSwap {
   role: NonNullable<MatchPlayer['role']>
   /**
    * The minute he came on, set only when he did.
@@ -363,7 +363,7 @@ interface MatchSwap {
  * If Kickbase ever does emit the outgoing code, it is honoured directly and the
  * name matching never gets a chance to be wrong.
  */
-function resolveSwaps(detail: MatchDetail): Map<string, MatchSwap> {
+export function resolveSwaps(detail: MatchDetail): Map<string, MatchSwap> {
   const swaps = new Map<string, MatchSwap>()
 
   const add = (

@@ -1,4 +1,4 @@
-import { ListOrdered, Shirt, Trophy } from 'lucide-react'
+import { Activity, ListOrdered, Shirt, Trophy } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
@@ -18,6 +18,7 @@ import {
 import { useAuth } from '@/auth/useAuth'
 import { ExpectedMatchLineup } from '@/components/lineup/ExpectedMatchLineup'
 import { MatchLineupTab } from '@/components/matchday/MatchLineupTab'
+import { MatchLiveTab } from '@/components/matchday/MatchLiveTab'
 import { MatchRankingTab } from '@/components/matchday/MatchRankingTab'
 import { MatchScoreHeader } from '@/components/matchday/MatchScoreHeader'
 import { MatchSwitchBar } from '@/components/matchday/MatchSwitchBar'
@@ -35,6 +36,7 @@ const VIEWS = {
   events: 'events',
   lineup: 'lineup',
   ranking: 'ranking',
+  live: 'live',
 } as const
 type ViewValue = (typeof VIEWS)[keyof typeof VIEWS]
 
@@ -44,8 +46,9 @@ type ViewValue = (typeof VIEWS)[keyof typeof VIEWS]
  *   /leagues/:leagueId/matchday/:matchId           → Events (the timeline)
  *   /leagues/:leagueId/matchday/:matchId/lineup    → Aufstellung
  *   /leagues/:leagueId/matchday/:matchId/ranking   → Ranking
+ *   /leagues/:leagueId/matchday/:matchId/live      → Live, once kicked off
  *
- * Three routes, one component — the active view is read out of the segment, so
+ * Four routes, one component — the active view is read out of the segment, so
  * each is linkable and survives a refresh, exactly as on the squad and player
  * pages. The scoreline above them belongs to none of them and does not move
  * when the tab changes.
@@ -88,7 +91,13 @@ export function MatchDetailPage() {
     ? VIEWS.lineup
     : location.pathname.endsWith(`/${VIEWS.ranking}`)
       ? VIEWS.ranking
-      : VIEWS.events
+      : location.pathname.endsWith(`/${VIEWS.live}`)
+        ? VIEWS.live
+        : VIEWS.events
+
+  /* Kicked off, or over — the Live tab has something to tell from then on. */
+  const hasKickedOff =
+    match.data !== undefined && fixtureState(match.data) !== 'upcoming'
 
   const base = `/leagues/${leagueId}/matchday`
   const matchBase = `${base}/${matchId ?? ''}`
@@ -111,6 +120,20 @@ export function MatchDetailPage() {
       icon: Trophy,
       to: `${matchBase}/${VIEWS.ranking}`,
     },
+    /* **Live** — the duel's live log over the two clubs: every Kickbase
+       action, newest first, with both clubs' points after it. From kick-off
+       on and for good after; see
+       [`MatchLiveTab`](../components/matchday/MatchLiveTab.tsx). */
+    ...(hasKickedOff || view === VIEWS.live
+      ? [
+          {
+            value: VIEWS.live,
+            label: 'Live',
+            icon: Activity,
+            to: `${matchBase}/${VIEWS.live}`,
+          },
+        ]
+      : []),
   ]
 
   if (match.isPending) {
@@ -186,6 +209,19 @@ export function MatchDetailPage() {
             onRetry={() => {
               void detail.refetch()
             }}
+          />
+        ) : view === VIEWS.live ? (
+          /* Keyed by the match: the "seit du weg warst" marker is read on
+             mount, and the page does not remount between matches. */
+          <MatchLiveTab
+            key={match.data.matchId}
+            detail={detail.data}
+            state={state}
+            kickoff={match.data.kickoff}
+            matchId={match.data.matchId}
+            leagueId={leagueId}
+            competitionId={competitionId}
+            day={match.data.day}
           />
         ) : view === VIEWS.events ? (
           <MatchTimelineTab

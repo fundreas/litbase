@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { readJson, writeJson } from '@/lib/storage'
 
 /**
- * One entry for every duel log ever opened, keyed
- * `<league>:<duel>:<matchday>`, valued by the newest `seq` seen.
+ * One entry for every live log ever opened (duel or match), keyed
+ * `<league>:<duel>:<matchday>` or `<league>:match:<matchId>`, valued by the newest `seq` seen.
  */
 const STORAGE_KEY = 'litbase.duelLive.lastSeen.v1'
 
@@ -45,7 +45,7 @@ function write(key: string, seq: number): void {
  * the phone locked). Coming back to a hidden document re-reads it, so the
  * divider then marks what happened while the screen was off.
  */
-export function useDuelLiveLastSeen(
+export function useLiveLastSeen(
   key: string,
   newestSeq: number | undefined,
 ): number | undefined {

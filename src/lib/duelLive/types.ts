@@ -66,6 +66,8 @@ export interface EventRow extends RowBase, RowPlayer {
   /** The catalogue's name for it. */
   name: string
   points: number
+  /** The player's own match total **after** this action. */
+  playerTotal: number
   minute: number
   phase: EventPhase
   highlight?: HighlightKind
@@ -91,6 +93,8 @@ export interface Impact extends RowPlayer {
   eventId: string
   name: string
   points: number
+  /** The player's own match total **after** this action. */
+  playerTotal: number
   highlight?: HighlightKind
 }
 

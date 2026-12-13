@@ -145,9 +145,8 @@ export function DuelDetailPage() {
    * never drops it — a tab that landed on the current matchday instead of the one
    * being looked at would be a quiet way to show the wrong duel.
    */
-  /** A fielded player of either side is on the pitch right now. */
-  const isLiveNow =
-    rosters.data?.some((roster) => roster.activeMatches > 0) === true
+  /** The matchday's first match has kicked off — the log has something. */
+  const hasStarted = state === 'live' || state === 'finished'
 
   const base = `/leagues/${leagueId}/duels/${duelId ?? ''}`
   const day = `?day=${String(selectedDay ?? '')}`
@@ -172,12 +171,13 @@ export function DuelDetailPage() {
       icon: Scale,
       to: `${base}${SEGMENT[TABS.compare]}${day}`,
     },
-    /* **Live** — what both elevens are doing right now. In the bar only while
-       a fielded player of either side has a match running, and while it is
-       the tab being read: the URL stays valid after the last whistle and
-       shows the finished log, so a reader is never thrown off mid-read. See
+    /* **Live** — what both elevens did and are doing. In the bar from the
+       matchday's first kick-off on and for good after: a finished matchday's
+       log is its story, and on a running one the tab polls only the players
+       who are on the pitch. Before kick-off there is nothing to tell; the URL
+       stays valid and says so. See
        [`DuelLiveTab`](../components/duels/DuelLiveTab.tsx). */
-    ...(isLiveNow || tab === TABS.live
+    ...(hasStarted || tab === TABS.live
       ? [
           {
             value: TABS.live,
@@ -234,7 +234,6 @@ export function DuelDetailPage() {
     )
   }
 
-  const hasStarted = state === 'live' || state === 'finished'
   const leader = hasStarted ? duelLeader(duel) : undefined
 
   return (

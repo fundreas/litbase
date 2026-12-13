@@ -368,3 +368,43 @@ describe('a captured payload', () => {
     expect(ofKind(log.rows, 'whistle')).toHaveLength(1)
   })
 })
+
+describe('player totals', () => {
+  it('carries what the player stands on after each action, reversals included', () => {
+    const log = buildDuelLog(
+      [
+        side('a', [
+          player('1', [
+            ev(1, 10, 5),
+            ev(3, 20, 30),
+            // Takes the first back: no row, but his total drops by 10.
+            ev(4, -10, 30, { cei: '1' }),
+            ev(5, 6, 40),
+          ]),
+        ]),
+        side('b', [player('2', [ev(2, 15, 20)])]),
+      ],
+      NAMES,
+    )
+    const events = ofKind(log.rows, 'event') as EventRow[]
+    const totals = new Map(events.map((row) => [row.seq, row.playerTotal]))
+    expect(totals.get(1)).toBe(10)
+    expect(totals.get(2)).toBe(15)
+    expect(totals.get(3)).toBe(30)
+    expect(totals.get(5)).toBe(26)
+  })
+
+  it('gives each impact of a double-edged row its own player total', () => {
+    const log = buildDuelLog(
+      [
+        side('a', [
+          player('1', [ev(1, 4, 10), ev(5, 80, 60, { eti: 4294, ke: 1 })]),
+        ]),
+        side('b', [player('2', [ev(2, 8, 12), ev(6, -5, 60, { eti: 4282 })])]),
+      ],
+      NAMES,
+    )
+    const [double] = ofKind(log.rows, 'doubleEdged') as DoubleEdgedRow[]
+    expect(double?.impacts.map((impact) => impact.playerTotal)).toEqual([84, 3])
+  })
+})
