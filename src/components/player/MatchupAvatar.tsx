@@ -1,6 +1,7 @@
 import { House, PlaneTakeoff } from 'lucide-react'
 
 import type { TeamFixture } from '@/api/models'
+import { cdnUrl } from '@/api/cdn'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
 
@@ -11,8 +12,8 @@ function chipSize(avatar: number): number {
 
 /**
  * **A portrait on the grass that also says who he plays**: the circle is cut
- * along the diagonal from its top-right to its bottom-left, the player keeps
- * the upper-left half and the opponent's crest takes the lower-right one.
+ * diagonally, top-right to bottom-left, the player keeps the larger upper-left
+ * part and the opponent's crest takes the lower-right wedge.
  *
  * The opponent used to be a crest on the plate's second line, and only on the
  * [kick-off reading](../squad/PitchSubtitle.tsx) — so *who against* was a
@@ -22,15 +23,20 @@ function chipSize(avatar: number): number {
  *
  * ## The geometry
  *
- * - **The player is nudged up and to the left, and enlarged a little.** A
- *   Kickbase portrait has the face dead centre, which is exactly where the
- *   seam runs; moved by an eighth of the circle the whole face clears it.
- * - **The crest's half is light**, whatever the theme. Crests are drawn for
- *   white paper, and a dark wedge beside a dark portrait read as one object
- *   with a line through it rather than as two halves.
- * - **The crest sits above the wedge's centre**, because the name plate rides
- *   up over the lowest 15 % of the portrait and would otherwise eat it.
- * - **Home or away is a chip on the rim at three o'clock** — the house and the
+ * - **The cut is off-centre**: the seam runs a fifth of the circle below the
+ *   true diagonal, so the player has about two thirds of it. Half and half
+ *   (the first cut) took the face down to one eye and a cheek (Andreas,
+ *   2026-12-14). The portrait is nudged left and enlarged a touch, which
+ *   centres the face in what is his.
+ * - **The wedge is the opponent's own colours**: the crest again, enlarged and
+ *   blurred until it is only its palette, under a dark wash — so Leipzig's
+ *   wedge glows red and Bochum's blue without the app knowing a single club
+ *   colour. A flat light ground read as a sticker, and a flat dark one as the
+ *   portrait with a line through it. The crest itself wears a thin light halo,
+ *   because a dark crest on its own darkened colours would sink.
+ * - **The crest sits high in the wedge**, because the name plate rides up over
+ *   the lowest 15 % of the portrait and would otherwise eat it.
+ * - **Home or away is a chip on the rim where the wedge meets it** — the house and the
  *   aeroplane the [fixture badge](../squad/FixtureBadge.tsx) wears, on the
  *   same black disc as the pitch's other corner marks. Both top corners are
  *   spoken for (status, team sheet, start probability) and the bottom belongs
@@ -60,7 +66,8 @@ export function MatchupAvatar({
 
   const Icon = fixture.isHome ? House : PlaneTakeoff
   const label = `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`
-  const crest = Math.round(size * 0.5)
+  const crest = Math.round(size * 0.36)
+  const tint = cdnUrl(fixture.opponentImage)
   const chip = chipSize(size)
 
   return (
@@ -70,10 +77,25 @@ export function MatchupAvatar({
     >
       <span
         className={cn(
-          'absolute inset-0 overflow-hidden rounded-full bg-[#e9edf1]',
+          'absolute inset-0 overflow-hidden rounded-full bg-[#1a1f26]',
           className,
         )}
       >
+        {tint !== undefined && (
+          <img
+            src={tint}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            style={{
+              left: size * 0.25,
+              top: size * 0.2,
+              filter: `blur(${String(size * 0.12)}px) saturate(1.7)`,
+            }}
+            className="absolute h-full w-full max-w-none scale-[1.6]"
+          />
+        )}
+        <span aria-hidden="true" className="absolute inset-0 bg-black/35" />
         <span
           role="img"
           aria-label={label}
@@ -81,8 +103,9 @@ export function MatchupAvatar({
           style={{
             width: crest,
             height: crest,
-            left: size * 0.7 - crest / 2,
-            top: size * 0.61 - crest / 2,
+            left: size * 0.75 - crest / 2,
+            top: size * 0.66 - crest / 2,
+            filter: `drop-shadow(0 0 ${String(Math.max(1, size * 0.03))}px rgb(255 255 255 / 0.9)) drop-shadow(0 1px 1px rgb(0 0 0 / 0.5))`,
           }}
           className="absolute flex"
         >
@@ -94,20 +117,20 @@ export function MatchupAvatar({
             className="rounded-none bg-transparent"
           />
         </span>
-        <span className="absolute inset-0 bg-surface-2 [clip-path:polygon(0_0,100%_0,0_100%)]">
+        <span className="absolute inset-0 bg-surface-2 [clip-path:polygon(0_0,100%_0,100%_20%,20%_100%,0_100%)]">
           <Avatar
             src={src}
             name={name}
             size={size}
             fill
-            className="h-full w-full -translate-x-[12%] -translate-y-[2%] scale-[1.15]"
+            className="h-full w-full -translate-x-[7%] scale-[1.08]"
           />
         </span>
         {/* The seam: a `to bottom right` gradient's midline *is* the other
-            diagonal, so a hairline at 50 % lands exactly on the cut. */}
+            diagonal, so a hairline at 60 % lands exactly on the shifted cut. */}
         <span
           aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(to_bottom_right,transparent_calc(50%-0.8px),rgb(255_255_255/0.9)_calc(50%-0.8px),rgb(255_255_255/0.9)_calc(50%+0.8px),transparent_calc(50%+0.8px))]"
+          className="absolute inset-0 bg-[linear-gradient(to_bottom_right,transparent_calc(60%-0.8px),rgb(255_255_255/0.9)_calc(60%-0.8px),rgb(255_255_255/0.9)_calc(60%+0.8px),transparent_calc(60%+0.8px))]"
         />
       </span>
       <span
@@ -116,7 +139,7 @@ export function MatchupAvatar({
           width: chip,
           height: chip,
           left: size * 0.97 - chip / 2,
-          top: size * 0.52 - chip / 2,
+          top: size * 0.56 - chip / 2,
         }}
         className="absolute flex items-center justify-center rounded-full bg-black/85 text-white"
       >

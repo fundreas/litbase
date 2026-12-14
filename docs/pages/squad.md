@@ -1460,11 +1460,11 @@ chip in the pitch's top-right corner decides what that second line says,
 ```
 
 **The opponent is in the portrait, on every reading** (since 2026-12-14). The
-circle is cut along the diagonal from top-right to bottom-left: the player
-keeps the upper-left half — nudged up-left and enlarged a little, so the face
-clears the seam — and the opponent's crest takes the lower-right one, on a
-light ground. Home or away is the house/aeroplane chip on the rim at three
-o'clock. It is [`MatchupAvatar`](../../src/components/player/MatchupAvatar.tsx),
+circle is cut diagonally from top-right to bottom-left, **off-centre**: the
+player keeps about two thirds of it, and the opponent's crest takes the
+lower-right wedge, on a ground of **its own colours** — the crest enlarged and
+blurred under a dark wash. Home or away is the house/aeroplane chip on the rim
+beside it. It is [`MatchupAvatar`](../../src/components/player/MatchupAvatar.tsx),
 drawn by the lineup editor, the live view and the read-only rosters (duel,
 manager). The crest used to be on the plate's second line, last only on the
 *Anpfiff* reading; with it gone the line is plain text, so the plate is a few
