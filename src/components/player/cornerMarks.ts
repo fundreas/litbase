@@ -1,9 +1,22 @@
-import { Armchair, Check, Star, X } from 'lucide-react'
+import {
+  Armchair,
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  Check,
+  Star,
+  X,
+} from 'lucide-react'
 import type { ComponentType } from 'react'
 
 import {
+  isBeforeKickoff,
+  MATCH_PART_LABEL,
+  matchPartOf,
   START_PROBABILITY,
   TEAM_SHEET_ROLE_LABEL,
+  type DuelPlayer,
+  type MatchPart,
   type StartProbability,
   type TeamSheetRole,
 } from '@/api/models'
@@ -105,4 +118,59 @@ export function teamSheetMark(role: TeamSheetRole): CornerMark {
     className,
     icon,
   }
+}
+
+/**
+ * A {@link MatchPart} as a mark — the same greens, greys and reds the team
+ * sheet's roles use for the same facts, and the arrows the
+ * [swap mark](./statGlyphs.tsx) uses for a substitution: right for on, left
+ * for off.
+ */
+const PART_STYLE: Record<
+  MatchPart,
+  { icon: NonNullable<CornerMark['icon']>; className: string }
+> = {
+  started: { icon: Check, className: 'bg-positive text-canvas' },
+  substitutedOff: { icon: ArrowLeft, className: 'bg-negative text-white' },
+  substitutedIn: { icon: ArrowRight, className: 'bg-positive text-canvas' },
+  substitutedInAndOff: {
+    icon: ArrowLeftRight,
+    className: 'bg-warning text-canvas',
+  },
+  benched: { icon: Armchair, className: 'bg-muted text-canvas' },
+  notInSquad: { icon: X, className: 'bg-negative text-white' },
+}
+
+export function matchPartMark(part: MatchPart): CornerMark {
+  return { label: MATCH_PART_LABEL[part], ...PART_STYLE[part] }
+}
+
+/**
+ * **The one mark a matchday portrait wears**, whichever of the three is the
+ * best answer at that moment to *does he play*:
+ *
+ *  1. once his match has kicked off, **what part he took in it** — started,
+ *     came on, went off, sat on the bench — as far as the match's own payload
+ *     says;
+ *  2. before that, the **club's team sheet**, in the hour it exists;
+ *  3. and before *that*, Kickbase's **start probability**.
+ *
+ * Each is the previous one made fact, which is why they share the tile and
+ * most of the notation: a green check is *in the eleven* on the sheet and
+ * still is once the match is over.
+ */
+export function matchdayMark(
+  player: Pick<DuelPlayer, 'id' | 'points' | 'fixture' | 'live' | 'sheet'>,
+  startProbability?: StartProbability,
+): CornerMark | undefined {
+  const isUpcoming = isBeforeKickoff(player)
+  if (!isUpcoming) {
+    const part = matchPartOf(player.live, player.id)
+    if (part !== undefined) return matchPartMark(part)
+  }
+  if (player.sheet !== undefined) return teamSheetMark(player.sheet)
+  if (startProbability !== undefined && isUpcoming) {
+    return startProbabilityMark(startProbability)
+  }
+  return undefined
 }

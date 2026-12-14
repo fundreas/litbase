@@ -27,7 +27,7 @@ import {
 import { DuelPlayerRow } from '@/components/duels/DuelPlayerRow'
 import { figureDescription } from '@/components/player/playerFigure'
 import { PlayerMatchEventsDialog } from '@/components/player/PlayerMatchEventsDialog'
-import { teamSheetMark } from '@/components/player/cornerMarks'
+import { matchdayMark } from '@/components/player/cornerMarks'
 import { ProjectedPointsFigure } from '@/components/squad/ExpectedPointsBadge'
 import {
   expectedDescription,
@@ -773,9 +773,7 @@ function LivePitchPlayer({
           name={player.name}
           size={metrics.avatar}
           fixture={player.fixture}
-          mark={
-            player.sheet === undefined ? undefined : teamSheetMark(player.sheet)
-          }
+          mark={matchdayMark(player)}
           className={cn('ring-2', isRunning ? 'ring-accent' : 'ring-white/70')}
         />
       </span>

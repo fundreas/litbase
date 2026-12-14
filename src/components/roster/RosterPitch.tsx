@@ -23,11 +23,8 @@ import {
   type PitchOrientation,
   type PlayerMetrics,
 } from '@/components/squad/pitchMetrics'
-import {
-  startProbabilityMark,
-  teamSheetMark,
-} from '@/components/player/cornerMarks'
-import { MatchupAvatar } from '@/components/player/MatchupAvatar'
+import { matchdayMark } from '@/components/player/cornerMarks'
+import { LiveDot, MatchupAvatar } from '@/components/player/MatchupAvatar'
 import { PitchPlate, PitchSubtitleLine } from '@/components/squad/PitchSubtitle'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
@@ -239,16 +236,10 @@ export function RosterPortrait({
   const entry = expectedFor(player, expected)
   const forecast = forecastFor(player, expected)
   const canOpen = player.fixture !== undefined
-  /* **The club's sheet outranks the prediction**: both answer *will he start*,
-     and once the sheet exists one of them is known. Before it, and only while
-     his match is still to come, the corner carries the start probability —
-     the same badge the squad's own lineup editor draws. */
-  const mark =
-    player.sheet !== undefined
-      ? teamSheetMark(player.sheet)
-      : startProbability !== undefined && isBeforeKickoff(player)
-        ? startProbabilityMark(startProbability)
-        : undefined
+  /* Will he start, is he in the club's eleven, or what part did he take —
+     whichever is known by now. See
+     [`matchdayMark`](../player/cornerMarks.ts). */
+  const mark = matchdayMark(player, startProbability)
 
   const Shell = canOpen ? 'button' : 'span'
 
@@ -290,6 +281,7 @@ export function RosterPortrait({
           mark={mark}
           className={cn('ring-2', RING_CLASS[ring])}
         />
+        {isRunning && <LiveDot size={metrics.avatar} />}
       </span>
       {/* Two lines: **who he is**, then his one figure.
 

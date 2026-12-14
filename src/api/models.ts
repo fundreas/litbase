@@ -1452,6 +1452,37 @@ export interface LiveMatchEvent {
 }
 
 /**
+ * **What part a player took in a match that has kicked off** — the fact the
+ * team sheet was a forecast of.
+ *
+ *  - `started` — in the eleven, and not (known to be) taken off;
+ *  - `substitutedOff` — started, and went off;
+ *  - `substitutedIn` — came off the bench;
+ *  - `substitutedInAndOff` — came on and went off again;
+ *  - `benched` — in the squad, on the club's bench, never used (so far);
+ *  - `notInSquad` — named in neither list.
+ *
+ * Out of the match's own lineups and substitution events — see
+ * [`useLiveMatches`](./hooks/useLiveMatches.ts).
+ */
+export type MatchPart =
+  | 'started'
+  | 'substitutedOff'
+  | 'substitutedIn'
+  | 'substitutedInAndOff'
+  | 'benched'
+  | 'notInSquad'
+
+export const MATCH_PART_LABEL: Record<MatchPart, string> = {
+  started: 'Startelf',
+  substitutedOff: 'Startelf, ausgewechselt',
+  substitutedIn: 'eingewechselt',
+  substitutedInAndOff: 'ein- und wieder ausgewechselt',
+  benched: 'auf der Vereinsbank, nicht eingesetzt',
+  notInSquad: 'nicht im Kader',
+}
+
+/**
  * Where one match stands right now, from
  * `/v4/matches/{matchId}/details`.
  *
@@ -1474,6 +1505,12 @@ export interface LiveMatch {
   events: LiveMatchEvent[]
   /** Those events per player, collapsed to one tally per kind. */
   eventsByPlayerId: Map<string, MatchEventTally[]>
+  /**
+   * Each player's {@link MatchPart}, for both clubs' whole squads. **Empty**
+   * where the payload carried no lineups; a player it does not hold while it
+   * is non-empty was in neither list — see `matchPartOf`.
+   */
+  partByPlayerId: Map<string, MatchPart>
 }
 
 /**
@@ -4398,4 +4435,16 @@ export function expectedSwaps(
       // halves of the swap in one object.
       off: player.replaces as ExpectedCounterpart,
     }))
+}
+
+/**
+ * A player's {@link MatchPart} in his match, or `undefined` where that is not
+ * known: no live payload yet, or one without lineups.
+ */
+export function matchPartOf(
+  live: LiveMatch | undefined,
+  playerId: string,
+): MatchPart | undefined {
+  if (live === undefined || live.partByPlayerId.size === 0) return undefined
+  return live.partByPlayerId.get(playerId) ?? 'notInSquad'
 }

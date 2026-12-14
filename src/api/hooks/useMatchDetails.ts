@@ -141,7 +141,7 @@ function pollInterval(match: MatchdayMatch | undefined): number | false {
  * on the function's identity, and a fresh arrow per render would re-map the
  * payload — and hand out new `Map`s — on every one of them.
  */
-function mapMatchDetail(data: MatchDetailsResponse): MatchDetail {
+export function mapMatchDetail(data: MatchDetailsResponse): MatchDetail {
   const home: MatchTeam = {
     id: data.t1,
     name: data.t1n,
