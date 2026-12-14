@@ -48,7 +48,7 @@ import {
 } from '@/components/squad/pitchMetrics'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import {
-  PitchNameLine,
+  PitchPlate,
   PitchSubtitleLine,
   PitchSubtitleToggle,
 } from '@/components/squad/PitchSubtitle'
@@ -777,32 +777,27 @@ function LivePitchPlayer({
         />
       </span>
 
-      <span
-        aria-hidden="true"
-        style={{ width: metrics.plateWidth, marginTop: -metrics.plateOverlap }}
-        className="relative flex flex-col items-center rounded bg-black/70 px-1 py-0.5 leading-tight"
+      {/* Name over figure, with the two marks about the match in a strip
+          down the right edge — see [`PitchPlate`](../squad/PitchSubtitle.tsx). */}
+      <PitchPlate
+        name={player.name}
+        fixture={player.fixture}
+        mark={
+          player.sheet === undefined ? undefined : teamSheetMark(player.sheet)
+        }
+        metrics={metrics}
+        isDecorative
       >
-        <PitchNameLine
-          name={player.name}
-          fixture={player.fixture}
-          metrics={metrics}
-        />
-        {/* The figure, the kick-off or the market value — whichever the
-            reader has the pitches set to; the opponent is in the portrait.
-            Shared with the editor's pitch and with both read-only rosters. */}
         <PitchSubtitleLine
           figure={figure}
           fixture={player.fixture}
           expected={entry}
           forecast={forecast}
           marketValue={marketValue}
-          mark={
-            player.sheet === undefined ? undefined : teamSheetMark(player.sheet)
-          }
           metrics={metrics}
           isRunning={isRunning}
         />
-      </span>
+      </PitchPlate>
     </Shell>
   )
 }

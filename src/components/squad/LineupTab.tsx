@@ -38,7 +38,7 @@ import {
 } from '@/components/squad/pitchMetrics'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import {
-  PitchNameLine,
+  PitchPlate,
   PitchSubtitleLine,
   PitchSubtitleToggle,
 } from '@/components/squad/PitchSubtitle'
@@ -915,29 +915,18 @@ function PlayerFace({
           up over its lower edge so the two read as one object rather than a
           caption floating beneath a circle. `relative` puts it above the
           portrait in paint order. */}
-      <span
-        style={{
-          // Every plate now spans the card rather than the face, which is
-          // where this line's crest, glyph and three digits used to need a
-          // bleed of their own.
-          width: metrics.plateWidth,
-          marginTop: -metrics.plateOverlap,
-        }}
-        /* `px-0.5` rather than `px-1`: the second line is a crest, a glyph
-           and three digits, and on a phone's 50px plate those four pixels of
-           padding are the difference between the figure fitting and the last
-           digit being clipped. */
-        className="relative flex flex-col items-center gap-0.5 rounded bg-black/70 px-0.5 py-0.5 leading-tight"
+      {/* Name over figure, with the two marks about the match in a strip
+          down the right edge — see [`PitchPlate`](../squad/PitchSubtitle.tsx). */}
+      <PitchPlate
+        name={player.lastName}
+        fixture={fixture}
+        mark={
+          startProbability === undefined
+            ? undefined
+            : startProbabilityMark(startProbability)
+        }
+        metrics={metrics}
       >
-        <PitchNameLine
-          name={player.lastName}
-          fixture={fixture}
-          metrics={metrics}
-        />
-        {/* What he is expected to score, when he kicks off or what he is
-            worth — see [`PitchSubtitleLine`](./PitchSubtitle.tsx). The
-            opponent's crest left this line for the portrait above on
-            2026-12-14. */}
         <PitchSubtitleLine
           figure={upcomingFigure(fixture)}
           fixture={fixture}
@@ -949,15 +938,10 @@ function PlayerFace({
              [`useRosterMarketValue`](../../api/hooks/useRosterMarketValue.ts)
              — and this one never does. */
           marketValue={player.marketValue}
-          mark={
-            startProbability === undefined
-              ? undefined
-              : startProbabilityMark(startProbability)
-          }
           metrics={metrics}
           isRunning={false}
         />
-      </span>
+      </PitchPlate>
     </>
   )
 }

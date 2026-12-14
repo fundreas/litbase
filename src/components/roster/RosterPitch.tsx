@@ -28,10 +28,7 @@ import {
   teamSheetMark,
 } from '@/components/player/cornerMarks'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
-import {
-  PitchNameLine,
-  PitchSubtitleLine,
-} from '@/components/squad/PitchSubtitle'
+import { PitchPlate, PitchSubtitleLine } from '@/components/squad/PitchSubtitle'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
 import type {
@@ -305,35 +302,24 @@ export function RosterPortrait({
           `px-0.5` rather than `px-1`: on a phone's eight-band pitch the plate
           is about 42px, and those four pixels of padding are two characters
           of surname. */}
-      <span
-        style={{
-          width: metrics.plateWidth,
-          marginTop: -metrics.plateOverlap,
-          fontSize: metrics.nameFontSize,
-        }}
-        className="relative flex flex-col items-center rounded bg-black/70 px-0.5 py-0.5 leading-tight"
+      {/* Name over figure, with the two marks about the match in a strip
+          down the right edge — see [`PitchPlate`](../squad/PitchSubtitle.tsx). */}
+      <PitchPlate
+        name={player.name}
+        fixture={player.fixture}
+        mark={mark}
+        metrics={metrics}
       >
-        <PitchNameLine
-          name={player.name}
-          fixture={player.fixture}
-          metrics={metrics}
-        />
-        {/* Whichever reading the pitch is set to. The opponent is in the
-            portrait above — see
-            [`MatchupAvatar`](../player/MatchupAvatar.tsx). Shared with the
-            squad's own two pitches, so one player is the same two lines
-            everywhere. */}
         <PitchSubtitleLine
           figure={figure}
           fixture={player.fixture}
           expected={entry}
           forecast={forecast}
           marketValue={marketValue}
-          mark={mark}
           metrics={metrics}
           isRunning={isRunning}
         />
-      </span>
+      </PitchPlate>
     </Shell>
   )
 }
