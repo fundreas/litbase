@@ -19,6 +19,7 @@ import { ProjectedPointsFigure } from '@/components/squad/ExpectedPointsBadge'
 import { Pitch } from '@/components/squad/Pitch'
 import {
   fitPitchMetrics,
+  pitchHeightForWidth,
   pitchGridClass,
   ROW_ORDER,
   ROW_ORDER_MIRRORED,
@@ -43,6 +44,15 @@ import {
 } from '@/lib/expectedPoints'
 import { useHashModal } from '@/lib/useHashModal'
 import { useMemo, type ReactNode } from 'react'
+
+/** The grid's own `py-3`, which its `min-height` has to include. */
+const GRID_PADDING_Y = 24
+/**
+ * What the page keeps of a screen while the pitch is on it — the bottom tab
+ * bar and a sliver of the header above, so the pitch reads as part of a page
+ * rather than as a second full-screen mode.
+ */
+const PAGE_CHROME_HEIGHT = 96
 
 /**
  * Which half of the pitch a player belongs to, and therefore how they are
@@ -187,17 +197,42 @@ export function DuelLineupTab({
    * The busiest band across **both** halves — five defenders on either side
    * constrains the whole pitch, since every card is drawn at one size.
    */
-  const metrics = useMemo(() => {
-    const bandSizes = [
-      ...ROW_ORDER_MIRRORED.map((position) => countAt(top.lineup, position)),
-      ...ROW_ORDER.map((position) => countAt(bottom.lineup, position)),
-    ]
-    return fitPitchMetrics(box, Math.max(1, ...bandSizes), {
+  const busiestBand = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...ROW_ORDER_MIRRORED.map((position) => countAt(top.lineup, position)),
+        ...ROW_ORDER.map((position) => countAt(bottom.lineup, position)),
+      ),
+    [top.lineup, bottom.lineup],
+  )
+
+  const metrics = useMemo(
+    () =>
+      fitPitchMetrics(box, busiestBand, {
+        rows: ROW_ORDER.length * 2,
+        plate: 'crested',
+        orientation,
+      }),
+    [box, busiestBand, orientation],
+  )
+
+  /* **On the page, a portrait pitch grows to what its width can carry.** Eight
+     bands in the old fixed 34rem left every portrait at the 30px floor on a
+     phone with the grass two-thirds empty, because the height ran out long
+     before the width did. The page scrolls anyway, so the pitch now asks for
+     the height its widest band's cards need — up to one screen of it, less
+     the room the page's own bars take, so both elevens stay in one view. Full
+     screen and landscape are handed a box and keep filling it. */
+  const grownHeight = useMemo(() => {
+    if (orientation !== 'portrait' || fullscreen.isOpen) return undefined
+    const height = pitchHeightForWidth(box.width, busiestBand, {
       rows: ROW_ORDER.length * 2,
       plate: 'crested',
-      orientation,
+      maxHeight: window.innerHeight - PAGE_CHROME_HEIGHT - GRID_PADDING_Y,
     })
-  }, [box, top.lineup, bottom.lineup, orientation])
+    return height === undefined ? undefined : height + GRID_PADDING_Y
+  }, [box.width, busiestBand, orientation, fullscreen.isOpen])
 
   /*
    * One pitch, drawn in whichever of the two places is showing — inline under
@@ -258,6 +293,7 @@ export function DuelLineupTab({
 
       <div
         ref={ref}
+        style={{ minHeight: grownHeight }}
         className={cn(
           'grid min-h-0 min-w-0 flex-1 px-2 py-3',
           pitchGridClass(ROW_ORDER.length * 2, orientation),

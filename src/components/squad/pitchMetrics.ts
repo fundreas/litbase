@@ -299,7 +299,9 @@ function playerMetrics(avatar: number) {
     /** The plate spans the card, not the face — see above. */
     plateWidth: width,
     plateOverlap: Math.round(avatar * PLATE_OVERLAP_RATIO),
-    nameFontSize: Math.min(16, Math.max(10, Math.round(avatar * 0.2))),
+    // 0.22 rather than 0.2 since 2026-12-14: a 50px portrait then carries an
+    // 11px name instead of sitting on the 10px floor.
+    nameFontSize: Math.min(16, Math.max(10, Math.round(avatar * 0.22))),
     removeIcon: Math.round(avatar * 0.36),
   }
 }
@@ -450,6 +452,40 @@ export function fitPitchMetrics(
 
   const usable = box.width - (bands - 1) * PLAYER_GAP
   return fitAvatar(box.height / lanes, usable / bands, plate)
+}
+
+/**
+ * **How tall a portrait pitch would like to be**, given only how wide it is.
+ *
+ * {@link fitPitchMetrics} answers *how big may a card be in this box*; this is
+ * the question the other way round, for a pitch whose height is not handed to
+ * it but chosen: the page scrolls, so the only real limit on a phone is the
+ * width a row of five needs — and a fixed 34rem floor left the
+ * [duel's](../duels/DuelLineupTab.tsx) twenty-two portraits at their 30px
+ * minimum beside two thirds of a pitch of bare grass (Andreas, 2026-12-14).
+ *
+ * So: the largest card the busiest band can hold across, bounded by
+ * `maxHeight` so the pitch still fits on one screen, and the height that many
+ * bands of it add up to. The caller sets it as the grid's `min-height`, the
+ * [box](#usePitchBox) measures the result, and `fitPitchMetrics` lands on the
+ * same card — one direction only, width in and height out, so there is
+ * nothing to oscillate.
+ */
+export function pitchHeightForWidth(
+  width: number,
+  busiestBand: number,
+  {
+    rows = ROW_ORDER.length,
+    plate = 'full',
+    maxHeight,
+  }: { rows?: number; plate?: PlateContent; maxHeight: number },
+): number | undefined {
+  if (width === 0) return undefined
+  const bands = Math.max(1, busiestBand)
+  const lanes = Math.max(1, rows)
+  const usable = width - (bands - 1) * PLAYER_GAP
+  const metrics = fitAvatar(maxHeight / lanes, usable / bands, plate)
+  return lanes * playerHeight(metrics, plate)
 }
 
 export interface PitchFitOptions {

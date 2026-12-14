@@ -79,6 +79,17 @@ surname, which is enough to tell two portraits apart; the whole name is in the
 card's tooltip, as it always was. A fixture badge would still be noise here and
 is still not drawn.
 
+**34rem is only the floor now: on the page, the portrait pitch grows to what
+its width can carry** (2026-12-14). Eight bands in a fixed 34rem ran out of
+height long before a phone ran out of width, so all 22 portraits sat at the
+30px floor with the grass mostly bare. `pitchHeightForWidth()` in
+[`pitchMetrics.ts`](../../src/components/squad/pitchMetrics.ts) asks the other
+way round — the largest card a row of five fits across, bounded by one screen
+less 96px of page chrome — and the grid takes that as its `min-height`. On a
+375×844 phone that is a 54px portrait with a 12px name on a 744px pitch; on a
+667px-tall one it stays near the floor. Full screen and landscape are handed a
+box and fill it as before.
+
 **Each corner chip also carries where that eleven is heading** — `⌖ 1.240`,
 `SUM(coalesce(real points, the reader's guess, the model's prediction))` over
 the fielded eleven ([`projectedPointsTotal()`](../../src/lib/expectedPoints.ts)).
