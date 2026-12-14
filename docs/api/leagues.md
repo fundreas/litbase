@@ -845,6 +845,12 @@ the same here.
 A **manager-to-manager** sale has not been observed (**✗**) — presumably both
 names on one entry.
 
+**A sale to Kickbase leaves no listing before it.** All 4 `t: 2` entries in
+the test league (probed 2026-12-14, `filter=3,15` back to 2026-09-17) have no
+type-`3` entry for the same player before them: selling to Kickbase is
+immediate, not a listing that Kickbase then buys. Each of the four was listed
+again by Kickbase 37–52 days later.
+
 **The missing name is how Kickbase is identified.** Nothing on the entry says
 "Kickbase" in words: the counterparty is *the side that is absent*. The
 [feed's flip merging](../pages/events.md#two-rows-that-are-one-move) is the one

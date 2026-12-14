@@ -7,7 +7,18 @@ import type {
   TeamFixture,
 } from '@/api/models'
 
-import { filterLab, labFixture, labRows, rowTeamIds } from './scoutingLab'
+import {
+  calendarDaysBetween,
+  filterLab,
+  labFixture,
+  labRows,
+  lastOnMarket,
+  lastOnMarketLabel,
+  MARKET_HISTORY_DAYS,
+  newestEntries,
+  rowTeamIds,
+  type MarketHistoryEntry,
+} from './scoutingLab'
 
 /**
  * Unit tests for the Scouting-Lab's join, order and cut. The predictions are
@@ -253,5 +264,100 @@ describe('labFixture', () => {
     expect(labFixture(matchdays, 13, '10')).toBeUndefined()
     expect(labFixture(matchdays, 14, undefined)).toBeUndefined()
     expect(labFixture(undefined, 14, '10')).toBeUndefined()
+  })
+})
+
+describe('lastOnMarket', () => {
+  // Noon, so a calendar day either side is a calendar day in any time zone
+  // the tests run in.
+  const now = new Date(2026, 11, 14, 12).getTime()
+  const daysAgo = (days: number) => now - days * 24 * 60 * 60_000
+  const sixWeeksAgo = daysAgo(MARKET_HISTORY_DAYS)
+  const entry = (
+    playerId: string,
+    days: number,
+    kind: MarketHistoryEntry['kind'],
+  ): MarketHistoryEntry => ({ playerId, at: daysAgo(days), kind })
+
+  /** The verdict and its words, the way the row reads them. */
+  function verdict(
+    entries: MarketHistoryEntry[],
+    playerId: string,
+    { coveredFrom = sixWeeksAgo, isListedNow = false } = {},
+  ) {
+    const found = lastOnMarket(newestEntries(entries), coveredFrom, playerId, {
+      now,
+      isListedNow,
+    })
+    return found === undefined ? undefined : lastOnMarketLabel(found, now)
+  }
+
+  it('reads a listing as his last time on the market', () => {
+    expect(verdict([entry('1', 12, 'listed')], '1')).toBe(
+      'zuletzt gelistet vor 12 Tagen',
+    )
+    expect(verdict([entry('1', 1, 'listed')], '1')).toBe(
+      'zuletzt gelistet gestern',
+    )
+  })
+
+  it('reads a sale to Kickbase as the day he went back', () => {
+    // Newest first: the sale is newer than the listing before it.
+    expect(
+      verdict([entry('1', 5, 'returned'), entry('1', 20, 'listed')], '1'),
+    ).toBe('seit 5 Tagen bei Kickbase')
+  })
+
+  it('only ever reads the newest entry', () => {
+    expect(
+      verdict([entry('1', 3, 'listed'), entry('1', 30, 'returned')], '1'),
+    ).toBe('zuletzt gelistet vor 3 Tagen')
+  })
+
+  it('says six weeks when there is no entry and the feed reached that far', () => {
+    expect(verdict([entry('2', 3, 'listed')], '1')).toBe(
+      'seit über 6 Wochen nicht gelistet',
+    )
+  })
+
+  it('says only what a short feed covers', () => {
+    expect(verdict([], '1', { coveredFrom: daysAgo(9) })).toBe(
+      'in den letzten 9 Tagen nicht gelistet',
+    )
+  })
+
+  it('says nothing when the window is under a day or unknown', () => {
+    expect(verdict([], '1', { coveredFrom: daysAgo(0.5) })).toBeUndefined()
+    expect(
+      lastOnMarket(new Map(), undefined, '1', { now, isListedNow: false }),
+    ).toBeUndefined()
+  })
+
+  it('says nothing when the feed has a manager buying him', () => {
+    // He is in the Lab, so nobody owns him: the feed and the squads disagree.
+    expect(
+      verdict([entry('1', 2, 'bought'), entry('1', 4, 'listed')], '1'),
+    ).toBeUndefined()
+  })
+
+  it('says nothing about a player listed right now', () => {
+    expect(
+      verdict([entry('1', 0, 'listed')], '1', { isListedNow: true }),
+    ).toBeUndefined()
+  })
+})
+
+describe('calendarDaysBetween', () => {
+  it('counts the wall calendar, not 24-hour periods', () => {
+    const lateYesterday = new Date(2026, 11, 13, 23).getTime()
+    const earlyToday = new Date(2026, 11, 14, 8).getTime()
+    expect(calendarDaysBetween(lateYesterday, earlyToday)).toBe(1)
+  })
+
+  it('survives a clock change', () => {
+    // 2026-10-25 is the end of summer time in Germany: a 25-hour day.
+    const before = new Date(2026, 9, 24, 12).getTime()
+    const after = new Date(2026, 9, 26, 12).getTime()
+    expect(calendarDaysBetween(before, after)).toBe(2)
   })
 })

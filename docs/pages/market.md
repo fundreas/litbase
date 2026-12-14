@@ -1380,6 +1380,56 @@ no Kickbase tier, so
 `useClubStartProbabilities` beside it ask the clubs of the rows on screen for
 their squads, and scrolling is what pulls in the next clubs.
 
+### When he was last on the market — a look back
+
+Most players in the Lab cannot be bought until Kickbase happens to list them,
+so the money line carries, small and faint at its left, **when each one was
+last on the market**. Context only: it is **not a sort criterion** — the list
+stays ordered by expected points — and **not a forecast**. Kickbase publishes
+no rule for when a player is listed again, and the line's tooltip says so,
+because "vor 40 Tagen" beside a price reads easily as "due any day now".
+
+**The source** is six weeks of the league feed, listings and transfers only —
+`activitiesFeed?filter=3,15&start=…&max=500`, paged until the oldest entry is
+past the window or the feed ends
+([`useMarketHistory`](../../src/api/hooks/useMarketHistory.ts)). Six weeks were
+359 and 482 entries in the two leagues probed on 2026-12-14, so one request.
+Fetched only while the Lab is open, held for an hour, under its own query key
+(`marketHistory`) so a settling auction does not refetch it.
+
+**The rule** reads each player's **newest** entry
+([`lastOnMarket`](../../src/components/market/scoutingLab.ts)). Everybody in
+the Lab is free today, which is what makes one entry enough:
+
+| Newest entry | Means | Row says |
+| ------------ | ----- | -------- |
+| `3` — listed | Kickbase listed him and nobody bought him | *zuletzt gelistet vor 12 Tagen* (*heute*, *gestern*) |
+| `15`, `t: 2` — sold to Kickbase | back at Kickbase that day, not listed since | *seit 5 Tagen bei Kickbase* |
+| none in the window | — | *seit über 6 Wochen nicht gelistet* |
+| `15`, `t: 1` — bought by a manager | contradicts the squads, which say he is free | nothing |
+
+*gelistet*, not *auf dem Markt*: the feed records when a listing **went up**,
+and it then ran for days. Days are calendar days on the reader's wall, so
+*gestern* is yesterday and not "24 hours ago".
+
+Nothing is said, either, about a player **listed right now** — his newest entry
+is that very listing, which the row already counts down — nor about the
+reader's own players under *Mein Kader*, who are not for sale. A feed that
+**ends inside the window** (a young league) only vouches for what it holds:
+*in den letzten 9 Tagen nicht gelistet*, counted from its oldest entry, and
+nothing at all under a day. **Loading or failed**, the line is simply absent;
+the list never waits for it.
+
+**Checked against the real feed (2026-12-14).** The brief assumed a sale to
+Kickbase leaves a listing (`3`) followed by the sale (`15`, `t: 2`). It does
+not: all 4 sales to Kickbase in the test league have **no** listing before
+them — selling to Kickbase is immediate. The rule holds anyway, since the sale
+is then the newest entry by itself. Those 4 players were relisted 37–52 days
+later. Across both leagues a player relisted after a listing waited 19 days at
+the least and 51 and 71 days at the median — but with about ten listings a day,
+six weeks still cover most of the pool: 407 of 409 Lab players in the test
+league had a listing inside the window, 332 of 445 in the other.
+
 ### Empty and waiting states
 
 | State | What it says |

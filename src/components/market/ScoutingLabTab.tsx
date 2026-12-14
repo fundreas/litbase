@@ -1,9 +1,17 @@
 import { FlaskConical, Target } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import type { TeamSummary } from '@/api/hooks/useCompetition'
 import { useLeagueOwnership } from '@/api/hooks/useLeagueOwnership'
+import { useMarketHistory } from '@/api/hooks/useMarketHistory'
 import {
   useClubStartProbabilities,
   usePlayerPortraits,
@@ -31,7 +39,7 @@ import { CHIP_ROW, FilterChip } from '@/components/ui/FilterChip'
 import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
-import { duration, money, points } from '@/lib/format'
+import { date, duration, money, points } from '@/lib/format'
 
 import {
   filterLab,
@@ -42,7 +50,12 @@ import {
   OWN_PARAM,
   OWN_VALUE,
   labFixture,
+  lastOnMarket,
+  lastOnMarketLabel,
+  newestEntries,
   rowTeamIds,
+  type MarketHistory,
+  type MarketHistoryEntry,
   type LabRowModel,
 } from './scoutingLab'
 
@@ -198,6 +211,12 @@ export function ScoutingLabTab({
       }
     },
   })
+
+  /* **When each player was last on the market** — six weeks of the league
+     feed, fetched only while the Lab is open and held for an hour. Never
+     waited on and never reported: the rows are complete without it, and a
+     failure simply draws no line. */
+  const history = useMarketHistory(leagueId, isCovered).data
 
   const chip = (
     <div className={CHIP_ROW} role="group" aria-label="Filter">
@@ -355,6 +374,7 @@ export function ScoutingLabTab({
           now={now}
           onOffer={onOffer}
           onExpected={expectedSheet.open}
+          history={history}
         />
       </>
     )
@@ -393,6 +413,7 @@ function LabList({
   now,
   onOffer,
   onExpected,
+  history,
 }: {
   rows: LabRowModel[]
   leagueId: string
@@ -403,6 +424,8 @@ function LabList({
   now: number
   onOffer: (playerId: string) => void
   onExpected: (playerId: string) => void
+  /** The market's last six weeks; `undefined` while loading or failed. */
+  history: MarketHistory | undefined
 }) {
   const [count, setCount] = useState(LAB_BATCH)
   // Stable, because the sentinel's observer is re-armed whenever it changes —
@@ -411,6 +434,11 @@ function LabList({
     setCount((current) => current + LAB_BATCH)
   }, [])
   const shown = rows.slice(0, count)
+  // Each player's newest entry, once per history rather than per row.
+  const newest = useMemo(
+    () => (history === undefined ? undefined : newestEntries(history.entries)),
+    [history],
+  )
   /* One club squad per club on screen, read twice: a portrait for the rows
      the pointcast names without picturing, and Kickbase's lineup tier for
      every row — the market payload carries `prob` only now and then, and the
@@ -435,6 +463,7 @@ function LabList({
               tiers.get(row.prediction.playerId)
             }
             fixture={labFixture(matchdays, day, row.teamId)}
+            marketHistory={marketHistoryLine(row, newest, history, now)}
             day={day}
             now={now}
             onOffer={() => {
@@ -509,6 +538,37 @@ function MoreRows({
   )
 }
 
+/**
+ * The row's look back, in words — or `undefined` for no line: history still
+ * loading or failed, the player listed right now, or a feed that contradicts
+ * the squads. See [`lastOnMarket`](./scoutingLab.ts).
+ */
+function marketHistoryLine(
+  row: LabRowModel,
+  newest: ReadonlyMap<string, MarketHistoryEntry> | undefined,
+  history: MarketHistory | undefined,
+  now: number,
+): { text: string; title: string } | undefined {
+  if (newest === undefined || history === undefined) return undefined
+  // Only the reader's own players are owned among the rows, and the look
+  // back is a question about players he could buy — not his own.
+  if (row.isOwn === true) return undefined
+  const verdict = lastOnMarket(
+    newest,
+    history.coveredFrom,
+    row.prediction.playerId,
+    { now, isListedNow: row.listing !== undefined },
+  )
+  if (verdict === undefined) return undefined
+  return {
+    text: lastOnMarketLabel(verdict, now),
+    title:
+      verdict.kind === 'none'
+        ? 'Rückblick auf den Ligafeed — keine Vorhersage, wann er wieder gelistet wird'
+        : `${verdict.kind === 'listed' ? 'Gelistet' : 'An Kickbase verkauft'} am ${date(new Date(verdict.at).toISOString())} — ein Rückblick, keine Vorhersage`,
+  }
+}
+
 /** The pointcast's availability words, as the row prints them. */
 const STATUS_LABEL: Record<Exclude<PointcastStatus, 'fit'>, string> = {
   questionable: 'Fraglich',
@@ -560,6 +620,7 @@ function LabRow({
   image,
   startProbability,
   fixture,
+  marketHistory,
   day,
   now,
   onOffer,
@@ -574,6 +635,8 @@ function LabRow({
   startProbability: StartProbability | undefined
   /** His club's match on the prediction's matchday. */
   fixture: TeamFixture | undefined
+  /** When he was last on the market, in words; `undefined` draws nothing. */
+  marketHistory: { text: string; title: string } | undefined
   day: number
   now: number
   onOffer: () => void
@@ -639,7 +702,19 @@ function LabRow({
         )}
       </span>
 
-      <span className="flex items-baseline justify-end gap-2">
+      <span className="flex items-baseline justify-between gap-2">
+        {/* **The look back** — when he was last listed, or went back to
+            Kickbase — in the room the position left on this line. Small and
+            faint: it is context for the money beside it, and the one line on
+            the row that is about the past rather than the coming matchday.
+            Its tooltip says it is not a forecast, because "vor 40 Tagen"
+            next to a price reads easily as "due any day now". */}
+        <span
+          className="min-w-0 truncate text-[0.625rem] text-faint"
+          title={marketHistory?.title}
+        >
+          {marketHistory?.text}
+        </span>
         {/* Listed: what Kickbase asks, in the accent, because it is a figure
             that can be acted on today. Otherwise the market value, which is
             what he would cost the day he is listed. */}

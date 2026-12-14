@@ -209,3 +209,154 @@ export function labFixture(
     ?.find((matchday) => matchday.day === day)
     ?.fixtureByTeamId.get(teamId)
 }
+
+/* --- The look back -------------------------------------------------------- */
+
+/**
+ * **How far back the Lab reads the market's history**: six weeks.
+ *
+ * A look back, not a forecast. Kickbase publishes no rule for when a player is
+ * listed again, and this window is what is fetched and what the "not listed"
+ * line can vouch for — nothing about the weeks before it, and nothing about
+ * the ones ahead.
+ */
+export const MARKET_HISTORY_DAYS = 42
+
+/**
+ * One entry of the league feed that says something about a player's way
+ * through the market: listed (type `3`), bought by a manager (type `15`,
+ * `t: 1`) or sold back to Kickbase (type `15`, `t: 2`).
+ */
+export interface MarketHistoryEntry {
+  playerId: string
+  /** Epoch ms. */
+  at: number
+  kind: 'listed' | 'bought' | 'returned'
+}
+
+/** The feed as the Lab holds it. */
+export interface MarketHistory {
+  /** Newest first, as the feed answers. */
+  entries: MarketHistoryEntry[]
+  /**
+   * **From when on the entries are complete**, epoch ms — six weeks back when
+   * the feed reached that far, the oldest entry when it ended sooner (a young
+   * league), `undefined` when it held nothing at all. Absence from the
+   * entries only means "not listed" from here on.
+   */
+  coveredFrom: number | undefined
+}
+
+/**
+ * **What the row says about a player's last time on the market** — or
+ * `undefined` for nothing at all.
+ *
+ *  - `listed` — his newest entry is a listing. He is free today, so nobody
+ *    bought him: the listing ran out.
+ *  - `returned` — his newest entry is a manager selling him to Kickbase, and
+ *    he has not been listed since.
+ *  - `none` — no entry inside the window; `days` is how far the window reaches.
+ */
+export type LastOnMarket =
+  | { kind: 'listed'; at: number }
+  | { kind: 'returned'; at: number }
+  | { kind: 'none'; days: number }
+
+/**
+ * Each player's **newest** entry — the first one met, the feed being newest
+ * first. Built once per history, read once per row.
+ */
+export function newestEntries(
+  entries: readonly MarketHistoryEntry[],
+): Map<string, MarketHistoryEntry> {
+  const newest = new Map<string, MarketHistoryEntry>()
+  for (const entry of entries) {
+    if (!newest.has(entry.playerId)) newest.set(entry.playerId, entry)
+  }
+  return newest
+}
+
+const DAY_MS = 24 * 60 * 60_000
+
+/**
+ * The verdict for one player.
+ *
+ * Says **nothing** — rather than something wrong — in three cases:
+ *
+ *  - **He is listed right now.** The row already counts that listing down,
+ *    and it is his newest entry, so the line would only say "today".
+ *  - **His newest entry is a purchase.** He is in the Lab, so nobody owns
+ *    him; a feed that says a manager bought him and never let go contradicts
+ *    the squads, and the squads are the authority. Saying nothing is the
+ *    honest reading of two sources that disagree.
+ *  - **The window is under a day**, or unknown: "not listed in the last
+ *    0 days" is no information.
+ */
+export function lastOnMarket(
+  newest: ReadonlyMap<string, MarketHistoryEntry>,
+  coveredFrom: number | undefined,
+  playerId: string,
+  { now, isListedNow }: { now: number; isListedNow: boolean },
+): LastOnMarket | undefined {
+  if (isListedNow) return undefined
+  const entry = newest.get(playerId)
+  if (entry === undefined) {
+    if (coveredFrom === undefined) return undefined
+    const days = Math.min(
+      MARKET_HISTORY_DAYS,
+      Math.floor((now - coveredFrom) / DAY_MS),
+    )
+    return days < 1 ? undefined : { kind: 'none', days }
+  }
+  if (entry.kind === 'bought') return undefined
+  return { kind: entry.kind, at: entry.at }
+}
+
+/**
+ * Whole calendar days between two instants, in local time — "gestern" is the
+ * day before today on the reader's wall, not 24 hours ago. Rounded, so the
+ * 23- and 25-hour days of a clock change still count as one.
+ */
+export function calendarDaysBetween(from: number, to: number): number {
+  const start = new Date(from)
+  start.setHours(0, 0, 0, 0)
+  const end = new Date(to)
+  end.setHours(0, 0, 0, 0)
+  return Math.round((end.getTime() - start.getTime()) / DAY_MS)
+}
+
+/** "heute", "gestern", "vor 12 Tagen". */
+function ago(days: number): string {
+  if (days <= 0) return 'heute'
+  if (days === 1) return 'gestern'
+  return `vor ${String(days)} Tagen`
+}
+
+/**
+ * The line itself, in German.
+ *
+ * *gelistet*, not *auf dem Markt*: the feed records when a listing **went
+ * up**, and the listing then ran for days — "zuletzt gelistet vor 12 Tagen" is
+ * what the data says, where "zuletzt auf dem Markt" would be counting from the
+ * wrong end of it.
+ */
+export function lastOnMarketLabel(verdict: LastOnMarket, now: number): string {
+  switch (verdict.kind) {
+    case 'listed':
+      return `zuletzt gelistet ${ago(calendarDaysBetween(verdict.at, now))}`
+    case 'returned': {
+      const days = calendarDaysBetween(verdict.at, now)
+      return days <= 0
+        ? 'seit heute bei Kickbase'
+        : days === 1
+          ? 'seit gestern bei Kickbase'
+          : `seit ${String(days)} Tagen bei Kickbase`
+    }
+    default:
+      // The full window is a statement about "more than six weeks", which is
+      // true; a shorter one can only vouch for what it covers.
+      return verdict.days >= MARKET_HISTORY_DAYS
+        ? 'seit über 6 Wochen nicht gelistet'
+        : `in den letzten ${String(verdict.days)} Tagen nicht gelistet`
+  }
+}

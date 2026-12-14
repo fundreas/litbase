@@ -201,6 +201,16 @@ export const qk = {
    * business dropping it. Every row that draws a star reads this one entry,
    * and the toggle on a player's page writes it.
    */
+  /**
+   * **Six weeks of listings and transfers**, for the Lab's "zuletzt gelistet"
+   * line — see [`useMarketHistory`](./hooks/useMarketHistory.ts).
+   *
+   * A sibling of {@link activities} and {@link market}, not a child of
+   * either: both are invalidated whenever a listing settles, and a look back
+   * over six weeks does not change by one auction.
+   */
+  marketHistory: (leagueId: string) =>
+    [...qk.league(leagueId), 'marketHistory'] as const,
   scoutedPlayers: (leagueId: string) =>
     [...qk.league(leagueId), 'scoutedPlayers'] as const,
   /**
