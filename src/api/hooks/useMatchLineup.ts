@@ -2,6 +2,7 @@ import { useMatchdayPoints } from '@/api/hooks/useMatchdayPoints'
 import { useMatchdayLineups } from '@/api/hooks/useMatchdaySquad'
 import { useRanking } from '@/api/hooks/useRanking'
 import type {
+  MatchInvolvement,
   FixtureState,
   MatchDetail,
   MatchdayFixture,
@@ -197,6 +198,7 @@ export function useMatchLineup(
   }
 
   const swaps = resolveSwaps(detail)
+  const parts = resolveParts(detail, swaps)
 
   const decorate = (player: MatchPlayer): MatchPlayer => ({
     ...player,
@@ -207,6 +209,9 @@ export function useMatchLineup(
     owner: ownerOf(player.id),
     events: detail.eventsByPlayerId.get(player.id),
     role: swaps.get(player.id)?.role,
+    // Only once there is a match to have taken part in — before kick-off the
+    // team sheet is a forecast, and the pitch already draws it as one.
+    involvement: state === 'upcoming' ? undefined : parts.get(player.id),
   })
 
   const rebuild = (lineup: MatchLineup): MatchLineup => {
@@ -345,6 +350,8 @@ export interface MatchSwap {
    * arrivals, and a departure has no place in it.
    */
   onAt?: number
+  /** The minute he went off, set only when he did. */
+  offAt?: number
 }
 
 /**
@@ -374,15 +381,17 @@ export function resolveSwaps(detail: MatchDetail): Map<string, MatchSwap> {
     const current = swaps.get(playerId)
     // Only an arrival carries a minute, and it is the one the bench sorts on.
     const onAt = role === 'substitutedIn' ? minute : current?.onAt
+    const offAt = role === 'substitutedOff' ? minute : current?.offAt
 
     if (current === undefined) {
-      swaps.set(playerId, { role, onAt })
+      swaps.set(playerId, { role, onAt, offAt })
       return
     }
     // A substitute who came on and was then taken off again.
     swaps.set(playerId, {
       role: current.role === role ? current.role : 'substitutedInAndOff',
       onAt,
+      offAt,
     })
   }
 
@@ -420,4 +429,68 @@ export function resolveSwaps(detail: MatchDetail): Map<string, MatchSwap> {
   }
 
   return swaps
+}
+
+/** A full match, for the minutes a player is credited with. */
+const FULL_MATCH_MINUTES = 90
+
+/**
+ * **What part every player of both squads took**, and for how long — see
+ * [`MatchInvolvement`](../models.ts).
+ *
+ * One function behind the match's own pitch and behind every roster that
+ * shows the same player from the outside (a duel, a manager's lineup, the
+ * squad's live view, through [`useLiveMatches`](./useLiveMatches.ts)), so the
+ * two cannot disagree about who came off or when.
+ *
+ * Empty for a payload without lineups. The *went off* half inherits
+ * {@link resolveSwaps}' caveat: the feed names the departing player only by
+ * surname, so two starters sharing one both read as having played ninety.
+ */
+export function resolveParts(
+  detail: MatchDetail,
+  swaps: Map<string, MatchSwap> = resolveSwaps(detail),
+): Map<string, MatchInvolvement> {
+  const parts = new Map<string, MatchInvolvement>()
+  const isOver = detail.isFinished
+  // A running match is credited up to the minute it has reached.
+  const end = isOver
+    ? FULL_MATCH_MINUTES
+    : Math.min(FULL_MATCH_MINUTES, Math.max(0, detail.minute))
+
+  const minutesBetween = (on: number, off: number): number =>
+    Math.min(FULL_MATCH_MINUTES, Math.max(1, Math.min(off, end) - on))
+
+  for (const lineup of [detail.home11, detail.away11]) {
+    for (const player of lineup.starters) {
+      const swap = swaps.get(player.id)
+      const wentOff =
+        swap?.role === 'substitutedOff' || swap?.role === 'substitutedInAndOff'
+      parts.set(player.id, {
+        part: wentOff ? 'substitutedOff' : 'started',
+        minutes: minutesBetween(0, swap?.offAt ?? end),
+        isOver,
+      })
+    }
+    for (const player of lineup.substitutes) {
+      const swap = swaps.get(player.id)
+      if (
+        swap?.role !== 'substitutedIn' &&
+        swap?.role !== 'substitutedInAndOff'
+      ) {
+        parts.set(player.id, { part: 'benched', isOver })
+        continue
+      }
+      parts.set(player.id, {
+        part: swap.role,
+        minutes: minutesBetween(
+          Math.min(swap.onAt ?? end, end),
+          swap.offAt ?? end,
+        ),
+        isOver,
+      })
+    }
+  }
+
+  return parts
 }

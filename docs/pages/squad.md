@@ -1471,16 +1471,21 @@ mark's own colour, beneath it the house or the aeroplane on black. It reaches
 at the card's left edge and the plate keeps its full width for the name.
 Badges on the portrait, marks in the plate's two lines and a strip down the
 plate's edge were all tried on 2026-12-14 and rejected. **The upper tile follows the match.** Before kick-off it is the start
-probability, then the club's sheet; once his match has kicked off it is **what
-part he took**: a green check for the eleven, a right arrow for *came on*, a
-left arrow for *went off* (amber double arrow for both), an armchair for an
-unused substitute, a red cross for *not in the squad* —
-`matchdayMark()` in [`cornerMarks.ts`](../../src/components/player/cornerMarks.ts),
-from the lineups and substitutions `/v4/matches/{id}/details` carries for
-running and finished matches alike (probed 2026-12-14: 11 + 9 a side and ten
-substitution events on a finished match). A player whose match is **running**
-also wears the app's pulsing accent dot on the portrait's top-left rim, on the
-read-only rosters. The duel's and a manager's lineup pitch carry the start probability the
+probability, then the club's sheet. **While his match runs** it answers *is he
+on the pitch right now*: a pulsing green dot if he is, the armchair for a
+substitute still waiting, a red arrow out once he has been taken off, a cross
+if he is not in the squad. **Once it is over** it is the **minutes he
+played** as a number — 90 for a starter who stayed on, 67 for one taken off
+in the 67th, 23 for whoever replaced him; stoppage time is not counted — with
+the armchair kept for an unused substitute and the cross for an absent one.
+`matchdayMark()` in [`cornerMarks.ts`](../../src/components/player/cornerMarks.ts)
+draws it and `resolveParts()` in
+[`useMatchLineup.ts`](../../src/api/hooks/useMatchLineup.ts) reckons it, from
+the lineups and substitutions `/v4/matches/{id}/details` carries for running
+and finished matches alike (probed 2026-12-14: 11 + 9 a side and ten
+substitution events on a finished match). The
+[match's own pitch](match-detail.md) wears the same tab, without the opponent
+wedge. The duel's and a manager's lineup pitch carry the start probability the
 same way, for matches still to come. It is [`MatchupAvatar`](../../src/components/player/MatchupAvatar.tsx),
 drawn by the lineup editor, the live view and the read-only rosters (duel,
 manager). The crest used to be on the plate's second line, last only on the

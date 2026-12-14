@@ -1473,6 +1473,25 @@ export type MatchPart =
   | 'benched'
   | 'notInSquad'
 
+/**
+ * A player's {@link MatchPart} with the two things a mark needs beside it.
+ *
+ * `minutes` is **how long he was on the pitch**, out of the substitution
+ * minutes and capped at ninety: a starter who stayed on has 90, one taken off
+ * in the 67th has 67, a substitute who came on then has 23. Stoppage time is
+ * not counted — the feed stamps a 93rd-minute change as `93`, and "played 93
+ * of 90" helps nobody. Absent for a player who never came on.
+ *
+ * `isOver` is whether the match has finished, which is what decides how the
+ * part is drawn: while it runs the question is *is he on the pitch now*, and
+ * afterwards *how much of it did he play*.
+ */
+export interface MatchInvolvement {
+  part: MatchPart
+  minutes?: number
+  isOver: boolean
+}
+
 export const MATCH_PART_LABEL: Record<MatchPart, string> = {
   started: 'Startelf',
   substitutedOff: 'Startelf, ausgewechselt',
@@ -1510,7 +1529,7 @@ export interface LiveMatch {
    * where the payload carried no lineups; a player it does not hold while it
    * is non-empty was in neither list — see `matchPartOf`.
    */
-  partByPlayerId: Map<string, MatchPart>
+  partByPlayerId: Map<string, MatchInvolvement>
 }
 
 /**
@@ -1605,6 +1624,11 @@ export interface MatchPlayer {
   events?: MatchEventTally[]
   /** Whether he was swapped, from the match's own event feed. */
   role?: 'substitutedIn' | 'substitutedOff' | 'substitutedInAndOff'
+  /**
+   * What part he took and for how long, once the match has kicked off — the
+   * tab behind his portrait. See {@link MatchInvolvement}.
+   */
+  involvement?: MatchInvolvement
 }
 
 /** Nobody owns the player. The API sends the string, not an absent field. */
@@ -4438,13 +4462,18 @@ export function expectedSwaps(
 }
 
 /**
- * A player's {@link MatchPart} in his match, or `undefined` where that is not
- * known: no live payload yet, or one without lineups.
+ * A player's {@link MatchInvolvement} in his match, or `undefined` where that
+ * is not known: no live payload yet, or one without lineups.
  */
 export function matchPartOf(
   live: LiveMatch | undefined,
   playerId: string,
-): MatchPart | undefined {
+): MatchInvolvement | undefined {
   if (live === undefined || live.partByPlayerId.size === 0) return undefined
-  return live.partByPlayerId.get(playerId) ?? 'notInSquad'
+  return (
+    live.partByPlayerId.get(playerId) ?? {
+      part: 'notInSquad',
+      isOver: live.isFinished,
+    }
+  )
 }

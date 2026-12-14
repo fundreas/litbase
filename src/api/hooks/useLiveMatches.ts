@@ -3,13 +3,8 @@ import { useQueries } from '@tanstack/react-query'
 import { get } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
 import { mapMatchDetail } from '@/api/hooks/useMatchDetails'
-import { resolveSwaps } from '@/api/hooks/useMatchLineup'
-import {
-  fixtureState,
-  toEventTallies,
-  type LiveMatch,
-  type MatchPart,
-} from '@/api/models'
+import { resolveParts } from '@/api/hooks/useMatchLineup'
+import { fixtureState, toEventTallies, type LiveMatch } from '@/api/models'
 import { livePollMs } from '@/api/polling'
 import { qk } from '@/api/queryKeys'
 import type { MatchDetailsResponse } from '@/api/types'
@@ -112,33 +107,11 @@ export function useLiveMatches(
       tallies.set(event.playerId, codes)
     }
 
-    /* **Who took what part** — the lineups this hook used to throw away, read
-       through the match page's own mapper and its substitution matching
-       ([`resolveSwaps`](./useMatchLineup.ts)), so a duel's pitch and the
-       match's own cannot disagree about who came off. */
-    const detail = mapMatchDetail(data)
-    const swaps = resolveSwaps(detail)
-    const partByPlayerId = new Map<string, MatchPart>()
-    for (const lineup of [detail.home11, detail.away11]) {
-      for (const player of lineup.starters) {
-        const swap = swaps.get(player.id)?.role
-        partByPlayerId.set(
-          player.id,
-          swap === undefined || swap === 'substitutedIn'
-            ? 'started'
-            : 'substitutedOff',
-        )
-      }
-      for (const player of lineup.substitutes) {
-        const swap = swaps.get(player.id)?.role
-        partByPlayerId.set(
-          player.id,
-          swap === 'substitutedIn' || swap === 'substitutedInAndOff'
-            ? swap
-            : 'benched',
-        )
-      }
-    }
+    /* **Who took what part, and for how long** — the lineups this hook used
+       to throw away, read through the match page's own mapper and its own
+       reckoning ([`resolveParts`](./useMatchLineup.ts)), so a duel's pitch
+       and the match's own cannot disagree about who came off. */
+    const partByPlayerId = resolveParts(mapMatchDetail(data))
 
     byMatchId.set(matchId, {
       matchId,

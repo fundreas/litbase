@@ -1,12 +1,4 @@
-import {
-  Armchair,
-  ArrowLeft,
-  ArrowLeftRight,
-  ArrowRight,
-  Check,
-  Star,
-  X,
-} from 'lucide-react'
+import { Armchair, ArrowLeft, Check, Star, X } from 'lucide-react'
 import type { ComponentType } from 'react'
 
 import {
@@ -16,7 +8,7 @@ import {
   START_PROBABILITY,
   TEAM_SHEET_ROLE_LABEL,
   type DuelPlayer,
-  type MatchPart,
+  type MatchInvolvement,
   type StartProbability,
   type TeamSheetRole,
 } from '@/api/models'
@@ -35,6 +27,8 @@ export interface CornerMark {
   className?: string
   icon?: ComponentType<{ size?: number | string; className?: string }>
   glyph?: string
+  /** Draw a pulsing dot in the ink colour instead of a glyph — *live*. */
+  isDot?: boolean
 }
 
 /**
@@ -120,38 +114,55 @@ export function teamSheetMark(role: TeamSheetRole): CornerMark {
   }
 }
 
-/**
- * A {@link MatchPart} as a mark — the same greens, greys and reds the team
- * sheet's roles use for the same facts, and the arrows the
- * [swap mark](./statGlyphs.tsx) uses for a substitution: right for on, left
- * for off.
- */
-const PART_STYLE: Record<
-  MatchPart,
-  { icon: NonNullable<CornerMark['icon']>; className: string }
-> = {
-  started: { icon: Check, className: 'bg-positive text-canvas' },
-  substitutedOff: { icon: ArrowLeft, className: 'bg-negative text-white' },
-  substitutedIn: { icon: ArrowRight, className: 'bg-positive text-canvas' },
-  substitutedInAndOff: {
-    icon: ArrowLeftRight,
-    className: 'bg-warning text-canvas',
-  },
-  benched: { icon: Armchair, className: 'bg-muted text-canvas' },
-  notInSquad: { icon: X, className: 'bg-negative text-white' },
-}
+const X_MARK = { icon: X, className: 'bg-negative text-white' }
+const BENCH_MARK = { icon: Armchair, className: 'bg-muted text-canvas' }
 
-export function matchPartMark(part: MatchPart): CornerMark {
-  return { label: MATCH_PART_LABEL[part], ...PART_STYLE[part] }
+/**
+ * A player's part in a match as a mark — and it is drawn **two ways**,
+ * because the question changes at the final whistle (Andreas, 2026-12-14).
+ *
+ * **While the match runs: is he on the pitch right now.** A pulsing green dot
+ * for a player who is; the armchair for a substitute still waiting; a red
+ * arrow out for one who has been taken off; a cross for one not in the squad.
+ *
+ * **Once it is over: how much of it did he play** — the minutes, as a number.
+ * The armchair stays for a substitute who was never used, and the cross for
+ * one who was not there: a `0` would say less than either.
+ */
+export function matchPartMark(involvement: MatchInvolvement): CornerMark {
+  const { part, minutes, isOver } = involvement
+  const label = MATCH_PART_LABEL[part]
+
+  if (part === 'notInSquad') return { label, ...X_MARK }
+  if (part === 'benched') return { label, ...BENCH_MARK }
+
+  if (isOver) {
+    return {
+      label:
+        minutes === undefined
+          ? label
+          : `${String(minutes)} Minuten gespielt — ${label}`,
+      className: 'bg-white/20 text-white',
+      glyph: minutes === undefined ? '–' : String(minutes),
+    }
+  }
+
+  return part === 'started' || part === 'substitutedIn'
+    ? {
+        label: `auf dem Platz — ${label}`,
+        className: 'text-positive',
+        isDot: true,
+      }
+    : { label, icon: ArrowLeft, className: 'bg-negative text-white' }
 }
 
 /**
  * **The one mark a matchday portrait wears**, whichever of the three is the
  * best answer at that moment to *does he play*:
  *
- *  1. once his match has kicked off, **what part he took in it** — started,
- *     came on, went off, sat on the bench — as far as the match's own payload
- *     says;
+ *  1. once his match has kicked off, **his part in it** — on the pitch, on
+ *     the bench or off while it runs, the minutes he played once it is over
+ *     ({@link matchPartMark});
  *  2. before that, the **club's team sheet**, in the hour it exists;
  *  3. and before *that*, Kickbase's **start probability**.
  *
@@ -165,8 +176,8 @@ export function matchdayMark(
 ): CornerMark | undefined {
   const isUpcoming = isBeforeKickoff(player)
   if (!isUpcoming) {
-    const part = matchPartOf(player.live, player.id)
-    if (part !== undefined) return matchPartMark(part)
+    const involvement = matchPartOf(player.live, player.id)
+    if (involvement !== undefined) return matchPartMark(involvement)
   }
   if (player.sheet !== undefined) return teamSheetMark(player.sheet)
   if (startProbability !== undefined && isUpcoming) {

@@ -24,7 +24,7 @@ import {
   type PlayerMetrics,
 } from '@/components/squad/pitchMetrics'
 import { matchdayMark } from '@/components/player/cornerMarks'
-import { LiveDot, MatchupAvatar } from '@/components/player/MatchupAvatar'
+import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import { PitchPlate, PitchSubtitleLine } from '@/components/squad/PitchSubtitle'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
@@ -281,7 +281,6 @@ export function RosterPortrait({
           mark={mark}
           className={cn('ring-2', RING_CLASS[ring])}
         />
-        {isRunning && <LiveDot size={metrics.avatar} />}
       </span>
       {/* Two lines: **who he is**, then his one figure.
 

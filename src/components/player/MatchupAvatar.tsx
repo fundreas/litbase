@@ -215,11 +215,26 @@ function MatchupWing({
           style={{ background: mark.background, fontSize: glyph }}
           className={cn(tile, 'leading-none font-bold', mark.className)}
         >
-          {MarkIcon === undefined ? (
+          {mark.isDot === true ? (
+            // *Live*: the app's pulsing dot, in the mark's own ink.
             <span
               aria-hidden="true"
-              style={{ width: glyph }}
-              className="text-center"
+              style={{ width: glyph * 0.7, height: glyph * 0.7 }}
+              className="mr-[1.5px] animate-pulse rounded-full bg-current"
+            />
+          ) : MarkIcon === undefined ? (
+            // A number — minutes played — is set a little smaller and
+            // tighter than a single glyph, so two digits fit the sliver.
+            <span
+              aria-hidden="true"
+              style={{
+                minWidth: glyph,
+                fontSize:
+                  (mark.glyph?.length ?? 1) > 1
+                    ? Math.max(8, Math.round(glyph * 0.85))
+                    : glyph,
+              }}
+              className="nums text-center tracking-tighter"
             >
               {mark.glyph}
             </span>
@@ -242,31 +257,6 @@ function MatchupWing({
           <VenueIcon size={glyph} />
         </span>
       )}
-    </span>
-  )
-}
-
-/**
- * **His match is being played right now**: the app's live notation — a
- * pulsing accent dot, as on the score headers and the matchday picker — on
- * the portrait's top-left rim, the one corner a matchday roster leaves free.
- * A ping ring behind it, because at 8px a dot that only fades is easy to miss
- * among twenty-two portraits.
- *
- * The wrapper around the portrait must be `relative`.
- */
-export function LiveDot({ size }: { size: number }) {
-  const dot = Math.min(12, Math.max(7, Math.round(size * 0.17)))
-  return (
-    <span
-      role="img"
-      aria-label="Spiel läuft"
-      title="Spiel läuft"
-      style={{ width: dot, height: dot }}
-      className="absolute top-0 left-0 flex"
-    >
-      <span className="absolute inset-0 animate-ping rounded-full bg-accent opacity-75" />
-      <span className="relative h-full w-full rounded-full bg-accent ring-2 ring-black/60" />
     </span>
   )
 }

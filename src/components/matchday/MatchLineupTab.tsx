@@ -31,6 +31,8 @@ import {
   isScore,
 } from '@/components/player/playerFigure'
 import { PlayerMatchEventsDialog } from '@/components/player/PlayerMatchEventsDialog'
+import { matchPartMark } from '@/components/player/cornerMarks'
+import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import { MatchRoleMark, SwapMark } from '@/components/player/statGlyphs'
 import { Pitch } from '@/components/squad/Pitch'
 import {
@@ -705,6 +707,10 @@ function PitchPlayer({
   const owned = player.owner
   const label = playerLabel(player, figure)
   const swap = pitchSwap(player)
+  const mark =
+    player.involvement === undefined
+      ? undefined
+      : matchPartMark(player.involvement)
 
   /*
    * The plate's number, mid-count. Only the figure moves: the plate keeps its
@@ -738,10 +744,16 @@ function PitchPlayer({
       )}
     >
       <span className="relative">
-        <Avatar
+        {/* No opponent to split the portrait with — every player here has the
+            same one — but the tab behind it is the same one the rosters
+            wear: on the pitch, on the bench or off while the match runs, the
+            minutes he played once it is over. */}
+        <MatchupAvatar
           src={player.image}
           name={player.name}
           size={metrics.avatar}
+          fixture={undefined}
+          mark={mark}
           className={cn('ring-2', RING_CLASS[side])}
         />
         {owned !== undefined && (
@@ -757,7 +769,9 @@ function PitchPlayer({
             a match and is still climbing; red, he was taken off, so it stopped
             climbing when he walked. The mark is the app's shared `SwapMark`, so
             an arrow means the same here as on a bench row. */}
-        {swap !== undefined && (
+        {/* Only where the tab has nothing to say — it says the same thing,
+            and says when. */}
+        {swap !== undefined && mark === undefined && (
           <span
             aria-hidden="true"
             className="absolute -top-0.5 -right-0.5 flex items-center justify-center rounded-full bg-black/75 p-0.5"

@@ -317,6 +317,12 @@ Each portrait carries three things and no more:
   [duel's](duel-detail.md) does — so on a 375×844 phone the portraits are
   about 54px rather than 30;
 - the **owning manager**, top-left;
+- a **tab behind the portrait**, on its right (since 2026-12-14) — the same
+  one the rosters wear, see
+  [squad](squad.md#was-unter-dem-namen-steht): while the match runs a pulsing
+  green dot for a player on the pitch and a red arrow out for one taken off;
+  once it is over the **minutes he played**. It replaces the swap arrow
+  wherever the lineups are known;
 - a **swap arrow**, top-right, when the event feed says he was substituted —
   green or red, and which one it can be depends on the arrangement below.
 
