@@ -558,13 +558,21 @@ function SquadViews({
 }) {
   const editor = useLineupEditor({ squad, leagueId })
   const matchday = useCurrentMatchday(competitionId)
-  const day = matchday.data?.day
   /* The opponent every row and every pitch plate shows is the **next** one —
      the first matchday that has not kicked off, not the one the competition
      still calls current while it is being played. See
      [`useUpcomingMatchday`](../api/hooks/useMatchday.ts); it reads the same
      cache entry as the line above, so it costs no request. */
-  const fixtureByTeamId = useUpcomingMatchday(competitionId)?.fixtureByTeamId
+  const upcoming = useUpcomingMatchday(competitionId)
+  const fixtureByTeamId = upcoming?.fixtureByTeamId
+  /* **The expected points are filed under that same matchday**, not under the
+     one the competition calls current. Between a matchday's last whistle and
+     the next one's first, Kickbase still answers with the day just played —
+     and the [pointcast](../api/hooks/usePointcast.ts) has already dropped it
+     and published the coming one, so every plate on the editor's pitch read
+     `–` from Monday to Friday (found 2026-12-14: current 13, pointcast 14).
+     The current day is only the fallback for a season with nothing left. */
+  const day = upcoming?.day ?? matchday.data?.day
   /* And the four after it, for the Kader row's fixture panel: a
      [track](../components/squad/FixtureTrack.tsx) of three, opening to all
      five when the panel is tapped. Same cache entry again, so the longer of
