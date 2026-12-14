@@ -48,6 +48,7 @@ import {
 } from '@/components/squad/pitchMetrics'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import {
+  PitchNameLine,
   PitchSubtitleLine,
   PitchSubtitleToggle,
 } from '@/components/squad/PitchSubtitle'
@@ -781,12 +782,11 @@ function LivePitchPlayer({
         style={{ width: metrics.plateWidth, marginTop: -metrics.plateOverlap }}
         className="relative flex flex-col items-center rounded bg-black/70 px-1 py-0.5 leading-tight"
       >
-        <span
-          style={{ fontSize: metrics.nameFontSize }}
-          className="max-w-full truncate font-semibold text-white"
-        >
-          {player.name}
-        </span>
+        <PitchNameLine
+          name={player.name}
+          fixture={player.fixture}
+          metrics={metrics}
+        />
         {/* The figure, the kick-off or the market value — whichever the
             reader has the pitches set to; the opponent is in the portrait.
             Shared with the editor's pitch and with both read-only rosters. */}

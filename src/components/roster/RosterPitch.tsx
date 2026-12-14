@@ -28,7 +28,10 @@ import {
   teamSheetMark,
 } from '@/components/player/cornerMarks'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
-import { PitchSubtitleLine } from '@/components/squad/PitchSubtitle'
+import {
+  PitchNameLine,
+  PitchSubtitleLine,
+} from '@/components/squad/PitchSubtitle'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
 import type {
@@ -310,9 +313,11 @@ export function RosterPortrait({
         }}
         className="relative flex flex-col items-center rounded bg-black/70 px-0.5 py-0.5 leading-tight"
       >
-        <span className="max-w-full truncate font-semibold text-white">
-          {player.name}
-        </span>
+        <PitchNameLine
+          name={player.name}
+          fixture={player.fixture}
+          metrics={metrics}
+        />
         {/* Whichever reading the pitch is set to. The opponent is in the
             portrait above — see
             [`MatchupAvatar`](../player/MatchupAvatar.tsx). Shared with the

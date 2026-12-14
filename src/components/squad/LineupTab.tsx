@@ -38,6 +38,7 @@ import {
 } from '@/components/squad/pitchMetrics'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import {
+  PitchNameLine,
   PitchSubtitleLine,
   PitchSubtitleToggle,
 } from '@/components/squad/PitchSubtitle'
@@ -928,12 +929,11 @@ function PlayerFace({
            digit being clipped. */
         className="relative flex flex-col items-center gap-0.5 rounded bg-black/70 px-0.5 py-0.5 leading-tight"
       >
-        <span
-          style={{ fontSize: metrics.nameFontSize }}
-          className="max-w-full truncate font-semibold text-white"
-        >
-          {player.lastName}
-        </span>
+        <PitchNameLine
+          name={player.lastName}
+          fixture={fixture}
+          metrics={metrics}
+        />
         {/* What he is expected to score, when he kicks off or what he is
             worth — see [`PitchSubtitleLine`](./PitchSubtitle.tsx). The
             opponent's crest left this line for the portrait above on

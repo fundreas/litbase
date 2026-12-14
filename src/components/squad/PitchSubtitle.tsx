@@ -243,34 +243,18 @@ export function PitchSubtitleLine({
       )
   }
 
-  /* **The two flanks**: *will he start* on the left, *home or away* on the
-     right, the figure between them. They were corner badges on the portrait
-     until 2026-12-14 and read as things stuck onto it; down here they are
-     part of the line that is about his match anyway.
+  /* ***Will he start*, to the left of the figure** — the two are the plate's
+     two forecasts, so they share its second line; *home or away* rides on the
+     name above, see {@link PitchNameLine}. Both were corner badges on the
+     portrait until 2026-12-14, then both flanked the figure, which crowded
+     the one number the plate is for.
 
-     The figure is what the plate is for, so the flanks are what give way:
-     both need a plate of about 56px (a 44px portrait), the mark alone about
-     48px, and below that the line is the figure and nothing else — the
-     tooltip and the breakdown still say both. */
+     The figure still has priority: no mark on a plate under 48px, and none on
+     the market-value reading, which is six characters behind a coin and not
+     about the match at all. */
   const flank = Math.round(metrics.nameFontSize * 0.95)
-  /* And two readings have no room to share. A market value is six characters
-     behind a coin and is not about the match at all, so it stands alone; and
-     once his match has begun the venue is yesterday's news while the score —
-     and the prediction marked beside it — wants the width. The mark stays
-     through the match: a club's sheet says who is on the bench. */
-  const isAboutMatch = mode !== 'marketValue'
-  const showsVenue =
-    isAboutMatch &&
-    scored === undefined &&
-    fixture !== undefined &&
-    metrics.plateWidth >= 56
   const showsMark =
-    isAboutMatch && mark !== undefined && metrics.plateWidth >= 48
-  const venueLabel =
-    fixture === undefined
-      ? ''
-      : `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`
-  const VenueIcon = fixture?.isHome === true ? House : PlaneTakeoff
+    mode !== 'marketValue' && mark !== undefined && metrics.plateWidth >= 48
   const MarkIcon = mark?.icon
 
   return (
@@ -278,10 +262,7 @@ export function PitchSubtitleLine({
       // A full text line even where there is nothing to print, so the card
       // the sizing search measured keeps its shape on every reading.
       style={{ fontSize: metrics.nameFontSize, minHeight: '1.25em' }}
-      className={cn(
-        'flex w-full max-w-full items-center gap-0.5 leading-tight',
-        showsVenue && showsMark ? 'justify-between' : 'justify-center',
-      )}
+      className="flex max-w-full items-center justify-center gap-1 leading-tight"
     >
       {showsMark && (
         <span
@@ -312,14 +293,51 @@ export function PitchSubtitleLine({
         </span>
       )}
       {content}
+    </span>
+  )
+}
+
+/**
+ * **The first line of a player card on the grass**: his name, and behind it
+ * whether the match is at home — the house or the aeroplane the
+ * [fixture badge](./FixtureBadge.tsx) wears.
+ *
+ * The opponent himself is in the [portrait](../player/MatchupAvatar.tsx);
+ * this is the qualifier on it, and it sits with the name rather than with the
+ * figure so the second line stays one number. It costs the name about a
+ * character and a half, which is why a plate under 50px goes without — there
+ * the name is four characters already.
+ */
+export function PitchNameLine({
+  name,
+  fixture,
+  metrics,
+}: {
+  name: string
+  fixture: TeamFixture | undefined
+  metrics: PlayerMetrics
+}) {
+  const showsVenue = fixture !== undefined && metrics.plateWidth >= 50
+  const VenueIcon = fixture?.isHome === true ? House : PlaneTakeoff
+  const venueLabel =
+    fixture === undefined
+      ? ''
+      : `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`
+
+  return (
+    <span
+      style={{ fontSize: metrics.nameFontSize }}
+      className="flex max-w-full items-center justify-center gap-0.5"
+    >
+      <span className="min-w-0 truncate font-semibold text-white">{name}</span>
       {showsVenue && (
         <span
           role="img"
           aria-label={venueLabel}
           title={venueLabel}
-          className="flex shrink-0 text-white/70"
+          className="flex shrink-0 text-white/65"
         >
-          <VenueIcon size={flank} />
+          <VenueIcon size={Math.round(metrics.nameFontSize * 0.9)} />
         </span>
       )}
     </span>

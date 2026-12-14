@@ -1463,13 +1463,13 @@ chip in the pitch's top-right corner decides what that second line says,
 circle is cut diagonally from top-right to bottom-left, **off-centre**: the
 player keeps about two thirds of it, and the opponent's crest takes the
 lower-right wedge, on a ground of **its own colours** — the crest enlarged and
-blurred under a dark wash. Home or away is **not on the portrait**: it flanks the figure on the plate's
-second line — *will he start* (the start probability, or the club's sheet once
-it exists) as a small disc on the left, the house or the aeroplane on the
-right. Corner badges were tried three ways on 2026-12-14 and each read as
-something stuck onto the picture. The figure has priority: the flanks need a
-plate of about 56px, are not drawn on the *Marktwert* reading, and the venue
-goes once his match has begun. The duel's and a manager's lineup pitch carry the start probability the
+blurred under a dark wash. Home or away is **not on the portrait**: the house or the aeroplane follows
+the **name** on the plate's first line, and *will he start* (the start
+probability, or the club's sheet once it exists) is a small disc before the
+**figure** on the second. Corner badges were tried three ways on 2026-12-14
+and each read as something stuck onto the picture; both marks on one line
+crowded the figure. Narrow plates go without (venue under 50px, mark under
+48px), and the mark is not drawn on the *Marktwert* reading. The duel's and a manager's lineup pitch carry the start probability the
 same way, for matches still to come. It is [`MatchupAvatar`](../../src/components/player/MatchupAvatar.tsx),
 drawn by the lineup editor, the live view and the read-only rosters (duel,
 manager). The crest used to be on the plate's second line, last only on the
