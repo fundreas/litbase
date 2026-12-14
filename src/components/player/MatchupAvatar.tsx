@@ -1,10 +1,5 @@
-import { House, PlaneTakeoff } from 'lucide-react'
-import type { ComponentType } from 'react'
-
 import type { TeamFixture } from '@/api/models'
 import { cdnUrl } from '@/api/cdn'
-import type { CornerMark } from '@/components/player/cornerMarks'
-import { cornerBadgeSize } from '@/components/squad/pitchMetrics'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
 
@@ -34,20 +29,21 @@ import { cn } from '@/lib/cn'
  *   because a dark crest on its own darkened colours would sink.
  * - **The crest sits high in the wedge**, because the name plate rides up over
  *   the lowest 15 % of the portrait and would otherwise eat it.
- * - **Home or away is the lower disc of the corner capsule** — see
- *   {@link CornerBadge}: the player's {@link CornerMark} on top (will he
- *   start), the house or the aeroplane on black beneath it, one object down
- *   the right rim. With no mark, the house or aeroplane is a disc on its own.
+ * - **Home or away is not on the portrait at all.** It was a black disc on
+ *   the rim, then half of a split corner badge, then a capsule down the right
+ *   edge — each of them something stuck onto a picture that was finally
+ *   clean (Andreas, 2026-12-14). It now flanks the figure on the plate
+ *   underneath, opposite *will he start* — see
+ *   [`PitchSubtitleLine`](../squad/PitchSubtitle.tsx).
  *
- * A player whose club has no match is simply the whole portrait, with his
- * mark alone in the corner: no wedge is the bye.
+ * A player whose club has no match is simply the whole portrait: no wedge is
+ * the bye.
  */
 export function MatchupAvatar({
   src,
   name,
   size,
   fixture,
-  mark,
   className,
 }: {
   src?: string | null
@@ -55,21 +51,13 @@ export function MatchupAvatar({
   size: number
   /** His match on the matchday the pitch is about; `undefined` for a bye. */
   fixture: TeamFixture | undefined
-  /** Will he start, or did he — the upper half of the corner badge. */
-  mark?: CornerMark | undefined
   /** The ring, applied to the circle itself. */
   className?: string
 }) {
   if (fixture === undefined) {
-    return (
-      <span className="relative inline-flex shrink-0 align-middle">
-        <Avatar src={src} name={name} size={size} className={className} />
-        <CornerBadge avatar={size} mark={mark} venue={undefined} />
-      </span>
-    )
+    return <Avatar src={src} name={name} size={size} className={className} />
   }
 
-  const Icon = fixture.isHome ? House : PlaneTakeoff
   const label = `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`
   const crest = Math.round(size * 0.36)
   const tint = cdnUrl(fixture.opponentImage)
@@ -137,81 +125,6 @@ export function MatchupAvatar({
           className="absolute inset-0 bg-[linear-gradient(to_bottom_right,transparent_calc(60%-0.8px),rgb(255_255_255/0.9)_calc(60%-0.8px),rgb(255_255_255/0.9)_calc(60%+0.8px),transparent_calc(60%+0.8px))]"
         />
       </span>
-      <CornerBadge avatar={size} mark={mark} venue={{ icon: Icon, label }} />
-    </span>
-  )
-}
-
-function MarkGlyph({ mark, size }: { mark: CornerMark; size: number }) {
-  const Icon = mark.icon
-  return Icon === undefined ? (
-    <span
-      aria-hidden="true"
-      style={{ fontSize: Math.round(size * 1.15) }}
-      className="leading-none font-bold"
-    >
-      {mark.glyph}
-    </span>
-  ) : (
-    <Icon size={size} className="shrink-0 stroke-[3.5]" />
-  )
-}
-
-/**
- * The top-right badge: a **capsule of two equal discs**, the player's mark
- * over the venue, riding down the portrait's right rim to where the wedge
- * begins. One disc where there is only one thing to say, nothing where there
- * is neither.
- *
- * It was one circle cut along the portrait's diagonal first. That halved each
- * glyph's room into a triangle, so neither could sit in the middle of its half
- * and both shrank to fit — the badge read as a smudge at phone sizes (Andreas,
- * 2026-12-14). Two whole discs keep each glyph centred and at the size every
- * other corner mark in the app draws it.
- */
-function CornerBadge({
-  avatar,
-  mark,
-  venue,
-}: {
-  avatar: number
-  mark: CornerMark | undefined
-  venue:
-    | { icon: ComponentType<{ size?: number | string }>; label: string }
-    | undefined
-}) {
-  if (mark === undefined && venue === undefined) return null
-
-  const cell = cornerBadgeSize(avatar)
-  const glyph = Math.round(cell * 0.62)
-  const label = [mark?.label, venue?.label].filter(Boolean).join(' · ')
-  const VenueIcon = venue?.icon
-
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      // The same ring and the same half-step outside the circle as the status
-      // mark in the opposite corner, so the two read as a pair.
-      className="absolute -top-0.5 -right-0.5 flex flex-col overflow-hidden rounded-full shadow-sm ring-2 shadow-black/50 ring-white/85"
-    >
-      {mark !== undefined && (
-        <span
-          style={{ width: cell, height: cell, background: mark.background }}
-          className={cn('flex items-center justify-center', mark.className)}
-        >
-          <MarkGlyph mark={mark} size={glyph} />
-        </span>
-      )}
-      {VenueIcon !== undefined && (
-        <span
-          style={{ width: cell, height: cell }}
-          className="flex items-center justify-center bg-[#0b0e12] text-white"
-        >
-          <VenueIcon size={glyph} />
-        </span>
-      )}
     </span>
   )
 }

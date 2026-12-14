@@ -1,7 +1,8 @@
-import { Coins } from 'lucide-react'
+import { Coins, House, PlaneTakeoff } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { PlayerFigure, TeamFixture } from '@/api/models'
+import type { CornerMark } from '@/components/player/cornerMarks'
 import {
   figureDescription,
   figureLabel,
@@ -127,6 +128,7 @@ export function PitchSubtitleLine({
   marketValue,
   metrics,
   isRunning,
+  mark,
 }: {
   /** The player's one figure, from [`playerFigure`](../../api/models.ts). */
   figure: PlayerFigure
@@ -151,6 +153,12 @@ export function PitchSubtitleLine({
   metrics: PlayerMetrics
   /** Is his match being played right now? Tints the figure. */
   isRunning: boolean
+  /**
+   * **Will he start** — the start probability, or the club's sheet once it
+   * exists — drawn as a small disc to the left of the figure. See
+   * [`CornerMark`](../player/cornerMarks.ts).
+   */
+  mark?: CornerMark | undefined
 }) {
   const { preferences } = usePreferences()
   const mode = preferences.pitchSubtitle
@@ -235,14 +243,85 @@ export function PitchSubtitleLine({
       )
   }
 
+  /* **The two flanks**: *will he start* on the left, *home or away* on the
+     right, the figure between them. They were corner badges on the portrait
+     until 2026-12-14 and read as things stuck onto it; down here they are
+     part of the line that is about his match anyway.
+
+     The figure is what the plate is for, so the flanks are what give way:
+     both need a plate of about 56px (a 44px portrait), the mark alone about
+     48px, and below that the line is the figure and nothing else — the
+     tooltip and the breakdown still say both. */
+  const flank = Math.round(metrics.nameFontSize * 0.95)
+  /* And two readings have no room to share. A market value is six characters
+     behind a coin and is not about the match at all, so it stands alone; and
+     once his match has begun the venue is yesterday's news while the score —
+     and the prediction marked beside it — wants the width. The mark stays
+     through the match: a club's sheet says who is on the bench. */
+  const isAboutMatch = mode !== 'marketValue'
+  const showsVenue =
+    isAboutMatch &&
+    scored === undefined &&
+    fixture !== undefined &&
+    metrics.plateWidth >= 56
+  const showsMark =
+    isAboutMatch && mark !== undefined && metrics.plateWidth >= 48
+  const venueLabel =
+    fixture === undefined
+      ? ''
+      : `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`
+  const VenueIcon = fixture?.isHome === true ? House : PlaneTakeoff
+  const MarkIcon = mark?.icon
+
   return (
     <span
       // A full text line even where there is nothing to print, so the card
       // the sizing search measured keeps its shape on every reading.
       style={{ fontSize: metrics.nameFontSize, minHeight: '1.25em' }}
-      className="flex max-w-full items-center justify-center gap-0.5 leading-tight"
+      className={cn(
+        'flex w-full max-w-full items-center gap-0.5 leading-tight',
+        showsVenue && showsMark ? 'justify-between' : 'justify-center',
+      )}
     >
+      {showsMark && (
+        <span
+          role="img"
+          aria-label={mark.label}
+          title={mark.label}
+          style={{
+            width: flank,
+            height: flank,
+            background: mark.background,
+            fontSize: Math.round(flank * 0.8),
+          }}
+          className={cn(
+            // A hairline ring, because the darkest tier is nearly the plate's own
+            // black and would otherwise be a glyph with no disc.
+            'flex shrink-0 items-center justify-center rounded-full leading-none font-bold ring-1 ring-white/30',
+            mark.className,
+          )}
+        >
+          {MarkIcon === undefined ? (
+            <span aria-hidden="true">{mark.glyph}</span>
+          ) : (
+            <MarkIcon
+              size={Math.round(flank * 0.7)}
+              className="shrink-0 stroke-[3.5]"
+            />
+          )}
+        </span>
+      )}
       {content}
+      {showsVenue && (
+        <span
+          role="img"
+          aria-label={venueLabel}
+          title={venueLabel}
+          className="flex shrink-0 text-white/70"
+        >
+          <VenueIcon size={flank} />
+        </span>
+      )}
     </span>
   )
 }

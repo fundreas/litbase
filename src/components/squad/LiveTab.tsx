@@ -772,11 +772,6 @@ function LivePitchPlayer({
           name={player.name}
           size={metrics.avatar}
           fixture={player.fixture}
-          // The club's sheet, once there is one — the button already spells
-          // the role out for a screen reader.
-          mark={
-            player.sheet === undefined ? undefined : teamSheetMark(player.sheet)
-          }
           className={cn('ring-2', isRunning ? 'ring-accent' : 'ring-white/70')}
         />
       </span>
@@ -801,6 +796,9 @@ function LivePitchPlayer({
           expected={entry}
           forecast={forecast}
           marketValue={marketValue}
+          mark={
+            player.sheet === undefined ? undefined : teamSheetMark(player.sheet)
+          }
           metrics={metrics}
           isRunning={isRunning}
         />

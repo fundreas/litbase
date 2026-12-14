@@ -862,13 +862,6 @@ function PlayerFace({
           name={player.lastName}
           size={metrics.avatar}
           fixture={fixture}
-          /* Will he start — the upper half of the corner badge, whose lower
-             half is home or away. */
-          mark={
-            startProbability === undefined
-              ? undefined
-              : startProbabilityMark(startProbability)
-          }
           className="ring-2 ring-white/70"
         />
         {/* Top-*left*. This mark had the top-right corner first; the
@@ -956,6 +949,11 @@ function PlayerFace({
              [`useRosterMarketValue`](../../api/hooks/useRosterMarketValue.ts)
              — and this one never does. */
           marketValue={player.marketValue}
+          mark={
+            startProbability === undefined
+              ? undefined
+              : startProbabilityMark(startProbability)
+          }
           metrics={metrics}
           isRunning={false}
         />

@@ -287,7 +287,6 @@ export function RosterPortrait({
           name={player.name}
           size={metrics.avatar}
           fixture={player.fixture}
-          mark={mark}
           className={cn('ring-2', RING_CLASS[ring])}
         />
       </span>
@@ -325,6 +324,7 @@ export function RosterPortrait({
           expected={entry}
           forecast={forecast}
           marketValue={marketValue}
+          mark={mark}
           metrics={metrics}
           isRunning={isRunning}
         />
