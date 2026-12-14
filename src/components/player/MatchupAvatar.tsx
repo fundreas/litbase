@@ -34,13 +34,10 @@ import { cn } from '@/lib/cn'
  *   because a dark crest on its own darkened colours would sink.
  * - **The crest sits high in the wedge**, because the name plate rides up over
  *   the lowest 15 % of the portrait and would otherwise eat it.
- * - **Home or away is the lower half of the corner badge.** The top-right
- *   badge repeats the portrait's own cut: the upper-left half is the player's
- *   {@link CornerMark} — will he start — and the lower-right half the house
- *   or the aeroplane, on black. It was a separate black disc on the rim beside
- *   the crest first, which read as something stuck on rather than part of the
- *   portrait (Andreas, 2026-12-14). With no mark to share the badge with, the
- *   house or aeroplane has the whole of it.
+ * - **Home or away is the lower disc of the corner capsule** — see
+ *   {@link CornerBadge}: the player's {@link CornerMark} on top (will he
+ *   start), the house or the aeroplane on black beneath it, one object down
+ *   the right rim. With no mark, the house or aeroplane is a disc on its own.
  *
  * A player whose club has no match is simply the whole portrait, with his
  * mark alone in the corner: no wedge is the bye.
@@ -145,10 +142,6 @@ export function MatchupAvatar({
   )
 }
 
-/** The hairline along a badge's own diagonal — the portrait's seam, in small. */
-const BADGE_SEAM =
-  'bg-[linear-gradient(to_bottom_right,transparent_calc(50%-0.6px),rgb(255_255_255/0.9)_calc(50%-0.6px),rgb(255_255_255/0.9)_calc(50%+0.6px),transparent_calc(50%+0.6px))]'
-
 function MarkGlyph({ mark, size }: { mark: CornerMark; size: number }) {
   const Icon = mark.icon
   return Icon === undefined ? (
@@ -165,9 +158,16 @@ function MarkGlyph({ mark, size }: { mark: CornerMark; size: number }) {
 }
 
 /**
- * The top-right badge: the player's mark, the venue, or — cut along the same
- * diagonal as the portrait — both. Pulled slightly outside the circle so it
- * clears the portrait's own curve. Nothing at all where there is neither.
+ * The top-right badge: a **capsule of two equal discs**, the player's mark
+ * over the venue, riding down the portrait's right rim to where the wedge
+ * begins. One disc where there is only one thing to say, nothing where there
+ * is neither.
+ *
+ * It was one circle cut along the portrait's diagonal first. That halved each
+ * glyph's room into a triangle, so neither could sit in the middle of its half
+ * and both shrank to fit — the badge read as a smudge at phone sizes (Andreas,
+ * 2026-12-14). Two whole discs keep each glyph centred and at the size every
+ * other corner mark in the app draws it.
  */
 function CornerBadge({
   avatar,
@@ -182,73 +182,36 @@ function CornerBadge({
 }) {
   if (mark === undefined && venue === undefined) return null
 
-  const base = cornerBadgeSize(avatar)
+  const cell = cornerBadgeSize(avatar)
+  const glyph = Math.round(cell * 0.62)
   const label = [mark?.label, venue?.label].filter(Boolean).join(' · ')
-  const shell =
-    'absolute flex items-center justify-center overflow-hidden rounded-full ring-2 ring-white/85'
-
-  if (mark === undefined || venue === undefined) {
-    const VenueIcon = venue?.icon
-    return (
-      <span
-        role="img"
-        aria-label={label}
-        title={label}
-        style={{ width: base, height: base, background: mark?.background }}
-        className={cn(
-          shell,
-          '-top-0.5 -right-0.5',
-          mark === undefined ? 'bg-[#0b0e12] text-white' : mark.className,
-        )}
-      >
-        {mark !== undefined ? (
-          <MarkGlyph mark={mark} size={Math.round(base * 0.62)} />
-        ) : (
-          VenueIcon !== undefined && (
-            <VenueIcon size={Math.round(base * 0.62)} />
-          )
-        )}
-      </span>
-    )
-  }
-
-  /* Two glyphs need more room than one, so the shared badge is a third
-     larger — each half then holds its glyph at about the size a 13px badge
-     gives a single one. */
-  const size = Math.round(base * 1.35)
-  const glyph = Math.round(size * 0.4)
-  const inset = Math.round(size * 0.11)
-  const VenueIcon = venue.icon
+  const VenueIcon = venue?.icon
 
   return (
     <span
       role="img"
       aria-label={label}
       title={label}
-      style={{ width: size, height: size }}
-      className={cn(shell, '-top-1 -right-1 bg-[#0b0e12] text-white')}
+      // The same ring and the same half-step outside the circle as the status
+      // mark in the opposite corner, so the two read as a pair.
+      className="absolute -top-0.5 -right-0.5 flex flex-col overflow-hidden rounded-full shadow-sm ring-2 shadow-black/50 ring-white/85"
     >
-      <span
-        style={{ background: mark.background }}
-        className={cn(
-          'absolute inset-0 [clip-path:polygon(0_0,100%_0,0_100%)]',
-          mark.className,
-        )}
-      >
+      {mark !== undefined && (
         <span
-          style={{ left: inset, top: inset, width: glyph, height: glyph }}
-          className="absolute flex items-center justify-center"
+          style={{ width: cell, height: cell, background: mark.background }}
+          className={cn('flex items-center justify-center', mark.className)}
         >
           <MarkGlyph mark={mark} size={glyph} />
         </span>
-      </span>
-      <span
-        style={{ right: inset, bottom: inset, width: glyph, height: glyph }}
-        className="absolute flex items-center justify-center"
-      >
-        <VenueIcon size={glyph} />
-      </span>
-      <span aria-hidden="true" className={cn('absolute inset-0', BADGE_SEAM)} />
+      )}
+      {VenueIcon !== undefined && (
+        <span
+          style={{ width: cell, height: cell }}
+          className="flex items-center justify-center bg-[#0b0e12] text-white"
+        >
+          <VenueIcon size={glyph} />
+        </span>
+      )}
     </span>
   )
 }
