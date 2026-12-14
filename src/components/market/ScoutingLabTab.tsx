@@ -18,6 +18,8 @@ import {
   type TeamFixture,
 } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
+import { useExpectedPointsSheet } from '@/components/squad/ExpectedPointsSheet'
+import { useExpectedPoints } from '@/lib/expectedPoints'
 import { ClubWatermark } from '@/components/player/ClubWatermark'
 import { FixtureBadge } from '@/components/squad/FixtureBadge'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
@@ -71,8 +73,10 @@ import {
  *
  * ## The rows
  *
- * The expected points are the row's subject and get the panel at its end, in
- * the forecast amber every other model figure in the app wears. A **listed**
+ * The expected points are the row's subject and get the panel at its end —
+ * the reader's own guess where he typed one, else the model's, in the
+ * badge's colours for each — and the panel opens the expected-points sheet
+ * to type one. A **listed**
  * row takes the accent edge and becomes a bid button — the same dialog the
  * *Markt* rows open, at the same `#offer:` hash — while the portrait still
  * opens his page. An unlisted row is one link to his page, the scout list's
@@ -157,6 +161,43 @@ export function ScoutingLabTab({
         (id) => ownership.byPlayerId.get(id)?.isViewer === true,
       ).length
     : undefined
+
+  /* **The reader's own figures win.** Filed per matchday, under the one the
+     prediction is about, so a guess typed in the sheet below lands on this
+     list — and re-sorts it — the moment it is saved. */
+  const prediction = pointcast.data ?? undefined
+  const guesses = useExpectedPoints(prediction?.matchday)
+  /* Built once the squads are in — never from a half-loaded ownership map —
+     and empty until then. At top level rather than in the branches below,
+     because the sheet resolves its `#expected:` hash against it. */
+  const rows =
+    prediction !== undefined && ownership.isComplete
+      ? labRows(
+          prediction.byPlayerId.values(),
+          ownership.byPlayerId,
+          listings,
+          {
+            includeOwn,
+            guesses,
+          },
+        )
+      : []
+  /* **The expected-points sheet**, at `#expected:<playerId>` — the same
+     dialog the Kader and a rival's squad open, so a figure typed here is the
+     figure there. It resolves against every row, not just the batch drawn,
+     so a refreshed link to a player fifty rows down still opens. */
+  const expectedSheet = useExpectedPointsSheet({
+    matchday: prediction?.matchday,
+    resolve: (playerId) => {
+      const row = rows.find((one) => one.prediction.playerId === playerId)
+      if (row === undefined || prediction === undefined) return undefined
+      return {
+        id: playerId,
+        name: row.name,
+        fixture: labFixture(matchdays, prediction.matchday, row.teamId),
+      }
+    },
+  })
 
   const chip = (
     <div className={CHIP_ROW} role="group" aria-label="Filter">
@@ -258,12 +299,6 @@ export function ScoutingLabTab({
       return <ErrorState error={marketError} onRetry={onMarketRetry} />
     }
 
-    const rows = labRows(
-      pointcast.data.byPlayerId.values(),
-      ownership.byPlayerId,
-      listings,
-      { includeOwn },
-    )
     const shown = filterLab(rows, onlyListed)
     const shownOwn = shown.filter((row) => row.isOwn === true).length
     const shownFree = shown.length - shownOwn
@@ -319,6 +354,7 @@ export function ScoutingLabTab({
           day={pointcast.data.matchday}
           now={now}
           onOffer={onOffer}
+          onExpected={expectedSheet.open}
         />
       </>
     )
@@ -328,6 +364,7 @@ export function ScoutingLabTab({
     <div className="flex flex-col gap-3">
       {isCovered && chip}
       {body}
+      {expectedSheet.sheet}
     </div>
   )
 }
@@ -355,6 +392,7 @@ function LabList({
   day,
   now,
   onOffer,
+  onExpected,
 }: {
   rows: LabRowModel[]
   leagueId: string
@@ -364,6 +402,7 @@ function LabList({
   day: number
   now: number
   onOffer: (playerId: string) => void
+  onExpected: (playerId: string) => void
 }) {
   const [count, setCount] = useState(LAB_BATCH)
   // Stable, because the sentinel's observer is re-armed whenever it changes —
@@ -400,6 +439,9 @@ function LabList({
             now={now}
             onOffer={() => {
               onOffer(row.prediction.playerId)
+            }}
+            onExpected={() => {
+              onExpected(row.prediction.playerId)
             }}
           />
         ))}
@@ -521,6 +563,7 @@ function LabRow({
   day,
   now,
   onOffer,
+  onExpected,
 }: {
   row: LabRowModel
   rank: number
@@ -534,6 +577,8 @@ function LabRow({
   day: number
   now: number
   onOffer: () => void
+  /** Opens the expected-points sheet on him. */
+  onExpected: () => void
 }) {
   const { prediction, listing } = row
   const isListed = listing !== undefined
@@ -638,22 +683,43 @@ function LabRow({
     </span>
   )
 
+  const fixturePanel = (
+    <span className={FIXTURE_PANEL}>
+      <FixtureBadge fixture={fixture} size="md" day={day} />
+    </span>
+  )
+
+  /* **The figure is a button of its own** — a sibling of the row's link or
+     bid button, never inside it, because a control inside a control is
+     neither. It opens the expected-points sheet, which is where a guess is
+     typed; the colour then says whose figure it is, in the vocabulary of the
+     [badge](../squad/ExpectedPointsBadge.tsx) everywhere else: accent for the
+     reader's own, the forecast amber for the model's. */
+  const forecast = `Prognose ${points(prediction.expected)} (${points(prediction.low)}–${points(prediction.high)})`
+  const figureLabel = row.isGuess
+    ? `Deine Schätzung: ${points(row.expected)} Punkte · ${forecast}`
+    : `${forecast} Punkte`
   const panel = (
-    <>
-      <span className={FIXTURE_PANEL}>
-        <FixtureBadge fixture={fixture} size="md" day={day} />
+    <button
+      type="button"
+      onClick={onExpected}
+      aria-label={`${figureLabel} — für ${row.name} ändern`}
+      title={figureLabel}
+      className={cn(
+        PANEL,
+        'transition-colors hover:bg-surface-2',
+        'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset',
+        row.isGuess ? 'text-accent' : 'text-warning',
+      )}
+    >
+      <Target size={11} aria-hidden="true" />
+      <span className="nums text-base leading-none font-bold">
+        {points(row.expected)}
       </span>
-      <span
-        className={PANEL}
-        title={`Prognose: ${points(prediction.expected)} Punkte (${points(prediction.low)}–${points(prediction.high)})`}
-      >
-        <Target size={11} aria-hidden="true" className="text-warning" />
-        <span className="nums text-base leading-none font-bold text-warning">
-          {points(prediction.expected)}
-        </span>
-        <span className="text-[0.625rem] leading-none text-faint">Pkt.</span>
+      <span className="text-[0.625rem] leading-none text-faint">
+        {row.isGuess ? 'deine' : 'Pkt.'}
       </span>
-    </>
+    </button>
   )
 
   return (
@@ -691,19 +757,23 @@ function LabRow({
             className="flex min-w-0 flex-1 items-stretch text-left transition-colors hover:bg-surface-2"
           >
             {lane}
-            {panel}
+            {fixturePanel}
           </button>
+          {panel}
         </>
       ) : (
-        <Link
-          to={playerLink}
-          aria-label={`${row.name} öffnen`}
-          className="flex min-w-0 flex-1 items-stretch transition-colors hover:bg-surface-2"
-        >
-          {portrait}
-          {lane}
+        <>
+          <Link
+            to={playerLink}
+            aria-label={`${row.name} öffnen`}
+            className="flex min-w-0 flex-1 items-stretch transition-colors hover:bg-surface-2"
+          >
+            {portrait}
+            {lane}
+            {fixturePanel}
+          </Link>
           {panel}
-        </Link>
+        </>
       )}
     </li>
   )

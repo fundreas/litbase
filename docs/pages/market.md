@@ -1267,14 +1267,17 @@ it is.
 
 ### One sort, one tie-break
 
-**Expected points, highest first, and nothing else to choose.** The figure is
-the **raw pointcast** `xP` for the matchday the page is on
-(`useCurrentMatchday`), not the Kader's
-[`useExpectedPointsView`](../../src/components/squad/useExpectedPointsView.ts):
-that one mixes in figures the reader typed by hand for his own players, and
-nobody on this list is his. Equal predictions are common at the bottom of the
-file, so ties break on market value, then name (German collation), then id — a
-total order, so rows never swap between renders.
+**Expected points, highest first, and nothing else to choose — and the
+reader's own figure wins.** Where he has typed a guess for the matchday, that
+is the figure the row shows and the list sorts by; everywhere else it is the
+pointcast's `xP`. The same rule as every other expected-points screen
+([`expectedPointsView`](../../src/lib/expectedPoints.ts)): a guess is the
+reader correcting the model, and a list ordered by the figure he has overruled
+would be ordering by a number he no longer believes. (The first version sorted
+by the raw pointcast only; Andreas reversed that on 2026-12-14.) Equal
+predictions are common at the bottom of the file, so ties break on market
+value, then name (German collation), then id — a total order, so rows never
+swap between renders.
 
 **The page's matchday, or the next one when its file is gone.** The run
 publishes only the coming matchday and drops the last, so from the morning
@@ -1306,9 +1309,15 @@ chance to arrive, so it waits for the market and reports the market's error.
 
 ### Rows, and what a tap does
 
-The **expected points** are the row's subject: the panel at the end, in the
-forecast amber every model figure in the app wears, with the 20–80 % range in
-its tooltip. The rank leads the name, because on a list of three hundred
+The **expected points** are the row's subject: the panel at the end, with the
+model's 20–80 % range in its tooltip. It is **a button of its own** — a sibling
+of the row's link or bid button, not inside it — and opens the
+[expected-points sheet](../../src/components/squad/ExpectedPointsDialog.tsx) at
+`#expected:<playerId>`, the same dialog the Kader uses, filed under the
+matchday the prediction is for. A saved guess re-sorts the list at once. The
+colour says whose figure it is, as the badge does everywhere: the forecast
+amber for the model's, the accent — with *deine* under it — for the reader's
+own. The rank leads the name, because on a list of three hundred
 "where is he in it" is half of what the figure means.
 
 The third line is **will he play**, in two voices side by side: Kickbase's own

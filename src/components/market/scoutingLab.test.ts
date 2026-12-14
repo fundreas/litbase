@@ -72,7 +72,7 @@ describe('labRows', () => {
       nobody,
       [],
     )
-    expect(rows.map((row) => row.prediction.expected)).toEqual([210, 95, 40])
+    expect(rows.map((row) => row.expected)).toEqual([210, 95, 40])
   })
 
   it('breaks a tie on market value, then on name, then on id', () => {
@@ -138,6 +138,24 @@ describe('labRows', () => {
       [],
     )
     expect(row?.name).toBe('42')
+  })
+})
+
+describe('labRows with guesses', () => {
+  it("shows and sorts by the reader's own figure where he typed one", () => {
+    const rows = labRows(
+      [prediction('1', 100), prediction('2', 90), prediction('3', 80)],
+      nobody,
+      [],
+      { guesses: { '3': 150, '1': 20 } },
+    )
+    expect(
+      rows.map((row) => [row.prediction.playerId, row.expected, row.isGuess]),
+    ).toEqual([
+      ['3', 150, true],
+      ['2', 90, false],
+      ['1', 20, true],
+    ])
   })
 })
 

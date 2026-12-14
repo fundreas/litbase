@@ -36,6 +36,17 @@ const NAMES = new Intl.Collator('de')
  */
 export interface LabRowModel {
   prediction: PointcastPrediction
+  /**
+   * **The figure the row shows and the list is sorted by**: the reader's own
+   * guess for this matchday where he typed one, the pointcast's `expected`
+   * everywhere else — the rule every other expected-points screen follows
+   * ([`expectedPointsView`](../../lib/expectedPoints.ts)). A guess is the
+   * reader correcting the model, and a list ordered by the figure he has
+   * just overruled would be ordering by a number he no longer believes.
+   */
+  expected: number
+  /** `true` when {@link expected} is the reader's guess, not the model's. */
+  isGuess: boolean
   /** His Kickbase listing, when there is one. Never a manager's. */
   listing?: MarketListing
   name: string
@@ -62,7 +73,7 @@ export interface LabRowModel {
  * - `listings` — Kickbase's own live listings. A manager's listing is never
  *   joined; its player is owned, and excluded by `owned` anyway.
  *
- * Ordered by expected points, then by market value, then by name, then by id:
+ * Ordered by expected points — a guess where there is one — then by market value, then by name, then by id:
  * equal predictions are common at the bottom of the file, where a few hundred
  * fringe players share a handful of figures, and an order that is not total
  * reshuffles those rows between renders for no reason the reader can see.
@@ -71,7 +82,14 @@ export function labRows(
   predictions: Iterable<PointcastPrediction>,
   owned: { get: (playerId: string) => { isViewer: boolean } | undefined },
   listings: readonly MarketListing[],
-  { includeOwn = false }: { includeOwn?: boolean } = {},
+  {
+    includeOwn = false,
+    guesses = {},
+  }: {
+    includeOwn?: boolean
+    /** The reader's own figures for the prediction's matchday, by player. */
+    guesses?: Readonly<Record<string, number>>
+  } = {},
 ): LabRowModel[] {
   const byPlayer = new Map(
     listings
@@ -85,8 +103,11 @@ export function labRows(
     const isOwn = owner?.isViewer === true
     if (owner !== undefined && !(isOwn && includeOwn)) continue
     const listing = byPlayer.get(prediction.playerId)
+    const guess = guesses[prediction.playerId]
     rows.push({
       prediction,
+      expected: guess ?? prediction.expected,
+      isGuess: guess !== undefined,
       ...(listing === undefined ? {} : { listing }),
       name: listing?.lastName ?? prediction.name ?? prediction.playerId,
       position: listing?.position ?? prediction.position,
@@ -98,7 +119,7 @@ export function labRows(
 
   return rows.sort(
     (a, b) =>
-      b.prediction.expected - a.prediction.expected ||
+      b.expected - a.expected ||
       (b.marketValue ?? 0) - (a.marketValue ?? 0) ||
       NAMES.compare(a.name, b.name) ||
       a.prediction.playerId.localeCompare(b.prediction.playerId),
