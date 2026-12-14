@@ -2,6 +2,8 @@ import type {
   MarketListing,
   PointcastPrediction,
   PositionKey,
+  ScheduledMatchday,
+  TeamFixture,
 } from '@/api/models'
 
 /**
@@ -126,17 +128,36 @@ export const LAB_BATCH = 25
 
 /**
  * The clubs of the given rows, once each and in first-seen order — what the
- * portrait fan-out is asked for. Only the rows on screen go in, so scrolling
+ * club-squad fan-out is asked for. Only the rows on screen go in, so scrolling
  * is what pulls the next clubs in.
  *
- * A row whose listing already carries a portrait needs no club: the market
- * payload pictures its players, the pointcast file does not.
+ * Every row's club, listed or not: the squad is where the pointcast's rows get
+ * a **portrait** (the file pictures nobody) and where every row gets
+ * Kickbase's **lineup-probability tier**, which the market payload only
+ * sometimes carries.
  */
-export function portraitTeamIds(rows: readonly LabRowModel[]): string[] {
+export function rowTeamIds(rows: readonly LabRowModel[]): string[] {
   const ids = new Set<string>()
   for (const row of rows) {
-    if (row.listing?.image !== undefined && row.listing.image !== '') continue
     if (row.teamId !== undefined && row.teamId !== '') ids.add(row.teamId)
   }
   return [...ids]
+}
+
+/**
+ * **His club's fixture on the matchday the prediction is for** — the
+ * opponent and home-or-away the row draws beside the figure. Out of the
+ * season schedule, which carries the opponent's symbol and crest; `undefined`
+ * while it loads, and for a club without a match that matchday, which the
+ * badge draws as a dash.
+ */
+export function labFixture(
+  matchdays: readonly ScheduledMatchday[] | undefined,
+  day: number,
+  teamId: string | undefined,
+): TeamFixture | undefined {
+  if (teamId === undefined) return undefined
+  return matchdays
+    ?.find((matchday) => matchday.day === day)
+    ?.fixtureByTeamId.get(teamId)
 }

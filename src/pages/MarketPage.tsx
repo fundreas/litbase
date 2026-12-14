@@ -784,6 +784,7 @@ export function MarketPage() {
             void refetch()
           }}
           teams={teams.data}
+          matchdays={seasonFixtures.data}
           now={now}
           onOffer={offer.open}
         />

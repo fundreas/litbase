@@ -4,15 +4,23 @@ import { Link, useSearchParams } from 'react-router'
 
 import type { TeamSummary } from '@/api/hooks/useCompetition'
 import { useLeagueOwnership } from '@/api/hooks/useLeagueOwnership'
-import { usePlayerPortraits } from '@/api/hooks/usePlayerPortraits'
+import {
+  useClubStartProbabilities,
+  usePlayerPortraits,
+} from '@/api/hooks/usePlayerPortraits'
 import { isPointcastCompetition, usePointcast } from '@/api/hooks/usePointcast'
 import {
   POSITION_LABEL,
   type MarketListing,
   type PointcastStatus,
+  type ScheduledMatchday,
+  type StartProbability,
+  type TeamFixture,
 } from '@/api/models'
 import { ClubWatermark } from '@/components/player/ClubWatermark'
+import { FixtureBadge } from '@/components/squad/FixtureBadge'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
+import { StartProbabilityBadge } from '@/components/squad/StartProbabilityBadge'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -28,7 +36,8 @@ import {
   LAB_BATCH,
   LISTED_PARAM,
   LISTED_VALUE,
-  portraitTeamIds,
+  labFixture,
+  rowTeamIds,
   type LabRowModel,
 } from './scoutingLab'
 
@@ -76,6 +85,7 @@ export function ScoutingLabTab({
   marketError,
   onMarketRetry,
   teams,
+  matchdays,
   now,
   onOffer,
 }: {
@@ -92,6 +102,8 @@ export function ScoutingLabTab({
   onMarketRetry: () => void
   /** The season's clubs, for the crest behind each name. */
   teams: Map<string, TeamSummary> | undefined
+  /** The season's schedule, for each row's opponent. */
+  matchdays: ScheduledMatchday[] | undefined
   /** The page's clock, for the countdowns. */
   now: number
   onOffer: (playerId: string) => void
@@ -259,6 +271,8 @@ export function ScoutingLabTab({
           rows={shown}
           leagueId={leagueId}
           teams={teams}
+          matchdays={matchdays}
+          day={pointcast.data.matchday}
           now={now}
           onOffer={onOffer}
         />
@@ -293,12 +307,17 @@ function LabList({
   rows,
   leagueId,
   teams,
+  matchdays,
+  day,
   now,
   onOffer,
 }: {
   rows: LabRowModel[]
   leagueId: string
   teams: Map<string, TeamSummary> | undefined
+  matchdays: ScheduledMatchday[] | undefined
+  /** The matchday the prediction is about, and so the one the fixture is. */
+  day: number
   now: number
   onOffer: (playerId: string) => void
 }) {
@@ -309,7 +328,13 @@ function LabList({
     setCount((current) => current + LAB_BATCH)
   }, [])
   const shown = rows.slice(0, count)
-  const portraits = usePlayerPortraits(leagueId, portraitTeamIds(shown))
+  /* One club squad per club on screen, read twice: a portrait for the rows
+     the pointcast names without picturing, and Kickbase's lineup tier for
+     every row — the market payload carries `prob` only now and then, and the
+     club squad always does. Same query keys, so each club is one request. */
+  const clubs = rowTeamIds(shown)
+  const portraits = usePlayerPortraits(leagueId, clubs)
+  const tiers = useClubStartProbabilities(leagueId, clubs)
 
   return (
     <Card className="overflow-hidden">
@@ -322,6 +347,12 @@ function LabList({
             leagueId={leagueId}
             team={row.teamId === undefined ? undefined : teams?.get(row.teamId)}
             image={row.listing?.image ?? portraits.get(row.prediction.playerId)}
+            startProbability={
+              row.listing?.startProbability ??
+              tiers.get(row.prediction.playerId)
+            }
+            fixture={labFixture(matchdays, day, row.teamId)}
+            day={day}
             now={now}
             onOffer={() => {
               onOffer(row.prediction.playerId)
@@ -404,20 +435,32 @@ const STATUS_LABEL: Record<Exclude<PointcastStatus, 'fit'>, string> = {
  * The last column, which holds the figure the list is sorted by. Fixed width,
  * so the numbers stop in the same place all the way down.
  */
+/**
+ * The opponent's crest with its home-or-away chip — the market row's panel,
+ * at the market row's width, so a player met in either list reads the same.
+ */
+const FIXTURE_PANEL =
+  'flex w-11 shrink-0 items-center justify-center self-stretch border-l border-line bg-canvas/40 px-1'
+
 const PANEL =
-  'flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 self-stretch border-l border-line bg-canvas/40 px-1 text-center'
+  'flex w-14 shrink-0 flex-col items-center justify-center gap-0.5 self-stretch border-l border-line bg-canvas/40 px-1 text-center'
 
 /**
  * One free player.
  *
  * ```
- * ┌──────┬──────────────────────────┬──────┐
- * │      │ 3  Kleindienst    3 Std. │ ◎    │
- * │  👤  │ ANG             8,21 M € │ 182  │
- * │      │ Startelf 82 %  Gebot 9 M │ Pkt. │
- * └──────┴──────────────────────────┴──────┘
- *   him      who · what he costs    expects
+ * ┌──────┬─────────────────────────┬─────┬──────┐
+ * │      │ 3 Kleindienst    3 Std. │     │ ◎    │
+ * │  👤  │ ANG            8,21 M € │ FCB │ 182  │
+ * │      │ ★ Startelf 82 %  Gebot  │ 🏠  │ Pkt. │
+ * └──────┴─────────────────────────┴─────┴──────┘
+ *   him     who · what he costs    gegen expects
  * ```
+ *
+ * The third line is **will he play**, in two voices side by side: Kickbase's
+ * own lineup tier as its icon (star, check, question mark, exclamation mark,
+ * cross — the same badge as on the Kader and the market), then the model's
+ * start chance, or its reason he will not.
  *
  * The rank leads the name, because on a list this long "where is he in it" is
  * half of what the figure means. On a listed row the time left rides at the
@@ -429,6 +472,9 @@ function LabRow({
   leagueId,
   team,
   image,
+  startProbability,
+  fixture,
+  day,
   now,
   onOffer,
 }: {
@@ -437,6 +483,11 @@ function LabRow({
   leagueId: string
   team: TeamSummary | undefined
   image: string | undefined
+  /** Kickbase's lineup tier; `undefined` draws nothing. */
+  startProbability: StartProbability | undefined
+  /** His club's match on the prediction's matchday. */
+  fixture: TeamFixture | undefined
+  day: number
   now: number
   onOffer: () => void
 }) {
@@ -486,7 +537,7 @@ function LabRow({
       </span>
 
       <span className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate pl-6.5 text-xs tracking-wide text-muted uppercase">
+        <span className="min-w-0 truncate text-xs tracking-wide text-muted uppercase">
           {row.position === undefined ? '' : POSITION_LABEL[row.position]}
         </span>
         {/* Listed: what Kickbase asks, in the accent, because it is a figure
@@ -503,27 +554,32 @@ function LabRow({
         </span>
       </span>
 
-      <span className="flex items-center justify-between gap-2 pl-6.5">
-        {/* The model's reading of him: out, doubtful — or, when he is fit,
+      <span className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5">
+          {startProbability !== undefined && (
+            <StartProbabilityBadge tier={startProbability} size={13} />
+          )}
+          {/* The model's reading of him: out, doubtful — or, when he is fit,
             how likely he is to start, which is what the figure in the panel
             already prices in and the reader wants to see separately. */}
-        {status !== undefined && status !== 'fit' ? (
-          <span
-            className={cn(
-              'min-w-0 truncate text-[0.6875rem] font-semibold',
-              status === 'questionable' ? 'text-warning' : 'text-negative',
-            )}
-          >
-            {STATUS_LABEL[status]}
-          </span>
-        ) : (
-          <span
-            className="nums min-w-0 truncate text-[0.6875rem] text-muted"
-            title="Wahrscheinlichkeit, dass er in der Startelf steht"
-          >
-            Startelf {Math.round(prediction.startChance * 100)} %
-          </span>
-        )}
+          {status !== undefined && status !== 'fit' ? (
+            <span
+              className={cn(
+                'min-w-0 truncate text-[0.6875rem] font-semibold',
+                status === 'questionable' ? 'text-warning' : 'text-negative',
+              )}
+            >
+              {STATUS_LABEL[status]}
+            </span>
+          ) : (
+            <span
+              className="nums min-w-0 truncate text-[0.6875rem] text-muted"
+              title="Wahrscheinlichkeit, dass er in der Startelf steht"
+            >
+              Startelf {Math.round(prediction.startChance * 100)} %
+            </span>
+          )}
+        </span>
         {listing?.ownOffer !== undefined && (
           <span className="nums shrink-0 text-[0.6875rem] font-semibold text-accent">
             Dein Gebot {money(listing.ownOffer)}
@@ -534,16 +590,21 @@ function LabRow({
   )
 
   const panel = (
-    <span
-      className={PANEL}
-      title={`Prognose: ${points(prediction.expected)} Punkte (${points(prediction.low)}–${points(prediction.high)})`}
-    >
-      <Target size={11} aria-hidden="true" className="text-warning" />
-      <span className="nums text-base leading-none font-bold text-warning">
-        {points(prediction.expected)}
+    <>
+      <span className={FIXTURE_PANEL}>
+        <FixtureBadge fixture={fixture} size="md" day={day} />
       </span>
-      <span className="text-[0.625rem] leading-none text-faint">Pkt.</span>
-    </span>
+      <span
+        className={PANEL}
+        title={`Prognose: ${points(prediction.expected)} Punkte (${points(prediction.low)}–${points(prediction.high)})`}
+      >
+        <Target size={11} aria-hidden="true" className="text-warning" />
+        <span className="nums text-base leading-none font-bold text-warning">
+          {points(prediction.expected)}
+        </span>
+        <span className="text-[0.625rem] leading-none text-faint">Pkt.</span>
+      </span>
+    </>
   )
 
   return (

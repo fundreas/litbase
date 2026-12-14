@@ -1254,15 +1254,15 @@ it is.
 ```
 [ 7  Auf dem Markt ]                          ← the one filter
 
-┌──────┬───────────────────────────┬──────┐
-│      │ 1  Kleindienst     3 Std. │  ◎   │
-│  👤  │    ANG            8,21 M € │ 182  │   ← listed: accent edge,
-│      │    Startelf 82 %  Gebot 9M │ Pkt. │     asking price, time left
-├──────┼───────────────────────────┼──────┤
-│      │ 2  Stach                  │  ◎   │
-│  👤  │    MF             4,10 M € │ 151  │   ← not listed: market value
-│      │    Fraglich               │ Pkt. │
-└──────┴───────────────────────────┴──────┘
+┌──────┬─────────────────────────┬─────┬──────┐
+│      │ 1 Kleindienst    3 Std. │     │  ◎   │
+│  👤  │ ANG            8,21 M € │ FCB │ 182  │   ← listed: accent edge,
+│      │ ★ Startelf 82 %  Gebot  │ 🏠  │ Pkt. │     asking price, time left
+├──────┼─────────────────────────┼─────┼──────┤
+│      │ 2 Stach                 │     │  ◎   │
+│  👤  │ MF             4,10 M € │ SVW │ 151  │   ← not listed: market value
+│      │ ? Fraglich              │ ✈   │ Pkt. │
+└──────┴─────────────────────────┴─────┴──────┘
 ```
 
 ### One sort, one tie-break
@@ -1275,6 +1275,13 @@ that one mixes in figures the reader typed by hand for his own players, and
 nobody on this list is his. Equal predictions are common at the bottom of the
 file, so ties break on market value, then name (German collation), then id — a
 total order, so rows never swap between renders.
+
+**The page's matchday, or the next one when its file is gone.** The run
+publishes only the coming matchday and drops the last, so from the morning
+after a matchday's first kick-off `useCurrentMatchday` still names the one
+being played (13, on 2026-12-14) while only 14 has a file. On a 404 for the
+page's day the Lab asks for the next one, and a line above the list names the
+matchday the figures are for, so the switch is never silent.
 
 A player the file has no prediction for is not in the list.
 
@@ -1302,9 +1309,22 @@ chance to arrive, so it waits for the market and reports the market's error.
 The **expected points** are the row's subject: the panel at the end, in the
 forecast amber every model figure in the app wears, with the 20–80 % range in
 its tooltip. The rank leads the name, because on a list of three hundred
-"where is he in it" is half of what the figure means. The third line is the
-model's reading of him — *Verletzt*, *Fraglich*, *Gesperrt*, *Fehlt* when the
-file says so, otherwise his start chance.
+"where is he in it" is half of what the figure means.
+
+The third line is **will he play**, in two voices side by side: Kickbase's own
+lineup tier as its icon — star, check, question mark, exclamation mark, cross,
+the [`StartProbabilityBadge`](../../src/components/squad/StartProbabilityBadge.tsx)
+the Kader and the market rows draw — then the model's reading: *Verletzt*,
+*Fraglich*, *Gesperrt*, *Fehlt* when the file says so, otherwise its start
+chance. The tier comes off the **club squads** (`teamprofile` carries `prob` on
+every player, probed 2026-12-14) that the rows already fetch for portraits —
+same query keys, so no extra request — and a listing's own `prob` wins where
+the market payload carries one.
+
+Between the lane and the points sits **the opponent**: his club's fixture on
+the matchday the prediction is for, as the market rows draw it — the opponent's
+crest with a home-or-away chip — out of the season schedule the page already
+holds.
 
 A **listed** row wears the accent — edge and ground, the colour the app spends
 on "you can act on this" — shows the **asking price** in the money column, the
@@ -1326,10 +1346,11 @@ nothing. Toggling it starts the list again at its first batch.
 The list is drawn **25 rows at a time**, and the next batch when the end comes
 within 400px of the screen (an `IntersectionObserver` sentinel, with a button
 for whatever has none). Everything is in memory already; what the batches
-bound is **portraits**. The pointcast file pictures nobody, so
-[`usePlayerPortraits`](../../src/api/hooks/usePlayerPortraits.ts) asks the
-clubs of the rows on screen for their squads — a listed row brings its own
-`image` and asks nothing — and scrolling is what pulls in the next clubs.
+bound is the **club squads**. The pointcast file pictures nobody and carries
+no Kickbase tier, so
+[`usePlayerPortraits`](../../src/api/hooks/usePlayerPortraits.ts) and
+`useClubStartProbabilities` beside it ask the clubs of the rows on screen for
+their squads, and scrolling is what pulls in the next clubs.
 
 ### Empty and waiting states
 

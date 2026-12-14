@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import type { MarketListing, PointcastPrediction } from '@/api/models'
+import type {
+  MarketListing,
+  PointcastPrediction,
+  ScheduledMatchday,
+  TeamFixture,
+} from '@/api/models'
 
-import { filterLab, labRows, portraitTeamIds } from './scoutingLab'
+import { filterLab, labFixture, labRows, rowTeamIds } from './scoutingLab'
 
 /**
  * Unit tests for the Scouting-Lab's join, order and cut. The predictions are
@@ -152,8 +157,8 @@ describe('filterLab', () => {
   })
 })
 
-describe('portraitTeamIds', () => {
-  it('asks each club once, and none for a row its listing already pictures', () => {
+describe('rowTeamIds', () => {
+  it('asks each club once, in the order the rows meet them', () => {
     const rows = labRows(
       [
         prediction('1', 100, { teamId: '3' }),
@@ -162,8 +167,33 @@ describe('portraitTeamIds', () => {
         prediction('4', 70, { teamId: '9' }),
       ],
       nobody,
+      // A listing with its own portrait still needs its club, for the tier.
       [listing('4', { teamId: '9', image: 'player/4.png' })],
     )
-    expect(portraitTeamIds(rows)).toEqual(['3', '5'])
+    expect(rowTeamIds(rows)).toEqual(['3', '5', '9'])
+  })
+})
+
+describe('labFixture', () => {
+  const fixture: TeamFixture = {
+    matchId: 'm1',
+    kickoff: '2026-12-19T14:30:00Z',
+    isHome: false,
+    opponentId: '2',
+    opponentSymbol: 'FCB',
+  }
+  const matchdays: ScheduledMatchday[] = [
+    { day: 13, startAt: 0, fixtureByTeamId: new Map() },
+    { day: 14, startAt: 1, fixtureByTeamId: new Map([['10', fixture]]) },
+  ]
+
+  it("reads his club's match on the prediction's matchday", () => {
+    expect(labFixture(matchdays, 14, '10')).toBe(fixture)
+  })
+
+  it('has none for another matchday, an unknown club or no schedule', () => {
+    expect(labFixture(matchdays, 13, '10')).toBeUndefined()
+    expect(labFixture(matchdays, 14, undefined)).toBeUndefined()
+    expect(labFixture(undefined, 14, '10')).toBeUndefined()
   })
 })

@@ -2,6 +2,7 @@ import { useQueries } from '@tanstack/react-query'
 
 import { get } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
+import { toStartProbability, type StartProbability } from '@/api/models'
 import { qk } from '@/api/queryKeys'
 import type { TeamProfileResponse } from '@/api/types'
 
@@ -61,21 +62,7 @@ export function usePlayerPortraits(
   teamIds: readonly string[],
 ): Map<string, string> {
   return useQueries({
-    queries: teamIds.map((teamId) => ({
-      queryKey: qk.teamProfile(leagueId ?? 'none', teamId),
-      enabled: leagueId !== undefined,
-      staleTime: STALE_MS,
-      /*
-       * Byte-for-byte what `useTeamProfile` caches — the wire DTO, with the
-       * mapping left to its `select`. Sharing a query key means sharing the
-       * entry, and an entry holding two different shapes depending on who
-       * fetched it would break whichever hook read it second.
-       */
-      queryFn: () =>
-        get<TeamProfileResponse>(
-          endpoints.leagues.teamProfile(leagueId as string, teamId),
-        ),
-    })),
+    queries: teamIds.map((teamId) => clubQuery(leagueId, teamId)),
     /*
      * `combine`, where [`useLeagueOwnership`](./useLeagueOwnership.ts) rebuilds
      * its map per render instead. The difference is that this map needs a
@@ -91,6 +78,61 @@ export function usePlayerPortraits(
      */
     combine: combinePortraits,
   })
+}
+
+/**
+ * One club's squad, as both hooks here ask for it.
+ *
+ * Byte-for-byte what `useTeamProfile` caches — the wire DTO, with the mapping
+ * left to its `select`. Sharing a query key means sharing the entry, and an
+ * entry holding two different shapes depending on who fetched it would break
+ * whichever hook read it second.
+ */
+function clubQuery(leagueId: string | undefined, teamId: string) {
+  return {
+    queryKey: qk.teamProfile(leagueId ?? 'none', teamId),
+    enabled: leagueId !== undefined,
+    staleTime: STALE_MS,
+    queryFn: () =>
+      get<TeamProfileResponse>(
+        endpoints.leagues.teamProfile(leagueId as string, teamId),
+      ),
+  }
+}
+
+/**
+ * **Kickbase's lineup-probability tier (`prob`) for every player of the given
+ * clubs** — off the very club squads {@link usePlayerPortraits} reads, so a
+ * screen that asks both for the same clubs pays for each club once.
+ *
+ * The club squad is the cheap source for players nobody in the league owns:
+ * `teamprofile` carries `prob` on every player (probed 2026-12-14, all 25 of
+ * one club), where the player detail would be one request per player.
+ */
+export function useClubStartProbabilities(
+  leagueId: string | undefined,
+  /** The clubs to ask. Empty asks nothing. */
+  teamIds: readonly string[],
+): Map<string, StartProbability> {
+  return useQueries({
+    queries: teamIds.map((teamId) => clubQuery(leagueId, teamId)),
+    // Module-level for the same reason as `combinePortraits`.
+    combine: combineStartProbabilities,
+  })
+}
+
+/** Every club's players folded into one id → tier map. */
+function combineStartProbabilities(
+  profiles: { data: TeamProfileResponse | undefined }[],
+): Map<string, StartProbability> {
+  const byPlayerId = new Map<string, StartProbability>()
+  for (const profile of profiles) {
+    for (const player of profile.data?.it ?? []) {
+      const tier = toStartProbability(player.prob)
+      if (tier !== undefined) byPlayerId.set(player.i, tier)
+    }
+  }
+  return byPlayerId
 }
 
 /** Every club's players folded into one id → portrait map. */
