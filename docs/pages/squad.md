@@ -1475,7 +1475,7 @@ probability, then the club's sheet. **While his match runs** it answers *is he
 on the pitch right now*: a pulsing green dot if he is, the armchair for a
 substitute still waiting, a red arrow out once he has been taken off, a cross
 if he is not in the squad. **Once it is over** it is the **minutes he
-played** as a number — 90 for a starter who stayed on, 67 for one taken off
+played**, written `67′` — 90 for a starter who stayed on, 67 for one taken off
 in the 67th, 23 for whoever replaced him; stoppage time is not counted — with
 the armchair kept for an unused substitute and the cross for an absent one.
 `matchdayMark()` in [`cornerMarks.ts`](../../src/components/player/cornerMarks.ts)

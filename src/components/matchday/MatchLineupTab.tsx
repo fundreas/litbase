@@ -31,7 +31,10 @@ import {
   isScore,
 } from '@/components/player/playerFigure'
 import { PlayerMatchEventsDialog } from '@/components/player/PlayerMatchEventsDialog'
-import { matchPartMark } from '@/components/player/cornerMarks'
+import {
+  matchPresenceMark,
+  matchRoleMark,
+} from '@/components/player/cornerMarks'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import { MatchRoleMark, SwapMark } from '@/components/player/statGlyphs'
 import { Pitch } from '@/components/squad/Pitch'
@@ -707,10 +710,18 @@ function PitchPlayer({
   const owned = player.owner
   const label = playerLabel(player, figure)
   const swap = pitchSwap(player)
+  /* Two tiles, because this pitch has no opponent to spend one on: on top
+     *is he on the pitch* (running) or *how long did he play* (over), beneath
+     it *how he came to be in the match* — a shirt for the eleven, on,
+     off, bench. */
   const mark =
     player.involvement === undefined
       ? undefined
-      : matchPartMark(player.involvement)
+      : matchPresenceMark(player.involvement)
+  const roleMark =
+    player.involvement === undefined
+      ? undefined
+      : matchRoleMark(player.involvement.part)
 
   /*
    * The plate's number, mid-count. Only the figure moves: the plate keeps its
@@ -754,6 +765,7 @@ function PitchPlayer({
           size={metrics.avatar}
           fixture={undefined}
           mark={mark}
+          lowerMark={roleMark}
           className={cn('ring-2', RING_CLASS[side])}
         />
         {owned !== undefined && (
@@ -771,7 +783,7 @@ function PitchPlayer({
             an arrow means the same here as on a bench row. */}
         {/* Only where the tab has nothing to say — it says the same thing,
             and says when. */}
-        {swap !== undefined && mark === undefined && (
+        {swap !== undefined && roleMark === undefined && (
           <span
             aria-hidden="true"
             className="absolute -top-0.5 -right-0.5 flex items-center justify-center rounded-full bg-black/75 p-0.5"

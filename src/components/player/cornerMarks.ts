@@ -1,4 +1,13 @@
-import { Armchair, ArrowLeft, Check, Star, X } from 'lucide-react'
+import {
+  Armchair,
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  Check,
+  Shirt,
+  Star,
+  X,
+} from 'lucide-react'
 import type { ComponentType } from 'react'
 
 import {
@@ -9,6 +18,7 @@ import {
   TEAM_SHEET_ROLE_LABEL,
   type DuelPlayer,
   type MatchInvolvement,
+  type MatchPart,
   type StartProbability,
   type TeamSheetRole,
 } from '@/api/models'
@@ -27,6 +37,8 @@ export interface CornerMark {
   className?: string
   icon?: ComponentType<{ size?: number | string; className?: string }>
   glyph?: string
+  /** A unit set quietly behind the glyph — the `′` of `67′`. */
+  suffix?: string
   /** Draw a pulsing dot in the ink colour instead of a glyph — *live*. */
   isDot?: boolean
 }
@@ -114,6 +126,17 @@ export function teamSheetMark(role: TeamSheetRole): CornerMark {
   }
 }
 
+/** The minutes tile's ground, glyph and unit — `67′`, or a dash. */
+function minutesInk(minutes: number | undefined) {
+  return minutes === undefined
+    ? { className: 'bg-white/20 text-white', glyph: '–' }
+    : {
+        className: 'bg-white/20 text-white',
+        glyph: String(minutes),
+        suffix: '′',
+      }
+}
+
 const X_MARK = { icon: X, className: 'bg-negative text-white' }
 const BENCH_MARK = { icon: Armchair, className: 'bg-muted text-canvas' }
 
@@ -125,7 +148,11 @@ const BENCH_MARK = { icon: Armchair, className: 'bg-muted text-canvas' }
  * for a player who is; the armchair for a substitute still waiting; a red
  * arrow out for one who has been taken off; a cross for one not in the squad.
  *
- * **Once it is over: how much of it did he play** — the minutes, as a number.
+ * **Once it is over: how much of it did he play** — the minutes, written the
+ * way a match report writes them, `67′`. A bare `67` under a portrait read as
+ * a score or a shirt number; the prime is the one character that says
+ * *minutes* to anyone who has read a line-up, and the only unit narrow
+ * enough for the sliver of tile that clears the portrait.
  * The armchair stays for a substitute who was never used, and the cross for
  * one who was not there: a `0` would say less than either.
  */
@@ -142,8 +169,7 @@ export function matchPartMark(involvement: MatchInvolvement): CornerMark {
         minutes === undefined
           ? label
           : `${String(minutes)} Minuten gespielt — ${label}`,
-      className: 'bg-white/20 text-white',
-      glyph: minutes === undefined ? '–' : String(minutes),
+      ...minutesInk(minutes),
     }
   }
 
@@ -154,6 +180,58 @@ export function matchPartMark(involvement: MatchInvolvement): CornerMark {
         isDot: true,
       }
     : { label, icon: ArrowLeft, className: 'bg-negative text-white' }
+}
+
+/**
+ * **How he came to be in the match**, as a mark of its own — for the pitch
+ * that has a tile to spare for it, the [match's](../matchday/MatchLineupTab.tsx):
+ * a shirt for the starting eleven (the letters `S11` do not fit: the lower
+ * tile clears the portrait by about 12px, and the `S` went under the rim),
+ * the [swap mark's](./statGlyphs.tsx) arrows for a
+ * substitution (right on, left off, both for both), the armchair for an
+ * unused substitute and a cross for a player in neither list.
+ */
+const ROLE_STYLE_BY_PART: Record<
+  MatchPart,
+  Pick<CornerMark, 'icon' | 'glyph' | 'className'>
+> = {
+  started: { icon: Shirt, className: 'text-white' },
+  substitutedOff: { icon: ArrowLeft, className: 'bg-negative text-white' },
+  substitutedIn: { icon: ArrowRight, className: 'bg-positive text-canvas' },
+  substitutedInAndOff: {
+    icon: ArrowLeftRight,
+    className: 'bg-warning text-canvas',
+  },
+  benched: BENCH_MARK,
+  notInSquad: X_MARK,
+}
+
+export function matchRoleMark(part: MatchPart): CornerMark {
+  return { label: MATCH_PART_LABEL[part], ...ROLE_STYLE_BY_PART[part] }
+}
+
+/**
+ * **The other half, beside {@link matchRoleMark}**: while the match runs, the
+ * pulsing dot for a player who is on the pitch right now; once it is over,
+ * the minutes he played. `undefined` where there is nothing to add to the
+ * role — a substitute who has not come on, a player already taken off while
+ * the match is still running.
+ */
+export function matchPresenceMark(
+  involvement: MatchInvolvement,
+): CornerMark | undefined {
+  const { part, minutes, isOver } = involvement
+  if (isOver) {
+    return minutes === undefined
+      ? undefined
+      : {
+          label: `${String(minutes)} Minuten gespielt`,
+          ...minutesInk(minutes),
+        }
+  }
+  return part === 'started' || part === 'substitutedIn'
+    ? { label: 'auf dem Platz', className: 'text-positive', isDot: true }
+    : undefined
 }
 
 /**

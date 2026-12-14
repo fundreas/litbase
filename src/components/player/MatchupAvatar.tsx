@@ -44,6 +44,7 @@ export function MatchupAvatar({
   size,
   fixture,
   mark,
+  lowerMark,
   className,
 }: {
   src?: string | null
@@ -56,11 +57,17 @@ export function MatchupAvatar({
    * exists. The upper tile of the {@link MatchupWing}.
    */
   mark?: CornerMark | undefined
+  /**
+   * A second mark for the wing's **lower** tile — only where there is no
+   * fixture, whose home-or-away otherwise has it. The
+   * [match's own pitch](../matchday/MatchLineupTab.tsx) puts his role there.
+   */
+  lowerMark?: CornerMark | undefined
   /** The ring, applied to the circle itself. */
   className?: string
 }) {
   if (fixture === undefined) {
-    if (mark === undefined) {
+    if (mark === undefined && lowerMark === undefined) {
       return <Avatar src={src} name={name} size={size} className={className} />
     }
     return (
@@ -68,7 +75,12 @@ export function MatchupAvatar({
         style={{ width: size, height: size, marginRight: WING }}
         className="relative inline-flex shrink-0 align-middle select-none"
       >
-        <MatchupWing size={size} mark={mark} fixture={undefined} />
+        <MatchupWing
+          size={size}
+          mark={mark}
+          lowerMark={lowerMark}
+          fixture={undefined}
+        />
         <Avatar
           src={src}
           name={name}
@@ -179,20 +191,26 @@ const WING = 12
 function MatchupWing({
   size,
   mark,
+  lowerMark,
   fixture,
 }: {
   size: number
   mark: CornerMark | undefined
+  /** A second mark for the lower tile, where there is no venue to put there. */
+  lowerMark?: CornerMark | undefined
   fixture: TeamFixture | undefined
 }) {
   const glyph = Math.min(13, Math.max(9, Math.round(size * 0.19)))
-  const VenueIcon = fixture?.isHome === true ? House : PlaneTakeoff
-  const MarkIcon = mark?.icon
-  const venueLabel =
+  const venue: CornerMark | undefined =
     fixture === undefined
-      ? ''
-      : `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`
-  const tile = 'flex flex-1 items-center justify-end pr-[1.5px]'
+      ? undefined
+      : {
+          label: `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`,
+          icon: fixture.isHome ? House : PlaneTakeoff,
+          className: 'text-white',
+        }
+  const lower = venue ?? lowerMark
+  if (mark === undefined && lower === undefined) return null
 
   return (
     <span
@@ -207,55 +225,80 @@ function MatchupWing({
       }}
       className="absolute flex flex-col overflow-hidden bg-[#0b0e12] ring-[1.5px] ring-white/55"
     >
-      {mark !== undefined && (
-        <span
-          role="img"
-          aria-label={mark.label}
-          title={mark.label}
-          style={{ background: mark.background, fontSize: glyph }}
-          className={cn(tile, 'leading-none font-bold', mark.className)}
-        >
-          {mark.isDot === true ? (
-            // *Live*: the app's pulsing dot, in the mark's own ink.
-            <span
-              aria-hidden="true"
-              style={{ width: glyph * 0.7, height: glyph * 0.7 }}
-              className="mr-[1.5px] animate-pulse rounded-full bg-current"
-            />
-          ) : MarkIcon === undefined ? (
-            // A number — minutes played — is set a little smaller and
-            // tighter than a single glyph, so two digits fit the sliver.
-            <span
-              aria-hidden="true"
-              style={{
-                minWidth: glyph,
-                fontSize:
-                  (mark.glyph?.length ?? 1) > 1
-                    ? Math.max(8, Math.round(glyph * 0.85))
-                    : glyph,
-              }}
-              className="nums text-center tracking-tighter"
-            >
-              {mark.glyph}
-            </span>
-          ) : (
-            <MarkIcon size={glyph} className="shrink-0 stroke-[3.5]" />
-          )}
-        </span>
+      {mark !== undefined && <WingTile mark={mark} glyph={glyph} />}
+      {lower !== undefined && (
+        <WingTile
+          mark={lower}
+          glyph={glyph}
+          className={
+            mark !== undefined ? 'border-t border-white/50' : undefined
+          }
+        />
       )}
-      {fixture !== undefined && (
+    </span>
+  )
+}
+
+/**
+ * One tile of the wing: an icon, a pulsing dot, or a word of up to three
+ * characters, against the panel's right edge — the only part of it the
+ * portrait does not cover.
+ */
+function WingTile({
+  mark,
+  glyph,
+  className,
+}: {
+  mark: CornerMark
+  glyph: number
+  className?: string | undefined
+}) {
+  const Icon = mark.icon
+  const length = (mark.glyph?.length ?? 0) + (mark.suffix?.length ?? 0)
+  // What clears the circle is about 13px wide, so text is set to its length:
+  // a lone `?` at the glyph's own size, `90′` a step down, `S11` two.
+  const fontSize =
+    length <= 1
+      ? glyph
+      : Math.max(
+          7.5,
+          glyph *
+            (mark.suffix !== undefined ? 0.85 : length === 2 ? 0.85 : 0.75),
+        )
+
+  return (
+    <span
+      role="img"
+      aria-label={mark.label}
+      title={mark.label}
+      style={{ background: mark.background, fontSize }}
+      className={cn(
+        'flex flex-1 items-center justify-end pr-[1.5px] leading-none font-bold',
+        mark.className,
+        className,
+      )}
+    >
+      {mark.isDot === true ? (
+        // *Live*: the app's pulsing dot, in the mark's own ink.
         <span
-          role="img"
-          aria-label={venueLabel}
-          title={venueLabel}
-          className={cn(
-            tile,
-            'text-white',
-            mark !== undefined && 'border-t border-white/50',
-          )}
+          aria-hidden="true"
+          style={{ width: glyph * 0.7, height: glyph * 0.7 }}
+          className="mr-[1.5px] animate-pulse rounded-full bg-current"
+        />
+      ) : Icon === undefined ? (
+        <span
+          aria-hidden="true"
+          style={{ minWidth: length <= 1 ? glyph : undefined }}
+          className="nums text-center tracking-tighter"
         >
-          <VenueIcon size={glyph} />
+          {mark.glyph}
+          {/* The unit, quieter than the figure it qualifies — `67′`. */}
+          {mark.suffix !== undefined && (
+            <span className="font-medium opacity-70">{mark.suffix}</span>
+          )}
         </span>
+      ) : (
+        <Icon size={glyph} className="shrink-0 stroke-[3.5]" />
       )}
     </span>
   )
