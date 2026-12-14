@@ -22,7 +22,7 @@ export const PITCH_SUBTITLE = {
   kickoff: {
     icon: Clock3,
     label: 'Anpfiff',
-    title: 'Gegner und Anpfiff — die Uhrzeit heute, sonst der Wochentag',
+    title: 'Anpfiff — die Uhrzeit heute, sonst der Wochentag',
   },
   marketValue: {
     icon: Coins,

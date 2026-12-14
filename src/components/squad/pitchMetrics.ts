@@ -300,7 +300,6 @@ function playerMetrics(avatar: number) {
     plateWidth: width,
     plateOverlap: Math.round(avatar * PLATE_OVERLAP_RATIO),
     nameFontSize: Math.min(16, Math.max(10, Math.round(avatar * 0.2))),
-    badgeCrest: Math.min(26, Math.max(14, Math.round(avatar * 0.3))),
     removeIcon: Math.round(avatar * 0.36),
   }
 }
@@ -339,22 +338,18 @@ export type PlateContent = 'full' | 'crested' | 'named' | 'points'
  * its own height — that overlap has to come out of the budget or the sizing
  * search would leave a gap under every player.
  *
- * A plate with a badge on it — `full` and `crested` — is measured with the
- * **fixture badge**, the tallest thing its second line can hold: the points
- * figure, the expected figure and the kick-off are all text, and text at this
- * font is shorter than the crest at every size, so whichever of them rides
- * beside the crest fits inside a budget solved for the crest alone. A `named`
- * plate is the same two lines with the badge's place taken by text, which is
- * why it is the cheaper one.
+ * Every plate but `points` is **two lines of text**. `full` and `crested` used
+ * to be measured with the fixture badge on their second line, the tallest
+ * thing it could hold; the opponent's crest has lived in the portrait since
+ * 2026-12-14 — see [`MatchupAvatar`](../player/MatchupAvatar.tsx) — so those
+ * plates are as tall as a `named` one and the portraits get the difference.
  */
 function playerHeight(metrics: PlayerMetrics, plate: PlateContent): number {
   const textLine = Math.round(metrics.nameFontSize * 1.25)
   const plateHeight =
     plate === 'points'
       ? textLine + PLATE_CHROME_HEIGHT
-      : plate === 'named'
-        ? 2 * textLine + PLATE_CHROME_HEIGHT
-        : textLine + metrics.badgeCrest + PLATE_CHROME_HEIGHT
+      : 2 * textLine + PLATE_CHROME_HEIGHT
   return (
     PLAYER_CHROME_HEIGHT + metrics.avatar - metrics.plateOverlap + plateHeight
   )

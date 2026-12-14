@@ -12,7 +12,6 @@ import {
   expectedTextClass,
   forecastComparison,
 } from '@/components/squad/expectedPointsLabels'
-import { FixtureBadge } from '@/components/squad/FixtureBadge'
 import type { PlayerMetrics } from '@/components/squad/pitchMetrics'
 import {
   nextPitchSubtitle,
@@ -25,8 +24,7 @@ import type { ExpectedPointsEntry } from '@/lib/expectedPoints'
 import { usePreferences } from '@/preferences/usePreferences'
 
 /**
- * **The second line of a player card on the grass**: the opponent's crest, and
- * one thing beside it — see
+ * **The second line of a player card on the grass**: one figure — see
  * [`PitchSubtitle`](../../preferences/preferences.ts).
  *
  * One component for every pitch that has the choice, because the alternative
@@ -34,13 +32,13 @@ import { usePreferences } from '@/preferences/usePreferences'
  * on his own squad, on a rival's, and on both halves of a duel, or a reader
  * comparing two screens is comparing two vocabularies.
  *
- * ## The crest only on the kick-off reading
+ * ## No crest on this line
  *
- * It used to hold the left of the line on every reading. Beside a score it was
- * a second fact crowding the one the reader chose, so since 2026-12-13 it is
- * drawn only where the plate is about the match to come — the kick-off
- * reading, where *who against* is half the answer. The line keeps the crest's
- * height either way, so no card changes size with the setting.
+ * The opponent's crest held the left of the line on every reading, then (from
+ * 2026-12-13) only on the kick-off one. Since 2026-12-14 it is **in the
+ * portrait** — see [`MatchupAvatar`](../player/MatchupAvatar.tsx) — so *who
+ * against* is on every reading and this line is one figure. It is a plain
+ * text line now, which is what the card's height is solved for.
  *
  * ## Points: what he scored, or what he is expected to
  *
@@ -75,7 +73,7 @@ import { usePreferences } from '@/preferences/usePreferences'
  * whether the whistle has gone or not, because the question it answers is as
  * live on a settled matchday as on a coming one. And where the value is not
  * known — a player whose year of history does not reach the matchday, a pitch
- * whose figures are still arriving — the line is the crest alone rather than a
+ * whose figures are still arriving — the line is empty rather than a
  * silent fall back to points, which would be the chip saying one thing and the
  * plates another.
  *
@@ -179,12 +177,6 @@ export function PitchSubtitleLine({
       ? { scored: figure.points, forecast }
       : undefined
 
-  /* **The crest only on the kick-off reading** (Andreas, 2026-12-13): it is
-     the one reading about *the match to come*, and there the opponent is half
-     the answer. Beside a score or a market value it was a second fact
-     crowding the one the reader chose. */
-  const showsCrest = mode === 'kickoff'
-
   let content: ReactNode = null
   if (mode === 'marketValue') {
     content =
@@ -245,18 +237,11 @@ export function PitchSubtitleLine({
 
   return (
     <span
-      // The crest's height whether or not it is drawn, so the card the
-      // sizing search measured keeps its shape on every reading.
-      style={{ fontSize: metrics.nameFontSize, minHeight: metrics.badgeCrest }}
-      className="flex max-w-full items-center justify-center gap-0.5 leading-none"
+      // A full text line even where there is nothing to print, so the card
+      // the sizing search measured keeps its shape on every reading.
+      style={{ fontSize: metrics.nameFontSize, minHeight: '1.25em' }}
+      className="flex max-w-full items-center justify-center gap-0.5 leading-tight"
     >
-      {showsCrest && (
-        <FixtureBadge
-          fixture={fixture}
-          tone="onPitch"
-          size={metrics.badgeCrest}
-        />
-      )}
       {content}
     </span>
   )

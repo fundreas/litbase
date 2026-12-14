@@ -26,6 +26,7 @@ import {
   type PitchOrientation,
   type PlayerMetrics,
 } from '@/components/squad/pitchMetrics'
+import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import { PitchSubtitleLine } from '@/components/squad/PitchSubtitle'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
@@ -263,10 +264,11 @@ export function RosterPortrait({
       )}
     >
       <span className="relative">
-        <Avatar
+        <MatchupAvatar
           src={player.image}
           name={player.name}
           size={metrics.avatar}
+          fixture={player.fixture}
           className={cn('ring-2', RING_CLASS[ring])}
         />
         {player.sheet !== undefined && (
@@ -299,9 +301,11 @@ export function RosterPortrait({
         <span className="max-w-full truncate font-semibold text-white">
           {player.name}
         </span>
-        {/* The opponent's crest, and beside it whichever reading the pitch is
-            set to — the figure or the kick-off. Shared with the squad's own
-            two pitches, so one player is the same two lines everywhere. */}
+        {/* Whichever reading the pitch is set to. The opponent is in the
+            portrait above — see
+            [`MatchupAvatar`](../player/MatchupAvatar.tsx). Shared with the
+            squad's own two pitches, so one player is the same two lines
+            everywhere. */}
         <PitchSubtitleLine
           figure={figure}
           fixture={player.fixture}

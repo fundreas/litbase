@@ -47,12 +47,12 @@ import {
   type PitchOrientation,
   type PlayerMetrics,
 } from '@/components/squad/pitchMetrics'
+import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import {
   PitchSubtitleLine,
   PitchSubtitleToggle,
 } from '@/components/squad/PitchSubtitle'
 import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
-import { Avatar } from '@/components/ui/Avatar'
 import { Spinner } from '@/components/ui/Spinner'
 import { ErrorState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
@@ -768,10 +768,11 @@ function LivePitchPlayer({
       )}
     >
       <span className="relative">
-        <Avatar
+        <MatchupAvatar
           src={player.image}
           name={player.name}
           size={metrics.avatar}
+          fixture={player.fixture}
           className={cn('ring-2', isRunning ? 'ring-accent' : 'ring-white/70')}
         />
         {/* Sized from the portrait, like every other corner mark in the app, so
@@ -798,9 +799,9 @@ function LivePitchPlayer({
         >
           {player.name}
         </span>
-        {/* The opponent's crest, and beside it the figure or the kick-off —
-            whichever the reader has the pitches set to. Shared with the
-            editor's pitch and with both read-only rosters. */}
+        {/* The figure, the kick-off or the market value — whichever the
+            reader has the pitches set to; the opponent is in the portrait.
+            Shared with the editor's pitch and with both read-only rosters. */}
         <PitchSubtitleLine
           figure={figure}
           fixture={player.fixture}

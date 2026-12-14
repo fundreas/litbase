@@ -36,6 +36,7 @@ import {
   type PitchOrientation,
   type PlayerMetrics,
 } from '@/components/squad/pitchMetrics'
+import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import {
   PitchSubtitleLine,
   PitchSubtitleToggle,
@@ -855,10 +856,11 @@ function PlayerFace({
   return (
     <>
       <span className="relative">
-        <Avatar
+        <MatchupAvatar
           src={player.image}
           name={player.lastName}
           size={metrics.avatar}
+          fixture={fixture}
           className="ring-2 ring-white/70"
         />
         {/* Top-*left*. This mark had the top-right corner first; the
@@ -939,11 +941,10 @@ function PlayerFace({
         >
           {player.lastName}
         </span>
-        {/* The crest, and beside it either what he is expected to score or
-            when he kicks off — see
-            [`PitchSubtitleLine`](./PitchSubtitle.tsx). This plate has drawn
-            that pair since long before the chip existed; the chip only
-            decides which half of it the second slot holds. */}
+        {/* What he is expected to score, when he kicks off or what he is
+            worth — see [`PitchSubtitleLine`](./PitchSubtitle.tsx). The
+            opponent's crest left this line for the portrait above on
+            2026-12-14. */}
         <PitchSubtitleLine
           figure={upcomingFigure(fixture)}
           fixture={fixture}

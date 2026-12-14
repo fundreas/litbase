@@ -441,9 +441,9 @@ or the right-hand column of a row — and four things can go in it.
 `playerFigure()` in [`models.ts`](../../src/api/models.ts) decides which, in
 this order:
 
-> On a pitch the figure shares its line with the **opponent's crest**, which is
-> always drawn, and the chip in the top-right corner can hand that half of the
-> line to the kick-off instead — see
+> On a pitch the **opponent's crest** is the lower-right half of the portrait
+> itself, and the chip in the top-right corner can hand the plate's second
+> line to the kick-off or the market value instead — see
 > [Was unter dem Namen steht](squad.md#was-unter-dem-namen-steht). The table
 > below is what *Punkte* resolves to; it also governs the bench rows, which
 > keep their figure in either reading, and any player who already has points,

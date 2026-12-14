@@ -1447,17 +1447,29 @@ chip in the pitch's top-right corner decides what that second line says,
 | Reading | The line | Answers |
 | ------- | -------- | ------- |
 | **Punkte** (default) | once his match has kicked off, **what he has scored** — the running figure, the score with the [Prognose](#die-prognose-nachgerechnet) beside it once the match is over, and `0` while nothing has arrived; before kick-off **only** the [expected points](#erwartete-punkte) with their target glyph, or `–` | how is this eleven doing, and how right was the model |
-| **Anpfiff** | the opponent's crest ([fixture badge](#next-fixture), home-or-away chip on it) and the kick-off: the time if it is **today**, the weekday otherwise — or his score once it has begun | who is already done, who plays whom on Sunday |
+| **Anpfiff** | the kick-off: the time if it is **today**, the weekday otherwise — or his score once it has begun | who is already done, who plays on Sunday |
 | **Marktwert** | what he was worth **on that matchday** — today's figure where the matchday has not been played — behind a coin glyph, abbreviated to `12,3 M` | what is this eleven made of |
 
 ```
          (Kane)                  (Kane)                  (Kane)
        ┌─────────┐             ┌─────────┐             ┌─────────┐
        │  Kane   │             │  Kane   │             │  Kane   │
-       │   215   │             │ (BVB) Sa│             │  12,3M  │
+       │   215   │             │   Sa    │             │  12,3M  │
        └─────────┘             └─────────┘             └─────────┘
          Punkte                  Anpfiff                Marktwert
 ```
+
+**The opponent is in the portrait, on every reading** (since 2026-12-14). The
+circle is cut along the diagonal from top-right to bottom-left: the player
+keeps the upper-left half — nudged up-left and enlarged a little, so the face
+clears the seam — and the opponent's crest takes the lower-right one, on a
+light ground. Home or away is the house/aeroplane chip on the rim at three
+o'clock. It is [`MatchupAvatar`](../../src/components/player/MatchupAvatar.tsx),
+drawn by the lineup editor, the live view and the read-only rosters (duel,
+manager). The crest used to be on the plate's second line, last only on the
+*Anpfiff* reading; with it gone the line is plain text, so the plate is a few
+pixels shorter and the sizing search hands those to the portrait. A player
+with no match is the whole portrait.
 
 **The money is dated like every other figure on a past matchday.** The pitches
 that draw a matchday behind us look each player's value up as it stood when

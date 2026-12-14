@@ -172,7 +172,7 @@ eight bands and two columns — so the cards are bigger here, and the bench rows
 are **controls**: a benched player's points are exactly as unexplained as a
 fielded one's.
 
-**The chip in the opposite corner is what stands beside the crests**: the
+**The chip in the opposite corner is what stands under the names**: the
 points, the kick-offs, or each player's **market value for that matchday** —
 one reading for every pitch in the app, remembered, and switched from the grass
 because that is where the question occurs. Every plate here carries its
