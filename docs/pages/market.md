@@ -1334,12 +1334,31 @@ there is one. Tapping it opens the same [bid dialog](#the-bid-dialog) the
 page. An **unlisted** row is one link to his page — there is nothing to bid
 on. The page's clock runs on this view too, so the countdowns move.
 
-### The filter
+### The two toggles
 
-One chip, **Auf dem Markt**, off by default, with the number of listed free
-players on it. It lives in the query string as `?on=market` — the scout list's
-spelling of the same question — so it survives a refresh; *off* writes
-nothing. Toggling it starts the list again at its first batch.
+**Auf dem Markt** cuts the list to the players Kickbase has listed right now,
+with their number on the chip. It lives in the query string as `?on=market` —
+the scout list's spelling of the same question — so it survives a refresh;
+*off* writes nothing.
+
+**Mein Kader** adds rather than cuts: the viewer's own players are laid into
+the list wherever their predictions put them, as a yardstick — a free player's
+figure means most against the players you would drop for him. The chip
+carries how many of yours the file has a figure for. `?own=mine`, the scout
+list's ownership parameter with a value of its own.
+
+An own row is set apart **in ink, not a colour** — an ink edge on the raised
+`surface-2` ground and a *Kader* pill after the name — because every colour is
+already spoken for here: accent is "listed, you can bid", gold the scout list,
+green a win. It links to his page like any unlisted row. The ownership map
+knows the viewer (`useLeagueOwnership` is passed his id), which is what lets
+his players back in while every other manager's stay out.
+
+**Together** they are the comparison the second toggle is for — what is for
+sale today against what you already have — so *Auf dem Markt* keeps the own
+rows. It never shows *only* them: with nobody listed, the empty state says so.
+The caption above the list counts both, *7 auf dem Markt + 15 aus deinem
+Kader*. Toggling either starts the list again at its first batch.
 
 ### Batches, and why portraits are the reason
 
@@ -1361,7 +1380,7 @@ their squads, and scrolling is what pulls in the next clubs.
 | No file for the matchday (404) | *Noch keine Prognose für den N. Spieltag* |
 | The file failed otherwise | the error, with a retry |
 | A squad or the standings failed | *Die Kader der Liga konnten nicht geladen werden …*, with a retry |
-| The filter leaves nobody | *Gerade steht keiner davon auf dem Markt* |
+| The filter leaves no free player | *Gerade steht keiner davon auf dem Markt* |
 
 ## The selling side, when there is one — "Gebote"
 

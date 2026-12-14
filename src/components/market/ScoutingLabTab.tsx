@@ -17,6 +17,7 @@ import {
   type StartProbability,
   type TeamFixture,
 } from '@/api/models'
+import { useAuth } from '@/auth/useAuth'
 import { ClubWatermark } from '@/components/player/ClubWatermark'
 import { FixtureBadge } from '@/components/squad/FixtureBadge'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
@@ -36,6 +37,8 @@ import {
   LAB_BATCH,
   LISTED_PARAM,
   LISTED_VALUE,
+  OWN_PARAM,
+  OWN_VALUE,
   labFixture,
   rowTeamIds,
   type LabRowModel,
@@ -124,32 +127,44 @@ export function ScoutingLabTab({
   )
   const pointcast = isCurrentMissing ? next : current
   const predictionDay = isCurrentMissing ? day + 1 : day
-  /* The viewer id only decides `isViewer` on the owner entry, which this view
-     never reads — every owned player is out of the list, the viewer's own
-     included. */
-  const ownership = useLeagueOwnership(leagueId, undefined, isCovered)
+  /* The viewer id marks his own players in the map, which is what lets
+   *Mein Kader* put them back in while every other owner's stay out. */
+  const { user } = useAuth()
+  const ownership = useLeagueOwnership(leagueId, user?.id, isCovered)
 
   /* `?on=market`, the scout list's own spelling of the same question. Absent
      is *off* and is not written: a parameter naming the absence of a filter is
      noise in a link. Replace, not push — a toggle is not a destination. */
   const [searchParams, setSearchParams] = useSearchParams()
   const onlyListed = searchParams.get(LISTED_PARAM) === LISTED_VALUE
-  const toggleListed = () => {
+  /* `?own=mine` — the viewer's own players, in the list as a yardstick. */
+  const includeOwn = searchParams.get(OWN_PARAM) === OWN_VALUE
+  const toggle = (param: string, value: string, isOn: boolean) => {
     setSearchParams(
       (params) => {
-        if (onlyListed) params.delete(LISTED_PARAM)
-        else params.set(LISTED_PARAM, LISTED_VALUE)
+        if (isOn) params.delete(param)
+        else params.set(param, value)
         return params
       },
       { replace: true },
     )
   }
+  /* How many of his own players the file has a figure for — the count on the
+     chip, so it says what it would add. Only once the squads are in: before
+     that the map cannot say whose anybody is. */
+  const ownCount = ownership.isComplete
+    ? [...(pointcast.data?.byPlayerId.keys() ?? [])].filter(
+        (id) => ownership.byPlayerId.get(id)?.isViewer === true,
+      ).length
+    : undefined
 
   const chip = (
     <div className={CHIP_ROW} role="group" aria-label="Filter">
       <FilterChip
         isActive={onlyListed}
-        onClick={toggleListed}
+        onClick={() => {
+          toggle(LISTED_PARAM, LISTED_VALUE, onlyListed)
+        }}
         leading={
           // How many of the free players are listed right now, so the chip
           // says what it would leave before it is tapped. Not while the
@@ -160,6 +175,23 @@ export function ScoutingLabTab({
         }
       >
         Auf dem Markt
+      </FilterChip>
+      {/* **Mein Kader**, a second toggle and not a filter: it adds rather
+          than cuts. A free player's figure means most against the ones you
+          would drop for him, so the squad can be laid into the list, marked,
+          wherever its predictions put it. */}
+      <FilterChip
+        isActive={includeOwn}
+        onClick={() => {
+          toggle(OWN_PARAM, OWN_VALUE, includeOwn)
+        }}
+        leading={
+          ownCount === undefined ? undefined : (
+            <span className="nums">{ownCount}</span>
+          )
+        }
+      >
+        Mein Kader
       </FilterChip>
     </div>
   )
@@ -230,10 +262,13 @@ export function ScoutingLabTab({
       pointcast.data.byPlayerId.values(),
       ownership.byPlayerId,
       listings,
+      { includeOwn },
     )
     const shown = filterLab(rows, onlyListed)
+    const shownOwn = shown.filter((row) => row.isOwn === true).length
+    const shownFree = shown.length - shownOwn
 
-    if (rows.length === 0) {
+    if (rows.every((row) => row.isOwn === true)) {
       return (
         <EmptyState
           icon={<FlaskConical size={22} />}
@@ -242,7 +277,10 @@ export function ScoutingLabTab({
         />
       )
     }
-    if (shown.length === 0) {
+    // The own players never make this list empty on their own: with nobody
+    // listed, a list of only his squad would be an answer to a question
+    // nobody asked.
+    if (shownFree === 0) {
       return (
         <EmptyState
           icon={<FlaskConical size={22} />}
@@ -260,14 +298,20 @@ export function ScoutingLabTab({
         <p className="px-1 text-xs text-muted">
           Prognose für den{' '}
           <span className="nums">{pointcast.data.matchday}</span>. Spieltag ·{' '}
-          <span className="nums">{shown.length}</span>{' '}
+          <span className="nums">{shownFree}</span>{' '}
           {onlyListed ? 'auf dem Markt' : 'freie Spieler'}
+          {includeOwn && (
+            <>
+              {' '}
+              + <span className="nums">{shownOwn}</span> aus deinem Kader
+            </>
+          )}
         </p>
         {/* Keyed by the filter, so toggling it starts a fresh list at its
             first batch: a reader forty rows deep who cuts to the listed
             players wants the best of those, not the fortieth. */}
         <LabList
-          key={onlyListed ? 'listed' : 'all'}
+          key={`${onlyListed ? 'listed' : 'all'}-${includeOwn ? 'own' : ''}`}
           rows={shown}
           leagueId={leagueId}
           teams={teams}
@@ -523,6 +567,11 @@ function LabRow({
         <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
           {row.name}
         </span>
+        {row.isOwn === true && (
+          <span className="shrink-0 rounded-full border border-ink/40 px-1.5 py-0.5 text-[0.625rem] leading-none font-semibold text-ink">
+            Kader
+          </span>
+        )}
         {listing !== undefined && (
           <PlayerStatusBadge status={listing.status} size={13} />
         )}
@@ -614,7 +663,16 @@ function LabRow({
         // The edge every row carries, transparent where there is nothing to
         // say, so a listed row does not shift its contents against the rest.
         'border-l-2',
-        isListed ? 'border-l-accent bg-accent/5' : 'border-l-transparent',
+        // **His own players in ink, not a colour.** Accent already means
+        // "listed, you can bid", gold the scout list and green a win; a
+        // player of his is none of those, and the one thing left that reads
+        // as "set apart" without claiming a meaning is the text colour
+        // itself, on the raised ground.
+        isListed
+          ? 'border-l-accent bg-accent/5'
+          : row.isOwn === true
+            ? 'border-l-ink bg-surface-2'
+            : 'border-l-transparent',
       )}
     >
       {isListed ? (

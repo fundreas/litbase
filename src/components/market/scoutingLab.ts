@@ -42,15 +42,23 @@ export interface LabRowModel {
   position: PositionKey | undefined
   teamId: string | undefined
   marketValue: number | undefined
+  /**
+   * **One of the viewer's own players**, let in by the *Mein Kader* toggle as
+   * a yardstick: the rows around him are the free players who would score
+   * more, or less, than somebody already in the squad.
+   */
+  isOwn?: true
 }
 
 /**
- * **The free players, best predicted first.**
+ * **The free players, best predicted first** — and, with `includeOwn`, the
+ * viewer's own squad among them.
  *
  * - `predictions` — the pointcast's whole matchday.
- * - `owned` — every player some manager in the league holds. The caller must
- *   only pass it once it is *complete*: absence from a half-loaded map is not
- *   "free", and this function cannot tell the difference.
+ * - `owned` — every player some manager in the league holds, with whether
+ *   that manager is the viewer. The caller must only pass it once it is
+ *   *complete*: absence from a half-loaded map is not "free", and this
+ *   function cannot tell the difference.
  * - `listings` — Kickbase's own live listings. A manager's listing is never
  *   joined; its player is owned, and excluded by `owned` anyway.
  *
@@ -61,8 +69,9 @@ export interface LabRowModel {
  */
 export function labRows(
   predictions: Iterable<PointcastPrediction>,
-  owned: { has: (playerId: string) => boolean },
+  owned: { get: (playerId: string) => { isViewer: boolean } | undefined },
   listings: readonly MarketListing[],
+  { includeOwn = false }: { includeOwn?: boolean } = {},
 ): LabRowModel[] {
   const byPlayer = new Map(
     listings
@@ -72,7 +81,9 @@ export function labRows(
 
   const rows: LabRowModel[] = []
   for (const prediction of predictions) {
-    if (owned.has(prediction.playerId)) continue
+    const owner = owned.get(prediction.playerId)
+    const isOwn = owner?.isViewer === true
+    if (owner !== undefined && !(isOwn && includeOwn)) continue
     const listing = byPlayer.get(prediction.playerId)
     rows.push({
       prediction,
@@ -81,6 +92,7 @@ export function labRows(
       position: listing?.position ?? prediction.position,
       teamId: listing?.teamId ?? prediction.teamId,
       marketValue: listing?.marketValue ?? prediction.marketValue,
+      ...(isOwn ? { isOwn: true as const } : {}),
     })
   }
 
@@ -103,13 +115,28 @@ export function labRows(
 export const LISTED_PARAM = 'on'
 export const LISTED_VALUE = 'market'
 
-/** The rows under the filter. Off returns them all. */
+/**
+ * `?own=mine` → the viewer's own players are let into the list. The scout
+ * list's ownership parameter, with a value of its own: it is the same
+ * question — whose is he — answered with "mine".
+ */
+export const OWN_PARAM = 'own'
+export const OWN_VALUE = 'mine'
+
+/**
+ * The rows under the filter. Off returns them all.
+ *
+ * **The viewer's own players survive it.** They are in the list only because
+ * he asked to compare against them, and *Auf dem Markt* together with *Mein
+ * Kader* is exactly that comparison: what is for sale today, against what he
+ * already has. Cutting them away would make the two toggles cancel out.
+ */
 export function filterLab(
   rows: readonly LabRowModel[],
   onlyListed: boolean,
 ): LabRowModel[] {
   return onlyListed
-    ? rows.filter((row) => row.listing !== undefined)
+    ? rows.filter((row) => row.listing !== undefined || row.isOwn === true)
     : [...rows]
 }
 

@@ -66,7 +66,8 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *                                          selling
  *   /leagues/:leagueId/market/scouted      the players you have scouted
  *   /leagues/:leagueId/market/lab          every player no manager owns, by
- *                                          predicted points, `?on=market`
+ *                                          predicted points, `?on=market`,
+ *                                          `?own=mine`
  *   /leagues/:leagueId/market/offers       your own listings, and the bids on
  *                                          them
  *   /leagues/:leagueId/ranking             the league's season table

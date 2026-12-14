@@ -52,13 +52,15 @@ function listing(id: string, over: Partial<MarketListing> = {}): MarketListing {
   }
 }
 
-const nobody = new Set<string>()
+const nobody = new Map<string, { isViewer: boolean }>()
+const theirs = { isViewer: false }
+const mine = { isViewer: true }
 
 describe('labRows', () => {
   it('leaves out every player a manager owns', () => {
     const rows = labRows(
       [prediction('1', 100), prediction('2', 90), prediction('3', 80)],
-      new Set(['2']),
+      new Map([['2', theirs]]),
       [],
     )
     expect(rows.map((row) => row.prediction.playerId)).toEqual(['1', '3'])
@@ -139,6 +141,32 @@ describe('labRows', () => {
   })
 })
 
+describe('labRows with the own squad', () => {
+  const owned = new Map([
+    ['2', mine],
+    ['3', theirs],
+  ])
+  const predictions = [
+    prediction('1', 100),
+    prediction('2', 90),
+    prediction('3', 80),
+  ]
+
+  it('leaves the viewer out by default, like every other owner', () => {
+    expect(
+      labRows(predictions, owned, []).map((row) => row.prediction.playerId),
+    ).toEqual(['1'])
+  })
+
+  it("lets the viewer's own players in, marked, and nobody else's", () => {
+    const rows = labRows(predictions, owned, [], { includeOwn: true })
+    expect(rows.map((row) => [row.prediction.playerId, row.isOwn])).toEqual([
+      ['1', undefined],
+      ['2', true],
+    ])
+  })
+})
+
 describe('filterLab', () => {
   const rows = labRows(
     [prediction('1', 100), prediction('2', 90), prediction('3', 80)],
@@ -148,6 +176,18 @@ describe('filterLab', () => {
 
   it('keeps everybody while the filter is off', () => {
     expect(filterLab(rows, false)).toHaveLength(3)
+  })
+
+  it('keeps the own players under it, for the comparison', () => {
+    const withOwn = labRows(
+      [prediction('1', 100), prediction('2', 90), prediction('3', 80)],
+      new Map([['3', mine]]),
+      [listing('2')],
+      { includeOwn: true },
+    )
+    expect(
+      filterLab(withOwn, true).map((row) => row.prediction.playerId),
+    ).toEqual(['2', '3'])
   })
 
   it('keeps only the listed players while it is on', () => {
