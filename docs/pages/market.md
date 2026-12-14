@@ -1387,7 +1387,7 @@ so the money line carries, small and faint at its left, **when each one was
 last on the market**. Context only: it is **not a sort criterion** — the list
 stays ordered by expected points — and **not a forecast**. Kickbase publishes
 no rule for when a player is listed again, and the line's tooltip says so,
-because "vor 40 Tagen" beside a price reads easily as "due any day now".
+because "seit: 40 Tagen" beside a price reads easily as "due any day now".
 
 **The source** is six weeks of the league feed, listings and transfers only —
 `activitiesFeed?filter=3,15&start=…&max=500`, paged until the oldest entry is
@@ -1403,21 +1403,26 @@ the Lab is free today, which is what makes one entry enough:
 
 | Newest entry | Means | Row says |
 | ------------ | ----- | -------- |
-| `3` — listed | Kickbase listed him and nobody bought him | *zuletzt gelistet vor 12 Tagen* (*heute*, *gestern*) |
-| `15`, `t: 2` — sold to Kickbase | back at Kickbase that day, not listed since | *seit 5 Tagen bei Kickbase* |
-| none in the window | — | *seit über 6 Wochen nicht gelistet* |
+| `3` — listed | Kickbase listed him and nobody bought him | *Bei Kickbase seit: 12 Tagen* |
+| `15`, `t: 2` — sold to Kickbase | back at Kickbase that day, not listed since | *Bei Kickbase seit: 5 Tagen* |
+| none in the window | — | *Bei Kickbase seit: über 6 Wochen* |
 | `15`, `t: 1` — bought by a manager | contradicts the squads, which say he is free | nothing |
 
-*gelistet*, not *auf dem Markt*: the feed records when a listing **went up**,
-and it then ran for days. Days are calendar days on the reader's wall, so
-*gestern* is yesterday and not "24 hours ago".
+**One wording for both kinds of entry.** The first version said *zuletzt
+gelistet vor 12 Tagen* for one and *seit 5 Tagen bei Kickbase* for the other,
+and to the reader those were the same thing said twice: either way he has been
+Kickbase's, and unlisted, since that day. So both are *Bei Kickbase seit:*,
+counted from the newest entry — the day a listing went up, or the day a
+manager sold him back. The tooltip carries the date. *1 Tag* in the singular,
+*heute* for today rather than "0 Tagen"; days are calendar days on the
+reader's wall, not 24-hour periods.
 
 Nothing is said, either, about a player **listed right now** — his newest entry
 is that very listing, which the row already counts down — nor about the
 reader's own players under *Mein Kader*, who are not for sale. A feed that
 **ends inside the window** (a young league) only vouches for what it holds:
-*in den letzten 9 Tagen nicht gelistet*, counted from its oldest entry, and
-nothing at all under a day. **Loading or failed**, the line is simply absent;
+*Bei Kickbase seit: über 9 Tagen*, counted from its oldest entry, and nothing
+at all under a day. **Loading or failed**, the line is simply absent;
 the list never waits for it.
 
 **Checked against the real feed (2026-12-14).** The brief assumed a sale to

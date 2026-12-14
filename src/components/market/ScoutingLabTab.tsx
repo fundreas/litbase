@@ -565,7 +565,7 @@ function marketHistoryLine(
     title:
       verdict.kind === 'none'
         ? 'Rückblick auf den Ligafeed — keine Vorhersage, wann er wieder gelistet wird'
-        : `${verdict.kind === 'listed' ? 'Gelistet' : 'An Kickbase verkauft'} am ${date(new Date(verdict.at).toISOString())} — ein Rückblick, keine Vorhersage`,
+        : `Zuletzt im Ligafeed am ${date(new Date(verdict.at).toISOString())}, gelistet oder an Kickbase verkauft — ein Rückblick, keine Vorhersage`,
   }
 }
 
@@ -707,7 +707,7 @@ function LabRow({
             Kickbase — in the room the position left on this line. Small and
             faint: it is context for the money beside it, and the one line on
             the row that is about the past rather than the coming matchday.
-            Its tooltip says it is not a forecast, because "vor 40 Tagen"
+            Its tooltip says it is not a forecast, because "seit: 40 Tagen"
             next to a price reads easily as "due any day now". */}
         <span
           className="min-w-0 truncate text-[0.625rem] text-faint"

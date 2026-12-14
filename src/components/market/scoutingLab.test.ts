@@ -292,37 +292,46 @@ describe('lastOnMarket', () => {
     return found === undefined ? undefined : lastOnMarketLabel(found, now)
   }
 
-  it('reads a listing as his last time on the market', () => {
+  it('counts from a listing', () => {
     expect(verdict([entry('1', 12, 'listed')], '1')).toBe(
-      'zuletzt gelistet vor 12 Tagen',
-    )
-    expect(verdict([entry('1', 1, 'listed')], '1')).toBe(
-      'zuletzt gelistet gestern',
+      'Bei Kickbase seit: 12 Tagen',
     )
   })
 
-  it('reads a sale to Kickbase as the day he went back', () => {
+  it('counts from a sale to Kickbase, in the same words', () => {
     // Newest first: the sale is newer than the listing before it.
     expect(
       verdict([entry('1', 5, 'returned'), entry('1', 20, 'listed')], '1'),
-    ).toBe('seit 5 Tagen bei Kickbase')
+    ).toBe('Bei Kickbase seit: 5 Tagen')
   })
 
   it('only ever reads the newest entry', () => {
     expect(
       verdict([entry('1', 3, 'listed'), entry('1', 30, 'returned')], '1'),
-    ).toBe('zuletzt gelistet vor 3 Tagen')
+    ).toBe('Bei Kickbase seit: 3 Tagen')
+  })
+
+  it('says one day in the singular, and today as today', () => {
+    expect(verdict([entry('1', 1, 'returned')], '1')).toBe(
+      'Bei Kickbase seit: 1 Tag',
+    )
+    expect(verdict([entry('1', 0, 'returned')], '1')).toBe(
+      'Bei Kickbase seit: heute',
+    )
   })
 
   it('says six weeks when there is no entry and the feed reached that far', () => {
     expect(verdict([entry('2', 3, 'listed')], '1')).toBe(
-      'seit über 6 Wochen nicht gelistet',
+      'Bei Kickbase seit: über 6 Wochen',
     )
   })
 
   it('says only what a short feed covers', () => {
     expect(verdict([], '1', { coveredFrom: daysAgo(9) })).toBe(
-      'in den letzten 9 Tagen nicht gelistet',
+      'Bei Kickbase seit: über 9 Tagen',
+    )
+    expect(verdict([], '1', { coveredFrom: daysAgo(1.5) })).toBe(
+      'Bei Kickbase seit: über 1 Tag',
     )
   })
 

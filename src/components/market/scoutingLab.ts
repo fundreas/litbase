@@ -251,16 +251,14 @@ export interface MarketHistory {
  * **What the row says about a player's last time on the market** — or
  * `undefined` for nothing at all.
  *
- *  - `listed` — his newest entry is a listing. He is free today, so nobody
- *    bought him: the listing ran out.
- *  - `returned` — his newest entry is a manager selling him to Kickbase, and
- *    he has not been listed since.
+ *  - `since` — his newest entry, whichever kind: a listing (he is free today,
+ *    so it ran out unsold) or a manager selling him back. Either way he has
+ *    been Kickbase's, and unlisted, since `at` — one fact, so one verdict:
+ *    two wordings for it read to the reader as the same thing said twice.
  *  - `none` — no entry inside the window; `days` is how far the window reaches.
  */
 export type LastOnMarket =
-  | { kind: 'listed'; at: number }
-  | { kind: 'returned'; at: number }
-  | { kind: 'none'; days: number }
+  { kind: 'since'; at: number } | { kind: 'none'; days: number }
 
 /**
  * Each player's **newest** entry — the first one met, the feed being newest
@@ -309,7 +307,7 @@ export function lastOnMarket(
     return days < 1 ? undefined : { kind: 'none', days }
   }
   if (entry.kind === 'bought') return undefined
-  return { kind: entry.kind, at: entry.at }
+  return { kind: 'since', at: entry.at }
 }
 
 /**
@@ -325,38 +323,27 @@ export function calendarDaysBetween(from: number, to: number): number {
   return Math.round((end.getTime() - start.getTime()) / DAY_MS)
 }
 
-/** "heute", "gestern", "vor 12 Tagen". */
-function ago(days: number): string {
-  if (days <= 0) return 'heute'
-  if (days === 1) return 'gestern'
-  return `vor ${String(days)} Tagen`
+/** "1 Tag", "12 Tagen" — the dative the line's "seit" asks for. */
+function days(count: number): string {
+  return count === 1 ? '1 Tag' : `${String(count)} Tagen`
 }
 
 /**
- * The line itself, in German.
+ * The line itself, in German: **„Bei Kickbase seit: …"**.
  *
- * *gelistet*, not *auf dem Markt*: the feed records when a listing **went
- * up**, and the listing then ran for days — "zuletzt gelistet vor 12 Tagen" is
- * what the data says, where "zuletzt auf dem Markt" would be counting from the
- * wrong end of it.
+ * Counted from the newest entry — the day a listing went up, or the day a
+ * manager sold him back. Today is *heute*: "seit 0 Tagen" is arithmetic, not
+ * German. No entry is the window itself, *über 6 Wochen*, or the shorter span
+ * a young league's feed actually covers — the most it can vouch for.
  */
 export function lastOnMarketLabel(verdict: LastOnMarket, now: number): string {
-  switch (verdict.kind) {
-    case 'listed':
-      return `zuletzt gelistet ${ago(calendarDaysBetween(verdict.at, now))}`
-    case 'returned': {
-      const days = calendarDaysBetween(verdict.at, now)
-      return days <= 0
-        ? 'seit heute bei Kickbase'
-        : days === 1
-          ? 'seit gestern bei Kickbase'
-          : `seit ${String(days)} Tagen bei Kickbase`
-    }
-    default:
-      // The full window is a statement about "more than six weeks", which is
-      // true; a shorter one can only vouch for what it covers.
-      return verdict.days >= MARKET_HISTORY_DAYS
-        ? 'seit über 6 Wochen nicht gelistet'
-        : `in den letzten ${String(verdict.days)} Tagen nicht gelistet`
+  if (verdict.kind === 'none') {
+    return verdict.days >= MARKET_HISTORY_DAYS
+      ? 'Bei Kickbase seit: über 6 Wochen'
+      : `Bei Kickbase seit: über ${days(verdict.days)}`
   }
+  const count = calendarDaysBetween(verdict.at, now)
+  return count <= 0
+    ? 'Bei Kickbase seit: heute'
+    : `Bei Kickbase seit: ${days(count)}`
 }
