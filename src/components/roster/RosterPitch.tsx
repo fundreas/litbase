@@ -4,6 +4,7 @@ import {
   playerFigure,
   TEAM_SHEET_ROLE_LABEL,
   type DuelPlayer,
+  type StartProbability,
 } from '@/api/models'
 import { BenchMark } from '@/components/player/BenchMark'
 import {
@@ -11,21 +12,21 @@ import {
   figureLabel,
   isScore,
 } from '@/components/player/playerFigure'
-import {
-  TeamSheetCorner,
-  TeamSheetMark,
-} from '@/components/player/TeamSheetMark'
+import { TeamSheetMark } from '@/components/player/TeamSheetMark'
 import { ExpectedPointsBadge } from '@/components/squad/ExpectedPointsBadge'
 import {
   expectedDescription,
   forecastComparison,
 } from '@/components/squad/expectedPointsLabels'
 import {
-  cornerBadgeSize,
   PITCH_BAND_CLASS,
   type PitchOrientation,
   type PlayerMetrics,
 } from '@/components/squad/pitchMetrics'
+import {
+  startProbabilityMark,
+  teamSheetMark,
+} from '@/components/player/cornerMarks'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import { PitchSubtitleLine } from '@/components/squad/PitchSubtitle'
 import { Avatar } from '@/components/ui/Avatar'
@@ -117,8 +118,11 @@ export function RosterBand({
   onOpen,
   expected,
   marketValues,
+  startProbabilities,
   orientation = 'portrait',
 }: {
+  /** Start probabilities by player id — see {@link RosterPortrait}. */
+  startProbabilities?: ReadonlyMap<string, StartProbability> | undefined
   players: DuelPlayer[]
   metrics: PlayerMetrics
   ring: RosterRing
@@ -146,6 +150,7 @@ export function RosterBand({
           onOpen={onOpen}
           expected={expected}
           marketValue={marketValues?.get(player.id)}
+          startProbability={startProbabilities?.get(player.id)}
         />
       ))}
     </div>
@@ -211,11 +216,14 @@ export function RosterPortrait({
   onOpen,
   expected,
   marketValue,
+  startProbability,
 }: {
   player: DuelPlayer
   metrics: PlayerMetrics
   ring: RosterRing
   onOpen: (player: DuelPlayer) => void
+  /** Will he start, as Kickbase rates it — drawn until a team sheet exists. */
+  startProbability?: StartProbability | undefined
   /** This matchday's expected points, for the matches still to come. */
   expected?: ExpectedPointsView
   /**
@@ -231,6 +239,16 @@ export function RosterPortrait({
   const entry = expectedFor(player, expected)
   const forecast = forecastFor(player, expected)
   const canOpen = player.fixture !== undefined
+  /* **The club's sheet outranks the prediction**: both answer *will he start*,
+     and once the sheet exists one of them is known. Before it, and only while
+     his match is still to come, the corner carries the start probability —
+     the same badge the squad's own lineup editor draws. */
+  const mark =
+    player.sheet !== undefined
+      ? teamSheetMark(player.sheet)
+      : startProbability !== undefined && isBeforeKickoff(player)
+        ? startProbabilityMark(startProbability)
+        : undefined
 
   const Shell = canOpen ? 'button' : 'span'
 
@@ -269,14 +287,9 @@ export function RosterPortrait({
           name={player.name}
           size={metrics.avatar}
           fixture={player.fixture}
+          mark={mark}
           className={cn('ring-2', RING_CLASS[ring])}
         />
-        {player.sheet !== undefined && (
-          <TeamSheetCorner
-            role={player.sheet}
-            size={cornerBadgeSize(metrics.avatar)}
-          />
-        )}
       </span>
       {/* Two lines: **who he is**, then his one figure.
 

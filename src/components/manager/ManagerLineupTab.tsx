@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 
 import { breakdownFixtureFrom } from '@/api/hooks/usePlayerMatchEvents'
+import { useRosterStartProbabilities } from '@/api/hooks/useStartProbabilities'
 import type { RosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import type { DuelPlayer, DuelRoster, PositionKey } from '@/api/models'
 import { BenchMark } from '@/components/player/BenchMark'
@@ -93,6 +94,12 @@ export function ManagerLineupTab({
    * real points to show instead.
    */
   const expected = useExpectedPointsView(day)
+  /* Will each fielded player start — the corner badge the squad's own lineup
+     editor draws, while his match is still to come. */
+  const startProbabilities = useRosterStartProbabilities(
+    leagueId,
+    roster?.lineup ?? [],
+  )
 
   /**
    * **What this eleven is on course to finish the matchday on** — every real
@@ -215,6 +222,7 @@ export function ManagerLineupTab({
             onOpen={openBreakdown}
             expected={expected}
             marketValues={marketValue?.byPlayerId}
+            startProbabilities={startProbabilities}
             orientation={orientation}
           />
         ))}

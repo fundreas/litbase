@@ -1,40 +1,6 @@
-import { Check, Star, X } from 'lucide-react'
-import type { ComponentType } from 'react'
-
 import { START_PROBABILITY, type StartProbability } from '@/api/models'
+import { TIER_STYLE } from '@/components/player/cornerMarks'
 import { cn } from '@/lib/cn'
-
-/**
- * How each tier is drawn.
- *
- * The glyphs mirror the ones Ligainsider draws inside its own team poster, so
- * anyone who has seen the official app reads these without a legend. Two of the
- * five are text rather than icons on purpose: lucide's `HelpCircle` and
- * `AlertCircle` carry their own ring, which inside this badge's circle turns
- * into two concentric rings and mush at 12px. A bare `?` and `!` stay crisp at
- * any size.
- *
- * Colours are literals rather than theme tokens because this is a five-step
- * scale, and the palette has no blue and only one green. Tying "certain" to
- * `accent` would also make it compete with every actionable control on the
- * page, which is the opposite of what a passive indicator should do.
- */
-const TIER_STYLE: Record<
-  StartProbability,
-  {
-    background: string
-    icon?: ComponentType<{ size?: number | string; className?: string }>
-    glyph?: string
-  }
-> = {
-  1: { background: 'oklch(0.62 0.17 255)', icon: Star },
-  2: { background: 'oklch(0.62 0.16 150)', icon: Check },
-  3: { background: 'oklch(0.68 0.17 62)', glyph: '?' },
-  4: { background: 'oklch(0.58 0.20 25)', glyph: '!' },
-  // Ligainsider's is a flat black; lifted just off it so the badge still has
-  // an edge against the dark surface of a squad row.
-  5: { background: 'oklch(0.28 0.012 260)', icon: X },
-}
 
 /**
  * The lineup-probability tier as a filled circle.

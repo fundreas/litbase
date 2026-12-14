@@ -27,7 +27,7 @@ import {
 import { DuelPlayerRow } from '@/components/duels/DuelPlayerRow'
 import { figureDescription } from '@/components/player/playerFigure'
 import { PlayerMatchEventsDialog } from '@/components/player/PlayerMatchEventsDialog'
-import { TeamSheetCorner } from '@/components/player/TeamSheetMark'
+import { teamSheetMark } from '@/components/player/cornerMarks'
 import { ProjectedPointsFigure } from '@/components/squad/ExpectedPointsBadge'
 import {
   expectedDescription,
@@ -35,7 +35,6 @@ import {
 } from '@/components/squad/expectedPointsLabels'
 import { Pitch } from '@/components/squad/Pitch'
 import {
-  cornerBadgeSize,
   fitPitchMetrics,
   PITCH_BAND_CLASS,
   pitchGridClass,
@@ -773,19 +772,13 @@ function LivePitchPlayer({
           name={player.name}
           size={metrics.avatar}
           fixture={player.fixture}
+          // The club's sheet, once there is one — the button already spells
+          // the role out for a screen reader.
+          mark={
+            player.sheet === undefined ? undefined : teamSheetMark(player.sheet)
+          }
           className={cn('ring-2', isRunning ? 'ring-accent' : 'ring-white/70')}
         />
-        {/* Sized from the portrait, like every other corner mark in the app, so
-            it stays legible from a 40px phone avatar up to a 96px desktop one.
-            The button already spells the role out, so the badge itself is
-            decorative here. */}
-        {player.sheet !== undefined && (
-          <TeamSheetCorner
-            role={player.sheet}
-            size={cornerBadgeSize(metrics.avatar)}
-            decorative
-          />
-        )}
       </span>
 
       <span

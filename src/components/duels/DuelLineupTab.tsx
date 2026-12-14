@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 
 import { breakdownFixtureFrom } from '@/api/hooks/usePlayerMatchEvents'
+import { useRosterStartProbabilities } from '@/api/hooks/useStartProbabilities'
 import type { RosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import {
   type DuelPlayer,
@@ -134,6 +135,13 @@ export function DuelLineupTab({
    * and a matchday, not of whose team he happens to be in.
    */
   const expected = useExpectedPointsView(day)
+  /* Will each fielded player start — the corner badge the squad's own lineup
+     editor draws, here for both elevens, while their matches are still to
+     come. See [`RosterPortrait`](../roster/RosterPitch.tsx). */
+  const startProbabilities = useRosterStartProbabilities(leagueId, [
+    ...top.lineup,
+    ...bottom.lineup,
+  ])
 
   /*
    * **Where each eleven is heading**, not only where it stands: every real
@@ -295,6 +303,7 @@ export function DuelLineupTab({
             onOpen={openBreakdown}
             expected={expected}
             marketValues={marketValues?.[0].byPlayerId}
+            startProbabilities={startProbabilities}
             orientation={orientation}
           />
         ))}
@@ -307,6 +316,7 @@ export function DuelLineupTab({
             onOpen={openBreakdown}
             expected={expected}
             marketValues={marketValues?.[1].byPlayerId}
+            startProbabilities={startProbabilities}
             orientation={orientation}
           />
         ))}

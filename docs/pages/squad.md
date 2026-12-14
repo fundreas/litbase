@@ -1463,8 +1463,12 @@ chip in the pitch's top-right corner decides what that second line says,
 circle is cut diagonally from top-right to bottom-left, **off-centre**: the
 player keeps about two thirds of it, and the opponent's crest takes the
 lower-right wedge, on a ground of **its own colours** — the crest enlarged and
-blurred under a dark wash. Home or away is the house/aeroplane chip on the rim
-beside it. It is [`MatchupAvatar`](../../src/components/player/MatchupAvatar.tsx),
+blurred under a dark wash. Home or away is the **lower half of the top-right corner badge**, which
+repeats the portrait's cut: upper-left *will he start* (the start probability,
+or the club's sheet once it exists), lower-right the house or the aeroplane on
+black. With nothing to share the badge with, the house or aeroplane has it
+alone. The duel's and a manager's lineup pitch carry the start probability the
+same way, for matches still to come. It is [`MatchupAvatar`](../../src/components/player/MatchupAvatar.tsx),
 drawn by the lineup editor, the live view and the read-only rosters (duel,
 manager). The crest used to be on the plate's second line, last only on the
 *Anpfiff* reading; with it gone the line is plain text, so the plate is a few

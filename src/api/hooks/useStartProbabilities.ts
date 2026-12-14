@@ -3,7 +3,12 @@ import { useMemo } from 'react'
 
 import { get } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
-import { toStartProbability, type StartProbability } from '@/api/models'
+import {
+  isBeforeKickoff,
+  toStartProbability,
+  type DuelPlayer,
+  type StartProbability,
+} from '@/api/models'
 import { qk } from '@/api/queryKeys'
 import type { PlayerDetailResponse } from '@/api/types'
 
@@ -74,4 +79,23 @@ export function useStartProbabilities(
   }
 
   return byPlayerId
+}
+
+/**
+ * The same tiers for a **matchday roster** — a duel's two elevens, a rival's
+ * lineup — and only for the players whose match is still to come.
+ *
+ * `prob` is Kickbase's read on a player *now*, so it says nothing about a
+ * match already played and is not asked for one: a settled matchday costs no
+ * request here at all. The ones that are asked share the player-detail cache
+ * entry the squad's own probabilities use.
+ */
+export function useRosterStartProbabilities(
+  leagueId: string | undefined,
+  players: ReadonlyArray<Pick<DuelPlayer, 'id' | 'points' | 'fixture'>>,
+): Map<string, StartProbability> {
+  const upcoming = players
+    .filter((player) => isBeforeKickoff(player))
+    .map((player) => ({ id: player.id }))
+  return useStartProbabilities(leagueId, upcoming)
 }

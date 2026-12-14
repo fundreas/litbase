@@ -1,33 +1,6 @@
-import { Armchair, Check, X } from 'lucide-react'
-import type { ComponentType } from 'react'
-
 import { TEAM_SHEET_ROLE_LABEL, type TeamSheetRole } from '@/api/models'
+import { ROLE_STYLE } from '@/components/player/cornerMarks'
 import { cn } from '@/lib/cn'
-
-/**
- * How each of the three answers is drawn.
- *
- * A glyph **and** a colour, for the reason the
- * [probability badge](../squad/StartProbabilityBadge.tsx) states: colour alone
- * cannot carry a scale, and about one man in twelve cannot separate this red
- * from this green. The glyph is the signal.
- *
- * The check is the same mark Ligainsider draws for a player who is in, the
- * armchair is the app's own bench mark, and the cross is what tier 5 of the
- * probability scale already uses for a player who is out — so all three are
- * read before they are learnt.
- */
-const ROLE_STYLE: Record<
-  TeamSheetRole,
-  {
-    icon: ComponentType<{ size?: number | string; className?: string }>
-    className: string
-  }
-> = {
-  starting: { icon: Check, className: 'bg-positive text-canvas' },
-  bench: { icon: Armchair, className: 'bg-muted text-canvas' },
-  out: { icon: X, className: 'bg-negative text-white' },
-}
 
 /**
  * What a player's **club** has named him as, once its team sheet is official:

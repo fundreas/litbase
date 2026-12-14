@@ -43,6 +43,7 @@ import {
 } from '@/components/squad/PitchSubtitle'
 import { upcomingFigure } from '@/components/squad/pitchSubtitles'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
+import { startProbabilityMark } from '@/components/player/cornerMarks'
 import { StartProbabilityCorner } from '@/components/squad/StartProbabilityBadge'
 import {
   LONG_PRESS_MS,
@@ -861,6 +862,13 @@ function PlayerFace({
           name={player.lastName}
           size={metrics.avatar}
           fixture={fixture}
+          /* Will he start — the upper half of the corner badge, whose lower
+             half is home or away. */
+          mark={
+            startProbability === undefined
+              ? undefined
+              : startProbabilityMark(startProbability)
+          }
           className="ring-2 ring-white/70"
         />
         {/* Top-*left*. This mark had the top-right corner first; the
@@ -874,14 +882,6 @@ function PlayerFace({
           onImage
           className="absolute -top-0.5 -left-0.5"
         />
-        {/* Sized from the portrait, so it stays legible from a 40px phone
-            avatar up to a 96px one on a desktop pitch. */}
-        {startProbability !== undefined && (
-          <StartProbabilityCorner
-            tier={startProbability}
-            size={cornerBadgeSize(metrics.avatar)}
-          />
-        )}
         {/* Only while a finger or a mouse button is actually down on him.
             It used to show on hover, back when a plain click took the player
             off the pitch — a hover hint for a gesture that no longer exists

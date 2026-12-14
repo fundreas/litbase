@@ -1,14 +1,12 @@
 import { House, PlaneTakeoff } from 'lucide-react'
+import type { ComponentType } from 'react'
 
 import type { TeamFixture } from '@/api/models'
 import { cdnUrl } from '@/api/cdn'
+import type { CornerMark } from '@/components/player/cornerMarks'
+import { cornerBadgeSize } from '@/components/squad/pitchMetrics'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
-
-/** The home-or-away chip, as a share of the portrait — clamped to stay legible. */
-function chipSize(avatar: number): number {
-  return Math.min(18, Math.max(10, Math.round(avatar * 0.26)))
-}
 
 /**
  * **A portrait on the grass that also says who he plays**: the circle is cut
@@ -36,20 +34,23 @@ function chipSize(avatar: number): number {
  *   because a dark crest on its own darkened colours would sink.
  * - **The crest sits high in the wedge**, because the name plate rides up over
  *   the lowest 15 % of the portrait and would otherwise eat it.
- * - **Home or away is a chip on the rim where the wedge meets it** — the house and the
- *   aeroplane the [fixture badge](../squad/FixtureBadge.tsx) wears, on the
- *   same black disc as the pitch's other corner marks. Both top corners are
- *   spoken for (status, team sheet, start probability) and the bottom belongs
- *   to the plate.
+ * - **Home or away is the lower half of the corner badge.** The top-right
+ *   badge repeats the portrait's own cut: the upper-left half is the player's
+ *   {@link CornerMark} — will he start — and the lower-right half the house
+ *   or the aeroplane, on black. It was a separate black disc on the rim beside
+ *   the crest first, which read as something stuck on rather than part of the
+ *   portrait (Andreas, 2026-12-14). With no mark to share the badge with, the
+ *   house or aeroplane has the whole of it.
  *
- * A player whose club has no match is simply the whole portrait: no wedge is
- * the bye.
+ * A player whose club has no match is simply the whole portrait, with his
+ * mark alone in the corner: no wedge is the bye.
  */
 export function MatchupAvatar({
   src,
   name,
   size,
   fixture,
+  mark,
   className,
 }: {
   src?: string | null
@@ -57,18 +58,24 @@ export function MatchupAvatar({
   size: number
   /** His match on the matchday the pitch is about; `undefined` for a bye. */
   fixture: TeamFixture | undefined
+  /** Will he start, or did he — the upper half of the corner badge. */
+  mark?: CornerMark | undefined
   /** The ring, applied to the circle itself. */
   className?: string
 }) {
   if (fixture === undefined) {
-    return <Avatar src={src} name={name} size={size} className={className} />
+    return (
+      <span className="relative inline-flex shrink-0 align-middle">
+        <Avatar src={src} name={name} size={size} className={className} />
+        <CornerBadge avatar={size} mark={mark} venue={undefined} />
+      </span>
+    )
   }
 
   const Icon = fixture.isHome ? House : PlaneTakeoff
   const label = `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`
   const crest = Math.round(size * 0.36)
   const tint = cdnUrl(fixture.opponentImage)
-  const chip = chipSize(size)
 
   return (
     <span
@@ -133,18 +140,115 @@ export function MatchupAvatar({
           className="absolute inset-0 bg-[linear-gradient(to_bottom_right,transparent_calc(60%-0.8px),rgb(255_255_255/0.9)_calc(60%-0.8px),rgb(255_255_255/0.9)_calc(60%+0.8px),transparent_calc(60%+0.8px))]"
         />
       </span>
+      <CornerBadge avatar={size} mark={mark} venue={{ icon: Icon, label }} />
+    </span>
+  )
+}
+
+/** The hairline along a badge's own diagonal — the portrait's seam, in small. */
+const BADGE_SEAM =
+  'bg-[linear-gradient(to_bottom_right,transparent_calc(50%-0.6px),rgb(255_255_255/0.9)_calc(50%-0.6px),rgb(255_255_255/0.9)_calc(50%+0.6px),transparent_calc(50%+0.6px))]'
+
+function MarkGlyph({ mark, size }: { mark: CornerMark; size: number }) {
+  const Icon = mark.icon
+  return Icon === undefined ? (
+    <span
+      aria-hidden="true"
+      style={{ fontSize: Math.round(size * 1.15) }}
+      className="leading-none font-bold"
+    >
+      {mark.glyph}
+    </span>
+  ) : (
+    <Icon size={size} className="shrink-0 stroke-[3.5]" />
+  )
+}
+
+/**
+ * The top-right badge: the player's mark, the venue, or — cut along the same
+ * diagonal as the portrait — both. Pulled slightly outside the circle so it
+ * clears the portrait's own curve. Nothing at all where there is neither.
+ */
+function CornerBadge({
+  avatar,
+  mark,
+  venue,
+}: {
+  avatar: number
+  mark: CornerMark | undefined
+  venue:
+    | { icon: ComponentType<{ size?: number | string }>; label: string }
+    | undefined
+}) {
+  if (mark === undefined && venue === undefined) return null
+
+  const base = cornerBadgeSize(avatar)
+  const label = [mark?.label, venue?.label].filter(Boolean).join(' · ')
+  const shell =
+    'absolute flex items-center justify-center overflow-hidden rounded-full ring-2 ring-white/85'
+
+  if (mark === undefined || venue === undefined) {
+    const VenueIcon = venue?.icon
+    return (
       <span
-        aria-hidden="true"
-        style={{
-          width: chip,
-          height: chip,
-          left: size * 0.97 - chip / 2,
-          top: size * 0.56 - chip / 2,
-        }}
-        className="absolute flex items-center justify-center rounded-full bg-black/85 text-white"
+        role="img"
+        aria-label={label}
+        title={label}
+        style={{ width: base, height: base, background: mark?.background }}
+        className={cn(
+          shell,
+          '-top-0.5 -right-0.5',
+          mark === undefined ? 'bg-[#0b0e12] text-white' : mark.className,
+        )}
       >
-        <Icon size={Math.round(chip * 0.7)} className="shrink-0" />
+        {mark !== undefined ? (
+          <MarkGlyph mark={mark} size={Math.round(base * 0.62)} />
+        ) : (
+          VenueIcon !== undefined && (
+            <VenueIcon size={Math.round(base * 0.62)} />
+          )
+        )}
       </span>
+    )
+  }
+
+  /* Two glyphs need more room than one, so the shared badge is a third
+     larger — each half then holds its glyph at about the size a 13px badge
+     gives a single one. */
+  const size = Math.round(base * 1.35)
+  const glyph = Math.round(size * 0.4)
+  const inset = Math.round(size * 0.11)
+  const VenueIcon = venue.icon
+
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      style={{ width: size, height: size }}
+      className={cn(shell, '-top-1 -right-1 bg-[#0b0e12] text-white')}
+    >
+      <span
+        style={{ background: mark.background }}
+        className={cn(
+          'absolute inset-0 [clip-path:polygon(0_0,100%_0,0_100%)]',
+          mark.className,
+        )}
+      >
+        <span
+          style={{ left: inset, top: inset, width: glyph, height: glyph }}
+          className="absolute flex items-center justify-center"
+        >
+          <MarkGlyph mark={mark} size={glyph} />
+        </span>
+      </span>
+      <span
+        style={{ right: inset, bottom: inset, width: glyph, height: glyph }}
+        className="absolute flex items-center justify-center"
+      >
+        <VenueIcon size={glyph} />
+      </span>
+      <span aria-hidden="true" className={cn('absolute inset-0', BADGE_SEAM)} />
     </span>
   )
 }
