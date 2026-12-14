@@ -773,21 +773,16 @@ function LivePitchPlayer({
           name={player.name}
           size={metrics.avatar}
           fixture={player.fixture}
+          mark={
+            player.sheet === undefined ? undefined : teamSheetMark(player.sheet)
+          }
           className={cn('ring-2', isRunning ? 'ring-accent' : 'ring-white/70')}
         />
       </span>
 
-      {/* Name over figure, with the two marks about the match in a strip
-          down the right edge — see [`PitchPlate`](../squad/PitchSubtitle.tsx). */}
-      <PitchPlate
-        name={player.name}
-        fixture={player.fixture}
-        mark={
-          player.sheet === undefined ? undefined : teamSheetMark(player.sheet)
-        }
-        metrics={metrics}
-        isDecorative
-      >
+      {/* Name over figure — see [`PitchPlate`](../squad/PitchSubtitle.tsx). The
+          two marks about the match are a tab behind the portrait above. */}
+      <PitchPlate name={player.name} metrics={metrics} isDecorative>
         <PitchSubtitleLine
           figure={figure}
           fixture={player.fixture}

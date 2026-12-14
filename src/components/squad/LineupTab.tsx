@@ -863,6 +863,11 @@ function PlayerFace({
           name={player.lastName}
           size={metrics.avatar}
           fixture={fixture}
+          mark={
+            startProbability === undefined
+              ? undefined
+              : startProbabilityMark(startProbability)
+          }
           className="ring-2 ring-white/70"
         />
         {/* Top-*left*. This mark had the top-right corner first; the
@@ -887,9 +892,15 @@ function PlayerFace({
                 `opacity: 0` rather than at full black — see
                 {@link PRESS_HINT_DELAY_MS}. */}
             <span
-              style={{ animationDelay: `${String(PRESS_HINT_DELAY_MS)}ms` }}
+              // Sized to the portrait rather than `inset-0`: the wrapper is
+              // wider than the face since the wing behind it reaches past.
+              style={{
+                width: metrics.avatar,
+                height: metrics.avatar,
+                animationDelay: `${String(PRESS_HINT_DELAY_MS)}ms`,
+              }}
               className={cn(
-                'absolute inset-0 flex items-center justify-center rounded-full bg-black/55',
+                'absolute top-0 left-0 flex items-center justify-center rounded-full bg-black/55',
                 'animate-fade-in [animation-fill-mode:backwards]',
               )}
             >
@@ -915,18 +926,9 @@ function PlayerFace({
           up over its lower edge so the two read as one object rather than a
           caption floating beneath a circle. `relative` puts it above the
           portrait in paint order. */}
-      {/* Name over figure, with the two marks about the match in a strip
-          down the right edge — see [`PitchPlate`](../squad/PitchSubtitle.tsx). */}
-      <PitchPlate
-        name={player.lastName}
-        fixture={fixture}
-        mark={
-          startProbability === undefined
-            ? undefined
-            : startProbabilityMark(startProbability)
-        }
-        metrics={metrics}
-      >
+      {/* Name over figure — see [`PitchPlate`](../squad/PitchSubtitle.tsx). The
+          two marks about the match are a tab behind the portrait above. */}
+      <PitchPlate name={player.lastName} metrics={metrics}>
         <PitchSubtitleLine
           figure={upcomingFigure(fixture)}
           fixture={fixture}

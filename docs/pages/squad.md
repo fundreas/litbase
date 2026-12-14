@@ -1463,13 +1463,14 @@ chip in the pitch's top-right corner decides what that second line says,
 circle is cut diagonally from top-right to bottom-left, **off-centre**: the
 player keeps about two thirds of it, and the opponent's crest takes the
 lower-right wedge, on a ground of **its own colours** — the crest enlarged and
-blurred under a dark wash. Home or away is **not on the portrait**: the plate has a narrow **strip down
-its right edge** with two tiles — on top *will he start* (the start
-probability, or the club's sheet once it exists) in the mark's own colour,
-beneath it the house or the aeroplane. The name and the figure keep their two
-lines to themselves. Badges on the portrait and marks inside the two lines
-were all tried on 2026-12-14 and rejected. A plate under 50px goes without the
-strip. The duel's and a manager's lineup pitch carry the start probability the
+blurred under a dark wash. Home or away is a **tab behind the portrait**: a rounded panel one layer
+under the circle, showing past its right rim in two tiles — on top *will he
+start* (the start probability, or the club's sheet once it exists) in the
+mark's own colour, beneath it the house or the aeroplane on black. It reaches
+12px past the face, which is the card's own side padding, so the portrait sits
+at the card's left edge and the plate keeps its full width for the name.
+Badges on the portrait, marks in the plate's two lines and a strip down the
+plate's edge were all tried on 2026-12-14 and rejected. The duel's and a manager's lineup pitch carry the start probability the
 same way, for matches still to come. It is [`MatchupAvatar`](../../src/components/player/MatchupAvatar.tsx),
 drawn by the lineup editor, the live view and the read-only rosters (duel,
 manager). The crest used to be on the plate's second line, last only on the

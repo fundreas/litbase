@@ -287,6 +287,7 @@ export function RosterPortrait({
           name={player.name}
           size={metrics.avatar}
           fixture={player.fixture}
+          mark={mark}
           className={cn('ring-2', RING_CLASS[ring])}
         />
       </span>
@@ -302,14 +303,9 @@ export function RosterPortrait({
           `px-0.5` rather than `px-1`: on a phone's eight-band pitch the plate
           is about 42px, and those four pixels of padding are two characters
           of surname. */}
-      {/* Name over figure, with the two marks about the match in a strip
-          down the right edge — see [`PitchPlate`](../squad/PitchSubtitle.tsx). */}
-      <PitchPlate
-        name={player.name}
-        fixture={player.fixture}
-        mark={mark}
-        metrics={metrics}
-      >
+      {/* Name over figure — see [`PitchPlate`](../squad/PitchSubtitle.tsx). The
+          two marks about the match are a tab behind the portrait above. */}
+      <PitchPlate name={player.name} metrics={metrics}>
         <PitchSubtitleLine
           figure={figure}
           fixture={player.fixture}

@@ -1,8 +1,7 @@
-import { Coins, House, PlaneTakeoff } from 'lucide-react'
+import { Coins } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import type { PlayerFigure, TeamFixture } from '@/api/models'
-import type { CornerMark } from '@/components/player/cornerMarks'
 import {
   figureDescription,
   figureLabel,
@@ -250,64 +249,27 @@ export function PitchSubtitleLine({
 
 /**
  * **The plate under a portrait on the grass**: his name over one figure, and
- * — as a narrow strip down its right edge — two tiles about the match:
- * *will he start* on top, *home or away* beneath.
+ * nothing else.
  *
- * ## Why a strip
- *
- * Those two marks were tried everywhere else first, all on 2026-12-14: as
- * badges on the portrait (a disc on the rim, a split circle, a capsule), which
- * read as things stuck onto a picture that was finally clean; flanking the
- * figure, which crowded the one number the plate is for; and one on each
- * line, which cost the name its last characters. The strip leaves both lines
- * exactly what they were and gives each mark a tile of its own, at the
- * plate's edge where a glance can skip it.
- *
- * **The upper tile is the mark's own colour, edge to edge** — blue star,
- * green check, orange question mark — so a pitch of them reads as a column of
- * traffic lights down the right of every plate. **The lower is the house or
- * the aeroplane** on a faint wash. With only one of the two to show, that one
- * has the whole strip.
- *
- * It is cut out of the plate's own width, because the card has no other: the
- * busiest band is packed gap to gap. That costs the name about two
- * characters, so a plate under 50px goes without the strip entirely — there
- * the name is four characters already, and the tooltip still says both.
+ * It carried a strip down its right edge for a few hours on 2026-12-14 —
+ * *will he start* over *home or away* — which cost every surname two
+ * characters. Those two marks are now a tab behind the portrait, see
+ * [`MatchupAvatar`](../player/MatchupAvatar.tsx), and the plate has its whole
+ * width for the name again.
  */
 export function PitchPlate({
   name,
-  fixture,
-  mark,
   metrics,
   isDecorative = false,
   children,
 }: {
   name: string
-  /** His match on the matchday the pitch is about; `undefined` for a bye. */
-  fixture: TeamFixture | undefined
-  /**
-   * **Will he start** — the start probability, or the club's sheet once it
-   * exists. See [`CornerMark`](../player/cornerMarks.ts).
-   */
-  mark?: CornerMark | undefined
   metrics: PlayerMetrics
   /** The card around it already speaks for the plate — hide it from AT. */
   isDecorative?: boolean
   /** The second line — a {@link PitchSubtitleLine}. */
   children: ReactNode
 }) {
-  const hasRoom = metrics.plateWidth >= 50
-  const showsMark = hasRoom && mark !== undefined
-  const showsVenue = hasRoom && fixture !== undefined
-  const strip = Math.round(metrics.nameFontSize * 1.35)
-  const glyph = Math.round(metrics.nameFontSize * 0.85)
-  const VenueIcon = fixture?.isHome === true ? House : PlaneTakeoff
-  const MarkIcon = mark?.icon
-  const venueLabel =
-    fixture === undefined
-      ? ''
-      : `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`
-
   return (
     <span
       {...(isDecorative ? { 'aria-hidden': true } : {})}
@@ -319,8 +281,8 @@ export function PitchPlate({
           of the figure. */}
       <span className="flex min-w-0 flex-1 flex-col items-center px-0.5 py-0.5">
         {/* **The name is set a fifth smaller than the figure**, and a touch
-            tighter (Andreas, 2026-12-14): the strip took two characters of
-            every surname, and a name is read once where the figure is read
+            tighter (Andreas, 2026-12-14): surnames were being cut on every
+            other plate, and a name is read once where the figure is read
             every visit. The line keeps the figure's height, so the card the
             sizing search solved is unchanged. */}
         <span
@@ -334,44 +296,6 @@ export function PitchPlate({
         </span>
         {children}
       </span>
-      {(showsMark || showsVenue) && (
-        <span
-          style={{ width: strip }}
-          className="flex shrink-0 flex-col border-l border-white/15"
-        >
-          {showsMark && (
-            <span
-              role="img"
-              aria-label={mark.label}
-              title={mark.label}
-              style={{
-                background: mark.background,
-                fontSize: Math.round(glyph * 1.05),
-              }}
-              className={cn(
-                'flex flex-1 items-center justify-center leading-none font-bold',
-                mark.className,
-              )}
-            >
-              {MarkIcon === undefined ? (
-                <span aria-hidden="true">{mark.glyph}</span>
-              ) : (
-                <MarkIcon size={glyph} className="shrink-0 stroke-[3.5]" />
-              )}
-            </span>
-          )}
-          {showsVenue && (
-            <span
-              role="img"
-              aria-label={venueLabel}
-              title={venueLabel}
-              className="flex flex-1 items-center justify-center bg-white/10 text-white/85"
-            >
-              <VenueIcon size={glyph} />
-            </span>
-          )}
-        </span>
-      )}
     </span>
   )
 }

@@ -1,5 +1,8 @@
+import { House, PlaneTakeoff } from 'lucide-react'
+
 import type { TeamFixture } from '@/api/models'
 import { cdnUrl } from '@/api/cdn'
+import type { CornerMark } from '@/components/player/cornerMarks'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
 
@@ -29,12 +32,8 @@ import { cn } from '@/lib/cn'
  *   because a dark crest on its own darkened colours would sink.
  * - **The crest sits high in the wedge**, because the name plate rides up over
  *   the lowest 15 % of the portrait and would otherwise eat it.
- * - **Home or away is not on the portrait at all.** It was a black disc on
- *   the rim, then half of a split corner badge, then a capsule down the right
- *   edge — each of them something stuck onto a picture that was finally
- *   clean (Andreas, 2026-12-14). It now flanks the figure on the plate
- *   underneath, opposite *will he start* — see
- *   [`PitchSubtitleLine`](../squad/PitchSubtitle.tsx).
+ * - **Home or away, and *will he start*, are a tab behind the portrait** —
+ *   see {@link MatchupWing}.
  *
  * A player whose club has no match is simply the whole portrait: no wedge is
  * the bye.
@@ -44,6 +43,7 @@ export function MatchupAvatar({
   name,
   size,
   fixture,
+  mark,
   className,
 }: {
   src?: string | null
@@ -51,11 +51,32 @@ export function MatchupAvatar({
   size: number
   /** His match on the matchday the pitch is about; `undefined` for a bye. */
   fixture: TeamFixture | undefined
+  /**
+   * **Will he start** — the start probability, or the club's sheet once it
+   * exists. The upper tile of the {@link MatchupWing}.
+   */
+  mark?: CornerMark | undefined
   /** The ring, applied to the circle itself. */
   className?: string
 }) {
   if (fixture === undefined) {
-    return <Avatar src={src} name={name} size={size} className={className} />
+    if (mark === undefined) {
+      return <Avatar src={src} name={name} size={size} className={className} />
+    }
+    return (
+      <span
+        style={{ width: size, height: size, marginRight: WING }}
+        className="relative inline-flex shrink-0 align-middle select-none"
+      >
+        <MatchupWing size={size} mark={mark} fixture={undefined} />
+        <Avatar
+          src={src}
+          name={name}
+          size={size}
+          className={cn('relative', className)}
+        />
+      </span>
+    )
   }
 
   const label = `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`
@@ -64,9 +85,10 @@ export function MatchupAvatar({
 
   return (
     <span
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, marginRight: WING }}
       className="relative inline-flex shrink-0 align-middle select-none"
     >
+      <MatchupWing size={size} mark={mark} fixture={fixture} />
       <span
         className={cn(
           'absolute inset-0 overflow-hidden rounded-full bg-[#1a1f26]',
@@ -125,6 +147,101 @@ export function MatchupAvatar({
           className="absolute inset-0 bg-[linear-gradient(to_bottom_right,transparent_calc(60%-0.8px),rgb(255_255_255/0.9)_calc(60%-0.8px),rgb(255_255_255/0.9)_calc(60%+0.8px),transparent_calc(60%+0.8px))]"
         />
       </span>
+    </span>
+  )
+}
+
+/**
+ * How far the wing reaches past the portrait — **the card's whole side
+ * padding**, both sides of it: a card is `avatar + 12` wide (see
+ * `PLAYER_PADDING` in [`pitchMetrics`](../squad/pitchMetrics.ts)), so a
+ * portrait pushed to the card's left edge leaves exactly this much on the
+ * right. The portrait-and-wing is then centred over the plate as one object.
+ */
+const WING = 12
+
+/**
+ * **The tab behind the portrait**: a rounded panel one layer under the
+ * circle, showing past its right rim, in two tiles — *will he start* on top in
+ * the mark's own colour, *home or away* beneath on black.
+ *
+ * The last of five places these two marks were tried on 2026-12-14, and the
+ * one that takes nothing from anything else: badges *on* the portrait covered
+ * it, marks in the plate's lines crowded the figure or cut the name, and a
+ * strip down the plate's edge cost every surname two characters. Behind the
+ * circle the marks use grass the card already owned — its side padding — so
+ * the portrait is whole and the plate has its full width back.
+ *
+ * Only what clears the circle is visible, which at the rim's widest point is
+ * the {@link WING} itself; the glyphs sit in that sliver, against the panel's
+ * right edge. With one thing to say, that one has the whole panel.
+ */
+function MatchupWing({
+  size,
+  mark,
+  fixture,
+}: {
+  size: number
+  mark: CornerMark | undefined
+  fixture: TeamFixture | undefined
+}) {
+  const glyph = Math.min(13, Math.max(9, Math.round(size * 0.19)))
+  const VenueIcon = fixture?.isHome === true ? House : PlaneTakeoff
+  const MarkIcon = mark?.icon
+  const venueLabel =
+    fixture === undefined
+      ? ''
+      : `${fixture.isHome ? 'Heimspiel' : 'Auswärtsspiel'} gegen ${fixture.opponentSymbol}`
+  const tile = 'flex flex-1 items-center justify-end pr-[1.5px]'
+
+  return (
+    <span
+      style={{
+        left: size / 2,
+        // Clear of the top corner's curve, and of the name plate riding up
+        // over the portrait's lowest 15 %.
+        top: Math.round(size * 0.07),
+        width: size / 2 + WING,
+        height: Math.round(size * 0.76),
+        borderRadius: `0 ${String(WING * 0.8)}px ${String(WING * 0.8)}px 0`,
+      }}
+      className="absolute flex flex-col overflow-hidden bg-[#0b0e12] ring-[1.5px] ring-white/55"
+    >
+      {mark !== undefined && (
+        <span
+          role="img"
+          aria-label={mark.label}
+          title={mark.label}
+          style={{ background: mark.background, fontSize: glyph }}
+          className={cn(tile, 'leading-none font-bold', mark.className)}
+        >
+          {MarkIcon === undefined ? (
+            <span
+              aria-hidden="true"
+              style={{ width: glyph }}
+              className="text-center"
+            >
+              {mark.glyph}
+            </span>
+          ) : (
+            <MarkIcon size={glyph} className="shrink-0 stroke-[3.5]" />
+          )}
+        </span>
+      )}
+      {fixture !== undefined && (
+        <span
+          role="img"
+          aria-label={venueLabel}
+          title={venueLabel}
+          className={cn(
+            tile,
+            'text-white',
+            mark !== undefined && 'border-t border-white/50',
+          )}
+        >
+          <VenueIcon size={glyph} />
+        </span>
+      )}
     </span>
   )
 }
