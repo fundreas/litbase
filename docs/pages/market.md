@@ -12,16 +12,17 @@ whole argument: a computer listing settles the instant its countdown reaches
 zero, to the highest bid standing at that moment and with no second round, so
 the listings about to close are the only ones you can still do anything about.
 
-**One payload, up to four views.** The market response holds three different
+**One payload, up to five views.** The market response holds three different
 things in one array, and only the first belongs in a list ordered by urgency —
-and a fourth view answers the same question about the players you have already
-picked out:
+a fourth view answers the same question about the players you have already
+picked out, and a fifth asks it of every player nobody owns:
 
 | View | Route | What is in it |
 | ---- | ----- | ------------- |
 | *Markt* | `/market` | Kickbase's own listings — the ones with a clock |
 | *Manager* | `/market/managers` | what the rest of the league is selling — [below](#what-the-league-is-selling--manager) |
 | *Scouting* | `/market/scouted` | the players on your scout list — [below](#the-scout-list--scouting) |
+| *Lab* | `/market/lab` | every player no manager owns, best predicted first — [below](#the-scouting-lab--lab) |
 | *Gebote* | `/market/offers` | your listings, and the league's bids on them — [below](#the-selling-side-when-there-is-one--gebote) |
 
 A manager's listing has **no expiry at all** — it stands until he withdraws it
@@ -30,7 +31,7 @@ the bottom of a page that spends every row above it counting down, telling you
 to hurry about one listing and nothing whatever about the next. Split off, each
 list gets the ordering its own kind of listing deserves. `/market` is the front
 door, because Kickbase's market is what the page is opened for, and the other
-three tabs appear only when there is something in them
+tabs appear only when there is something in them
 ([below](#the-bar-and-which-tabs-it-has)).
 
 Each row of the market list carries what a buying decision actually needs, on
@@ -922,10 +923,22 @@ them are — a tab that opens an empty view is a question with one answer, and a
 one-tab bar spends a row of screen height offering no choice. So a manager who
 is only buying from Kickbase sees no bar at all, exactly as before; the league
 selling something adds *Manager*, a scout list with anybody on it adds
-*Scouting*, and a listing of his own adds *Gebote*. The order is fixed and the
-optional tabs are inserted into it rather than appended, because it is the
-market's own order: the house, the league, the players you are watching, then
-you.
+*Scouting*, a Bundesliga league adds *Lab*, and a listing of his own adds
+*Gebote*. The order is fixed and the optional tabs are inserted into it rather
+than appended, because it is the market's own order: the house, the league, the
+players you are watching, the players nobody has, then you.
+
+**The Lab is the one tab that does not wait for a payload.** The pool of
+players nobody owns is never empty, so "inhabited" would always be true; what
+decides it is whether the [pointcast](../pointcast.md) publishes for the
+competition at all, which is the Bundesliga and nothing else. Elsewhere the tab
+is not drawn, and a URL that reaches `/market/lab` anyway keeps the tab and is
+told why ([below](#the-scouting-lab--lab)).
+
+**Five tabs still fit a 360px phone.** With the menu shortcut beside them the
+bar switches to its dense spacing, and the shortcut is a thin 32px cell rather
+than a sixth tab: what is left is about 59px a tab, and *Scouting*, the longest
+label, needs about 50 of them at 11px.
 
 **An empty scout list is no tab, not an empty state.** A manager who has never
 marked anybody is not being taught a feature by a view with nothing in it, and
@@ -933,7 +946,7 @@ the place the feature *is* taught is the toggle on a player's own page.
 
 A view reached **by URL** keeps its tab and the bar whatever the data says, so
 a bookmark to a side that has since emptied still has a way back rather than
-being a dead end. Each of the four routes is registered unconditionally for
+being a dead end. Each of the five routes is registered unconditionally for
 the same reason — no route can know what the payload holds.
 
 **Two tabs carry a badge**, and both count something that lands while you are
@@ -1223,6 +1236,111 @@ reference had listed as declared-but-never-called. It was probed with it:
 > anyway — the scout paths take no body at all, the player id *is* the request
 > — so it had been local to one browser, which is most of why it was not worth
 > the row it cost.
+
+## The Scouting-Lab — "Lab"
+
+Route `/leagues/:leagueId/market/lab` ·
+[`ScoutingLabTab`](../../src/components/market/ScoutingLabTab.tsx) ·
+[`scoutingLab.ts`](../../src/components/market/scoutingLab.ts)
+
+**Every player no manager in the league owns, ordered by what the pointcast
+expects him to score on the coming matchday.** The *Markt* view shows the dozen
+players Kickbase has listed today; this shows the whole pool they are drawn
+from, and where today's dozen rank in it. A listing worth chasing stands out
+by its rank, and a strong free player who is not listed yet is one to watch
+for. Named *Lab* because *Scouting* is taken by the scout list, which stays as
+it is.
+
+```
+[ 7  Auf dem Markt ]                          ← the one filter
+
+┌──────┬───────────────────────────┬──────┐
+│      │ 1  Kleindienst     3 Std. │  ◎   │
+│  👤  │    ANG            8,21 M € │ 182  │   ← listed: accent edge,
+│      │    Startelf 82 %  Gebot 9M │ Pkt. │     asking price, time left
+├──────┼───────────────────────────┼──────┤
+│      │ 2  Stach                  │  ◎   │
+│  👤  │    MF             4,10 M € │ 151  │   ← not listed: market value
+│      │    Fraglich               │ Pkt. │
+└──────┴───────────────────────────┴──────┘
+```
+
+### One sort, one tie-break
+
+**Expected points, highest first, and nothing else to choose.** The figure is
+the **raw pointcast** `xP` for the matchday the page is on
+(`useCurrentMatchday`), not the Kader's
+[`useExpectedPointsView`](../../src/components/squad/useExpectedPointsView.ts):
+that one mixes in figures the reader typed by hand for his own players, and
+nobody on this list is his. Equal predictions are common at the bottom of the
+file, so ties break on market value, then name (German collation), then id — a
+total order, so rows never swap between renders.
+
+A player the file has no prediction for is not in the list.
+
+### Three sources, one join
+
+| Source | Gives | Cost |
+| ------ | ----- | ---- |
+| [`usePointcast`](../../src/api/hooks/usePointcast.ts) | the whole Bundesliga's predictions | one static file, the same cache entry the market rows' matchday marks read |
+| [`useLeagueOwnership`](../../src/api/hooks/useLeagueOwnership.ts) | player → manager, off every manager's squad | one request per manager, only while the Lab is mounted |
+| the market payload | Kickbase's live listings (`seller` absent) | nothing — the page already holds it |
+
+**Nothing is drawn until every squad has arrived.** Absence from the ownership
+map only means "free" once the map is complete; a half-loaded one would offer
+half the league's players as free agents. The view waits on a skeleton until
+`isComplete`, and says so if a squad fails, with a retry.
+
+The market is only a join, so — like the scout list — **the Lab returns before
+the market query's pending and error branches**. A market still in flight is a
+list whose listed rows light up a moment later. The one exception is the
+filter: with it on, "nobody is listed" would be said before the listings had a
+chance to arrive, so it waits for the market and reports the market's error.
+
+### Rows, and what a tap does
+
+The **expected points** are the row's subject: the panel at the end, in the
+forecast amber every model figure in the app wears, with the 20–80 % range in
+its tooltip. The rank leads the name, because on a list of three hundred
+"where is he in it" is half of what the figure means. The third line is the
+model's reading of him — *Verletzt*, *Fraglich*, *Gesperrt*, *Fehlt* when the
+file says so, otherwise his start chance.
+
+A **listed** row wears the accent — edge and ground, the colour the app spends
+on "you can act on this" — shows the **asking price** in the money column, the
+**time left** at the end of the name's line, and **your standing bid** when
+there is one. Tapping it opens the same [bid dialog](#the-bid-dialog) the
+*Markt* rows open, at the same `#offer:` hash; the portrait still opens his
+page. An **unlisted** row is one link to his page — there is nothing to bid
+on. The page's clock runs on this view too, so the countdowns move.
+
+### The filter
+
+One chip, **Auf dem Markt**, off by default, with the number of listed free
+players on it. It lives in the query string as `?on=market` — the scout list's
+spelling of the same question — so it survives a refresh; *off* writes
+nothing. Toggling it starts the list again at its first batch.
+
+### Batches, and why portraits are the reason
+
+The list is drawn **25 rows at a time**, and the next batch when the end comes
+within 400px of the screen (an `IntersectionObserver` sentinel, with a button
+for whatever has none). Everything is in memory already; what the batches
+bound is **portraits**. The pointcast file pictures nobody, so
+[`usePlayerPortraits`](../../src/api/hooks/usePlayerPortraits.ts) asks the
+clubs of the rows on screen for their squads — a listed row brings its own
+`image` and asks nothing — and scrolling is what pulls in the next clubs.
+
+### Empty and waiting states
+
+| State | What it says |
+| ----- | ------------ |
+| Not the Bundesliga | *Das Lab gibt es nur in der Bundesliga* |
+| Matchday, prediction or squads in flight | skeleton |
+| No file for the matchday (404) | *Noch keine Prognose für den N. Spieltag* |
+| The file failed otherwise | the error, with a retry |
+| A squad or the standings failed | *Die Kader der Liga konnten nicht geladen werden …*, with a retry |
+| The filter leaves nobody | *Gerade steht keiner davon auf dem Markt* |
 
 ## The selling side, when there is one — "Gebote"
 

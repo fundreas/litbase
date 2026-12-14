@@ -1,0 +1,591 @@
+import { FlaskConical, Target } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
+
+import type { TeamSummary } from '@/api/hooks/useCompetition'
+import { useLeagueOwnership } from '@/api/hooks/useLeagueOwnership'
+import { usePlayerPortraits } from '@/api/hooks/usePlayerPortraits'
+import { isPointcastCompetition, usePointcast } from '@/api/hooks/usePointcast'
+import {
+  POSITION_LABEL,
+  type MarketListing,
+  type PointcastStatus,
+} from '@/api/models'
+import { ClubWatermark } from '@/components/player/ClubWatermark'
+import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
+import { Avatar } from '@/components/ui/Avatar'
+import { Button } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
+import { CHIP_ROW, FilterChip } from '@/components/ui/FilterChip'
+import { SkeletonList } from '@/components/ui/Skeleton'
+import { EmptyState, ErrorState } from '@/components/ui/States'
+import { cn } from '@/lib/cn'
+import { duration, money, points } from '@/lib/format'
+
+import {
+  filterLab,
+  labRows,
+  LAB_BATCH,
+  LISTED_PARAM,
+  LISTED_VALUE,
+  portraitTeamIds,
+  type LabRowModel,
+} from './scoutingLab'
+
+/**
+ * **The Scouting-Lab** — every player no manager in the league owns, ordered
+ * by what the pointcast expects him to score on the coming matchday.
+ *
+ * The question is the one the market cannot answer by itself: the *Markt* view
+ * shows what Kickbase has listed today, a dozen players picked by nobody in
+ * particular. This shows **the whole pool** that could ever be listed and
+ * where the dozen sit in it — so a listing worth chasing stands out by its
+ * rank, and a strong free player not on the market yet is one to watch for.
+ *
+ * ## One join, nothing fetched per row
+ *
+ * The pointcast is one file per matchday — the whole Bundesliga, the same
+ * cache entry the page's matchday marks already read. Ownership is every
+ * manager's squad, fanned out by
+ * [`useLeagueOwnership`](../../api/hooks/useLeagueOwnership.ts) and only
+ * while this view is mounted. The listings are the market payload the page
+ * already holds. The only thing that grows with scrolling is **portraits**:
+ * the file pictures nobody, so the clubs of the rows on screen are asked for
+ * their squads, and the next batch asks for whichever clubs it adds.
+ *
+ * **Nothing is drawn from a half-loaded ownership map.** Absence from it
+ * only means "free" once every squad has arrived; before that, the list would
+ * offer half the league's players as free agents.
+ *
+ * ## The rows
+ *
+ * The expected points are the row's subject and get the panel at its end, in
+ * the forecast amber every other model figure in the app wears. A **listed**
+ * row takes the accent edge and becomes a bid button — the same dialog the
+ * *Markt* rows open, at the same `#offer:` hash — while the portrait still
+ * opens his page. An unlisted row is one link to his page, the scout list's
+ * shape: there is nothing to bid on.
+ */
+export function ScoutingLabTab({
+  leagueId,
+  competitionId,
+  day,
+  isDayPending,
+  listings,
+  isMarketPending,
+  marketError,
+  onMarketRetry,
+  teams,
+  now,
+  onOffer,
+}: {
+  leagueId: string
+  competitionId: string | undefined
+  /** The matchday the prediction is asked for — the page's current one. */
+  day: number | undefined
+  isDayPending: boolean
+  /** Kickbase's live listings — the page's `houseListings`. */
+  listings: MarketListing[]
+  /** The market query's own state, read only while the filter needs it. */
+  isMarketPending: boolean
+  marketError: Error | null
+  onMarketRetry: () => void
+  /** The season's clubs, for the crest behind each name. */
+  teams: Map<string, TeamSummary> | undefined
+  /** The page's clock, for the countdowns. */
+  now: number
+  onOffer: (playerId: string) => void
+}) {
+  const isCovered = isPointcastCompetition(competitionId)
+  /* **The page's matchday, and the next one when its file is gone.** The run
+     publishes one file, for the coming matchday, and drops the last: from the
+     morning after a matchday's first kick-off the page's `day` still names
+     the one being played while only the next has a prediction. Asking for
+     the page's day alone would leave the Lab empty every weekend. The second
+     query only runs once the first has said 404, and both are cache entries
+     the rest of the app shares. */
+  const current = usePointcast(competitionId, day)
+  const isCurrentMissing = current.data === null && day !== undefined
+  const next = usePointcast(
+    competitionId,
+    isCurrentMissing ? day + 1 : undefined,
+  )
+  const pointcast = isCurrentMissing ? next : current
+  const predictionDay = isCurrentMissing ? day + 1 : day
+  /* The viewer id only decides `isViewer` on the owner entry, which this view
+     never reads — every owned player is out of the list, the viewer's own
+     included. */
+  const ownership = useLeagueOwnership(leagueId, undefined, isCovered)
+
+  /* `?on=market`, the scout list's own spelling of the same question. Absent
+     is *off* and is not written: a parameter naming the absence of a filter is
+     noise in a link. Replace, not push — a toggle is not a destination. */
+  const [searchParams, setSearchParams] = useSearchParams()
+  const onlyListed = searchParams.get(LISTED_PARAM) === LISTED_VALUE
+  const toggleListed = () => {
+    setSearchParams(
+      (params) => {
+        if (onlyListed) params.delete(LISTED_PARAM)
+        else params.set(LISTED_PARAM, LISTED_VALUE)
+        return params
+      },
+      { replace: true },
+    )
+  }
+
+  const chip = (
+    <div className={CHIP_ROW} role="group" aria-label="Filter">
+      <FilterChip
+        isActive={onlyListed}
+        onClick={toggleListed}
+        leading={
+          // How many of the free players are listed right now, so the chip
+          // says what it would leave before it is tapped. Not while the
+          // market is still on its way: a zero there would be a guess.
+          isMarketPending ? undefined : (
+            <span className="nums">{listings.length}</span>
+          )
+        }
+      >
+        Auf dem Markt
+      </FilterChip>
+    </div>
+  )
+
+  const body = ((): ReactNode => {
+    if (!isCovered) {
+      return (
+        <EmptyState
+          icon={<FlaskConical size={22} />}
+          title="Das Lab gibt es nur in der Bundesliga"
+          description="Es sortiert nach der Punkteprognose, und die wird nur für die Bundesliga berechnet."
+        />
+      )
+    }
+    if (isDayPending || (predictionDay !== undefined && pointcast.isPending)) {
+      return <Waiting />
+    }
+    if (pointcast.isError) {
+      return (
+        <ErrorState
+          error={pointcast.error}
+          onRetry={() => {
+            void pointcast.refetch()
+          }}
+        />
+      )
+    }
+    if (
+      predictionDay === undefined ||
+      pointcast.data === null ||
+      pointcast.data === undefined
+    ) {
+      return (
+        <EmptyState
+          icon={<FlaskConical size={22} />}
+          title={
+            predictionDay === undefined
+              ? 'Noch keine Prognose'
+              : `Noch keine Prognose für den ${String(predictionDay)}. Spieltag`
+          }
+          description="Die Punkteprognose erscheint nachts für den kommenden Spieltag — schau morgen wieder vorbei."
+        />
+      )
+    }
+    if (ownership.isError && !ownership.isComplete) {
+      return (
+        <ErrorState
+          error={
+            new Error(
+              'Die Kader der Liga konnten nicht geladen werden — ohne sie ist nicht klar, wer noch frei ist.',
+            )
+          }
+          onRetry={ownership.retry}
+        />
+      )
+    }
+    if (!ownership.isComplete) return <Waiting />
+    // The filter is the one reading that depends on the market: without it,
+    // "nobody is listed" would be said before the listings had a chance to
+    // arrive. Unfiltered, a market still on its way only means rows that
+    // light up a moment later.
+    if (onlyListed && isMarketPending) return <Waiting />
+    if (onlyListed && marketError !== null) {
+      return <ErrorState error={marketError} onRetry={onMarketRetry} />
+    }
+
+    const rows = labRows(
+      pointcast.data.byPlayerId.values(),
+      ownership.byPlayerId,
+      listings,
+    )
+    const shown = filterLab(rows, onlyListed)
+
+    if (rows.length === 0) {
+      return (
+        <EmptyState
+          icon={<FlaskConical size={22} />}
+          title="Kein freier Spieler mit Prognose"
+          description="Jeder Spieler, für den eine Prognose vorliegt, gehört schon einem Manager."
+        />
+      )
+    }
+    if (shown.length === 0) {
+      return (
+        <EmptyState
+          icon={<FlaskConical size={22} />}
+          title="Gerade steht keiner davon auf dem Markt"
+          description="Kickbase stellt laufend neue Spieler ein — tippe auf den Filter, um wieder alle freien Spieler zu sehen."
+        />
+      )
+    }
+
+    return (
+      <>
+        {/* Which matchday the figures are about — the file's own number, so
+            the weekend fallback above is never a silent one — and how many
+            players the list holds, since only a batch of them is drawn. */}
+        <p className="px-1 text-xs text-muted">
+          Prognose für den{' '}
+          <span className="nums">{pointcast.data.matchday}</span>. Spieltag ·{' '}
+          <span className="nums">{shown.length}</span>{' '}
+          {onlyListed ? 'auf dem Markt' : 'freie Spieler'}
+        </p>
+        {/* Keyed by the filter, so toggling it starts a fresh list at its
+            first batch: a reader forty rows deep who cuts to the listed
+            players wants the best of those, not the fortieth. */}
+        <LabList
+          key={onlyListed ? 'listed' : 'all'}
+          rows={shown}
+          leagueId={leagueId}
+          teams={teams}
+          now={now}
+          onOffer={onOffer}
+        />
+      </>
+    )
+  })()
+
+  return (
+    <div className="flex flex-col gap-3">
+      {isCovered && chip}
+      {body}
+    </div>
+  )
+}
+
+/** The skeleton, inside the card the rows will land in. */
+function Waiting() {
+  return (
+    <Card className="p-3">
+      <SkeletonList rows={8} />
+    </Card>
+  )
+}
+
+/**
+ * **The rows, a batch at a time.** Everything is already in memory; only the
+ * number drawn grows, by {@link LAB_BATCH} each time the end comes into view.
+ * The batch is what decides which clubs are asked for portraits, so scrolling
+ * is what pulls the next ones in.
+ */
+function LabList({
+  rows,
+  leagueId,
+  teams,
+  now,
+  onOffer,
+}: {
+  rows: LabRowModel[]
+  leagueId: string
+  teams: Map<string, TeamSummary> | undefined
+  now: number
+  onOffer: (playerId: string) => void
+}) {
+  const [count, setCount] = useState(LAB_BATCH)
+  // Stable, because the sentinel's observer is re-armed whenever it changes —
+  // and the page re-renders every ten seconds for its clock.
+  const more = useCallback(() => {
+    setCount((current) => current + LAB_BATCH)
+  }, [])
+  const shown = rows.slice(0, count)
+  const portraits = usePlayerPortraits(leagueId, portraitTeamIds(shown))
+
+  return (
+    <Card className="overflow-hidden">
+      <ol className="divide-y divide-line">
+        {shown.map((row, index) => (
+          <LabRow
+            key={row.prediction.playerId}
+            row={row}
+            rank={index + 1}
+            leagueId={leagueId}
+            team={row.teamId === undefined ? undefined : teams?.get(row.teamId)}
+            image={row.listing?.image ?? portraits.get(row.prediction.playerId)}
+            now={now}
+            onOffer={() => {
+              onOffer(row.prediction.playerId)
+            }}
+          />
+        ))}
+      </ol>
+      <MoreRows
+        // Re-armed on every batch: an observer only reports a *change*, so a
+        // sentinel still in view after the rows grew would never fire again.
+        count={shown.length}
+        hasMore={count < rows.length}
+        onMore={more}
+      />
+    </Card>
+  )
+}
+
+/**
+ * The end of the list: an `IntersectionObserver` sentinel that draws the next
+ * batch a little before it is reached, and a button for whatever has no
+ * observer. The [feed's](../events/ActivityFeed.tsx) `LoadMore`, minus the
+ * request — there is nothing to wait for here.
+ */
+function MoreRows({
+  count,
+  hasMore,
+  onMore,
+}: {
+  count: number
+  hasMore: boolean
+  onMore: () => void
+}) {
+  const sentinelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current
+    if (
+      sentinel === null ||
+      !hasMore ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onMore()
+      },
+      { rootMargin: '400px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => {
+      observer.disconnect()
+    }
+  }, [count, hasMore, onMore])
+
+  if (!hasMore) return null
+
+  return (
+    <div
+      ref={sentinelRef}
+      className="flex items-center justify-center border-t border-line p-3"
+    >
+      <Button variant="ghost" size="sm" onClick={onMore}>
+        Weitere Spieler
+      </Button>
+    </div>
+  )
+}
+
+/** The pointcast's availability words, as the row prints them. */
+const STATUS_LABEL: Record<Exclude<PointcastStatus, 'fit'>, string> = {
+  questionable: 'Fraglich',
+  injured: 'Verletzt',
+  suspended: 'Gesperrt',
+  absent: 'Fehlt',
+}
+
+/**
+ * The last column, which holds the figure the list is sorted by. Fixed width,
+ * so the numbers stop in the same place all the way down.
+ */
+const PANEL =
+  'flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 self-stretch border-l border-line bg-canvas/40 px-1 text-center'
+
+/**
+ * One free player.
+ *
+ * ```
+ * ┌──────┬──────────────────────────┬──────┐
+ * │      │ 3  Kleindienst    3 Std. │ ◎    │
+ * │  👤  │ ANG             8,21 M € │ 182  │
+ * │      │ Startelf 82 %  Gebot 9 M │ Pkt. │
+ * └──────┴──────────────────────────┴──────┘
+ *   him      who · what he costs    expects
+ * ```
+ *
+ * The rank leads the name, because on a list this long "where is he in it" is
+ * half of what the figure means. On a listed row the time left rides at the
+ * end of the name's line and the money is the asking price, in the accent.
+ */
+function LabRow({
+  row,
+  rank,
+  leagueId,
+  team,
+  image,
+  now,
+  onOffer,
+}: {
+  row: LabRowModel
+  rank: number
+  leagueId: string
+  team: TeamSummary | undefined
+  image: string | undefined
+  now: number
+  onOffer: () => void
+}) {
+  const { prediction, listing } = row
+  const isListed = listing !== undefined
+  const status = prediction.status
+  const playerLink = `/leagues/${leagueId}/players/${prediction.playerId}`
+
+  const portrait = (
+    <Avatar
+      src={image}
+      name={row.name}
+      fill
+      className={cn(
+        'w-16 shrink-0 self-stretch bg-transparent',
+        'bg-linear-to-t from-surface-2/60 to-transparent to-70%',
+        '[mask-image:linear-gradient(to_right,#000_65%,transparent)]',
+      )}
+    />
+  )
+
+  const lane = (
+    <span
+      title={team?.name}
+      className="relative isolate flex min-w-0 flex-1 flex-col justify-center gap-0.5 overflow-hidden px-2.5 py-2"
+    >
+      <ClubWatermark team={team} />
+
+      <span className="flex items-center gap-1.5">
+        <span className="nums w-5 shrink-0 text-[0.6875rem] text-faint">
+          {rank}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
+          {row.name}
+        </span>
+        {listing !== undefined && (
+          <PlayerStatusBadge status={listing.status} size={13} />
+        )}
+        {listing?.expiresAt !== undefined && (
+          <span
+            className="nums shrink-0 text-[0.6875rem] font-semibold text-accent"
+            title="Restlaufzeit des Angebots"
+          >
+            {duration(Math.round((listing.expiresAt - now) / 1000))}
+          </span>
+        )}
+      </span>
+
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate pl-6.5 text-xs tracking-wide text-muted uppercase">
+          {row.position === undefined ? '' : POSITION_LABEL[row.position]}
+        </span>
+        {/* Listed: what Kickbase asks, in the accent, because it is a figure
+            that can be acted on today. Otherwise the market value, which is
+            what he would cost the day he is listed. */}
+        <span
+          className={cn(
+            'nums shrink-0 text-sm leading-tight font-semibold',
+            isListed ? 'text-accent' : 'text-ink',
+          )}
+          title={isListed ? 'Preis auf dem Markt' : 'Marktwert'}
+        >
+          {money(listing?.price ?? row.marketValue)}
+        </span>
+      </span>
+
+      <span className="flex items-center justify-between gap-2 pl-6.5">
+        {/* The model's reading of him: out, doubtful — or, when he is fit,
+            how likely he is to start, which is what the figure in the panel
+            already prices in and the reader wants to see separately. */}
+        {status !== undefined && status !== 'fit' ? (
+          <span
+            className={cn(
+              'min-w-0 truncate text-[0.6875rem] font-semibold',
+              status === 'questionable' ? 'text-warning' : 'text-negative',
+            )}
+          >
+            {STATUS_LABEL[status]}
+          </span>
+        ) : (
+          <span
+            className="nums min-w-0 truncate text-[0.6875rem] text-muted"
+            title="Wahrscheinlichkeit, dass er in der Startelf steht"
+          >
+            Startelf {Math.round(prediction.startChance * 100)} %
+          </span>
+        )}
+        {listing?.ownOffer !== undefined && (
+          <span className="nums shrink-0 text-[0.6875rem] font-semibold text-accent">
+            Dein Gebot {money(listing.ownOffer)}
+          </span>
+        )}
+      </span>
+    </span>
+  )
+
+  const panel = (
+    <span
+      className={PANEL}
+      title={`Prognose: ${points(prediction.expected)} Punkte (${points(prediction.low)}–${points(prediction.high)})`}
+    >
+      <Target size={11} aria-hidden="true" className="text-warning" />
+      <span className="nums text-base leading-none font-bold text-warning">
+        {points(prediction.expected)}
+      </span>
+      <span className="text-[0.625rem] leading-none text-faint">Pkt.</span>
+    </span>
+  )
+
+  return (
+    <li
+      className={cn(
+        'flex min-h-19 items-stretch bg-surface',
+        // The edge every row carries, transparent where there is nothing to
+        // say, so a listed row does not shift its contents against the rest.
+        'border-l-2',
+        isListed ? 'border-l-accent bg-accent/5' : 'border-l-transparent',
+      )}
+    >
+      {isListed ? (
+        <>
+          <Link
+            to={playerLink}
+            aria-label={`${row.name} öffnen`}
+            className="flex shrink-0 self-stretch transition-opacity hover:opacity-80"
+          >
+            {portrait}
+          </Link>
+          <button
+            type="button"
+            onClick={onOffer}
+            aria-label={`Für ${row.name} bieten`}
+            className="flex min-w-0 flex-1 items-stretch text-left transition-colors hover:bg-surface-2"
+          >
+            {lane}
+            {panel}
+          </button>
+        </>
+      ) : (
+        <Link
+          to={playerLink}
+          aria-label={`${row.name} öffnen`}
+          className="flex min-w-0 flex-1 items-stretch transition-colors hover:bg-surface-2"
+        >
+          {portrait}
+          {lane}
+          {panel}
+        </Link>
+      )}
+    </li>
+  )
+}

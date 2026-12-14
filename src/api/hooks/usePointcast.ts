@@ -20,6 +20,17 @@ import { env } from '@/lib/env'
 const POINTCAST_COMPETITION_ID = '1'
 
 /**
+ * **Does the pointcast publish for this competition?** Exported for the screens
+ * that have to decide whether to *offer* something built on it — the market's
+ * Lab tab — rather than only whether to fetch.
+ */
+export function isPointcastCompetition(
+  competitionId: string | undefined,
+): boolean {
+  return competitionId === POINTCAST_COMPETITION_ID
+}
+
+/**
  * How long a file is trusted before it is worth asking again.
  *
  * The run is nightly and Pages puts a ten-minute cache in front of it, so an
@@ -192,7 +203,7 @@ export function usePointcast(
   competitionId: string | undefined,
   matchday: number | undefined,
 ): UseQueryResult<PointcastMatchday | null> {
-  const isCovered = competitionId === POINTCAST_COMPETITION_ID
+  const isCovered = isPointcastCompetition(competitionId)
 
   return useQuery({
     queryKey: qk.pointcast(competitionId ?? 'none', matchday ?? 0),

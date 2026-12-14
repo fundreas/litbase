@@ -1,6 +1,7 @@
 import {
   Binoculars,
   Flag,
+  FlaskConical,
   Gavel,
   RefreshCw,
   Store,
@@ -15,6 +16,7 @@ import { useTeamDirectory } from '@/api/hooks/useCompetition'
 import { useLeagueDetails } from '@/api/hooks/useLeague'
 import { useMarket } from '@/api/hooks/useMarket'
 import { useMarketValueChanges } from '@/api/hooks/useMarketValueChanges'
+import { isPointcastCompetition } from '@/api/hooks/usePointcast'
 import { useRanking } from '@/api/hooks/useRanking'
 import { useScoutedPlayers, useScoutedSet } from '@/api/hooks/useScoutedPlayers'
 import { useCurrentMatchday, useSeasonFixtures } from '@/api/hooks/useMatchday'
@@ -47,6 +49,7 @@ import { MarketRow } from '@/components/market/MarketRow'
 import { OfferDialog } from '@/components/market/OfferDialog'
 import { OwnListingsTab } from '@/components/market/OwnListingsTab'
 import { ScoutedListTab } from '@/components/market/ScoutedListTab'
+import { ScoutingLabTab } from '@/components/market/ScoutingLabTab'
 import {
   newlyOnMarket,
   onMarketIds,
@@ -116,7 +119,7 @@ interface SettlingRow {
 }
 
 /**
- * The page's three views, as path segments.
+ * The page's views, as path segments.
  *
  * `market` is the **bare** route (`/leagues/:leagueId/market`), so its value is
  * only ever used to name the view, never appended to a URL.
@@ -125,6 +128,7 @@ const VIEWS = {
   market: 'market',
   managers: 'managers',
   scouted: 'scouted',
+  lab: 'lab',
   offers: 'offers',
 } as const
 
@@ -178,6 +182,8 @@ function toPositionFilter(raw: string | null): PositionKey | undefined {
  * | ---- | ------- | ------------- |
  * | *Markt* | `market` | Kickbase's own listings — the ones with a clock |
  * | *Manager* | `market/managers` | what the rest of the league is selling, cheapest against the market value first — [`ManagerListingsTab`](../components/market/ManagerListingsTab.tsx) |
+ * | *Scouting* | `market/scouted` | your scout list — [`ScoutedListTab`](../components/market/ScoutedListTab.tsx) |
+ * | *Lab* | `market/lab` | every player no manager owns, best predicted first — [`ScoutingLabTab`](../components/market/ScoutingLabTab.tsx) |
  * | *Gebote* | `market/offers` | your listings, and the league's bids on them — [`OwnListingsTab`](../components/market/OwnListingsTab.tsx) |
  *
  * A manager's listing has **no expiry at all**: it stands until he withdraws
@@ -214,7 +220,9 @@ export function MarketPage() {
       ? VIEWS.managers
       : location.pathname.endsWith(`/${VIEWS.scouted}`)
         ? VIEWS.scouted
-        : VIEWS.market
+        : location.pathname.endsWith(`/${VIEWS.lab}`)
+          ? VIEWS.lab
+          : VIEWS.market
   const { data, isPending, isError, error, refetch } = useMarket(leagueId)
   const matchday = useCurrentMatchday(competitionId)
   /* The season's fixtures, keyed by matchday — **not** just the current one.
@@ -306,10 +314,11 @@ export function MarketPage() {
     // below and the settlement timeout are both measured against this clock,
     // and at ten seconds a reveal would arrive whenever it felt like it.
     settling.length > 0
-  // Only Kickbase's list counts down: the other two views hold listings with
-  // no expiry at all, and a clock nothing reads is a re-render a second.
+  // Only the views that show Kickbase's listings count down: the other two
+  // hold listings with no expiry at all, and a clock nothing reads is a
+  // re-render a second.
   const now = useTick(
-    view !== VIEWS.market && view !== VIEWS.scouted
+    view !== VIEWS.market && view !== VIEWS.scouted && view !== VIEWS.lab
       ? null
       : isClosing
         ? TICK_FAST_MS
@@ -580,6 +589,21 @@ export function MarketPage() {
           },
         ]
       : []),
+    /* **The Lab is there wherever the pointcast is** — the Bundesliga — and
+       not on the strength of a payload: the pool of free players is never
+       empty, so there is no "inhabited" to wait for. Elsewhere it is not
+       drawn, since the one thing it sorts by does not exist there; a URL that
+       reaches it anyway keeps the tab and gets told why. */
+    ...(isPointcastCompetition(competitionId) || view === VIEWS.lab
+      ? [
+          {
+            value: VIEWS.lab,
+            label: 'Lab',
+            icon: FlaskConical,
+            to: `${base}/${VIEWS.lab}`,
+          },
+        ]
+      : []),
     ...(ownListings.length > 0 || view === VIEWS.offers
       ? [
           {
@@ -614,7 +638,9 @@ export function MarketPage() {
    * gesture off the app's back-navigation if they ever do not.
    */
   const chips =
-    view === VIEWS.offers || view === VIEWS.scouted ? null : (
+    view === VIEWS.offers ||
+    view === VIEWS.scouted ||
+    view === VIEWS.lab ? null : (
       <div className={CHIP_ROW} role="group" aria-label="Position">
         {POSITION_FILTERS.map((filter) => (
           <FilterChip
@@ -683,6 +709,33 @@ export function MarketPage() {
     />
   )
 
+  /* The bid dialog, for both views that open one — the buying lists and the
+     Lab. Built here, ahead of the branches, because the Lab returns before
+     the market has landed: `selected` is resolved against listings that only
+     exist once it has, so `teamValue` is never read from a market in flight. */
+  const dialog =
+    selected === null ? null : (
+      // Keyed by player: the dialog seeds its amount once, at mount, so a
+      // fresh component per listing is what keeps a background refetch from
+      // overwriting a half-typed figure.
+      <OfferDialog
+        key={selected.id}
+        listing={selected}
+        leagueId={leagueId}
+        rules={{
+          allowsUnderpay: details.data?.allowsUnderpay,
+          budget: league.budget,
+          teamValue: data?.teamValue,
+          // This listing's own bid is **not** committed: re-bidding on the
+          // same player replaces the standing offer rather than adding a
+          // second one.
+          committedElsewhere: committed - (selected.ownOffer ?? 0),
+        }}
+        marketValueChange={marketValueChanges.get(selected.id)}
+        onClose={offer.close}
+      />
+    )
+
   /* **The scout list is the one view that returns before the market has
      landed** — and before it has failed. Its own query is what it is built
      from; the listings are a **join** that fills in a price and a clock where
@@ -706,6 +759,35 @@ export function MarketPage() {
             void scoutedList.refetch()
           }}
         />
+        {bar}
+      </div>
+    )
+  }
+
+  /* **The Lab returns early too**, for the scout list's reason: what it is
+     built from is the pointcast and the league's squads, and the market is a
+     join that lights up the rows Kickbase has listed. A market in flight is a
+     Lab whose highlights arrive a moment later. */
+  if (view === VIEWS.lab) {
+    return (
+      <div className="flex flex-col gap-4">
+        {heading}
+        <ScoutingLabTab
+          leagueId={leagueId}
+          competitionId={competitionId}
+          day={matchday.data?.day}
+          isDayPending={matchday.isPending}
+          listings={houseListings}
+          isMarketPending={isPending}
+          marketError={error}
+          onMarketRetry={() => {
+            void refetch()
+          }}
+          teams={teams.data}
+          now={now}
+          onOffer={offer.open}
+        />
+        {dialog}
         {bar}
       </div>
     )
@@ -886,27 +968,7 @@ export function MarketPage() {
 
       {buying}
 
-      {selected !== null && (
-        // Keyed by player: the dialog seeds its amount once, at mount, so a
-        // fresh component per listing is what keeps a background refetch from
-        // overwriting a half-typed figure.
-        <OfferDialog
-          key={selected.id}
-          listing={selected}
-          leagueId={leagueId}
-          rules={{
-            allowsUnderpay: details.data?.allowsUnderpay,
-            budget: league.budget,
-            teamValue: data.teamValue,
-            // This listing's own bid is **not** committed: re-bidding on the
-            // same player replaces the standing offer rather than adding a
-            // second one.
-            committedElsewhere: committed - (selected.ownOffer ?? 0),
-          }}
-          marketValueChange={marketValueChanges.get(selected.id)}
-          onClose={offer.close}
-        />
-      )}
+      {dialog}
 
       {bar}
     </div>

@@ -1,0 +1,142 @@
+import type {
+  MarketListing,
+  PointcastPrediction,
+  PositionKey,
+} from '@/api/models'
+
+/**
+ * The Scouting-Lab's arithmetic, with no React in it — the join, the order and
+ * the one cut, so each can be stated once and tested without a tree. The view
+ * is [`ScoutingLabTab`](./ScoutingLabTab.tsx).
+ */
+
+/**
+ * German collation, as on the scout list — *Özcan* files under O — built once:
+ * `localeCompare` with a locale builds a collator per call, and this sort runs
+ * over a few hundred rows on every tick of the page's clock.
+ */
+const NAMES = new Intl.Collator('de')
+
+/* --- The row -------------------------------------------------------------- */
+
+/**
+ * **One player no manager owns, his prediction, and his listing if Kickbase
+ * has one.**
+ *
+ * The prediction is the row: a player the pointcast says nothing about has no
+ * place in a list ordered by what the pointcast says. The listing is a join,
+ * and the only thing that makes a row something you can act on today.
+ *
+ * `name`, `position`, `teamId` and `marketValue` are resolved here once, so
+ * the row and the sort read the same figure: the listing's where there is
+ * one — it is Kickbase's own, and fresher than a file written last night —
+ * and the prediction's otherwise.
+ */
+export interface LabRowModel {
+  prediction: PointcastPrediction
+  /** His Kickbase listing, when there is one. Never a manager's. */
+  listing?: MarketListing
+  name: string
+  position: PositionKey | undefined
+  teamId: string | undefined
+  marketValue: number | undefined
+}
+
+/**
+ * **The free players, best predicted first.**
+ *
+ * - `predictions` — the pointcast's whole matchday.
+ * - `owned` — every player some manager in the league holds. The caller must
+ *   only pass it once it is *complete*: absence from a half-loaded map is not
+ *   "free", and this function cannot tell the difference.
+ * - `listings` — Kickbase's own live listings. A manager's listing is never
+ *   joined; its player is owned, and excluded by `owned` anyway.
+ *
+ * Ordered by expected points, then by market value, then by name, then by id:
+ * equal predictions are common at the bottom of the file, where a few hundred
+ * fringe players share a handful of figures, and an order that is not total
+ * reshuffles those rows between renders for no reason the reader can see.
+ */
+export function labRows(
+  predictions: Iterable<PointcastPrediction>,
+  owned: { has: (playerId: string) => boolean },
+  listings: readonly MarketListing[],
+): LabRowModel[] {
+  const byPlayer = new Map(
+    listings
+      .filter((listing) => listing.seller === undefined)
+      .map((listing) => [listing.id, listing]),
+  )
+
+  const rows: LabRowModel[] = []
+  for (const prediction of predictions) {
+    if (owned.has(prediction.playerId)) continue
+    const listing = byPlayer.get(prediction.playerId)
+    rows.push({
+      prediction,
+      ...(listing === undefined ? {} : { listing }),
+      name: listing?.lastName ?? prediction.name ?? prediction.playerId,
+      position: listing?.position ?? prediction.position,
+      teamId: listing?.teamId ?? prediction.teamId,
+      marketValue: listing?.marketValue ?? prediction.marketValue,
+    })
+  }
+
+  return rows.sort(
+    (a, b) =>
+      b.prediction.expected - a.prediction.expected ||
+      (b.marketValue ?? 0) - (a.marketValue ?? 0) ||
+      NAMES.compare(a.name, b.name) ||
+      a.prediction.playerId.localeCompare(b.prediction.playerId),
+  )
+}
+
+/* --- The cut -------------------------------------------------------------- */
+
+/**
+ * `?on=market` → only the rows Kickbase has listed right now. The same
+ * parameter and value the scout list's *Auf dem Markt* uses, because it is the
+ * same question asked of a different list.
+ */
+export const LISTED_PARAM = 'on'
+export const LISTED_VALUE = 'market'
+
+/** The rows under the filter. Off returns them all. */
+export function filterLab(
+  rows: readonly LabRowModel[],
+  onlyListed: boolean,
+): LabRowModel[] {
+  return onlyListed
+    ? rows.filter((row) => row.listing !== undefined)
+    : [...rows]
+}
+
+/* --- The batches ---------------------------------------------------------- */
+
+/**
+ * **How many rows are drawn at once.**
+ *
+ * The list is every free player with a prediction — three hundred and more —
+ * and a row carries a portrait, which costs a club request the first time a
+ * club appears. Twenty-five is a little over three phone screens: enough that
+ * the first scroll does not hit the end, few enough that opening the view
+ * asks for a handful of clubs rather than all eighteen.
+ */
+export const LAB_BATCH = 25
+
+/**
+ * The clubs of the given rows, once each and in first-seen order — what the
+ * portrait fan-out is asked for. Only the rows on screen go in, so scrolling
+ * is what pulls the next clubs in.
+ *
+ * A row whose listing already carries a portrait needs no club: the market
+ * payload pictures its players, the pointcast file does not.
+ */
+export function portraitTeamIds(rows: readonly LabRowModel[]): string[] {
+  const ids = new Set<string>()
+  for (const row of rows) {
+    if (row.listing?.image !== undefined && row.listing.image !== '') continue
+    if (row.teamId !== undefined && row.teamId !== '') ids.add(row.teamId)
+  }
+  return [...ids]
+}

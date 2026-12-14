@@ -26,6 +26,14 @@ export interface LeagueOwnership {
    */
   isComplete: boolean
   isPending: boolean
+  /**
+   * The standings or at least one squad failed, so the map will not complete
+   * by waiting. A caller that has to have the whole league says so rather
+   * than spinning.
+   */
+  isError: boolean
+  /** Asks again for whatever failed. */
+  retry: () => void
 }
 
 /**
@@ -121,5 +129,13 @@ export function useLeagueOwnership(
       squads.every((squad) => squad.data !== undefined),
     isPending:
       enabled && (ranking.isPending || squads.some((squad) => squad.isPending)),
+    isError:
+      enabled && (ranking.isError || squads.some((squad) => squad.isError)),
+    retry: () => {
+      if (ranking.isError) void ranking.refetch()
+      for (const squad of squads) {
+        if (squad.isError) void squad.refetch()
+      }
+    },
   }
 }
