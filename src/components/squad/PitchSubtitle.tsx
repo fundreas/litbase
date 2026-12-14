@@ -318,9 +318,17 @@ export function PitchPlate({
           pixels of padding are two characters of surname, or the last digit
           of the figure. */}
       <span className="flex min-w-0 flex-1 flex-col items-center px-0.5 py-0.5">
+        {/* **The name is set a fifth smaller than the figure**, and a touch
+            tighter (Andreas, 2026-12-14): the strip took two characters of
+            every surname, and a name is read once where the figure is read
+            every visit. The line keeps the figure's height, so the card the
+            sizing search solved is unchanged. */}
         <span
-          style={{ fontSize: metrics.nameFontSize }}
-          className="max-w-full truncate font-semibold text-white"
+          style={{
+            fontSize: Math.max(9, Math.round(metrics.nameFontSize * 0.8)),
+            lineHeight: `${String(Math.round(metrics.nameFontSize * 1.25))}px`,
+          }}
+          className="max-w-full truncate font-semibold tracking-tight text-white"
         >
           {name}
         </span>
