@@ -52,7 +52,7 @@ import {
   labFixture,
   lastOnMarket,
   lastOnMarketLabel,
-  newestEntries,
+  entriesByPlayer,
   rowTeamIds,
   type MarketHistory,
   type MarketHistoryEntry,
@@ -434,9 +434,10 @@ function LabList({
     setCount((current) => current + LAB_BATCH)
   }, [])
   const shown = rows.slice(0, count)
-  // Each player's newest entry, once per history rather than per row.
-  const newest = useMemo(
-    () => (history === undefined ? undefined : newestEntries(history.entries)),
+  // Each player's entries, grouped once per history rather than per row.
+  const byPlayer = useMemo(
+    () =>
+      history === undefined ? undefined : entriesByPlayer(history.entries),
     [history],
   )
   /* One club squad per club on screen, read twice: a portrait for the rows
@@ -463,7 +464,7 @@ function LabList({
               tiers.get(row.prediction.playerId)
             }
             fixture={labFixture(matchdays, day, row.teamId)}
-            marketHistory={marketHistoryLine(row, newest, history, now)}
+            marketHistory={marketHistoryLine(row, byPlayer, history, now)}
             day={day}
             now={now}
             onOffer={() => {
@@ -540,24 +541,33 @@ function MoreRows({
 
 /**
  * The row's look back, in words — or `undefined` for no line: history still
- * loading or failed, the player listed right now, or a feed that contradicts
- * the squads. See [`lastOnMarket`](./scoutingLab.ts).
+ * loading or failed, or a feed that contradicts the squads. A listed player is
+ * counted from before his running listing. See
+ * [`lastOnMarket`](./scoutingLab.ts).
  */
 function marketHistoryLine(
   row: LabRowModel,
-  newest: ReadonlyMap<string, MarketHistoryEntry> | undefined,
+  byPlayer: ReadonlyMap<string, readonly MarketHistoryEntry[]> | undefined,
   history: MarketHistory | undefined,
   now: number,
 ): { text: string; title: string } | undefined {
-  if (newest === undefined || history === undefined) return undefined
+  if (byPlayer === undefined || history === undefined) return undefined
   // Only the reader's own players are owned among the rows, and the look
   // back is a question about players he could buy — not his own.
   if (row.isOwn === true) return undefined
+  const listedAt =
+    row.listing?.listedAt === undefined
+      ? undefined
+      : Date.parse(row.listing.listedAt)
   const verdict = lastOnMarket(
-    newest,
+    byPlayer,
     history.coveredFrom,
     row.prediction.playerId,
-    { now, isListedNow: row.listing !== undefined },
+    {
+      now,
+      isListedNow: row.listing !== undefined,
+      ...(listedAt === undefined || Number.isNaN(listedAt) ? {} : { listedAt }),
+    },
   )
   if (verdict === undefined) return undefined
   return {

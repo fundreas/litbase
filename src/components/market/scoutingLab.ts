@@ -261,17 +261,21 @@ export type LastOnMarket =
   { kind: 'since'; at: number } | { kind: 'none'; days: number }
 
 /**
- * Each player's **newest** entry — the first one met, the feed being newest
- * first. Built once per history, read once per row.
+ * Each player's entries, **newest first** — the feed's own order, grouped.
+ * Built once per history, read once per row. A whole list rather than the
+ * newest alone, because a listed player's newest entry is the listing still
+ * running, and the line has to look past it.
  */
-export function newestEntries(
+export function entriesByPlayer(
   entries: readonly MarketHistoryEntry[],
-): Map<string, MarketHistoryEntry> {
-  const newest = new Map<string, MarketHistoryEntry>()
+): Map<string, MarketHistoryEntry[]> {
+  const byPlayer = new Map<string, MarketHistoryEntry[]>()
   for (const entry of entries) {
-    if (!newest.has(entry.playerId)) newest.set(entry.playerId, entry)
+    const list = byPlayer.get(entry.playerId)
+    if (list === undefined) byPlayer.set(entry.playerId, [entry])
+    else list.push(entry)
   }
-  return newest
+  return byPlayer
 }
 
 const DAY_MS = 24 * 60 * 60_000
@@ -279,25 +283,45 @@ const DAY_MS = 24 * 60 * 60_000
 /**
  * The verdict for one player.
  *
+ * **A listed player is counted from before his listing.** His running listing
+ * says nothing about how long he has been with Kickbase — the question is
+ * whether he is freshly back or has gone unsold before — so every entry from
+ * `listedAt` on is ignored and the next older one decides. By time, not by
+ * position: the feed is cached for an hour, so a listing that went up minutes
+ * ago may not be in it yet, and "skip the newest" would then skip the wrong
+ * one. The market's `dt` and the feed's equal each other to the second
+ * (probed 2026-12-14), so the cut is exact.
+ *
  * Says **nothing** — rather than something wrong — in three cases:
  *
- *  - **He is listed right now.** The row already counts that listing down,
- *    and it is his newest entry, so the line would only say "today".
- *  - **His newest entry is a purchase.** He is in the Lab, so nobody owns
+ *  - **His deciding entry is a purchase.** He is in the Lab, so nobody owns
  *    him; a feed that says a manager bought him and never let go contradicts
  *    the squads, and the squads are the authority. Saying nothing is the
  *    honest reading of two sources that disagree.
- *  - **The window is under a day**, or unknown: "not listed in the last
- *    0 days" is no information.
+ *  - **He is listed and the listing carries no start**, so there is nothing
+ *    to cut at.
+ *  - **The window is under a day**, or unknown: "über 0 Tagen" is no
+ *    information.
  */
 export function lastOnMarket(
-  newest: ReadonlyMap<string, MarketHistoryEntry>,
+  byPlayer: ReadonlyMap<string, readonly MarketHistoryEntry[]>,
   coveredFrom: number | undefined,
   playerId: string,
-  { now, isListedNow }: { now: number; isListedNow: boolean },
+  {
+    now,
+    isListedNow,
+    listedAt,
+  }: {
+    now: number
+    isListedNow: boolean
+    /** When his running listing went up, epoch ms. */
+    listedAt?: number
+  },
 ): LastOnMarket | undefined {
-  if (isListedNow) return undefined
-  const entry = newest.get(playerId)
+  if (isListedNow && listedAt === undefined) return undefined
+  const entry = (byPlayer.get(playerId) ?? []).find(
+    (one) => listedAt === undefined || one.at < listedAt,
+  )
   if (entry === undefined) {
     if (coveredFrom === undefined) return undefined
     const days = Math.min(

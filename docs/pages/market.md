@@ -1417,9 +1417,22 @@ manager sold him back. The tooltip carries the date. *1 Tag* in the singular,
 *heute* for today rather than "0 Tagen"; days are calendar days on the
 reader's wall, not 24-hour periods.
 
-Nothing is said, either, about a player **listed right now** — his newest entry
-is that very listing, which the row already counts down — nor about the
-reader's own players under *Mein Kader*, who are not for sale. A feed that
+**A player listed right now carries the line too**, so every row says the same
+thing and a listing reads as *freshly back* or *gone unsold before*. His
+newest entry is the running listing, which says nothing about how long he has
+been Kickbase's, so it is skipped and the **next older** entry decides — an
+earlier listing, or the sale back — with *über 6 Wochen* when there is none.
+The cut is **by time, not by position**: every entry from the market
+listing's own start (`listedAt`, the market's `dt`) on is ignored. The feed is
+cached for an hour, so a listing that went up minutes ago may not be in it yet,
+and "skip the newest" would then skip the wrong one; the market's `dt` and the
+feed's entry were equal to the second on both listings probed (2026-12-14), so
+the cut is exact. A listing without a `dt` gets no line. On a listed row the
+line keeps its small faint type: the price and the countdown, both in the
+accent, stay what the eye lands on.
+
+Nothing is said about the reader's own players under *Mein Kader*, who are not
+for sale. A feed that
 **ends inside the window** (a young league) only vouches for what it holds:
 *Bei Kickbase seit: über 9 Tagen*, counted from its oldest entry, and nothing
 at all under a day. **Loading or failed**, the line is simply absent;

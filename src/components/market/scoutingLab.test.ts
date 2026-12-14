@@ -15,7 +15,7 @@ import {
   lastOnMarket,
   lastOnMarketLabel,
   MARKET_HISTORY_DAYS,
-  newestEntries,
+  entriesByPlayer,
   rowTeamIds,
   type MarketHistoryEntry,
 } from './scoutingLab'
@@ -283,12 +283,21 @@ describe('lastOnMarket', () => {
   function verdict(
     entries: MarketHistoryEntry[],
     playerId: string,
-    { coveredFrom = sixWeeksAgo, isListedNow = false } = {},
+    {
+      coveredFrom = sixWeeksAgo,
+      listedAt,
+    }: { coveredFrom?: number; listedAt?: number } = {},
   ) {
-    const found = lastOnMarket(newestEntries(entries), coveredFrom, playerId, {
-      now,
-      isListedNow,
-    })
+    const found = lastOnMarket(
+      entriesByPlayer(entries),
+      coveredFrom,
+      playerId,
+      {
+        now,
+        isListedNow: listedAt !== undefined,
+        ...(listedAt === undefined ? {} : { listedAt }),
+      },
+    )
     return found === undefined ? undefined : lastOnMarketLabel(found, now)
   }
 
@@ -349,10 +358,46 @@ describe('lastOnMarket', () => {
     ).toBeUndefined()
   })
 
-  it('says nothing about a player listed right now', () => {
-    expect(
-      verdict([entry('1', 0, 'listed')], '1', { isListedNow: true }),
-    ).toBeUndefined()
+  describe('a player listed right now', () => {
+    // His running listing went up two hours ago.
+    const listedAt = now - 2 * 60 * 60_000
+    const running: MarketHistoryEntry = {
+      playerId: '1',
+      at: listedAt,
+      kind: 'listed',
+    }
+
+    it('is counted from the entry before his running listing', () => {
+      expect(
+        verdict([running, entry('1', 40, 'listed')], '1', { listedAt }),
+      ).toBe('Bei Kickbase seit: 40 Tagen')
+      expect(
+        verdict([running, entry('1', 8, 'returned')], '1', { listedAt }),
+      ).toBe('Bei Kickbase seit: 8 Tagen')
+    })
+
+    it('says the window when nothing older is in it', () => {
+      expect(verdict([running], '1', { listedAt })).toBe(
+        'Bei Kickbase seit: über 6 Wochen',
+      )
+    })
+
+    it('is cut by time, so a cache without the running listing still reads right', () => {
+      // The feed was fetched before he went up: its newest entry for him is
+      // the *older* listing, which must not be skipped.
+      expect(verdict([entry('1', 30, 'listed')], '1', { listedAt })).toBe(
+        'Bei Kickbase seit: 30 Tagen',
+      )
+    })
+
+    it('says nothing when the listing carries no start to cut at', () => {
+      expect(
+        lastOnMarket(entriesByPlayer([running]), sixWeeksAgo, '1', {
+          now,
+          isListedNow: true,
+        }),
+      ).toBeUndefined()
+    })
   })
 })
 
