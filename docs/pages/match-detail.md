@@ -326,6 +326,10 @@ Each portrait carries three things and no more:
   eleven, a right arrow for *came on*, a left arrow for *went off*, the
   armchair for an unused substitute. It replaces the swap arrow wherever the
   lineups are known;
+- the **card's outline in his points band**, once he has a figure — red,
+  white, lime, green, gold; see
+  [squad](squad.md#was-unter-dem-namen-steht). Until then the ring says home
+  (white) or away (accent);
 - a **swap arrow**, top-right, when the event feed says he was substituted —
   green or red, and which one it can be depends on the arrangement below.
 

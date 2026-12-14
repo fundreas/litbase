@@ -1,4 +1,5 @@
 import { House, PlaneTakeoff } from 'lucide-react'
+import type { CSSProperties } from 'react'
 
 import type { TeamFixture } from '@/api/models'
 import { cdnUrl } from '@/api/cdn'
@@ -45,6 +46,7 @@ export function MatchupAvatar({
   fixture,
   mark,
   lowerMark,
+  outline,
   className,
 }: {
   src?: string | null
@@ -63,16 +65,43 @@ export function MatchupAvatar({
    * [match's own pitch](../matchday/MatchLineupTab.tsx) puts his role there.
    */
   lowerMark?: CornerMark | undefined
+  /**
+   * **What he scored, as a colour** — the points band of a match that has
+   * kicked off, from
+   * [`pitchPointsColor`](./pointsScale.ts). It takes the ring over from
+   * `className` and the wing's outline with it, so portrait and tab are one
+   * outlined shape; the plate below closes it (see
+   * [`PitchPlate`](../squad/PitchSubtitle.tsx)). `undefined` before kick-off:
+   * no points, no verdict, and the ring is whatever `className` says.
+   */
+  outline?: string | undefined
   /** The ring, applied to the circle itself. */
   className?: string
 }) {
+  const ring = cn(className, outline !== undefined && OUTLINE_RING)
+  const outlineStyle =
+    outline === undefined
+      ? undefined
+      : ({ [OUTLINE_VAR]: outline } as CSSProperties)
+
   if (fixture === undefined) {
     if (mark === undefined && lowerMark === undefined) {
-      return <Avatar src={src} name={name} size={size} className={className} />
+      return outlineStyle === undefined ? (
+        <Avatar src={src} name={name} size={size} className={className} />
+      ) : (
+        <span style={outlineStyle} className="inline-flex shrink-0">
+          <Avatar src={src} name={name} size={size} className={ring} />
+        </span>
+      )
     }
     return (
       <span
-        style={{ width: size, height: size, marginRight: WING }}
+        style={{
+          width: size,
+          height: size,
+          marginRight: WING,
+          ...outlineStyle,
+        }}
         className="relative inline-flex shrink-0 align-middle select-none"
       >
         <MatchupWing
@@ -80,12 +109,13 @@ export function MatchupAvatar({
           mark={mark}
           lowerMark={lowerMark}
           fixture={undefined}
+          isOutlined={outline !== undefined}
         />
         <Avatar
           src={src}
           name={name}
           size={size}
-          className={cn('relative', className)}
+          className={cn('relative', ring)}
         />
       </span>
     )
@@ -97,14 +127,19 @@ export function MatchupAvatar({
 
   return (
     <span
-      style={{ width: size, height: size, marginRight: WING }}
+      style={{ width: size, height: size, marginRight: WING, ...outlineStyle }}
       className="relative inline-flex shrink-0 align-middle select-none"
     >
-      <MatchupWing size={size} mark={mark} fixture={fixture} />
+      <MatchupWing
+        size={size}
+        mark={mark}
+        fixture={fixture}
+        isOutlined={outline !== undefined}
+      />
       <span
         className={cn(
           'absolute inset-0 overflow-hidden rounded-full bg-[#1a1f26]',
-          className,
+          ring,
         )}
       >
         {tint !== undefined && (
@@ -173,6 +208,14 @@ export function MatchupAvatar({
 const WING = 12
 
 /**
+ * The points outline travels as a custom property on the card's root, so the
+ * circle and the wing — siblings, one of them a Radix element with no `style`
+ * of its own to set — read one value.
+ */
+const OUTLINE_VAR = '--card-outline'
+const OUTLINE_RING = 'ring-[color:var(--card-outline)]'
+
+/**
  * **The tab behind the portrait**: a rounded panel one layer under the
  * circle, showing past its right rim, in two tiles — *will he start* on top in
  * the mark's own colour, *home or away* beneath on black.
@@ -193,7 +236,10 @@ function MatchupWing({
   mark,
   lowerMark,
   fixture,
+  isOutlined = false,
 }: {
+  /** The card wears a points outline — the panel's edge joins it. */
+  isOutlined?: boolean
   size: number
   mark: CornerMark | undefined
   /** A second mark for the lower tile, where there is no venue to put there. */
@@ -223,7 +269,10 @@ function MatchupWing({
         height: Math.round(size * 0.76),
         borderRadius: `0 ${String(WING * 0.8)}px ${String(WING * 0.8)}px 0`,
       }}
-      className="absolute flex flex-col overflow-hidden bg-[#0b0e12] ring-[1.5px] ring-white/55"
+      className={cn(
+        'absolute flex flex-col overflow-hidden bg-[#0b0e12] ring-[1.5px]',
+        isOutlined ? OUTLINE_RING : 'ring-white/55',
+      )}
     >
       {mark !== undefined && <WingTile mark={mark} glyph={glyph} />}
       {lower !== undefined && (

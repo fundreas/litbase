@@ -115,6 +115,20 @@ export function pointsColor(points: number, bands: Thresholds): string {
 }
 
 /**
+ * **The colour of a pitch card's outline**, for a player whose match has
+ * kicked off — the same five bands on the {@link PLAYER_POINTS_BANDS} scale.
+ *
+ * Its own function because a pitch is **dark in both themes**: the cards are
+ * black plates on grass, so the light theme's darker ramp — picked against a
+ * white page — would sink into them, and `low`, which is the page's ink, would
+ * be a near-black line. These are the dark theme's values under names that do
+ * not flip.
+ */
+export function pitchPointsColor(points: number): string {
+  return `var(--points-${pointsBand(points, PLAYER_POINTS_BANDS)}-on-dark)`
+}
+
+/**
  * How full the bar under a match row should be, as a fraction of its track.
  *
  * A **negative score does not grow the bar.** Scaling it by magnitude would

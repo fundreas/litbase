@@ -36,6 +36,7 @@ import {
   matchRoleMark,
 } from '@/components/player/cornerMarks'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
+import { pitchPointsColor } from '@/components/player/pointsScale'
 import { MatchRoleMark, SwapMark } from '@/components/player/statGlyphs'
 import { Pitch } from '@/components/squad/Pitch'
 import {
@@ -735,6 +736,11 @@ function PitchPlayer({
    * reader should be told what the player has scored, not be handed four
    * intermediate values on the way to it.
    */
+  /* The card's outline is his points band, once the match has given him a
+     figure — the settled one, so a count-up does not strobe the border. */
+  const outline =
+    figure.kind === 'points' ? pitchPointsColor(figure.points) : undefined
+
   const { shown, trend } = useCountUp(player.points, {
     animate,
     durationMs: countMs,
@@ -766,6 +772,7 @@ function PitchPlayer({
           fixture={undefined}
           mark={mark}
           lowerMark={roleMark}
+          outline={outline}
           className={cn('ring-2', RING_CLASS[side])}
         />
         {owned !== undefined && (
@@ -812,6 +819,8 @@ function PitchPlayer({
           width: metrics.plateWidth,
           marginTop: -metrics.plateOverlap,
           fontSize: metrics.nameFontSize,
+          boxShadow:
+            outline === undefined ? undefined : `inset 0 0 0 1.5px ${outline}`,
         }}
         className="relative flex flex-col items-center rounded bg-black/70 px-0.5 py-0.5 leading-tight"
       >

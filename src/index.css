@@ -178,11 +178,20 @@
    thing — only their lightness is picked against the surface they land on.
    --------------------------------------------------------------------------- */
 :root {
-  --points-negative: oklch(0.68 0.19 22);
+  /* The ramp as it reads on a dark ground, whatever the theme: a pitch's
+     cards are black plates on grass in both, so their outlines take these
+     directly — see `pitchPointsColor`. */
+  --points-negative-on-dark: oklch(0.68 0.19 22);
+  --points-low-on-dark: oklch(0.97 0.005 260);
+  --points-good-on-dark: oklch(0.85 0.2 130);
+  --points-strong-on-dark: oklch(0.65 0.17 150);
+  --points-elite-on-dark: oklch(0.86 0.17 92);
+
+  --points-negative: var(--points-negative-on-dark);
   --points-low: var(--color-ink);
-  --points-good: oklch(0.85 0.2 130);
-  --points-strong: oklch(0.65 0.17 150);
-  --points-elite: oklch(0.86 0.17 92);
+  --points-good: var(--points-good-on-dark);
+  --points-strong: var(--points-strong-on-dark);
+  --points-elite: var(--points-elite-on-dark);
 }
 
 :root[data-theme='light'] {

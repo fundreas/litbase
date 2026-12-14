@@ -24,6 +24,7 @@ import {
   type PlayerMetrics,
 } from '@/components/squad/pitchMetrics'
 import { matchdayMark } from '@/components/player/cornerMarks'
+import { pitchPointsColor } from '@/components/player/pointsScale'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
 import { PitchPlate, PitchSubtitleLine } from '@/components/squad/PitchSubtitle'
 import { Avatar } from '@/components/ui/Avatar'
@@ -240,6 +241,11 @@ export function RosterPortrait({
      whichever is known by now. See
      [`matchdayMark`](../player/cornerMarks.ts). */
   const mark = matchdayMark(player, startProbability)
+  /* Once he has a score, the whole card is outlined in its band — and the
+     ring stops saying whose player he is, which the half of the pitch he
+     stands in says anyway. */
+  const outline =
+    figure.kind === 'points' ? pitchPointsColor(figure.points) : undefined
 
   const Shell = canOpen ? 'button' : 'span'
 
@@ -279,6 +285,7 @@ export function RosterPortrait({
           size={metrics.avatar}
           fixture={player.fixture}
           mark={mark}
+          outline={outline}
           className={cn('ring-2', RING_CLASS[ring])}
         />
       </span>
@@ -296,7 +303,7 @@ export function RosterPortrait({
           of surname. */}
       {/* Name over figure — see [`PitchPlate`](../squad/PitchSubtitle.tsx). The
           two marks about the match are a tab behind the portrait above. */}
-      <PitchPlate name={player.name} metrics={metrics}>
+      <PitchPlate name={player.name} metrics={metrics} outline={outline}>
         <PitchSubtitleLine
           figure={figure}
           fixture={player.fixture}

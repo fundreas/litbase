@@ -261,10 +261,17 @@ export function PitchPlate({
   name,
   metrics,
   isDecorative = false,
+  outline,
   children,
 }: {
   name: string
   metrics: PlayerMetrics
+  /**
+   * The card's points outline — see
+   * [`MatchupAvatar`](../player/MatchupAvatar.tsx). Drawn inside the plate's
+   * edge, so the plate is the size the sizing search solved either way.
+   */
+  outline?: string | undefined
   /** The card around it already speaks for the plate — hide it from AT. */
   isDecorative?: boolean
   /** The second line — a {@link PitchSubtitleLine}. */
@@ -273,7 +280,12 @@ export function PitchPlate({
   return (
     <span
       {...(isDecorative ? { 'aria-hidden': true } : {})}
-      style={{ width: metrics.plateWidth, marginTop: -metrics.plateOverlap }}
+      style={{
+        width: metrics.plateWidth,
+        marginTop: -metrics.plateOverlap,
+        boxShadow:
+          outline === undefined ? undefined : `inset 0 0 0 1.5px ${outline}`,
+      }}
       className="relative flex overflow-hidden rounded-md bg-black/70 leading-tight"
     >
       {/* `px-0.5` rather than `px-1`: on a phone's narrowest plate those four

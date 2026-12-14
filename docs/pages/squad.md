@@ -1485,7 +1485,22 @@ the lineups and substitutions `/v4/matches/{id}/details` carries for running
 and finished matches alike (probed 2026-12-14: 11 + 9 a side and ten
 substitution events on a finished match). The
 [match's own pitch](match-detail.md) wears the same tab, without the opponent
-wedge. The duel's and a manager's lineup pitch carry the start probability the
+wedge.
+
+**The card's outline is his score** (since 2026-12-14), on the duel's, a
+manager's and the match's own pitch. Before kick-off the ring is the side's —
+white, or the accent for the lower half of a duel and the away club. From the
+moment he has a figure, running or settled, the portrait's ring, the tab's
+edge and a hairline inside the plate all take **one colour: his points band**
+on the [player scale](player-detail.md) — red below zero, white up to 99, lime
+from 100, green from 200, gold from 300. The side is then read from the half
+of the pitch he stands in. A benched player has no figure and keeps the
+side's ring. The colours are the dark theme's in both themes
+(`pitchPointsColor()` in
+[`pointsScale.ts`](../../src/components/player/pointsScale.ts)), because the
+cards are black plates on grass either way.
+
+The duel's and a manager's lineup pitch carry the start probability the
 same way, for matches still to come. It is [`MatchupAvatar`](../../src/components/player/MatchupAvatar.tsx),
 drawn by the lineup editor, the live view and the read-only rosters (duel,
 manager). The crest used to be on the plate's second line, last only on the
