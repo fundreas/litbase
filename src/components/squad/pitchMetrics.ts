@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { PositionKey } from '@/api/models'
 import { useMediaQuery } from '@/lib/useMediaQuery'
@@ -486,6 +486,45 @@ export function pitchHeightForWidth(
   const usable = width - (bands - 1) * PLAYER_GAP
   const metrics = fitAvatar(maxHeight / lanes, usable / bands, plate)
   return lanes * playerHeight(metrics, plate)
+}
+
+/** The band grid's own `py-3`, which its `min-height` has to include. */
+const GRID_PADDING_Y = 24
+/**
+ * What the page keeps of a screen while a grown pitch is on it — the bottom
+ * tab bar and a sliver of the header above, so the pitch reads as part of a
+ * page rather than as a second full-screen mode.
+ */
+const PAGE_CHROME_HEIGHT = 96
+
+/**
+ * **The `min-height` an eight-band pitch on a page should ask for** — see
+ * {@link pitchHeightForWidth}, which this wraps with the one screen it may
+ * not outgrow and the grid's padding. Shared by the two pitches that stack
+ * two elevens: the [duel](../duels/DuelLineupTab.tsx) and a
+ * [real match](../matchday/MatchLineupTab.tsx).
+ *
+ * `undefined` — no floor beyond the pitch's own — whenever the pitch is
+ * handed its box instead of choosing it: in landscape and in full screen.
+ */
+export function useGrownPitchHeight(
+  width: number,
+  busiestBand: number,
+  {
+    rows,
+    plate,
+    isEnabled,
+  }: { rows: number; plate: PlateContent; isEnabled: boolean },
+): number | undefined {
+  return useMemo(() => {
+    if (!isEnabled) return undefined
+    const height = pitchHeightForWidth(width, busiestBand, {
+      rows,
+      plate,
+      maxHeight: window.innerHeight - PAGE_CHROME_HEIGHT - GRID_PADDING_Y,
+    })
+    return height === undefined ? undefined : height + GRID_PADDING_Y
+  }, [width, busiestBand, rows, plate, isEnabled])
 }
 
 export interface PitchFitOptions {

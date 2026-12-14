@@ -311,7 +311,11 @@ Each portrait carries three things and no more:
   nor the number says *which player* you are looking at. It is what the pitch's
   floor grew to `min-h-[34rem]` for — eight bands of two-line plates — and on
   the narrowest phone it is about four characters of surname, with the whole
-  name in the tooltip;
+  name in the tooltip. Since 2026-12-14 that 34rem is only the floor: on the
+  page the portrait pitch **grows to what its width can carry**, up to one
+  screen, the same way the
+  [duel's](duel-detail.md) does — so on a 375×844 phone the portraits are
+  about 54px rather than 30;
 - the **owning manager**, top-left;
 - a **swap arrow**, top-right, when the event feed says he was substituted —
   green or red, and which one it can be depends on the arrangement below.

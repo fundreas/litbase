@@ -42,6 +42,7 @@ import {
   ROW_ORDER,
   ROW_ORDER_MIRRORED,
   SIDE_LABEL_CLASS,
+  useGrownPitchHeight,
   usePitchBox,
   usePitchOrientation,
   type PitchOrientation,
@@ -329,17 +330,34 @@ export function MatchLineupTab({
    * The busiest band across **both** halves — five defenders on either side
    * constrains the whole pitch, since every card is drawn at one size.
    */
-  const metrics = useMemo(() => {
-    const bandSizes = [
-      ...ROW_ORDER_MIRRORED.map((position) => countAt(home.starters, position)),
-      ...ROW_ORDER.map((position) => countAt(away.starters, position)),
-    ]
-    return fitPitchMetrics(box, Math.max(1, ...bandSizes), {
-      rows: ROW_ORDER.length * 2,
-      plate: 'named',
-      orientation,
-    })
-  }, [box, home.starters, away.starters, orientation])
+  const busiestBand = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...ROW_ORDER_MIRRORED.map((position) =>
+          countAt(home.starters, position),
+        ),
+        ...ROW_ORDER.map((position) => countAt(away.starters, position)),
+      ),
+    [home.starters, away.starters],
+  )
+  const metrics = useMemo(
+    () =>
+      fitPitchMetrics(box, busiestBand, {
+        rows: ROW_ORDER.length * 2,
+        plate: 'named',
+        orientation,
+      }),
+    [box, busiestBand, orientation],
+  )
+  /* On the page the portrait pitch grows to what its width can carry, exactly
+     as the [duel's](../duels/DuelLineupTab.tsx) does — 34rem is only the
+     floor. See [`useGrownPitchHeight`](../squad/pitchMetrics.ts). */
+  const grownHeight = useGrownPitchHeight(box.width, busiestBand, {
+    rows: ROW_ORDER.length * 2,
+    plate: 'named',
+    isEnabled: orientation === 'portrait' && !fullscreen.isOpen,
+  })
 
   const unplaced = [...home.starters, ...away.starters].filter(
     (player) => player.position === undefined,
@@ -385,6 +403,7 @@ export function MatchLineupTab({
 
       <div
         ref={ref}
+        style={{ minHeight: grownHeight }}
         className={cn(
           'grid min-h-0 min-w-0 flex-1 px-2 py-3',
           pitchGridClass(ROW_ORDER.length * 2, orientation),
