@@ -536,8 +536,8 @@ const PANEL =
  *
  * ```
  * ┌──────┬─────────────────────────┬─────┬──────┐
- * │      │ 3 Kleindienst    3 Std. │     │ ◎    │
- * │  👤  │ ANG            8,21 M € │ FCB │ 182  │
+ * │      │ 3 Kleindienst ANG 3 Std.│     │ ◎    │
+ * │  👤  │                8,21 M € │ FCB │ 182  │
  * │      │ ★ Startelf 82 %  Gebot  │ 🏠  │ Pkt. │
  * └──────┴─────────────────────────┴─────┴──────┘
  *   him     who · what he costs    gegen expects
@@ -609,9 +609,18 @@ function LabRow({
         <span className="nums w-5 shrink-0 text-[0.6875rem] text-faint">
           {rank}
         </span>
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
+        <span className="min-w-0 truncate text-sm font-semibold text-ink">
           {row.name}
         </span>
+        {/* The position rides right behind the name, in the small muted caps
+            it had on the line below: it is part of *who* he is, and the
+            money line is then the money alone. It never truncates — the name
+            gives way first. */}
+        {row.position !== undefined && (
+          <span className="shrink-0 text-xs tracking-wide text-muted uppercase">
+            {POSITION_LABEL[row.position]}
+          </span>
+        )}
         {row.isOwn === true && (
           <span className="shrink-0 rounded-full border border-ink/40 px-1.5 py-0.5 text-[0.625rem] leading-none font-semibold text-ink">
             Kader
@@ -622,7 +631,7 @@ function LabRow({
         )}
         {listing?.expiresAt !== undefined && (
           <span
-            className="nums shrink-0 text-[0.6875rem] font-semibold text-accent"
+            className="nums ml-auto shrink-0 text-[0.6875rem] font-semibold text-accent"
             title="Restlaufzeit des Angebots"
           >
             {duration(Math.round((listing.expiresAt - now) / 1000))}
@@ -630,10 +639,7 @@ function LabRow({
         )}
       </span>
 
-      <span className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-xs tracking-wide text-muted uppercase">
-          {row.position === undefined ? '' : POSITION_LABEL[row.position]}
-        </span>
+      <span className="flex items-baseline justify-end gap-2">
         {/* Listed: what Kickbase asks, in the accent, because it is a figure
             that can be acted on today. Otherwise the market value, which is
             what he would cost the day he is listed. */}

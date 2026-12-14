@@ -1255,12 +1255,12 @@ it is.
 [ 7  Auf dem Markt ]                          ← the one filter
 
 ┌──────┬─────────────────────────┬─────┬──────┐
-│      │ 1 Kleindienst    3 Std. │     │  ◎   │
-│  👤  │ ANG            8,21 M € │ FCB │ 182  │   ← listed: accent edge,
+│      │ 1 Kleindienst ANG 3 Std.│     │  ◎   │
+│  👤  │                8,21 M € │ FCB │ 182  │   ← listed: accent edge,
 │      │ ★ Startelf 82 %  Gebot  │ 🏠  │ Pkt. │     asking price, time left
 ├──────┼─────────────────────────┼─────┼──────┤
-│      │ 2 Stach                 │     │  ◎   │
-│  👤  │ MF             4,10 M € │ SVW │ 151  │   ← not listed: market value
+│      │ 2 Stach MF              │     │  ◎   │
+│  👤  │                4,10 M € │ SVW │ 151  │   ← not listed: market value
 │      │ ? Fraglich              │ ✈   │ Pkt. │
 └──────┴─────────────────────────┴─────┴──────┘
 ```
