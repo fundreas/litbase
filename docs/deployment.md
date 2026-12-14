@@ -14,14 +14,15 @@ secret of the same name, the image from a build arg, and local development
 from `.env.development` — see
 [Configuration](infrastructure.md#configuration).
 
-**No new secret** is needed for the
-[Dritte Halbzeit's share button](pages/dritte-halbzeit.md#teilen), which fetches
-its portraits through a second prefix on that same proxy. Its base URL is
-derived from `VITE_API_BASE_URL` — `…/kb-api` becomes `…/kb-cdn` — so the one
-secret the workflow already sets covers both. What *is* needed is the
-[`/kb-cdn/` location](infrastructure.md#the-cdn-goes-through-the-proxy-too-for-one-caller)
-deployed on the proxy host: without it the export still produces a card, but
-every face in it is drawn as initials.
+The [Dritte Halbzeit's share button](pages/dritte-halbzeit.md#teilen) fetches
+its portraits through a second prefix on that same proxy, the
+[`/kb-cdn/` location](infrastructure.md#the-cdn-goes-through-the-proxy-too-for-one-caller).
+Its base URL is derived from `VITE_API_BASE_URL` when that ends in `/kb-api` —
+`…/kb-api` becomes `…/kb-cdn` — which covers local development and the Docker
+image. **The production proxy answers the API on `/api` instead**, so the Pages
+workflow reads a second repository secret, `VITE_CDN_EXPORT_BASE_URL`
+(`https://<proxy-host>/kb-cdn`). Without it the export still produces a card,
+but every face in it is drawn as initials.
 
 ## Build it
 

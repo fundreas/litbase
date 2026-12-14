@@ -653,9 +653,10 @@ the way out, because nothing there is per-user.
 
 **On screen the faces still come straight from the CDN.** The proxy route is
 used by the export and by nothing else, so it carries a dozen images per shared
-card rather than every avatar of every session. The URL is derived, not
-configured: `VITE_API_BASE_URL` ending in `/kb-api` means the CDN proxy is its
-sibling `/kb-cdn`. `VITE_CDN_EXPORT_BASE_URL` overrides that; see
+card rather than every avatar of every session. Locally the URL is derived:
+`VITE_API_BASE_URL` ending in `/kb-api` means the CDN proxy is its sibling
+`/kb-cdn`. `VITE_CDN_EXPORT_BASE_URL` overrides that, and the Pages deploy sets
+it as a secret because the production proxy's API prefix is `/api`; see
 [Configuration](../infrastructure.md#configuration).
 
 Every image is fetched **before** the copy is rendered and handed to it as a

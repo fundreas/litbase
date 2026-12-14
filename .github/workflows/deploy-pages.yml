@@ -73,9 +73,17 @@ jobs:
       # hosts. Left unset, the app shows no news pages and falls back to
       # linking out to ligainsider.de, exactly as it did before the proxy
       # existed. See docs/ligainsider.md.
+      #
+      # VITE_CDN_EXPORT_BASE_URL is where the Dritte Halbzeit's share button
+      # fetches its images for the PNG: the proxy's /kb-cdn route, which adds
+      # the CORS header the image CDN does not send. src/lib/env.ts can derive
+      # it only from an API URL ending in /kb-api, and the production proxy
+      # answers the API on /api instead — so it is a repository secret of its
+      # own. Left unset, a shared card shows initials instead of pictures.
       - run: npm run build -- --base=/litbase/
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_CDN_EXPORT_BASE_URL: ${{ secrets.VITE_CDN_EXPORT_BASE_URL }}
           VITE_LIGAINSIDER_BASE_URL: ${{ secrets.VITE_LIGAINSIDER_BASE_URL }}
 
       # Pages has no rewrite rules, so a deep link like /litbase/leagues/1/squad

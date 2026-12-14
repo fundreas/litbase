@@ -58,10 +58,11 @@ function optionalUrl(value: string | undefined): string | undefined {
  * the CDN and does send the header. Normal traffic keeps going straight to the
  * CDN, so the proxy never carries a megabyte it does not have to.
  *
- * The default is **derived**, because in practice there is exactly one proxy
- * and it serves both prefixes: if the API base ends in `/kb-api`, the CDN one
- * is the same host with `/kb-cdn` instead. `VITE_CDN_EXPORT_BASE_URL`
- * overrides that for the case where it is not true. With neither — the
+ * The default is **derived**, because the proxy serves both prefixes: if the
+ * API base ends in `/kb-api`, the CDN one is the same host with `/kb-cdn`
+ * instead. `VITE_CDN_EXPORT_BASE_URL` overrides that for the case where it is
+ * not true — production, whose proxy answers the API on `/api`, so the Pages
+ * deploy sets it from a repository secret. With neither — the
  * defaults, or a `VITE_API_BASE_URL` pointing somewhere else — it falls back
  * to the CDN itself, where the export will fail its fetches and every face
  * falls back to its initials rather than the card failing to render.

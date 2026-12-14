@@ -65,7 +65,7 @@ runs with no `.env` file at all.
 | -------- | ------- | ------- |
 | `VITE_API_BASE_URL` | `https://api.kickbase.com` | REST base |
 | `VITE_CDN_BASE_URL` | `https://kickbase.b-cdn.net` | Image CDN |
-| `VITE_CDN_EXPORT_BASE_URL` | **derived** — see below | Where the [Dritte Halbzeit's share button](pages/dritte-halbzeit.md#teilen) fetches faces for the PNG |
+| `VITE_CDN_EXPORT_BASE_URL` | **derived** from a `/kb-api` API URL, a secret in production — see below | Where the [Dritte Halbzeit's share button](pages/dritte-halbzeit.md#teilen) fetches faces for the PNG |
 | `VITE_FORECAST_BASE_URL` | `https://fundreas.github.io/litbase-foresight` | [Market-value forecast](pages/player-detail.md#the-forecast-on-top) — not Kickbase |
 | `VITE_POINTCAST_BASE_URL` | `https://fundreas.github.io/litbase-pointcast` | [pointcast](pointcast.md) — expected points **and** the player rankings. Not Kickbase |
 | `VITE_LIGAINSIDER_BASE_URL` | **unset** — see below | The proxy in front of [ligainsider.de](ligainsider.md), which the player and club **news pages** read their HTML through. Not Kickbase, and not derived |
@@ -138,11 +138,14 @@ preflight, a rejected write, and an unknown origin.
 the CDN, so this route carries a dozen images per shared card rather than every
 face of every session.
 
-`VITE_CDN_EXPORT_BASE_URL` is therefore **derived rather than configured**: a
+`VITE_CDN_EXPORT_BASE_URL` is **derived where it can be**: a
 `VITE_API_BASE_URL` ending in `/kb-api` means the CDN proxy is its sibling
-`/kb-cdn` on the same host, which is true of every deployment there is. Set the
-variable only if the two ever live apart. With neither — the defaults, or an
-API URL that is not behind the proxy — it falls back to the CDN itself, where
+`/kb-cdn` on the same host, which is true of the local proxy container. The
+production proxy has the same `/kb-cdn/` route but answers the API on `/api`,
+so nothing can be derived there and the Pages deploy sets the variable from
+the repository secret of the same name, read by
+[`deploy-pages.yml`](../.github/workflows/deploy-pages.yml). With neither — the
+defaults, or an API URL that is not behind the proxy — it falls back to the CDN itself, where
 the export's fetches fail and every face is drawn as initials rather than the
 card failing to render. See
 [`resolveCdnExportBaseUrl`](../src/lib/env.ts).
