@@ -208,10 +208,12 @@ function duelOf(
  * story closes on.
  *
  * Every manager's eleven ranked by what the model expects of it, the reader's
- * row marked. It signs off by naming the page that will check it: the
- * [Dritte Halbzeit](../../../docs/pages/dritte-halbzeit.md) retells the same
- * matchday once it has been played, and a forecast nobody ever marks is a
- * forecast nobody should believe.
+ * row marked.
+ *
+ * It used to sign off promising that the Dritte Halbzeit would mark it on
+ * Sunday. The report cannot: the pointcast file for a matchday is gone the
+ * night after (see the docs' *Phase 2 is not buildable*), so the promise is
+ * gone too until the forecast is frozen somewhere a report can read it.
  *
  * Drops out when there is no forecast — which is the one case where the story
  * ends on whatever page happened to be last, and that is better than closing
@@ -262,10 +264,7 @@ export const orakel: PreviewBuilder = (input) => {
       caption: `${best.manager.name} wird Spieltagssieger`,
       animate: true,
     },
-    note: forecastNote(
-      input,
-      'die Dritte Halbzeit rechnet am Sonntag nach, wer recht hatte',
-    ),
+    note: forecastNote(input),
   }
 }
 
@@ -312,10 +311,7 @@ export const orakelDuelle: PreviewBuilder = (input) => {
     kicker: 'Das Orakel',
     title: 'So gehen die Duelle aus',
     rows,
-    note: forecastNote(
-      input,
-      'die Dritte Halbzeit rechnet am Sonntag nach, wer recht hatte',
-    ),
+    note: forecastNote(input),
   }
 }
 

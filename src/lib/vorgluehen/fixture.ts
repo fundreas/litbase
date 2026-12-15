@@ -2,6 +2,8 @@ import type { PositionKey } from '@/api/models'
 import type {
   PlayerForecast,
   PreviewArrival,
+  PreviewDeparture,
+  PreviewDuelDay,
   PreviewFixture,
   PreviewInput,
   PreviewManager,
@@ -156,6 +158,39 @@ export function fixture({
   }
 }
 
+/** A signing, by default a few days into the window. */
+export function arrival({
+  playerId,
+  playerName = 'Neuzugang',
+  managerId,
+  price = 5_000_000,
+  at = '2026-12-01T10:00:00Z',
+}: Partial<PreviewArrival> & {
+  playerId: string
+  managerId: string
+}): PreviewArrival {
+  return { playerId, playerName, managerId, price, at }
+}
+
+/** A sale, by default a few days into the window. */
+export function departure({
+  playerId = 'gone',
+  playerName = 'Abgang',
+  managerId,
+  price = 5_000_000,
+  boughtFor,
+  at = '2026-12-01T10:00:00Z',
+}: Partial<PreviewDeparture> & { managerId: string }): PreviewDeparture {
+  return {
+    playerId,
+    playerName,
+    managerId,
+    price,
+    at,
+    ...(boughtFor === undefined ? {} : { boughtFor }),
+  }
+}
+
 /** A whole league. `squads` is given per manager and the ids are filled in. */
 export function league({
   day = 12,
@@ -170,6 +205,9 @@ export function league({
   freeAgents,
   onMarket = [],
   arrivals = [],
+  departures = [],
+  transferWindowFrom = '2026-11-29T16:30:00Z',
+  duelHistory,
   opponentRecords = [],
 }: {
   day?: number
@@ -184,6 +222,10 @@ export function league({
   freeAgents?: PreviewInput['freeAgents']
   onMarket?: string[]
   arrivals?: PreviewArrival[]
+  departures?: PreviewDeparture[]
+  /** `null` for matchday 1, which has no window. */
+  transferWindowFrom?: string | null
+  duelHistory?: PreviewDuelDay[]
   opponentRecords?: PreviewInput['opponentRecords']
 } = {}): PreviewInput {
   const bySquad = new Map<string, PreviewPlayer[]>()
@@ -214,9 +256,12 @@ export function league({
     fixtures,
     onMarket: new Set(onMarket),
     arrivals,
+    departures,
     opponentRecords,
   }
   if (viewerId !== undefined) input.viewerId = viewerId
   if (freeAgents !== undefined) input.freeAgents = freeAgents
+  if (transferWindowFrom !== null) input.transferWindowFrom = transferWindowFrom
+  if (duelHistory !== undefined) input.duelHistory = duelHistory
   return input
 }

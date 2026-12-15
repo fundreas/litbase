@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { GROUP_LIMIT, STORY_LENGTH } from '@/lib/story/order'
 import { dasWiegen, favoritensturz, topduell } from '@/lib/vorgluehen/duelPages'
-import { serienAufDemSpiel } from '@/lib/vorgluehen/funPages'
 import {
+  kaderumbau,
+  neuInDerElf,
+  serienAufDemSpiel,
+} from '@/lib/vorgluehen/funPages'
+import {
+  arrival,
   eleven,
   fixture,
   forecast,
@@ -12,7 +17,12 @@ import {
   player,
 } from '@/lib/vorgluehen/fixture'
 import { orakel, orakelDuelle, prognose } from '@/lib/vorgluehen/fixedPages'
-import { bestEleven, expectedOf, expectedTotal } from '@/lib/vorgluehen/helpers'
+import {
+  availabilityOf,
+  bestEleven,
+  expectedOf,
+  expectedTotal,
+} from '@/lib/vorgluehen/helpers'
 import {
   angstgegner,
   bankDilemma,
@@ -34,7 +44,7 @@ import {
   wackelkandidaten,
 } from '@/lib/vorgluehen/pages'
 import { MINIMUM_PAGES, buildPreview, isReady } from '@/lib/vorgluehen/preview'
-import type { RankPage, StatPage } from '@/lib/vorgluehen/types'
+import type { DuoPage, RankPage, StatPage } from '@/lib/vorgluehen/types'
 
 /**
  * Unit tests for the one half of
@@ -611,7 +621,31 @@ describe('Lazarett', () => {
       }),
     )
 
-    expect((page as RankPage).rows[0]?.value).toBe('3 fraglich')
+    expect((page as RankPage).rows[0]?.value).toBe('3 in der Elf')
+  })
+
+  it('does not count doubtful players on the bench', () => {
+    const me = manager({ isViewer: true })
+    const other = manager()
+    const sickBench = Array.from({ length: 4 }, () =>
+      player({
+        managerId: other.id,
+        isFielded: false,
+        forecast: forecast({ status: 'injured' }),
+      }),
+    )
+    expect(
+      lazarett(
+        league({
+          viewerId: me.id,
+          managers: [me, other],
+          squads: {
+            [me.id]: eleven(me.id),
+            [other.id]: [...eleven(other.id), ...sickBench],
+          },
+        }),
+      ),
+    ).toBeNull()
   })
 })
 
@@ -738,7 +772,8 @@ describe('Debütanten', () => {
         arrivals: [
           {
             playerId: 'nobody',
-            managerName: 'Manager',
+            playerName: 'Niemand',
+            managerId: me.id,
             price: 1_000_000,
             at: '2026-12-01T10:00:00Z',
           },
@@ -973,5 +1008,283 @@ describe('expected points', () => {
 
   it('refuses a best eleven for a squad that cannot fill a formation', () => {
     expect(bestEleven([player({ position: 'fwd' })])).toBeUndefined()
+  })
+})
+
+/* -------------------------------------------------------------------------- */
+/* Phase 1 — numbers that meant something other than their caption            */
+/* -------------------------------------------------------------------------- */
+
+describe('the transfer window', () => {
+  it('drops every transfer page on matchday 1', () => {
+    const { me, other } = quietLeague()
+    const squad = eleven(me.id)
+    const signing = squad[0]?.id ?? ''
+    const input = league({
+      day: 1,
+      viewerId: me.id,
+      managers: [me, other],
+      squads: { [me.id]: squad, [other.id]: eleven(other.id) },
+      transferWindowFrom: null,
+      arrivals: [arrival({ playerId: signing, managerId: me.id })],
+    })
+    expect(debuetanten(input)).toBeNull()
+    expect(kaderumbau(input)).toBeNull()
+    expect(neuInDerElf(input)).toBeNull()
+  })
+})
+
+describe('Debütanten — the figure and the rows agree', () => {
+  it('adds up only the signings still held by their buyer', () => {
+    const { me, other } = quietLeague()
+    const squad = eleven(me.id)
+    const kept = squad[0]?.id ?? ''
+    const page = debuetanten(
+      league({
+        viewerId: me.id,
+        managers: [me, other],
+        squads: { [me.id]: squad, [other.id]: eleven(other.id) },
+        arrivals: [
+          arrival({ playerId: kept, managerId: me.id, price: 3_000_000 }),
+          // Bought and sold on inside the window: a deal, not a newcomer.
+          arrival({ playerId: 'flipped', managerId: me.id, price: 9_000_000 }),
+        ],
+      }),
+    ) as RankPage
+
+    expect(page.rows).toHaveLength(1)
+    expect(page.figure?.value).toBe(3_000_000)
+    expect(page.figure?.caption).toBe('für 1 Neuen')
+  })
+
+  it('says how many the figure covers when the list is cut', () => {
+    const { me, other } = quietLeague()
+    const squad = eleven(me.id)
+    const page = debuetanten(
+      league({
+        viewerId: me.id,
+        managers: [me, other],
+        squads: { [me.id]: squad, [other.id]: eleven(other.id) },
+        arrivals: squad.map((one) =>
+          arrival({ playerId: one.id, managerId: me.id, price: 1_000_000 }),
+        ),
+      }),
+    ) as RankPage
+
+    expect(page.rows).toHaveLength(8)
+    expect(page.figure?.value).toBe(11_000_000)
+    expect(page.figure?.caption).toContain('11 Neue')
+  })
+})
+
+describe('Eigenbeschuss — only a real clash', () => {
+  function clash(attacker: { position: 'mid' | 'fwd'; expected: number }) {
+    const me = manager({ isViewer: true })
+    const squad = [
+      ...eleven(me.id, 50, { teamId: 't1' }).slice(0, 10),
+      player({
+        managerId: me.id,
+        position: attacker.position,
+        teamId: 't2',
+        name: 'Angreifer',
+        forecast: forecast({ expected: attacker.expected }),
+      }),
+    ]
+    return eigenbeschuss(
+      league({
+        viewerId: me.id,
+        managers: [me],
+        squads: { [me.id]: squad },
+        fixtures: [fixture({ homeTeamId: 't1', awayTeamId: 't2' })],
+      }),
+    )
+  }
+
+  it('ignores an ordinary midfielder', () => {
+    expect(clash({ position: 'mid', expected: 60 })).toBeNull()
+  })
+
+  it('counts a midfielder the model expects a hundred from', () => {
+    expect(clash({ position: 'mid', expected: 120 })?.id).toBe('eigenbeschuss')
+  })
+
+  it('ignores a forward and a defender of the same club', () => {
+    const me = manager({ isViewer: true })
+    expect(
+      eigenbeschuss(
+        league({
+          viewerId: me.id,
+          managers: [me],
+          squads: { [me.id]: eleven(me.id, 100, { teamId: 't1' }) },
+          fixtures: [fixture({ homeTeamId: 't1', awayTeamId: 't2' })],
+        }),
+      ),
+    ).toBeNull()
+  })
+
+  it('leads with the clash with the most at stake, and scales with it', () => {
+    const me = manager({ isViewer: true })
+    const squad = [
+      player({
+        managerId: me.id,
+        position: 'gk',
+        teamId: 't1',
+        name: 'Torwart',
+        forecast: forecast({ expected: 120 }),
+      }),
+      player({
+        managerId: me.id,
+        position: 'def',
+        teamId: 't1',
+        name: 'Verteidiger',
+        forecast: forecast({ expected: 30 }),
+      }),
+      player({
+        managerId: me.id,
+        position: 'fwd',
+        teamId: 't2',
+        name: 'Stürmer',
+        forecast: forecast({ expected: 150 }),
+      }),
+    ]
+    const page = eigenbeschuss(
+      league({
+        viewerId: me.id,
+        managers: [me],
+        squads: { [me.id]: squad },
+        fixtures: [fixture({ homeTeamId: 't1', awayTeamId: 't2' })],
+      }),
+    ) as DuoPage
+
+    expect(page.right.face.name).toBe('Torwart')
+    expect(page.lines[1]?.label).toBe('Auch: Stürmer gegen Verteidiger')
+    expect(page.priority).toBeGreaterThan(70)
+    expect(clash({ position: 'fwd', expected: 60 })?.priority).toBeLessThan(
+      page.priority,
+    )
+  })
+})
+
+describe('Protz und Underdog — the eleven on both sides', () => {
+  it('leaves out the bench’s value and the empty-slot penalty', () => {
+    const managers = [manager({ isViewer: true }), manager(), manager()]
+    const [me, rich, short] = managers
+    if (me === undefined || rich === undefined || short === undefined) return
+    const bench = (managerId: string) =>
+      player({
+        managerId,
+        isFielded: false,
+        marketValue: 200_000_000,
+        forecast: forecast({ expected: 0 }),
+      })
+    const page = protzUndUnderdog(
+      league({
+        viewerId: me.id,
+        managers,
+        squads: {
+          [me.id]: eleven(me.id, 100),
+          [rich.id]: [...eleven(rich.id, 100), bench(rich.id)],
+          [short.id]: eleven(short.id, 100).slice(0, 9),
+        },
+      }),
+    ) as RankPage
+
+    // 11 × 100 Pkt for 11 × 5 Mio. is 20 Pkt/Mio. for everybody who fielded
+    // a full eleven, whatever sits on their bench — and nine for 45 Mio. is
+    // the same rate, because nobody on the pitch is worse for the gap.
+    for (const row of page.rows) expect(row.value).toBe('20,0 Pkt/Mio.')
+  })
+})
+
+describe('the band', () => {
+  it('combines the players as independent spreads', () => {
+    const squad = Array.from({ length: 4 }, () =>
+      player({ forecast: forecast({ expected: 100, low: 70, high: 140 }) }),
+    )
+    const total = expectedTotal(squad)
+    // Four spreads of 30 below and 40 above: √(4·30²) = 60, √(4·40²) = 80 —
+    // not 120 and 160, which is what summing the quantiles gave.
+    expect(total.low).toBe(400 - 60 - total.penalty)
+    expect(total.high).toBe(400 + 80 - total.penalty)
+  })
+
+  it('keeps the model’s spread round the reader’s own guess', () => {
+    const one = player({
+      ownGuess: 200,
+      forecast: forecast({ expected: 100, low: 70, high: 140 }),
+    })
+    const total = expectedTotal([one])
+    expect(total.low + total.penalty).toBe(170)
+    expect(total.high + total.penalty).toBe(240)
+  })
+})
+
+describe('Kickbase’s own status', () => {
+  it('flags an injured starter the model has no row for', () => {
+    const me = manager({ isViewer: true })
+    const squad = eleven(me.id, 100)
+    const first = squad[0]
+    if (first !== undefined) {
+      squad[0] = { ...first, forecast: undefined, status: 1 }
+    }
+    expect(squad[0] && availabilityOf(squad[0])).toBe('injured')
+    const page = wackelkandidaten(
+      league({ viewerId: me.id, managers: [me], squads: { [me.id]: squad } }),
+    ) as RankPage
+    expect(page.rows).toHaveLength(1)
+  })
+
+  it('leaves the undecoded st: 128 unknown', () => {
+    expect(
+      availabilityOf({ ...player({ status: 128 }), forecast: undefined }),
+    ).toBe('unknown')
+  })
+
+  it('prefers the model where it has a row', () => {
+    expect(
+      availabilityOf(
+        player({ status: 1, forecast: forecast({ status: 'fit' }) }),
+      ),
+    ).toBe('fit')
+  })
+})
+
+describe('Das Wiegen — form', () => {
+  it('leaves the running matchday out of the form', () => {
+    const me = manager({
+      isViewer: true,
+      season: [
+        { day: 10, points: 100 },
+        { day: 11, points: 100 },
+        { day: 12, points: 900 },
+      ],
+    })
+    const foe = manager({
+      season: [
+        { day: 10, points: 100 },
+        { day: 11, points: 100 },
+      ],
+    })
+    const page = dasWiegen(
+      league({
+        viewerId: me.id,
+        isDuelMode: true,
+        isLive: true,
+        managers: [
+          { ...me, duel: { opponentId: foe.id } },
+          { ...foe, duel: { opponentId: me.id } },
+        ],
+        squads: { [me.id]: eleven(me.id), [foe.id]: eleven(foe.id) },
+      }),
+    ) as DuoPage
+    const form = page.lines.find((line) => line.label.startsWith('Form'))
+    expect(form?.value).toBe('100 Pkt · 100 Pkt')
+  })
+})
+
+describe('Das Orakel — no promise it cannot keep', () => {
+  it('does not promise the report will mark it', () => {
+    const { input } = quietLeague()
+    expect(orakel(input)?.note).not.toContain('Dritte Halbzeit')
   })
 })

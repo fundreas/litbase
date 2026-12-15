@@ -117,7 +117,7 @@ const TRANSFER_LOG_PAGES = 8
  * "a full page". A sale and the purchase it closes can be months apart, so the
  * first page alone is not enough for a manager who trades a lot.
  */
-async function fetchTransferLog(
+export async function fetchTransferLog(
   leagueId: string,
   managerId: string,
 ): Promise<ManagerTransfersResponse> {

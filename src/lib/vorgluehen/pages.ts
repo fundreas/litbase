@@ -14,6 +14,7 @@ import {
   benchOf,
   bestEleven,
   chanceLabel,
+  count,
   elevenOf,
   emptySlotsOf,
   expectedOf,
@@ -23,11 +24,14 @@ import {
   forecastTable,
   hasForecast,
   isDoubtful,
+  isOut,
   leagueTable,
   managerFace,
+  marketValueOf,
   moneyLabel,
   perMillionLabel,
   playerFace,
+  playersForecast,
   pointsLabel,
   pointsPerMillion,
   slotLabel,
@@ -371,12 +375,19 @@ export const deinSpielplan: PreviewBuilder = (input) => {
 
 /**
  * **Eigenbeschuss-Gefahr** — the reader's own attacker against the reader's
- * own keeper or defender, in one fixture.
+ * own keeper or defender, on the two sides of one fixture.
  *
  * The forecast twin of the report's *Eigenbeschuss*, and the better half of
  * the pair: afterwards it is a shrug, beforehand it is a thing to decide. One
  * goal pays the striker and costs the defence, so the manager who owns both
  * ends is the only one in the league who cannot win that moment.
+ *
+ * **Only a real clash counts**: a forward, or a midfielder the model expects
+ * {@link ATTACKING_MID_FLOOR} points or more from — the ones who actually
+ * score — against a keeper or defender of the **opposing** club in the same
+ * fixture. The version before took any midfielder against any defender and
+ * stopped at the first pair it found; now the clash with the most forecast on
+ * it leads, the rest are listed, and the priority grows with the stake.
  *
  * Drops out when it does not occur, which is most weekends in a small league.
  */
@@ -387,69 +398,99 @@ export const eigenbeschuss: PreviewBuilder = (input) => {
   const eleven = elevenOf(input, me.id)
   const byMatch = fixtureIndex(input)
 
+  const isAttacker = (player: PreviewPlayer) =>
+    player.position === 'fwd' ||
+    (player.position === 'mid' && expectedOrZero(player) >= ATTACKING_MID_FLOOR)
+  const isDefence = (player: PreviewPlayer) =>
+    player.position === 'gk' || player.position === 'def'
+
+  const clashes: Array<{
+    fixture: PreviewInput['fixtures'][number]
+    attacker: PreviewPlayer
+    defender: PreviewPlayer
+    stake: number
+  }> = []
   for (const fixture of input.fixtures) {
     const home = eleven.filter((player) => player.teamId === fixture.homeTeamId)
     const away = eleven.filter((player) => player.teamId === fixture.awayTeamId)
-    if (home.length === 0 || away.length === 0) continue
-
-    const attackers = [...home, ...away].filter(
-      (player) => player.position === 'fwd' || player.position === 'mid',
-    )
-    const keepers = [...home, ...away].filter(
-      (player) => player.position === 'gk' || player.position === 'def',
-    )
-    const clash = attackers.find((attacker) =>
-      keepers.some((keeper) => keeper.teamId !== attacker.teamId),
-    )
-    if (clash === undefined) continue
-    const against = keepers
-      .filter((keeper) => keeper.teamId !== clash.teamId)
-      .sort((left, right) => expectedOrZero(right) - expectedOrZero(left))[0]
-    if (against === undefined) continue
-
-    const homeTeam = input.teams.get(fixture.homeTeamId)
-    const awayTeam = input.teams.get(fixture.awayTeamId)
-
-    return {
-      id: 'eigenbeschuss',
-      shape: 'duo',
-      scope: 'me',
-      group: 'fixtures',
-      emoji: '🤦',
-      tone: 'rust',
-      priority: 70,
-      spotlight: true,
-      kicker:
-        homeTeam === undefined || awayTeam === undefined
-          ? 'Dein Spiel'
-          : `${homeTeam.name} – ${awayTeam.name}`,
-      title: 'Du spielst gegen dich selbst',
-      left: {
-        face: playerFace(clash, input, POSITION_LABEL[clash.position]),
-        figure: { value: Math.round(expectedOrZero(clash)), format: 'points' },
-        label: 'trifft',
-      },
-      right: {
-        face: playerFace(against, input, POSITION_LABEL[against.position]),
-        figure: {
-          value: Math.round(expectedOrZero(against)),
-          format: 'points',
-        },
-        label: 'kassiert',
-      },
-      middle: byMatch.get(fixture.matchId) ?? time(fixture.kickoff),
-      lines: [
-        {
-          label: 'Beide in deiner Elf',
-          value: `${String(home.length + away.length)} Spieler in diesem Spiel`,
-        },
-      ],
-      note: 'Ein Tor zahlt vorne und kostet hinten — in diesem Spiel kannst du nur halb gewinnen.',
+    for (const [front, back] of [
+      [home, away],
+      [away, home],
+    ] as const) {
+      for (const attacker of front.filter(isAttacker)) {
+        for (const defender of back.filter(isDefence)) {
+          clashes.push({
+            fixture,
+            attacker,
+            defender,
+            stake: expectedOrZero(attacker) + expectedOrZero(defender),
+          })
+        }
+      }
     }
   }
+  clashes.sort((left, right) => right.stake - left.stake)
+  const best = clashes[0]
+  if (best === undefined) return null
 
-  return null
+  const homeTeam = input.teams.get(best.fixture.homeTeamId)
+  const awayTeam = input.teams.get(best.fixture.awayTeamId)
+  const lines: StatLine[] = [
+    { label: 'Steht auf dem Spiel', value: pointsLabel(best.stake) },
+    ...clashes.slice(1, 4).map((clash) => ({
+      label: `Auch: ${clash.attacker.name} gegen ${clash.defender.name}`,
+      value: pointsLabel(clash.stake),
+    })),
+  ]
+
+  return {
+    id: 'eigenbeschuss',
+    shape: 'duo',
+    scope: 'me',
+    group: 'fixtures',
+    emoji: '🤦',
+    tone: 'rust',
+    priority: 45 + Math.min(35, Math.round(best.stake / 8)),
+    kicker:
+      homeTeam === undefined || awayTeam === undefined
+        ? 'Dein Spiel'
+        : `${homeTeam.name} – ${awayTeam.name}`,
+    title: 'Du spielst gegen dich selbst',
+    left: {
+      face: playerFace(
+        best.attacker,
+        input,
+        POSITION_LABEL[best.attacker.position],
+      ),
+      figure: {
+        value: Math.round(expectedOrZero(best.attacker)),
+        format: 'points',
+      },
+      label: 'soll treffen',
+    },
+    right: {
+      face: playerFace(
+        best.defender,
+        input,
+        POSITION_LABEL[best.defender.position],
+      ),
+      figure: {
+        value: Math.round(expectedOrZero(best.defender)),
+        format: 'points',
+      },
+      label: 'soll halten',
+    },
+    middle: byMatch.get(best.fixture.matchId) ?? time(best.fixture.kickoff),
+    lines,
+    note:
+      clashes.length === 1
+        ? 'Ein Tor zahlt vorne und kostet hinten — in diesem Spiel kannst du nur halb gewinnen.'
+        : `${String(clashes.length)} solche Duelle in deiner Elf. Irgendwer von deinen Leuten verliert sicher.`,
+  }
 }
+
+/** A midfielder the model expects this much from is an attacker. */
+const ATTACKING_MID_FLOOR = 100
 
 /** Match id → the kick-off as a short label, for a page's middle slot. */
 function fixtureIndex(input: PreviewInput): Map<string, string> {
@@ -678,29 +719,50 @@ export const deinTipp: PreviewBuilder = (input) => {
 /**
  * **Lazarett** — who is going into the weekend shorthanded.
  *
- * Managers ranked by how many of their players the model does not expect on
- * the pitch, and anyone who cannot field eleven fit ones is named outright.
- * It is the one league-wide page that is genuinely new information: a rival's
- * squad carries his injuries, and nothing in the app has ever shown them all
- * at once.
+ * Managers ranked by how many of their **saved eleven** are doubtful —
+ * injured, suspended, or under a 40 % start chance — with the whole squad's
+ * count as the second line. It used to count the squad and so ranked a
+ * manager with three crocks on the bench above one with two in the eleven,
+ * which is the wrong way round: a doubtful reserve costs nothing on Saturday.
  *
- * Drops out when nobody has two, because one injury is a Tuesday.
+ * The status is the model's where it has a row and Kickbase's own where it has
+ * none — see [`availabilityOf`](./helpers.ts) — so the page also works for a
+ * competition the model does not cover.
+ *
+ * Drops out when nobody has two doubtful starters, because one is a Tuesday.
  */
 export const lazarett: PreviewBuilder = (input) => {
-  if (!hasForecast(input)) return null
-
   const rows = input.managers
     .map((manager) => {
       const squad = squadOf(input, manager.id)
-      const doubtful = squad.filter(isDoubtful)
-      const fit = squad.filter((player) => !isDoubtful(player))
-      return { manager, doubtful: doubtful.length, fit: fit.length }
+      const starters = elevenOf(input, manager.id).filter(isDoubtful)
+      return {
+        manager,
+        starters,
+        squad: squad.filter(isDoubtful).length,
+        fit: squad.filter((player) => !isDoubtful(player)).length,
+      }
     })
-    .filter((entry) => entry.doubtful > 0)
-    .sort((left, right) => right.doubtful - left.doubtful)
+    .filter((entry) => entry.starters.length > 0 || entry.squad > 0)
+    .sort(
+      (left, right) =>
+        right.starters.length - left.starters.length ||
+        right.squad - left.squad,
+    )
 
   const worst = rows[0]
-  if (worst === undefined || worst.doubtful < 2) return null
+  if (worst === undefined || worst.starters.length < 2) return null
+
+  /* The telling player of a row is the surest absence: out before doubtful,
+     then the lowest start chance. */
+  const tellingOf = (players: PreviewPlayer[]) =>
+    [...players].sort(
+      (left, right) =>
+        Number(isOut(right)) - Number(isOut(left)) ||
+        (left.forecast?.startChance ?? 0) - (right.forecast?.startChance ?? 0),
+    )[0]
+
+  const worstPlayer = tellingOf(worst.starters)
 
   return {
     id: 'lazarett',
@@ -709,29 +771,47 @@ export const lazarett: PreviewBuilder = (input) => {
     group: 'squads',
     emoji: '🚑',
     tone: 'rust',
-    priority: 40 + worst.doubtful * 4,
-    spotlight: rows[0]?.manager.isViewer === true,
-    kicker: 'Die Liga',
+    priority: 40 + worst.starters.length * 4,
+    spotlight: worst.manager.isViewer,
+    kicker: 'Fraglich in der aufgestellten Elf',
     title: 'Im Lazarett',
-    rows: rows.map((entry) => ({
-      id: entry.manager.id,
-      face: managerFace(entry.manager),
-      value: `${String(entry.doubtful)} fraglich`,
-      secondary:
-        entry.fit < 11
-          ? `nur ${String(entry.fit)} sichere Spieler im Kader`
-          : `${String(entry.fit)} sichere Spieler`,
-      bar: barOf(entry.doubtful, worst.doubtful),
-      isViewer: entry.manager.isViewer,
-      tone: entry.fit < 11 ? 'negative' : undefined,
-    })),
+    rows: rows.map((entry) => {
+      const telling = tellingOf(entry.starters)
+      return {
+        id: entry.manager.id,
+        face: managerFace(
+          entry.manager,
+          telling === undefined
+            ? undefined
+            : `${telling.name} · ${AVAILABILITY_LABEL[availabilityOf(telling)]}`,
+        ),
+        value:
+          entry.starters.length === 0
+            ? 'Elf fit'
+            : `${String(entry.starters.length)} in der Elf`,
+        secondary:
+          entry.fit < 11
+            ? `${String(entry.squad)} im Kader · nur ${String(entry.fit)} sichere Spieler`
+            : `${String(entry.squad)} im ganzen Kader`,
+        bar: barOf(entry.starters.length, worst.starters.length),
+        isViewer: entry.manager.isViewer,
+        tone: entry.fit < 11 ? ('negative' as const) : undefined,
+      }
+    }),
     figure: {
-      value: worst.doubtful,
+      value: worst.starters.length,
       format: 'plain',
-      caption: `${worst.manager.name} trifft es am härtesten`,
+      caption: `fragliche Starter bei ${worst.manager.name}`,
       animate: true,
     },
-    note: forecastNote(input, 'verletzt, gesperrt oder unter 40 % Startchance'),
+    note:
+      worstPlayer === undefined
+        ? undefined
+        : `${worst.manager.name} hat ${worstPlayer.name} aufgestellt — ${AVAILABILITY_LABEL[availabilityOf(worstPlayer)]}${
+            worstPlayer.forecast === undefined
+              ? ''
+              : `, ${chanceLabel(worstPlayer.forecast.startChance)} Startchance`
+          }.`,
   }
 }
 
@@ -1086,42 +1166,75 @@ const FORM_WINDOW = 3
  * model likes 120 points is a worse buy than a 3-million midfielder it likes
  * 60.
  *
+ * **The figure and the rows count the same players**: every signing still
+ * held by the manager who bought him. The figure used to add up every
+ * arrival — including players sold on again, and players the feed had
+ * reached back weeks for — while the rows showed eight of them. When there are
+ * more than {@link DEBUT_ROWS} the caption says how many the figure covers.
+ *
  * Drops out when nobody signed anybody, which in a quiet league is most weeks.
  */
 export const debuetanten: PreviewBuilder = (input) => {
+  if (input.transferWindowFrom === undefined) return null
   if (input.arrivals.length === 0) return null
 
   const byPlayerId = new Map(
     allPlayers(input).map((player) => [player.id, player]),
   )
-  const rows: RankRow[] = input.arrivals
-    .map((arrival) => ({ arrival, player: byPlayerId.get(arrival.playerId) }))
-    .filter(
-      (
-        entry,
-      ): entry is {
-        arrival: (typeof entry)['arrival']
-        player: PreviewPlayer
-      } => entry.player !== undefined,
-    )
-    .sort(
-      (left, right) =>
-        expectedOrZero(right.player) - expectedOrZero(left.player),
-    )
-    .slice(0, 8)
+  const seen = new Set<string>()
+  const held = input.arrivals.flatMap((arrival) => {
+    const player = byPlayerId.get(arrival.playerId)
+    // Still with the manager who bought him — a player flipped on inside the
+    // window is a deal, and *Kriegskasse* is where deals are counted.
+    if (player === undefined || player.managerId !== arrival.managerId) {
+      return []
+    }
+    if (seen.has(player.id)) return []
+    seen.add(player.id)
+    return [{ arrival, player }]
+  })
+  if (held.length === 0) return null
+
+  const managerById = new Map(
+    input.managers.map((manager) => [manager.id, manager]),
+  )
+  const forecast = hasForecast(input)
+  const sorted = [...held].sort(
+    (left, right) => expectedOrZero(right.player) - expectedOrZero(left.player),
+  )
+  const spent = held.reduce((sum, entry) => sum + entry.arrival.price, 0)
+
+  const rows: RankRow[] = sorted
+    .slice(0, DEBUT_ROWS)
     .map(({ arrival, player }) => ({
       id: player.id,
-      face: playerFace(player, input, arrival.managerName),
-      value: hasForecast(input)
+      face: playerFace(player, input, managerById.get(arrival.managerId)?.name),
+      value: forecast
         ? pointsLabel(expectedOrZero(player))
         : moneyLabel(arrival.price),
-      secondary: hasForecast(input)
+      secondary: forecast
         ? `${moneyLabel(arrival.price)} · ${perMillionLabel(pointsPerMillion(expectedOrZero(player), arrival.price))}`
         : POSITION_LABEL[player.position],
       isViewer: arrival.managerId === input.viewerId,
     }))
 
-  if (rows.length === 0) return null
+  /* The punchline is the best buy by the model's points per million — the
+     argument the page exists to settle. */
+  const bargain = forecast
+    ? [...held]
+        .filter((entry) => entry.arrival.price > 0)
+        .sort(
+          (left, right) =>
+            (pointsPerMillion(
+              expectedOrZero(right.player),
+              right.arrival.price,
+            ) ?? 0) -
+            (pointsPerMillion(
+              expectedOrZero(left.player),
+              left.arrival.price,
+            ) ?? 0),
+        )[0]
+    : undefined
 
   return {
     id: 'debuetanten',
@@ -1130,20 +1243,33 @@ export const debuetanten: PreviewBuilder = (input) => {
     group: 'transfers',
     emoji: '🆕',
     tone: 'lager',
-    priority: 35 + rows.length * 2,
+    priority: 35 + Math.min(16, held.length * 2),
     spotlight: rows.some((row) => row.isViewer === true),
-    kicker: 'Seit dem letzten Spieltag',
+    kicker: 'Seit dem letzten Spieltag gekauft',
     title: 'Die Neuen',
     rows,
     figure: {
-      value: input.arrivals.reduce((sum, entry) => sum + entry.price, 0),
+      value: spent,
       format: 'money',
-      caption: 'hat die Liga ausgegeben',
+      caption:
+        held.length > DEBUT_ROWS
+          ? `für ${String(held.length)} Neue — die ${String(DEBUT_ROWS)} besten hier`
+          : `für ${count(held.length, 'Neuen', 'Neue')}`,
       animate: true,
     },
-    note: hasForecast(input) ? forecastNote(input) : undefined,
+    note: forecast
+      ? forecastNote(
+          input,
+          bargain === undefined
+            ? undefined
+            : `Schnäppchen: ${bargain.player.name}, ${perMillionLabel(pointsPerMillion(expectedOrZero(bargain.player), bargain.arrival.price))}`,
+        )
+      : undefined,
   }
 }
+
+/** How many signings the page lists. */
+const DEBUT_ROWS = 8
 
 /**
  * **Frühstarter** — who has the most players in the first kick-off.
@@ -1354,20 +1480,34 @@ export const mauerbluemchen: PreviewBuilder = (input) => {
 }
 
 /**
- * **Protz und Underdog** — squad value against what the model expects of it.
+ * **Protz und Underdog** — the fielded eleven's market value against what the
+ * model expects of it.
  *
  * Points per million, forecast rather than scored, which asks the one question
  * a table never answers: who is getting the most out of the least. The
  * underdog is the page's subject and the protz is the contrast.
+ *
+ * **Both sides are the eleven**: the fielded players' summed market value
+ * against their forecast **without** the empty-slot penalty. It used to divide
+ * the eleven's forecast, penalty included, by the whole squad's value — a
+ * manager with three empty slots and a rich bench came out the worst buyer in
+ * the league for a reason that had nothing to do with buying.
  */
 export const protzUndUnderdog: PreviewBuilder = (input) => {
   if (!hasForecast(input)) return null
 
   const rows = forecastTable(input)
-    .map((row) => ({
-      ...row,
-      perMillion: pointsPerMillion(row.expected.total, row.manager.teamValue),
-    }))
+    .map((row) => {
+      const eleven = elevenOf(input, row.manager.id)
+      const value = marketValueOf(eleven)
+      const expected = playersForecast(eleven)
+      return {
+        manager: row.manager,
+        value,
+        expected,
+        perMillion: pointsPerMillion(expected, value),
+      }
+    })
     .filter(
       (row): row is typeof row & { perMillion: number } =>
         row.perMillion !== undefined,
@@ -1386,15 +1526,17 @@ export const protzUndUnderdog: PreviewBuilder = (input) => {
     group: 'squads',
     emoji: '💰',
     tone: 'lager',
-    priority: 30,
+    priority:
+      30 +
+      Math.min(14, Math.round((underdog.perMillion - protz.perMillion) * 2)),
     spotlight: underdog.manager.isViewer || protz.manager.isViewer,
-    kicker: 'Erwartete Punkte pro Million',
+    kicker: 'Erwartete Punkte pro Million der aufgestellten Elf',
     title: 'Protz und Underdog',
     rows: rows.map((row) => ({
       id: row.manager.id,
-      face: managerFace(row.manager, moneyLabel(row.manager.teamValue)),
+      face: managerFace(row.manager, `Elf für ${moneyLabel(row.value)}`),
       value: perMillionLabel(row.perMillion),
-      secondary: pointsLabel(row.expected.total),
+      secondary: `${pointsLabel(row.expected)} erwartet`,
       bar: barOf(row.perMillion, underdog.perMillion),
       isViewer: row.manager.isViewer,
     })),
@@ -1403,7 +1545,7 @@ export const protzUndUnderdog: PreviewBuilder = (input) => {
       format: 'plain',
       caption: `${underdog.manager.name} holt am meisten aus am wenigsten`,
     },
-    note: forecastNote(input),
+    note: `${protz.manager.name} stellt ${moneyLabel(protz.value)} auf den Platz und bekommt dafür pro Million am wenigsten. ${forecastNote(input, 'ohne Abzug für leere Plätze')}.`,
   }
 }
 

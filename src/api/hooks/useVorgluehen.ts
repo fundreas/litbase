@@ -8,6 +8,7 @@ import {
   useTeamDirectory,
   type TeamSummary,
 } from '@/api/hooks/useCompetition'
+import { fetchTransferLog } from '@/api/hooks/useDritteHalbzeit'
 import { rankingDayQueryOptions } from '@/api/hooks/useDuels'
 import { toManagerHistory } from '@/api/hooks/useManagerPerformance'
 import { useMarket } from '@/api/hooks/useMarket'
@@ -26,14 +27,12 @@ import {
 } from '@/api/models'
 import { qk } from '@/api/queryKeys'
 import type {
-  ActivitiesFeedResponse,
-  ActivityTransferData,
   ManagerPerformanceResponse,
   ManagerSquadResponse,
+  ManagerTransfersResponse,
   PlayerPerformanceResponse,
   RankingResponse,
 } from '@/api/types'
-import { ACTIVITY_TYPE } from '@/api/types'
 import { useExpectedPoints } from '@/lib/expectedPoints'
 import { Limiter } from '@/lib/limiter'
 import type {
@@ -42,11 +41,14 @@ import type {
   OpponentRecord,
   PlayerForecast,
   PreviewArrival,
+  PreviewDeparture,
+  PreviewDuelDay,
   PreviewInput,
   PreviewManager,
   PreviewPlayer,
   PreviewTeam,
 } from '@/lib/vorgluehen/types'
+import { DUEL_HISTORY_WINDOW } from '@/lib/vorgluehen/types'
 
 /**
  * **Everything the coming matchday needs, fetched only once the reader asks
@@ -65,12 +67,14 @@ import type {
  * | `/ranking?dayNumber=N` | 1 | the standings, the squad values, **and every manager's eleven** |
  * | `/managers/{id}/squad` per manager | M | the squads, positions, market values, who is fielded |
  * | `/managers/{id}/performance` per manager | M | form, streaks, the personal best |
- * | the pointcast file, the fixtures, the club table, the feed, the market | 5 | every forecast, the fixtures, the clubs, the signings, what is for sale |
+ * | `/managers/{id}/transfer` per manager | M (+1 page each) | the buys and sales since the previous matchday |
+ * | the pointcast file, the fixtures, the club table, the market | 4 | every forecast, the fixtures, the clubs, what is for sale |
  * | `/players/{id}/performance` for the **viewer's eleven** | ≈ 11 | the record against this weekend's opponent |
+ * | `/ranking?dayNumber=N` for the last five matchdays — **duel leagues only** | ≤ 5 | real past pairings, for streaks and form |
  *
- * A ten-manager league is about **37 requests**, an order of magnitude below
- * the report, because nothing here needs a per-player breakdown. They run
- * through the same [concurrency limit of six](../../lib/limiter.ts).
+ * A ten-manager league is about **56 requests** (61 in a duel league), still
+ * far below the report, because nothing here needs a per-player breakdown.
+ * They run through the same [concurrency limit of six](../../lib/limiter.ts).
  *
  * ## Three departures from the plan this was built to
  *
@@ -110,9 +114,6 @@ const limiter = new Limiter(CONCURRENCY)
  * not between two taps of the same button.
  */
 const SQUAD_STALE_MS = 2 * 60_000
-
-/** How far back the transfer feed is walked for the signings. */
-const FEED_MAX = 300
 
 /** How many of the viewer's players get a career history fetched. */
 const OPPONENT_RECORD_LIMIT = 11
@@ -218,15 +219,58 @@ export function useVorgluehenData({
   const pointcast = usePointcast(on ? competitionId : undefined, day)
   const market = useMarket(on ? leagueId : undefined)
 
-  const transfers = useQuery({
-    queryKey: [...qk.activities(leagueId ?? 'none'), 'transfers', FEED_MAX],
-    enabled: on,
-    staleTime: SQUAD_STALE_MS,
-    queryFn: () =>
-      get<ActivitiesFeedResponse>(
-        endpoints.leagues.activitiesFeed(leagueId as string),
-        { params: { start: 0, max: FEED_MAX, filter: ACTIVITY_TYPE.TRANSFER } },
-      ),
+  /**
+   * **Every manager's own transfer log** — the buys and the sales since the
+   * previous matchday's last kick-off.
+   *
+   * The league's activity feed would be one request instead of `M`, and it was
+   * what this read until the counts turned out wrong: it names buyers by
+   * display name only and reaches back three hundred entries with no date on
+   * the cut, so a player bought five matchdays ago turned up under *Seit dem
+   * letzten Spieltag*. The log is the report's own source for *Transferbilanz*
+   * and shares its cache entry. A failed log drops that manager's deals; it
+   * never fails the story.
+   */
+  const previousMatchday = schedule?.matchdays.find(
+    (entry) => entry.day === (day ?? 0) - 1,
+  )
+  const transferWindowFrom = previousMatchday?.end
+
+  const transferLogs = useQueries({
+    queries: managerIds.map((managerId) => ({
+      queryKey: qk.managerTransfers(leagueId ?? 'none', managerId),
+      // Matchday 1 has no window, and so nothing to read the logs for.
+      enabled: on && transferWindowFrom !== undefined,
+      staleTime: SQUAD_STALE_MS,
+      retry: false,
+      queryFn: () => fetchTransferLog(leagueId as string, managerId),
+    })),
+  })
+
+  /**
+   * **Duel leagues only: the last five finished matchdays' pairings.**
+   *
+   * The streak and form pages used to replay old scores against *this* week's
+   * pairing, which produced runs that never happened. The real pairing of a
+   * past matchday is on that matchday's standings, one request each — the same
+   * cache entries the report and the duels page fill — so it is fetched for a
+   * window of {@link DUEL_HISTORY_WINDOW} and no further, and not at all in a
+   * classic league.
+   */
+  const duelDays = useMemo(() => {
+    if (!isDuelMode || day === undefined) return []
+    return (schedule?.matchdays ?? [])
+      .filter((entry) => entry.day < day && matchdayState(entry) === 'finished')
+      .map((entry) => entry.day)
+      .sort((left, right) => left - right)
+      .slice(-DUEL_HISTORY_WINDOW)
+  }, [isDuelMode, day, schedule])
+
+  const duelQueries = useQueries({
+    queries: duelDays.map((entry) => ({
+      ...rankingDayQueryOptions(leagueId, entry, false),
+      enabled: on,
+    })),
   })
 
   /* ---------------------------------------------------------------- stage 4 */
@@ -283,12 +327,13 @@ export function useVorgluehenData({
     ...squadQueries,
     ...seasonQueries,
     ...careers,
+    ...transferLogs,
+    ...duelQueries,
     teams,
     table,
     fixtures,
     pointcast,
     market,
-    transfers,
   ]
 
   /**
@@ -348,7 +393,18 @@ export function useVorgluehenData({
       fixtures: fixtures.data,
       pointcast: pointcast.data,
       market: market.data,
-      transfers: transfers.data,
+      transferWindowFrom,
+      transferLogs: managerIds.map((managerId) =>
+        queryClient.getQueryData<ManagerTransfersResponse>(
+          qk.managerTransfers(leagueId ?? 'none', managerId),
+        ),
+      ),
+      duelDays,
+      duelData: duelDays.map((entry) =>
+        queryClient.getQueryData<RankingResponse>(
+          qk.rankingDay(leagueId ?? 'none', entry),
+        ),
+      ),
       ownGuesses,
     })
   }, [
@@ -368,7 +424,8 @@ export function useVorgluehenData({
     fixtures.data,
     pointcast.data,
     market.data,
-    transfers.data,
+    transferWindowFrom,
+    duelDays,
     ownGuesses,
   ])
 
@@ -388,7 +445,7 @@ export function useVorgluehenData({
 /* The wire → the builders' input                                             */
 /* -------------------------------------------------------------------------- */
 
-interface AssembleArgs {
+export interface AssembleArgs {
   day: number
   leagueId: string
   viewerId: string | undefined
@@ -406,11 +463,24 @@ interface AssembleArgs {
   fixtures: MatchdayMatch[] | undefined
   pointcast: PointcastMatchday | null | undefined
   market: Market | undefined
-  transfers: ActivitiesFeedResponse | undefined
+  /**
+   * The previous matchday's last kick-off, ISO 8601 — where "since the last
+   * whistle" starts. Absent on matchday 1.
+   */
+  transferWindowFrom: string | undefined
+  /** Each manager's transfer log, in `managerIds` order. */
+  transferLogs: Array<ManagerTransfersResponse | undefined>
+  /** Duel leagues only: the past matchdays fetched, and their standings. */
+  duelDays: number[]
+  duelData: Array<RankingResponse | undefined>
   ownGuesses: Readonly<Record<string, number>>
 }
 
-function assemble(args: AssembleArgs): PreviewInput {
+/**
+ * **The wire → the builders' input.** Exported so a throwaway harness can drive
+ * it against a live league, as the report's own `assemble` is.
+ */
+export function assemble(args: AssembleArgs): PreviewInput {
   const predictions = args.pointcast?.byPlayerId
 
   /* -- managers ----------------------------------------------------------- */
@@ -562,35 +632,73 @@ function assemble(args: AssembleArgs): PreviewInput {
   )
 
   /**
-   * Signings since the previous matchday's last kick-off.
+   * **Signings and sales since the previous matchday's last kick-off**, off
+   * each manager's own log — so the manager is known by id, and the cut-off
+   * is a date rather than "the last three hundred items".
    *
-   * The feed names the buyer by **display name only** — it carries no manager
-   * ids — so each is matched against the standings the same way the
-   * [events page](../../components/events/ActivityFeed.tsx) does. A manager
-   * who has since left the league keeps their name and loses their id.
+   * A sale is closed against that manager's **own last purchase** of the same
+   * player, as the report's *Transferbilanz* does; a player dealt out at
+   * league start was never bought and carries no `boughtFor`.
    */
-  const managerIdByName = new Map(
-    (args.standings.us ?? []).map((user) => [user.n, user.i]),
-  )
   const arrivals: PreviewArrival[] = []
-  for (const item of args.transfers?.af ?? []) {
-    if (item.t !== ACTIVITY_TYPE.TRANSFER) continue
-    const data = item.data as unknown as ActivityTransferData | undefined
-    // `t: 2` is a sale back to Kickbase; a signing is anything else.
-    if (data === undefined || data.t === 2) continue
-    if (!ownedIds.has(data.pi)) continue
-    if (arrivals.some((entry) => entry.playerId === data.pi)) continue
-    const managerName = data.byr ?? ''
-    if (managerName === '') continue
-    const managerId = managerIdByName.get(managerName)
-    arrivals.push({
-      playerId: data.pi,
-      managerName,
-      price: data.trp,
-      at: item.dt,
-      ...(managerId === undefined ? {} : { managerId }),
+  const departures: PreviewDeparture[] = []
+  const windowFrom = args.transferWindowFrom
+  if (windowFrom !== undefined) {
+    args.managerIds.forEach((managerId, index) => {
+      const log = args.transferLogs[index]?.it
+      if (log === undefined) return
+      const newestFirst = [...log].sort((left, right) =>
+        right.dt.localeCompare(left.dt),
+      )
+      newestFirst.forEach((entry, position) => {
+        if (entry.dt <= windowFrom) return
+        if (entry.tty === 1) {
+          arrivals.push({
+            playerId: entry.pi,
+            playerName: entry.pn,
+            managerId,
+            price: entry.trp,
+            at: entry.dt,
+          })
+        } else if (entry.tty === 2) {
+          const purchase = newestFirst
+            .slice(position + 1)
+            .find((older) => older.tty === 1 && older.pi === entry.pi)
+          departures.push({
+            playerId: entry.pi,
+            playerName: entry.pn,
+            managerId,
+            price: entry.trp,
+            at: entry.dt,
+            ...(purchase === undefined ? {} : { boughtFor: purchase.trp }),
+          })
+        }
+      })
     })
   }
+  arrivals.sort((left, right) => right.at.localeCompare(left.at))
+  departures.sort((left, right) => right.at.localeCompare(left.at))
+
+  /* -- duel history ------------------------------------------------------- */
+
+  const duelHistory: PreviewDuelDay[] | undefined =
+    args.isDuelMode && args.duelDays.length > 0
+      ? args.duelDays.flatMap((entry, index) => {
+          const data = args.duelData[index]
+          if (data === undefined) return []
+          const byManagerId = new Map<
+            string,
+            { points: number; opponentId?: string }
+          >()
+          for (const user of data.us ?? []) {
+            byManagerId.set(user.i, {
+              points: user.mdp,
+              ...(user.hhoui === undefined ? {} : { opponentId: user.hhoui }),
+            })
+          }
+          return [{ day: entry, byManagerId }]
+        })
+      : undefined
 
   /* -- the viewer's record against this weekend --------------------------- */
 
@@ -626,11 +734,16 @@ function assemble(args: AssembleArgs): PreviewInput {
     fixtures,
     onMarket,
     arrivals,
+    departures,
     opponentRecords,
   }
   if (args.viewerId !== undefined) input.viewerId = args.viewerId
   if (args.kickoff !== undefined) input.kickoff = args.kickoff
   if (freeAgents !== undefined) input.freeAgents = freeAgents
+  if (windowFrom !== undefined) input.transferWindowFrom = windowFrom
+  if (duelHistory !== undefined && duelHistory.length > 0) {
+    input.duelHistory = duelHistory
+  }
   return input
 }
 

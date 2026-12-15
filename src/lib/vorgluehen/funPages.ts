@@ -28,8 +28,8 @@ import type { RankRow } from '@/lib/story/types'
  *
  * Nothing here costs a request. The streaks come out of `season` on each
  * manager, which the fan-out fetches for the form pages anyway; the rebuilding
- * comes out of `arrivals`, which is one activity-feed call for the whole
- * league.
+ * comes out of `arrivals` and `departures`, each manager's own transfer log
+ * cut at the previous matchday's last kick-off.
  */
 
 /* -------------------------------------------------------------------------- */
@@ -284,6 +284,7 @@ function runOf(
  * Drops out when nobody signed anybody, which in a quiet league is most weeks.
  */
 export const kaderumbau: PreviewBuilder = (input) => {
+  if (input.transferWindowFrom === undefined) return null
   if (input.arrivals.length === 0) return null
 
   const scored = input.managers
@@ -356,6 +357,7 @@ export const kaderumbau: PreviewBuilder = (input) => {
  * the most cautious one are the two ends of the same table.
  */
 export const neuInDerElf: PreviewBuilder = (input) => {
+  if (input.transferWindowFrom === undefined) return null
   if (input.arrivals.length === 0) return null
 
   const scored = input.managers

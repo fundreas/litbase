@@ -63,8 +63,8 @@ export const dasWiegen: PreviewBuilder = (input) => {
       value: `${moneyLabel(me.teamValue)} · ${moneyLabel(opponent.teamValue)}`,
     },
   ]
-  const myForm = formOf(me)
-  const theirForm = formOf(opponent)
+  const myForm = formOf(me, input.day)
+  const theirForm = formOf(opponent, input.day)
   if (myForm !== undefined && theirForm !== undefined) {
     lines.push({
       label: 'Form der letzten fünf',
@@ -131,9 +131,18 @@ export const dasWiegen: PreviewBuilder = (input) => {
   }
 }
 
-/** Points per matchday over the last five played, or `undefined` below two. */
-function formOf(manager: PreviewManager): number | undefined {
-  const last = manager.season.slice(-FORM_WINDOW)
+/**
+ * Points per matchday over the last five **played before this one**, or
+ * `undefined` below two.
+ *
+ * Filtered on the day, as *Formbarometer* is: once the matchday is live the
+ * season carries a row for it, and a slice off the end would count the running
+ * score as form.
+ */
+function formOf(manager: PreviewManager, day: number): number | undefined {
+  const last = manager.season
+    .filter((entry) => entry.day < day)
+    .slice(-FORM_WINDOW)
   if (last.length < 2) return undefined
   return average(last.map((entry) => entry.points))
 }

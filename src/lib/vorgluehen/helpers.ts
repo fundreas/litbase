@@ -1,4 +1,5 @@
 import type { PositionKey } from '@/api/models'
+import { PLAYER_AVAILABILITY } from '@/api/types'
 import { money, points as formatPoints } from '@/lib/format'
 import { FORMATIONS, LINEUP_SIZE, PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
 import {
@@ -59,7 +60,7 @@ export function expectedOrZero(player: PreviewPlayer): number {
 export interface ExpectedTotal {
   /** The sum of {@link expectedOf} over the players. */
   total: number
-  /** `p20` and `p80` summed — the band, not a confidence interval. */
+  /** The band around it, the players' spreads combined — see below. */
   low: number
   high: number
   /** How many of them the model (or the reader) had a figure for. */
@@ -78,10 +79,22 @@ export interface ExpectedTotal {
  * nine-man lineup that quietly left out its −200 would be ranked above elevens
  * it is going to lose to.
  *
- * The band is the `p20` and `p80` columns added up, which is not what a
- * statistician means by summing quantiles — it is the shape the model
- * publishes and the only band available. The page says *Spanne*, not
- * *Konfidenzintervall*, for exactly that reason.
+ * **The band combines the players as independent spreads**, not as eleven
+ * quantiles added up. Summing every `p20` assumed all eleven have their bad
+ * afternoon at once, which gave a band twice as wide as anything a weekend
+ * produces; eleven independent spreads add in quadrature instead:
+ *
+ * ```
+ * low  = total − √Σ (xP − p20)²
+ * high = total + √Σ (p80 − xP)²
+ * ```
+ *
+ * The spread is always the **model's** (`xP` against its own `p20`/`p80`),
+ * also round a player the reader has put their own guess on — a guess moves
+ * the centre, it does not make the model surer. Independence is an
+ * assumption (two players of one club are not independent), which is why the
+ * page still says *Spanne* and not *Konfidenzintervall*. The penalty is
+ * subtracted from all three figures last.
  */
 export function expectedTotal(
   players: readonly PreviewPlayer[],
@@ -95,6 +108,8 @@ export function expectedTotal(
     penalty: Math.max(LINEUP_SIZE - players.length, 0) * PENALTY_PER_EMPTY_SLOT,
   }
 
+  let down = 0
+  let up = 0
   for (const player of players) {
     const expected = expectedOf(player)
     if (expected === undefined) {
@@ -103,13 +118,16 @@ export function expectedTotal(
     }
     result.rated += 1
     result.total += expected
-    result.low += player.forecast?.low ?? expected
-    result.high += player.forecast?.high ?? expected
+    const model = player.forecast
+    if (model !== undefined) {
+      down += Math.max(model.expected - model.low, 0) ** 2
+      up += Math.max(model.high - model.expected, 0) ** 2
+    }
   }
 
+  result.low = result.total - Math.sqrt(down) - result.penalty
+  result.high = result.total + Math.sqrt(up) - result.penalty
   result.total -= result.penalty
-  result.low -= result.penalty
-  result.high -= result.penalty
   return result
 }
 
@@ -241,9 +259,50 @@ function ranked(
 /* Availability                                                               */
 /* -------------------------------------------------------------------------- */
 
-/** How the model rates a player's availability; `unknown` where it has none. */
+/**
+ * **How available a player is**: the model's word where it has a row for him,
+ * and Kickbase's own `st` where it has none.
+ *
+ * The model is preferred because it is the one scale that covers everybody
+ * with the same meaning. But a player with no row at all — a new signing the
+ * run has not picked up, a competition it does not cover — used to come out
+ * `unknown` even with Kickbase saying plainly that he is injured, so an
+ * injured starter without a model row went unflagged. The codes are the
+ * [probed ones](../../../docs/api/codes.md#availability-st-and-the-entries-of-stl);
+ * anything above 8 (the undecoded `st: 128`) stays `unknown`.
+ */
 export function availabilityOf(player: PreviewPlayer): Availability {
-  return player.forecast?.status ?? 'unknown'
+  if (player.forecast !== undefined) return player.forecast.status
+  return availabilityFromCode(player.status)
+}
+
+/** Kickbase's `st`, on the model's scale. */
+export function availabilityFromCode(code: number): Availability {
+  switch (code) {
+    case PLAYER_AVAILABILITY.FIT:
+      return 'fit'
+    case PLAYER_AVAILABILITY.INJURED:
+      return 'injured'
+    case PLAYER_AVAILABILITY.DOUBTFUL:
+    case PLAYER_AVAILABILITY.BUILDING_UP:
+      return 'questionable'
+    case PLAYER_AVAILABILITY.SUSPENDED:
+      return 'suspended'
+    default:
+      return 'unknown'
+  }
+}
+
+/**
+ * **He will not play**: injured, suspended or not in the matchday squad.
+ *
+ * Narrower than {@link isDoubtful} on purpose — a fourth-choice striker on a
+ * 30 % start chance is a worry, a suspended one is a certainty, and the pages
+ * that shame a lineup or put a warning first want the certainty.
+ */
+export function isOut(player: PreviewPlayer): boolean {
+  const status = availabilityOf(player)
+  return status === 'injured' || status === 'suspended' || status === 'absent'
 }
 
 /**
@@ -508,16 +567,211 @@ export const DUEL_POINTS_PER_WIN = 3
 /* The week behind this one                                                   */
 /* -------------------------------------------------------------------------- */
 
-/** How many players a manager has signed since the previous matchday. */
+/** The players a manager has signed since the previous matchday. */
 export function arrivalsOf(
   input: PreviewInput,
   manager: PreviewManager,
 ): string[] {
   return input.arrivals
-    .filter(
-      (arrival) =>
-        arrival.managerId === manager.id ||
-        arrival.managerName === manager.name,
-    )
+    .filter((arrival) => arrival.managerId === manager.id)
     .map((arrival) => arrival.playerId)
+}
+
+/** What a manager spent and took in since the previous matchday. */
+export function dealsOf(
+  input: PreviewInput,
+  managerId: string,
+): {
+  bought: PreviewInput['arrivals']
+  sold: PreviewInput['departures']
+  spent: number
+  earned: number
+} {
+  const bought = input.arrivals.filter((entry) => entry.managerId === managerId)
+  const sold = input.departures.filter((entry) => entry.managerId === managerId)
+  return {
+    bought,
+    sold,
+    spent: bought.reduce((sum, entry) => sum + entry.price, 0),
+    earned: sold.reduce((sum, entry) => sum + entry.price, 0),
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Forecasts without the penalty, and the lines of the pitch                  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **What the players themselves are expected to score**, without the
+ * empty-slot penalty.
+ *
+ * The figure for questions about *the players* — who carries an eleven, what a
+ * million of fielded market value buys — where −100 per empty slot is about
+ * the manager, not about anybody standing on the pitch.
+ */
+export function playersForecast(players: readonly PreviewPlayer[]): number {
+  return players.reduce((sum, player) => sum + expectedOrZero(player), 0)
+}
+
+/** The summed market value of a set of players. */
+export function marketValueOf(players: readonly PreviewPlayer[]): number {
+  return players.reduce((sum, player) => sum + player.marketValue, 0)
+}
+
+/** The player of a list the model expects most from. */
+export function topRated(
+  players: readonly PreviewPlayer[],
+): PreviewPlayer | undefined {
+  return players.reduce<PreviewPlayer | undefined>(
+    (best, player) =>
+      best === undefined || expectedOrZero(player) > expectedOrZero(best)
+        ? player
+        : best,
+    undefined,
+  )
+}
+
+/** The four lines, in the order they stand on a pitch. */
+export const LINES = ['gk', 'def', 'mid', 'fwd'] as const
+
+/** What each line is called on a card. */
+export const LINE_NOUN: Record<PositionKey, string> = {
+  gk: 'Tor',
+  def: 'Abwehr',
+  mid: 'Mittelfeld',
+  fwd: 'Sturm',
+}
+
+/** `4-4-2`, the way a formation is spoken. */
+export function formationOf(players: readonly PreviewPlayer[]): string {
+  const count = (position: PositionKey) =>
+    players.filter((player) => player.position === position).length
+  return `${String(count('def'))}-${String(count('mid'))}-${String(count('fwd'))}`
+}
+
+/** Which club a player's club faces on this matchday. */
+export function opponentTeamOf(
+  player: PreviewPlayer,
+  input: PreviewInput,
+): string | undefined {
+  if (player.forecast?.opponentTeamId !== undefined) {
+    return player.forecast.opponentTeamId
+  }
+  const fixture = input.fixtures.find(
+    (entry) =>
+      entry.homeTeamId === player.teamId || entry.awayTeamId === player.teamId,
+  )
+  if (fixture === undefined) return undefined
+  return fixture.homeTeamId === player.teamId
+    ? fixture.awayTeamId
+    : fixture.homeTeamId
+}
+
+/** A manager's played matchdays before this one. */
+export function playedBefore(
+  input: PreviewInput,
+  manager: PreviewManager,
+): Array<{ day: number; points: number }> {
+  return manager.season.filter((entry) => entry.day < input.day)
+}
+
+/** `34 %`. */
+export function percentLabel(share: number): string {
+  return `${String(Math.round(share * 100))} %`
+}
+
+/** A plural that the copy cannot get wrong: `1 Spieler`, `2 Tore`. */
+export function count(value: number, one: string, many: string): string {
+  return `${String(value)} ${value === 1 ? one : many}`
+}
+
+/* -------------------------------------------------------------------------- */
+/* Ends of a ranking                                                          */
+/* -------------------------------------------------------------------------- */
+
+/** A ranking needs this many before its *last* place is a fact. */
+const MIN_FOR_LAST = 3
+
+/**
+ * **The one entry alone at the top — or the bottom — of a figure**, and by how
+ * much, the way the report's [Siegerehrung](../dritteHalbzeit/siegerehrung.ts)
+ * finds its honours.
+ *
+ * A tie is nobody: two managers level at the top have each done exactly as
+ * much as somebody else. `margin` is the lead over the runner-up as a share of
+ * the bigger figure, `0…1`, which is what a title's appeal is weighed with.
+ */
+export function soleEnd<T>(
+  entries: readonly T[],
+  value: (entry: T) => number | undefined,
+  end: 'top' | 'bottom',
+): { entry: T; value: number; margin: number } | undefined {
+  const scored = entries
+    .map((entry) => ({ entry, value: value(entry) }))
+    .filter(
+      (item): item is { entry: T; value: number } => item.value !== undefined,
+    )
+    .sort((left, right) =>
+      end === 'top' ? right.value - left.value : left.value - right.value,
+    )
+  const first = scored[0]
+  if (first === undefined) return undefined
+  if (end === 'bottom' && scored.length < MIN_FOR_LAST) return undefined
+  const second = scored[1]
+  if (second === undefined) return { ...first, margin: 1 }
+  if (second.value === first.value) return undefined
+  const scale = Math.max(Math.abs(first.value), Math.abs(second.value), 1)
+  return {
+    ...first,
+    margin: Math.min(1, Math.abs(first.value - second.value) / scale),
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* A gap in the table                                                         */
+/* -------------------------------------------------------------------------- */
+
+/** A gap between two managers, in whichever currency says something. */
+export interface TableGap {
+  value: number
+  /** Measured in Kickbase points rather than duel points. */
+  inKickbasePoints: boolean
+  /** A duel league where the two are level on duel points. */
+  levelOnDuelPoints: boolean
+}
+
+/**
+ * **How far `ahead` is in front of `behind`** — the report's
+ * [`gapBetween`](../dritteHalbzeit/insightPages.ts), for a forecast.
+ *
+ * Kickbase points in a classic league. Duel points in a duel league —
+ * **unless the two are level on them**, which between neighbours is the usual
+ * case, because duel points come three at a time. "0 Duellpunkte" is true and
+ * useless; the tie-break is what separates them, so the gap is given in
+ * Kickbase points, which is exactly what the table falls back to.
+ */
+export function gapBetween(
+  input: PreviewInput,
+  ahead: PreviewManager,
+  behind: PreviewManager,
+): TableGap {
+  const points = ahead.seasonPoints - behind.seasonPoints
+  if (!input.isDuelMode) {
+    return { value: points, inKickbasePoints: true, levelOnDuelPoints: false }
+  }
+  const duel = tableValueOf(input, ahead) - tableValueOf(input, behind)
+  if (duel !== 0) {
+    return { value: duel, inKickbasePoints: false, levelOnDuelPoints: false }
+  }
+  return { value: points, inKickbasePoints: true, levelOnDuelPoints: true }
+}
+
+/** `3 Duellpunkte`, `240 Pkt`, `240 Pkt · duellpunktgleich`. */
+export function gapLabel(gap: TableGap): string {
+  if (!gap.inKickbasePoints) {
+    return `${String(gap.value)} ${gap.value === 1 ? 'Duellpunkt' : 'Duellpunkte'}`
+  }
+  return gap.levelOnDuelPoints
+    ? `${pointsLabel(gap.value)} · duellpunktgleich`
+    : pointsLabel(gap.value)
 }

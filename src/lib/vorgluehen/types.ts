@@ -143,15 +143,56 @@ export interface FreeAgent {
   forecast: PlayerForecast
 }
 
-/** A signing made since the previous matchday. */
+/**
+ * **A signing made since the previous matchday's last kick-off**, off the
+ * buyer's own transfer log.
+ *
+ * The log is per manager, so the buyer is always known by id — the league's
+ * activity feed this used to come from named him by display name only, and
+ * carried no date cut-off the builders ever applied.
+ */
 export interface PreviewArrival {
   playerId: string
-  managerId?: string
-  managerName: string
+  /** His last name as the log spells it — he may have been sold on since. */
+  playerName: string
+  managerId: string
   price: number
   /** ISO 8601. */
   at: string
 }
+
+/** A sale made in the same window, off the seller's own transfer log. */
+export interface PreviewDeparture {
+  playerId: string
+  playerName: string
+  managerId: string
+  price: number
+  /**
+   * What this manager once paid for him — his own last purchase of the player
+   * before the sale. Absent for a player dealt out at league start, who was
+   * never bought.
+   */
+  boughtFor?: number
+  /** ISO 8601. */
+  at: string
+}
+
+/**
+ * **One finished matchday of a duel league**, as its own standings told it:
+ * what everybody scored, and whom they actually played.
+ *
+ * Only fetched in a duel league, and only for the last
+ * {@link DUEL_HISTORY_WINDOW} matchdays — the streak and form pages need real
+ * past pairings, and replaying old scores against *this* week's pairing
+ * produces runs that never happened.
+ */
+export interface PreviewDuelDay {
+  day: number
+  byManagerId: ReadonlyMap<string, { points: number; opponentId?: string }>
+}
+
+/** How many past matchdays of pairings a duel league fetches. */
+export const DUEL_HISTORY_WINDOW = 5
 
 /**
  * How one of the reader's players has fared against this weekend's opponent,
@@ -201,8 +242,25 @@ export interface PreviewInput {
   freeAgents?: FreeAgent[]
   /** Player ids listed on the transfer market right now. */
   onMarket: ReadonlySet<string>
-  /** Signings since the previous matchday, newest first. */
+  /**
+   * Signings since the previous matchday's last kick-off, newest first.
+   * Empty on matchday 1, which has no previous matchday.
+   */
   arrivals: PreviewArrival[]
+  /** Sales in the same window, newest first. */
+  departures: PreviewDeparture[]
+  /**
+   * Where that window starts, ISO 8601 — the previous matchday's last
+   * kick-off. Absent on matchday 1, where the transfer pages drop out.
+   */
+  transferWindowFrom?: string
+  /**
+   * **Real past pairings**, oldest first — duel leagues only, and only the
+   * last {@link DUEL_HISTORY_WINDOW} finished matchdays. Absent elsewhere, and
+   * absent where they could not be fetched: the pages that would read them
+   * then fall back to the classic-league reading rather than invent results.
+   */
+  duelHistory?: PreviewDuelDay[]
   /** The reader's eleven against their opponents. Empty when not fetched. */
   opponentRecords: OpponentRecord[]
 }
