@@ -53,7 +53,16 @@ import {
   vereinsbrilleVorab,
   wackelkandidaten,
 } from '@/lib/vorgluehen/pages'
-import { MINIMUM_PAGES, buildPreview, isReady } from '@/lib/vorgluehen/preview'
+import { DUEL_PREVIEW_BUILDERS } from '@/lib/vorgluehen/duelPages'
+import { FUN_PREVIEW_BUILDERS } from '@/lib/vorgluehen/funPages'
+import { INSIGHT_PREVIEW_BUILDERS } from '@/lib/vorgluehen/insightPages'
+import { PREVIEW_PAGE_BUILDERS } from '@/lib/vorgluehen/pages'
+import {
+  MINIMUM_PAGES,
+  buildPreview,
+  catalogueFor,
+  isReady,
+} from '@/lib/vorgluehen/preview'
 import type { DuoPage, RankPage, StatPage } from '@/lib/vorgluehen/types'
 
 /**
@@ -1822,5 +1831,112 @@ describe('Rekordjagd', () => {
 
   it('says when the league record is in danger', () => {
     expect(chase(140)?.lines[0]?.label).toBe('Jäger kann ihn knacken')
+  })
+})
+
+/* -------------------------------------------------------------------------- */
+/* Phase 3 — the running order                                                */
+/* -------------------------------------------------------------------------- */
+
+describe('the running order', () => {
+  it('plays every builder the files export, and the duel ones only in a duel league', () => {
+    const everything = new Set([
+      ...PREVIEW_PAGE_BUILDERS,
+      ...INSIGHT_PREVIEW_BUILDERS,
+      ...FUN_PREVIEW_BUILDERS,
+      ...DUEL_PREVIEW_BUILDERS,
+    ])
+    const duel = catalogueFor(league({ isDuelMode: true }))
+    expect(new Set(duel)).toEqual(everything)
+    expect(duel).toHaveLength(everything.size)
+    for (const builder of DUEL_PREVIEW_BUILDERS) {
+      expect(catalogueFor(league())).not.toContain(builder)
+    }
+  })
+
+  it('does not open on three lineup problems in a row', () => {
+    const me = manager({ isViewer: true, fieldedCount: 10 })
+    const other = manager()
+    const squad = eleven(me.id, 50)
+      .slice(0, 10)
+      .map((one, index) => ({
+        ...one,
+        forecast:
+          index === 1
+            ? forecast({ status: 'injured', expected: 0 })
+            : forecast({
+                expected: 50,
+                kickoff:
+                  index < 5 ? '2026-12-04T19:30:00Z' : '2026-12-06T16:30:00Z',
+              }),
+      }))
+    const bench = player({
+      managerId: me.id,
+      position: 'def',
+      isFielded: false,
+      forecast: forecast({ expected: 150 }),
+    })
+    const preview = buildPreview(
+      league({
+        viewerId: me.id,
+        managers: [me, other],
+        squads: { [me.id]: [...squad, bench], [other.id]: eleven(other.id) },
+      }),
+    )
+    const middle = preview.pages.slice(1, 4).map((page) => page.group)
+    expect(middle.every((group) => group === 'lineup')).toBe(false)
+  })
+})
+
+describe('spotlight means striking', () => {
+  it('lights a doubtful starter’s page only when he will certainly miss', () => {
+    const me = manager({ isViewer: true })
+    const doubtful = (status: 'fit' | 'injured', startChance: number) => {
+      const squad = eleven(me.id, 100)
+      const first = squad[0]
+      if (first !== undefined) {
+        squad[0] = { ...first, forecast: forecast({ status, startChance }) }
+      }
+      return wackelkandidaten(
+        league({ viewerId: me.id, managers: [me], squads: { [me.id]: squad } }),
+      )
+    }
+    expect(doubtful('fit', 0.2)?.spotlight).toBe(false)
+    expect(doubtful('injured', 0)?.spotlight).toBe(true)
+  })
+
+  it('leaves the bank dilemma dark for a small gain', () => {
+    const me = manager({ isViewer: true })
+    const page = bankDilemma(
+      league({
+        viewerId: me.id,
+        managers: [me],
+        squads: {
+          [me.id]: [
+            ...eleven(me.id, 50),
+            player({
+              managerId: me.id,
+              position: 'mid',
+              isFielded: false,
+              forecast: forecast({ expected: 70 }),
+            }),
+          ],
+        },
+      }),
+    )
+    expect(page?.spotlight).toBe(false)
+  })
+
+  it('never lights the tip, the reach or the bogey side by default', () => {
+    const me = manager({ isViewer: true })
+    const squad = eleven(me.id, 100)
+    const [first, second] = squad
+    if (first !== undefined) squad[0] = { ...first, ownGuess: 300 }
+    if (second !== undefined) squad[1] = { ...second, ownGuess: 20 }
+    expect(
+      deinTipp(
+        league({ viewerId: me.id, managers: [me], squads: { [me.id]: squad } }),
+      )?.spotlight,
+    ).toBeUndefined()
   })
 })

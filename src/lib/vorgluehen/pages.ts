@@ -379,7 +379,10 @@ export const wackelkandidaten: PreviewBuilder = (input) => {
     emoji: '🤕',
     tone: 'rust',
     priority: 60 + shaky.length * 5,
-    spotlight: true,
+    /* **Spotlit only when somebody certainly will not play.** A 35 % start
+       chance is worth a page; a suspended starter is worth the front of the
+       story. */
+    spotlight: shaky.some(isOut),
     kicker: 'Deine Elf',
     title: shaky.length === 1 ? 'Einer wackelt' : 'Die Wackelkandidaten',
     rows,
@@ -698,7 +701,6 @@ export const inReichweite: PreviewBuilder = (input) => {
     emoji: '🔭',
     tone: 'night',
     priority: 55,
-    spotlight: true,
     kicker: input.isDuelMode ? 'In der Duell-Tabelle' : 'In der Tabelle',
     title: 'Was dieses Wochenende ändern kann',
     face: managerFace(me, placement(index + 1)),
@@ -760,7 +762,6 @@ export const deinTipp: PreviewBuilder = (input) => {
     emoji: '🎯',
     tone: 'grass',
     priority: 50 + Math.min(20, Math.round(Math.abs(mean) / 5)),
-    spotlight: true,
     kicker: 'Deine Tipps',
     title: 'Du gegen das Modell',
     left: {

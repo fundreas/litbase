@@ -1,9 +1,40 @@
 import { selectStory } from '@/lib/story/order'
-import { DUEL_PREVIEW_BUILDERS } from '@/lib/vorgluehen/duelPages'
+import { dasWiegen, favoritensturz, topduell } from '@/lib/vorgluehen/duelPages'
 import { orakel, orakelDuelle, prognose } from '@/lib/vorgluehen/fixedPages'
-import { FUN_PREVIEW_BUILDERS } from '@/lib/vorgluehen/funPages'
-import { INSIGHT_PREVIEW_BUILDERS } from '@/lib/vorgluehen/insightPages'
-import { PREVIEW_PAGE_BUILDERS } from '@/lib/vorgluehen/pages'
+import {
+  geisterelf,
+  kaderumbau,
+  kanonenfutter,
+  klumpenrisiko,
+  neuInDerElf,
+  serienAufDemSpiel,
+  teuersteBank,
+} from '@/lib/vorgluehen/funPages'
+import {
+  kriegskasse,
+  linienVorschau,
+  rekordjagd,
+} from '@/lib/vorgluehen/insightPages'
+import {
+  angstgegner,
+  bankDilemma,
+  debuetanten,
+  deinSpielplan,
+  deinTipp,
+  eigenbeschuss,
+  formbarometer,
+  fruehstarter,
+  inReichweite,
+  lazarett,
+  ligaSetztAuf,
+  lueckenImKader,
+  mauerbluemchen,
+  protzUndUnderdog,
+  spielDerLiga,
+  tabellenrechner,
+  vereinsbrilleVorab,
+  wackelkandidaten,
+} from '@/lib/vorgluehen/pages'
 import type {
   Preview,
   PreviewBuilder,
@@ -60,18 +91,65 @@ import type {
  */
 export const MINIMUM_PAGES = 4
 
+/**
+ * **The running order** — the reader's own weekend first, then the league,
+ * with the pub pages mixed in rather than stacked at the end.
+ *
+ * Membership is decided by priority and spotlight; this list decides
+ * position. It is written out by hand, rather than as one file's catalogue
+ * after another's, because the old concatenation opened every story on
+ * *Lücken im Kader*, *Bank-Dilemma* and *Wackelkandidaten* — three rust
+ * coloured problem pages in a row — and closed it on a block of `fun`. So the
+ * reader's pages alternate a problem with something to look forward to, and
+ * the league's alternate the field colours.
+ *
+ * In a duel league the duel's three pages come straight after the reader's
+ * own: the weigh-in is the reader's weekend there.
+ */
+export function catalogueFor(input: PreviewInput): PreviewBuilder[] {
+  return [
+    // The reader.
+    lueckenImKader,
+    deinSpielplan,
+    wackelkandidaten,
+    inReichweite,
+    angstgegner,
+    bankDilemma,
+    deinTipp,
+    eigenbeschuss,
+    // The duel, where there is one.
+    ...(input.isDuelMode ? [dasWiegen, topduell, favoritensturz] : []),
+    // The league, and the pub.
+    tabellenrechner,
+    fruehstarter,
+    lazarett,
+    spielDerLiga,
+    rekordjagd,
+    formbarometer,
+    geisterelf,
+    debuetanten,
+    linienVorschau,
+    kriegskasse,
+    kanonenfutter,
+    ligaSetztAuf,
+    teuersteBank,
+    mauerbluemchen,
+    klumpenrisiko,
+    protzUndUnderdog,
+    serienAufDemSpiel,
+    kaderumbau,
+    vereinsbrilleVorab,
+    neuInDerElf,
+  ]
+}
+
 export function buildPreview(input: PreviewInput): Preview {
   const opening = prognose(input)
   const closing = input.isDuelMode
     ? (orakelDuelle(input) ?? orakel(input))
     : orakel(input)
 
-  const catalogue: PreviewBuilder[] = [
-    ...PREVIEW_PAGE_BUILDERS,
-    ...INSIGHT_PREVIEW_BUILDERS,
-    ...FUN_PREVIEW_BUILDERS,
-    ...(input.isDuelMode ? DUEL_PREVIEW_BUILDERS : []),
-  ]
+  const catalogue = catalogueFor(input)
 
   const built = catalogue
     .map((builder) => builder(input))
