@@ -345,6 +345,22 @@ export function isDoubtful(player: PreviewPlayer): boolean {
   return start !== undefined && start < DOUBTFUL_START_CHANCE
 }
 
+/**
+ * **Why a player is a worry**, in the words a row can carry: his status where
+ * he has one, and his start chance where he is fit but unlikely to start — so
+ * a healthy fourth-choice striker reads *30 % Startchance* rather than *fit*.
+ */
+export function worryLabel(player: PreviewPlayer): string {
+  const status = availabilityOf(player)
+  if (status !== 'fit' && status !== 'unknown') {
+    return AVAILABILITY_LABEL[status]
+  }
+  const start = player.forecast?.startChance
+  return start === undefined
+    ? AVAILABILITY_LABEL[status]
+    : `${chanceLabel(start)} Startchance`
+}
+
 /** Below this the model is saying "probably not in the eleven". */
 export const DOUBTFUL_START_CHANCE = 0.4
 
@@ -662,6 +678,14 @@ export const LINE_NOUN: Record<PositionKey, string> = {
   def: 'Abwehr',
   mid: 'Mittelfeld',
   fwd: 'Sturm',
+}
+
+/** `im Mittelfeld`, `in der Abwehr` — where a swap happens. */
+export const LINE_IN: Record<PositionKey, string> = {
+  gk: 'im Tor',
+  def: 'in der Abwehr',
+  mid: 'im Mittelfeld',
+  fwd: 'im Sturm',
 }
 
 /** `4-4-2`, the way a formation is spoken. */

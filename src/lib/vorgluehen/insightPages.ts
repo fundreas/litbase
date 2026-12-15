@@ -237,7 +237,7 @@ export const kriegskasse: PreviewBuilder = (input) => {
     splash === undefined
       ? undefined
       : `Größter Einkauf: ${nameOf(splash.managerId)} holt ${splash.playerName} für ${money(splash.price)}.`,
-    bottom.net < 0 && bottom !== top
+    bottom.net < 0 && bottom !== top && bottom.manager.id !== splash?.managerId
       ? `${bottom.manager.name} hat die Kasse am weitesten geleert.`
       : undefined,
     idle > 0
@@ -252,8 +252,10 @@ export const kriegskasse: PreviewBuilder = (input) => {
     group: 'transfers',
     emoji: '💸',
     tone: 'lager',
-    priority: 40 + Math.min(16, Math.round(max / 2_000_000)),
-    spotlight: top.manager.isViewer || bottom.manager.isViewer,
+    priority:
+      40 +
+      Math.min(16, Math.round(max / 2_000_000)) +
+      (top.manager.isViewer || bottom.manager.isViewer ? 6 : 0),
     kicker: `Käufe und Verkäufe seit dem ${String(input.day - 1)}. Spieltag`,
     title: 'Die Kriegskasse',
     figure: {
@@ -382,8 +384,12 @@ export const rekordjagd: PreviewBuilder = (input) => {
     emoji: '🥇',
     tone: 'lager',
     priority:
-      44 + (danger === undefined ? 0 : 14) + Math.min(10, chasers.length * 3),
-    spotlight: danger?.manager.isViewer === true || viewerChasing,
+      44 +
+      (danger === undefined ? 0 : 14) +
+      Math.min(10, chasers.length * 3) +
+      (viewerChasing ? 6 : 0),
+    // Striking for the reader only when the league's record is theirs to take.
+    spotlight: danger?.manager.isViewer === true,
     kicker: `Liga-Rekord · ${record.manager.name}, ${String(record.day)}. Spieltag`,
     title: 'Rekordjagd',
     face: managerFace(record.manager),

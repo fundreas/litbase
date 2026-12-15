@@ -86,11 +86,13 @@ import { DUEL_HISTORY_WINDOW } from '@/lib/vorgluehen/types'
  *    so there is nothing to guess and no page carries a *wahrscheinliche Elf*
  *    footnote. `lo` on each manager's squad says the same thing and is what is
  *    actually read, because that payload is fetched anyway.
- *  - **Availability comes from the model, not from Kickbase.** `prob` is
- *    served for the reader's own squad and for nobody else's, so using it
+ *  - **Availability comes from the model first, not from Kickbase.** `prob`
+ *    is served for the reader's own squad and for nobody else's, so using it
  *    would make the reader's eleven and a rival's two different kinds of
  *    claim. The pointcast file carries `status` and `pStart` for all 474
- *    players at no cost.
+ *    players at no cost; Kickbase's own `st`, which every squad row carries,
+ *    is the fallback for a player the file has no row for — see
+ *    [`availabilityOf`](../../lib/vorgluehen/helpers.ts).
  *  - **No suspension warning.** A yellow-card count is on `/players/{id}` and
  *    on no payload already being fetched, which is eleven more requests for
  *    one line — the threshold the plan set, and it failed it.

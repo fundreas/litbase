@@ -306,7 +306,7 @@ export const orakel: PreviewBuilder = (input) => {
   for (const manager of absent) {
     rows.push({
       id: manager.id,
-      face: managerFace(manager, 'keine Elf'),
+      face: managerFace(manager),
       value: 'keine Elf',
       secondary: 'hat niemanden aufgestellt',
       isViewer: manager.isViewer,

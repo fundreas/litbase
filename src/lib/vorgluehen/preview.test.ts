@@ -29,6 +29,7 @@ import {
 import { orakel, orakelDuelle, prognose } from '@/lib/vorgluehen/fixedPages'
 import {
   availabilityOf,
+  worryLabel,
   bestEleven,
   expectedOf,
   expectedTotal,
@@ -62,6 +63,7 @@ import {
   buildPreview,
   catalogueFor,
   isReady,
+  spreadTones,
 } from '@/lib/vorgluehen/preview'
 import type { DuoPage, RankPage, StatPage } from '@/lib/vorgluehen/types'
 
@@ -2113,5 +2115,45 @@ describe('Tabellenrechner — duel leagues', () => {
 
   it('drops a gap of four', () => {
     expect(pair(13, 9)).toBeNull()
+  })
+})
+
+describe('spreadTones', () => {
+  const page = (id: string, tone: string) => ({ id, tone })
+
+  it('pulls a near page forward to break up one colour', () => {
+    const order = spreadTones([
+      page('open', 'grass'),
+      page('a', 'rust'),
+      page('b', 'rust'),
+      page('c', 'night'),
+      page('close', 'night'),
+    ]).map((entry) => entry.id)
+    expect(order).toEqual(['open', 'a', 'c', 'b', 'close'])
+  })
+
+  it('never moves the first or the last page', () => {
+    const order = spreadTones([
+      page('open', 'rust'),
+      page('a', 'rust'),
+      page('b', 'grass'),
+      page('close', 'rust'),
+    ]).map((entry) => entry.id)
+    expect(order[0]).toBe('open')
+    expect(order.at(-1)).toBe('close')
+  })
+})
+
+describe('worryLabel', () => {
+  it('says the start chance for a fit man who will probably not start', () => {
+    expect(
+      worryLabel(player({ forecast: forecast({ startChance: 0.3 }) })),
+    ).toBe('30 % Startchance')
+  })
+
+  it('says the status for a man who is out', () => {
+    expect(
+      worryLabel(player({ forecast: forecast({ status: 'suspended' }) })),
+    ).toBe('gesperrt')
   })
 })

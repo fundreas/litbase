@@ -143,8 +143,8 @@ export const serienAufDemSpiel: PreviewBuilder = (input) => {
       format: 'plain',
       caption:
         best.run > 0
-          ? `${best.manager.name} gewinnt seit ${String(best.run)} Spieltagen`
-          : `${best.manager.name} verliert seit ${String(-best.run)} Spieltagen`,
+          ? `${best.manager.name}: ${series.wins.many} in Folge`
+          : `${best.manager.name}: ${series.losses.many} in Folge`,
       animate: true,
     },
     note:
@@ -400,7 +400,6 @@ export const kaderumbau: PreviewBuilder = (input) => {
       36 +
       Math.min(14, max * 3) +
       (rows.some((row) => row.isViewer === true) ? 8 : 0),
-    spotlight: rows[0]?.isViewer === true,
     kicker: `Seit dem ${String(input.day - 1)}. Spieltag`,
     title: 'Der Kaderumbau',
     rows,
@@ -491,7 +490,6 @@ export const neuInDerElf: PreviewBuilder = (input) => {
       38 +
       Math.min(14, scored.length * 4) +
       (rows.some((row) => row.isViewer === true) ? 8 : 0),
-    spotlight: rows[0]?.isViewer === true,
     kicker: 'Frisch gekauft, sofort aufgestellt',
     title: 'Neu in der Elf',
     rows,

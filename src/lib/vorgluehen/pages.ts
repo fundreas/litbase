@@ -4,12 +4,10 @@ import { PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
 import type { RankRow, StatLine } from '@/lib/story/types'
 import { duelPairs } from '@/lib/vorgluehen/fixedPages'
 import {
-  AVAILABILITY_LABEL,
   DUEL_POINTS_PER_WIN,
   activeManagers,
   allFielded,
   allPlayers,
-  availabilityOf,
   average,
   barOf,
   benchOf,
@@ -24,6 +22,7 @@ import {
   forecastNote,
   forecastTable,
   formationOf,
+  LINE_IN,
   gapBetween,
   gapLabel,
   hasForecast,
@@ -46,6 +45,7 @@ import {
   tableValueOf,
   teamFace,
   viewerOf,
+  worryLabel,
 } from '@/lib/vorgluehen/helpers'
 import type {
   PreviewBuilder,
@@ -305,7 +305,7 @@ export const bankDilemma: PreviewBuilder = (input) => {
               ),
               value: `+${pointsLabel(pair.gain)}`,
               secondary: pair.sameLine
-                ? `Tausch im ${POSITION_LABEL[pair.inPlayer.position]}`
+                ? `Tausch ${LINE_IN[pair.inPlayer.position]}`
                 : 'Formationswechsel',
               tone: 'positive' as const,
             })),
@@ -362,7 +362,7 @@ export const wackelkandidaten: PreviewBuilder = (input) => {
       face: playerFace(
         player,
         input,
-        `${POSITION_LABEL[player.position]} · ${AVAILABILITY_LABEL[availabilityOf(player)]}`,
+        `${POSITION_LABEL[player.position]} · ${worryLabel(player)}`,
       ),
       value: chanceLabel(player.forecast?.startChance),
       secondary:
@@ -682,11 +682,19 @@ export const inReichweite: PreviewBuilder = (input) => {
         label: `Vorsprung auf ${below.name}`,
         value: gapLabel(gapBelow),
       })
-      lines.push({
-        label: 'Er holt laut Modell auf',
-        value: `${delta(Math.round(swing))} Pkt`,
-        tone: swing >= gapBelow.value ? 'negative' : 'positive',
-      })
+      lines.push(
+        swing > 0
+          ? {
+              label: 'Er holt laut Modell auf',
+              value: `${pointsLabel(swing)}`,
+              tone: swing >= gapBelow.value ? 'negative' : 'positive',
+            }
+          : {
+              label: 'Du baust laut Modell aus',
+              value: `${pointsLabel(-swing)}`,
+              tone: 'positive',
+            },
+      )
     }
   } else {
     /* **A duel league: everybody's own duel.** The table neighbour is not the
@@ -911,7 +919,7 @@ export const lazarett: PreviewBuilder = (input) => {
           entry.manager,
           telling === undefined
             ? undefined
-            : `${telling.name} · ${AVAILABILITY_LABEL[availabilityOf(telling)]}`,
+            : `${telling.name} · ${worryLabel(telling)}`,
         ),
         value:
           entry.starters.length === 0
@@ -935,11 +943,7 @@ export const lazarett: PreviewBuilder = (input) => {
     note:
       worstPlayer === undefined
         ? undefined
-        : `${worst.manager.name} hat ${worstPlayer.name} aufgestellt — ${AVAILABILITY_LABEL[availabilityOf(worstPlayer)]}${
-            worstPlayer.forecast === undefined
-              ? ''
-              : `, ${chanceLabel(worstPlayer.forecast.startChance)} Startchance`
-          }.`,
+        : `${worst.manager.name} hat ${worstPlayer.name} aufgestellt — ${worryLabel(worstPlayer)}.`,
   }
 }
 
@@ -1405,8 +1409,10 @@ export const debuetanten: PreviewBuilder = (input) => {
     group: 'transfers',
     emoji: '🆕',
     tone: 'lager',
-    priority: 35 + Math.min(16, held.length * 2),
-    spotlight: rows.some((row) => row.isViewer === true),
+    priority:
+      35 +
+      Math.min(16, held.length * 2) +
+      (rows.some((row) => row.isViewer === true) ? 6 : 0),
     kicker: 'Seit dem letzten Spieltag gekauft',
     title: 'Die Neuen',
     rows,

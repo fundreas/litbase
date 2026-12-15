@@ -162,7 +162,45 @@ export function buildPreview(input: PreviewInput): Preview {
     seed: input.day,
   })
 
-  return { day: input.day, pages, dropped, droppedCount }
+  return {
+    day: input.day,
+    pages: spreadTones(pages),
+    dropped,
+    droppedCount,
+  }
+}
+
+/** How far ahead a page may be pulled to break up two of one colour. */
+const SPREAD_LOOKAHEAD = 2
+
+/**
+ * **No two pages of one colour in a row, where a near neighbour can help.**
+ *
+ * The catalogue order already alternates, but which pages survive changes
+ * every week, and a weekend where the three survivors between two blue pages
+ * dropped out puts three rust-coloured ones together. So the selected middle
+ * is walked once: when the next page wears the same colour as the last one,
+ * the first page within {@link SPREAD_LOOKAHEAD} that does not is pulled
+ * forward. The fixed first and last pages never move, and no page moves more
+ * than two places — the reader-first order survives.
+ */
+export function spreadTones<T extends { tone: string }>(pages: T[]): T[] {
+  if (pages.length <= 3) return pages
+  const first = pages[0] as T
+  const last = pages.at(-1) as T
+  const pool = pages.slice(1, -1)
+  const out: T[] = [first]
+  while (pool.length > 0) {
+    const previous = out.at(-1)?.tone
+    let index = pool.findIndex(
+      (page, position) =>
+        position <= SPREAD_LOOKAHEAD && page.tone !== previous,
+    )
+    if (index < 0) index = 0
+    out.push(...pool.splice(index, 1))
+  }
+  out.push(last)
+  return out
 }
 
 /** Is this story worth opening? See {@link MINIMUM_PAGES}. */

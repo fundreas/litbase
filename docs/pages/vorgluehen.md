@@ -20,7 +20,7 @@ code:
 
 | Layer | Where | What it does |
 | ----- | ----- | ------------ |
-| The fan-out | [`useVorgluehen.ts`](../../src/api/hooks/useVorgluehen.ts) | Fetches the coming matchday from seven endpoints, reports progress, assembles a `PreviewInput` |
+| The fan-out | [`useVorgluehen.ts`](../../src/api/hooks/useVorgluehen.ts) | Fetches the coming matchday from eight endpoints, reports progress, assembles a `PreviewInput` |
 | The builders | [`lib/vorgluehen/`](../../src/lib/vorgluehen/) | **Pure.** One function per page; each returns `null` when its data is too thin. `buildPreview` picks the running order |
 | The player | [`components/dritte/`](../../src/components/dritte/) | **Reused unchanged** — full-screen pages, segments, tap, swipe, keyboard, and the share button |
 
@@ -115,12 +115,40 @@ and [pointcast.md](../pointcast.md#the-matchday-file-carries-far-more-than-the-a
 
 ## The pages
 
-Five rules settle the running order, and they are
+Five rules settle which pages make the story, and they are
 [the report's](dritte-halbzeit.md#the-pages), applied by the same function:
 fixed first and last page, a floor of three slots for the `fun` group, then
-spotlight, then priority, at most three from any one group, replayed in
-catalogue order. The tie-break is seeded by the matchday, so one matchday
-always replays the same story.
+spotlight, then priority, at most three from any one group. The tie-break is
+seeded by the matchday, so one matchday always replays the same story.
+
+Two things are the Vorglühen's own:
+
+- **The running order is written out by hand**
+  ([`catalogueFor`](../../src/lib/vorgluehen/preview.ts)), not one file's
+  catalogue after another's. The old concatenation opened every story on
+  *Lücken im Kader*, *Bank-Dilemma* and *Wackelkandidaten* — three rust pages
+  in a row — and closed it on a block of `fun`. The reader's pages now
+  alternate a problem with something to look forward to, the duel pages come
+  straight after them, and the pub pages are mixed into the league's.
+- **No two pages of one colour in a row** where a neighbour can help:
+  [`spreadTones`](../../src/lib/vorgluehen/preview.ts) pulls a page at most two
+  places forward when the next one would repeat the colour. The first and last
+  pages never move.
+
+### What spotlight means here
+
+**Striking for this reader, this week** — not "the reader is on this page",
+which nearly every *me* page set and which therefore stopped separating
+anything.
+
+| Page | Spotlit when |
+| ---- | ------------ |
+| *Lücken im Kader* | always — it is a job, and the reader can still do it |
+| *Bank-Dilemma* | the gain is 40 points or more |
+| *Wackelkandidaten* | a starter is injured, suspended or not in the squad — a 35 % start chance is worth a page, not the front of the story |
+| *Das Wiegen* | always (duel leagues) |
+| *In Reichweite*, *Dein Tipp*, *Angstgegner*, *Eigenbeschuss* | never — they compete on priority |
+| League pages | the reader is at the top or bottom of the ranking that *is* the joke: *Lazarett*, *Geisterelf*, *Klumpenrisiko*, *Teuerste Bank*, *Formbarometer*, *Was heute reißen kann*; *Rekordjagd* only when the league record is the reader's to take. Pages where the reader is merely *in* the list (*Debütanten*, *Kaderumbau*, *Neu in der Elf*, *Kriegskasse*) get a few points of priority instead |
 
 ### Which measure a page uses
 
@@ -132,7 +160,7 @@ The **Misst** column below says what each page's figures are:
 | **Prognose** | the model's expected points, which are Kickbase points in every league — that is what the model predicts |
 | **Euro** | market value |
 | **Verfügbarkeit** | who is fit, suspended or unlikely to start |
-| **Transfers** | signings since the previous matchday |
+| **Transfers** | buys and sales since the previous matchday's last kick-off, off each manager's own transfer log |
 
 In a duel league the two can disagree on purpose, and *In Reichweite* says so
 in its footnote: the gap to the manager above is in **duel points**, and the
@@ -143,54 +171,63 @@ number would be a lie about one of them.
 
 | Page | Scope | Misst | What it shows | Drops out when |
 | ---- | ----- | ----- | ------------- | -------------- |
-| **Die Prognose** 🔮 (first) | Me | Prognose | The eleven's expected points with the `p20`–`p80` band, the predicted place among the league's elevens, the gap to the predicted winner. In a duel league the duel leads instead | never — without a forecast, or with nobody fielded, it becomes a plain *Dein Spieltag* with the kick-off, the slots filled and what the empty ones cost |
-| **Das Orakel** 🧙 (last) | League | Prognose | The predicted matchday table, the reader's row marked, signed off with the line that the Dritte Halbzeit will mark it | no forecast, or fewer than two managers have named a team |
-| **Das Orakel** 🧙 (duel leagues) | League | Prognose | The same prediction read as pairings: predicted winner and margin per duel | no pairing is named |
+| **Die Prognose** 🔮 (first) | Me | Prognose | The eleven's expected points with the model's band, the predicted place among the league's elevens, the reader's own season average beside it, the eleven's top-rated player, and the gap to the predicted winner. In a duel league the duel leads instead | never — without a forecast, or with nobody fielded, it becomes a plain *Dein Spieltag* with the kick-off, the slots filled and what the empty ones cost |
+| **Das Orakel** 🧙 (last) | League | Prognose | The predicted matchday table with **one pre-match title per manager** — *Favorit*, *Schlafmütze*, *Außenseiter*, *Sorgenkind*, *Großeinkäufer*, *Wundertüte*, *Beamter* — chosen by appeal plus margin the way the [Siegerehrung](dritte-halbzeit.md) chooses. Managers with no eleven stay in the table, at the bottom, marked *keine Elf*. When the top two are inside each other's bands the caption calls it a *Münzwurf* instead of naming a winner | no forecast, or fewer than two managers have named a team |
+| **Das Orakel** 🧙 (duel leagues) | League | Prognose | The same prediction read as pairings: predicted winner and margin per duel (no titles — the rows are pairings, not managers) | no pairing is named |
+
+The Orakel used to sign off with *die Dritte Halbzeit rechnet am Sonntag nach,
+wer recht hatte*. It cannot — see [below](#phase-2-is-not-buildable) — so the
+line is gone.
 
 ### Me
 
 | Page | Group | Misst | What it shows | Drops out when |
 | ---- | ----- | ----- | ------------- | -------------- |
-| **Lücken im Kader** 🕳️ | lineup | Prognose | Empty slots and what they cost (−100 each), with the best bench player for each. **Highest priority in the catalogue** — it is the one page with a job rather than a point of view | the lineup is full, **or the matchday is live** (the lineup is locked and the page would be nagging about something nobody can fix) |
-| **Bank-Dilemma** 🪑 | lineup | Prognose | The best **legal** eleven over all ten formations against the saved one, and the single swap that opens the gap | the saved eleven is already the best, or the gain is under 15 points |
-| **Wackelkandidaten** 🤕 | lineup | Verfügbarkeit | Starters who are injured, suspended or under a 40 % start chance, each with the best replacement on the bench | every starter is fit and likely |
+| **Lücken im Kader** 🕳️ | lineup | Prognose | Empty slots and what they cost (−100 each), with the best bench player for each. **Highest priority in the catalogue** — it is the one page with a job rather than a point of view | the lineup is full, **or the matchday is live** — see the open question in [Offen](#offen) |
+| **Bank-Dilemma** 🪑 | lineup | Prognose | The best **legal** eleven over all ten formations against the saved one. The biggest single change is the page; the next ones follow as *Die nächsten Wechsel*. A bench player for a starter **of the same position** is a swap; one that only fits by changing the shape is called a change of formation, with the new shape named (*4-3-3 statt 4-4-2*). Players who would only fill an empty slot are *Lücken im Kader*'s and stay out of the figure | the saved eleven is already the best, or the gain is under 15 points |
+| **Wackelkandidaten** 🤕 | lineup | Verfügbarkeit | Starters who are injured, suspended or under a 40 % start chance, each with the best replacement on the bench. A fit man reads *30 % Startchance*, not *fit* | every starter is fit and likely |
 | **Dein Tipp gegen das Modell** 🎯 | forecast | Prognose | Where the reader's own stored guesses differ most from the model, biggest optimism against biggest pessimism | fewer than two own guesses for this matchday |
-| **Angstgegner** 😰 / **Lieblingsgegner** 😈 | forecast | Prognose | An owned starter's record against the club he faces, over every season Kickbase holds | fewer than three meetings, or under 25 points' difference from his own average |
-| **Eigenbeschuss-Gefahr** 🤦 | fixtures | Prognose | The reader's attacker facing the reader's own keeper or defender in one fixture | it does not occur |
+| **Angstgegner** 😰 / **Lieblingsgegner** 😈 | forecast | Prognose | The most striking record of an owned starter against the club he faces, over every season Kickbase holds; the eleven's other striking records follow as *Noch mehr Geschichte* | fewer than three meetings, or under 25 points' difference from his own average |
+| **Eigenbeschuss-Gefahr** 🤦 | fixtures | Prognose | A **forward** — or a midfielder the model expects 100 or more from — against the reader's own keeper or defender of the **opposing** club in the same fixture. The clash with the most forecast on it leads, further clashes are listed, and the priority grows with the stake | it does not occur |
 | **Dein Spielplan** 📺 | fixtures | Prognose | The eleven by kick-off slot, and which slot carries the most of the forecast | fewer than two slots |
-| **In Reichweite** 🔭 | table | Tabelle | Points to pass the manager above and to stay ahead of the one below, set against the forecast difference between the elevens. In a duel league the gaps are duel points and the swing is Kickbase points, and the footnote says so. Names the personal best when the forecast is within 10 % of it | before matchday 2, or fewer than three managers |
+| **In Reichweite** 🔭 | table | Tabelle | The gap to the manager above and the lead on the one below. **Classic league**: set against the model's difference between the two elevens. **Duel league**: a gap level on duel points is given in Kickbase points and marked *duellpunktgleich*, and instead of comparing the reader's eleven with a neighbour who is not their opponent, the page asks the model about **each manager's own duel** — the reader's, the one above's, the one below's | before matchday 2, or fewer than three managers |
 
 ### League
 
 | Page | Group | Misst | What it shows | Drops out when |
 | ---- | ----- | ----- | ------------- | -------------- |
-| **Lazarett** 🚑 | squads | Verfügbarkeit | Managers ranked by doubtful players, and anyone who cannot field eleven fit ones | nobody has two |
-| **Frühstarter** 🐓 | fixtures | Prognose | Who has the most players in the first kick-off, and when it is | the matchday has started |
-| **Spiel der Liga** 🎪 | fixtures | Euro | The real fixture with the most league-owned **market value** in it, and who owns what on each side | no fixture has players from three managers |
+| **Lazarett** 🚑 | squads | Verfügbarkeit | Managers ranked by doubtful players **in the saved eleven**, the whole squad's count as the second line, the telling player named on each row | nobody has two doubtful starters |
+| **Frühstarter** 🐓 | fixtures | Prognose | Who has the most players in the first kick-off, each row naming them with their forecast, and the punchline naming whoever has nobody in it | the matchday has started |
+| **Spiel der Liga** 🎪 | fixtures | Prognose | The real fixture with the most **fielded** players in it (the bench no longer counts), and the managers with the most riding on it, by name | no fixture has fielded players from three managers |
 | **Vereinsbrille vorab** 🔭 | fixtures | Prognose | The manager most stacked on one club, and that club's opponent with its table position | nobody has three from one club in their eleven |
-| **Tabellenrechner** 🧮 | table | Tabelle | The places that can change hands. In a classic league that is where the gap sits inside the model's own spread; in a **duel league it is exact** — a weekend hands out at most three duel points, so a gap of four is out of reach whatever the model thinks and a gap of three is in play whatever it thinks, and the page needs no forecast at all there | no two neighbours are within reach, or before matchday 2 |
-| **Formbarometer** 🌡️ | form | Tabelle | The hottest and coldest manager over the last three matchdays. In a duel league they are ranked by the **duel points taken** over that window, with the scores kept beside them — a manager who scored 400 three times against three managers who scored 450 is on three defeats, not on a hot streak | before matchday 4, or fewer than two managers have three |
-| **Debütanten** 🆕 | transfers | Transfers | Players signed since the last matchday, with fee, expected points and points per million | nobody signed anybody still in a squad |
-| **Die Liga setzt auf …** ❤️ | squads | Prognose | The club the league's elevens expect most from — and how many clubs play this weekend with nobody from the league in them | fewer than three clubs represented |
+| **Tabellenrechner** 🧮 | table | Tabelle | The places that can change hands. In a classic league that is where the gap sits inside the model's own spread. In a **duel league** a gap of four is out of reach, **three draws level** (and the Kickbase points then decide), one or two can be passed with a win, and a gap of **zero** is given in Kickbase points as *duellpunktgleich* rather than *0 Duellpunkte zurück* | no two neighbours are within reach, or before matchday 2 |
+| **Formbarometer** 🌡️ | form | Tabelle | The hottest and coldest manager over the last three matchdays. In a duel league the **figure is the duel points taken** — the thing it is ranked by — with the scores in the lines; without real past pairings it reads like a classic league | before matchday 4, or fewer than two managers have three |
+| **Rekordjagd** 🥇 | form | Prognose | The league's matchday record, whether anybody's band reaches it this week, and — as *Nah an der eigenen Bestmarke* — every manager whose band reaches their **own** season best. Measured at the top of the band, because a record is a good afternoon | fewer than three matchdays played, or nobody can reach anything |
+| **Debütanten** 🆕 | transfers | Transfers | Signings still held by their buyer, with fee, expected points and points per million, and the best buy by that measure as the punchline. **The figure adds up exactly the players listed**; past eight rows the caption says how many it covers | no window (matchday 1), or nobody signed anybody still in their squad |
+| **Kriegskasse** 💸 | transfers | Transfers | Buys against sales per manager since the last whistle, the biggest deal on each row (a sale with what it made against the manager's own purchase), the league's balance as the figure, and the week's biggest buy as the punchline | no window, or nobody dealt |
+| **Die Liga setzt auf …** ❤️ | squads | Prognose | The club the league's elevens expect most from, the **manager most exposed** to it, the clubs that play this weekend with **nobody from the league in them** — by name, on the card — and the next clubs as runners-up | fewer than three clubs represented |
+| **Linien-Vorschau** 📐 | forecast | Prognose | Which line carries each eleven's forecast, named after it — *Bollwerk*, *Motor*, *Sturmtank* — with the line's best man; an eleven with **no forward** is called out by name | no forecast, or fewer than two elevens |
 | **Mauerblümchen** 🌼 | forecast | Prognose | The highest-forecast players nobody in the league owns, and which of them are on the market right now | no forecast file |
-| **Protz und Underdog** 💰 | squads | Euro | Squad value against expected points — who gets the most out of the least | fewer than three managers |
+| **Protz und Underdog** 💰 | squads | Euro | The **eleven's** market value against its forecast **without** the empty-slot penalty — it used to divide the eleven's forecast, penalty included, by the whole squad's value | fewer than three managers |
 
 ### Der Spaß
 
-Three pages in a group of their own, with a **guaranteed floor of three
-slots** — the same arrangement the report's `fun` group has, and for the same
-reason: none of them can honestly claim a priority above the league table, so
-under a straight sort they were never read.
+The `fun` group has a **guaranteed floor of three slots** — the same
+arrangement the report's has, and for the same reason: none of these can
+honestly claim a priority above the league table, so under a straight sort they
+were never read. It used to hold three pages, two of which needed signings, so
+in a quiet league the floor was empty. It holds seven now, and four of them
+need nothing but the lineups.
 
 | Page | Group | Misst | What it shows | Drops out when |
 | ---- | ----- | ----- | ------------- | -------------- |
-| **Was heute reißen kann** 🔥 | fun | Tabelle | The running streaks this matchday can extend or end, and who has to do it. **Both kinds of league**: a win is a duel win in a duel league and winning the matchday in a classic one, falling through to the podium where nobody has won two in a row. It names the same streaks the report's [Serien](dritte-halbzeit.md#the-pages) does | nobody is on a run of three |
-| **Der Kaderumbau** 🔨 | fun | Transfers | How much of each squad is new since the last whistle, and what it cost. The pre-match counterpart of the report's *Der große Umbau*, which cannot be asked before a matchday has been played | nobody signed anybody |
-| **Neu in der Elf** 🎰 | fun | Prognose | Which of this week's signings are already in the likely eleven, and what the model expects from them. The bet the report's *Direkteinsteiger* settles afterwards | no signing is fielded |
-
-*Was heute reißen kann* was a duel-league page until this change, which was
-simply a gap: a classic league has streaks, the report had been reporting them
-since it was written, and the forecast said nothing about them.
+| **Was heute reißen kann** 🔥 | fun | Tabelle | The running streaks this matchday can extend or end. A win is a duel win in a duel league — off the **real past pairings** — and winning the matchday in a classic one, falling through to the podium where nobody has won two in a row. A run as long as the fetched window reads *mindestens* | nobody is on a run of three |
+| **Die Geisterelf** 👻 | fun | Verfügbarkeit | The shame card: every manager who leaves slots empty, or has fielded a man who is injured, suspended or not in the squad — by name. A manager with no eleven at all leads it | every eleven is full and fit |
+| **Kanonenfutter und Schützenfest** 💣 | fun | Tabelle (Bundesliga) | Who sent the most fielded players against the Bundesliga leader, and who the most against the bottom club, with the players named | the club table is not known, or either end has nobody facing it |
+| **Klumpenrisiko** 🎳 | fun | Prognose | Per manager, the one player carrying the biggest share of the eleven's forecast | no forecast, or fewer than two elevens |
+| **Die teuerste Bank** 🛋️ | fun | Prognose + Euro | Forecast and market value left on each bench, the best of it named. The forecast twin of the report's *Bankdrücker* | fewer than two benches, or nobody's is expected to score |
+| **Der Kaderumbau** 🔨 | fun | Transfers | How much of each squad is new since the last whistle **and who left it**, by name | no window, or nobody bought or sold |
+| **Neu in der Elf** 🎰 | fun | Prognose | Which of this week's signings are already in the eleven, and what the model expects from them | no signing is fielded |
 
 ### Alle Karten
 
@@ -220,13 +257,24 @@ Three more pages join the catalogue.
 | **Topduell** 🥊 | Prognose | The pairing the model cannot call — smallest predicted margin, tie-broken by duel-table position | fewer than two pairings |
 | **Favoritensturz?** 🪤 | Prognose vs. Tabelle | The pairing where the **duel-table** favourite is the forecast underdog | no such pairing |
 
+**Streaks and form read real past pairings.** *Was heute reißen kann* and
+*Formbarometer* used to replay every past score against **this** week's
+pairing, which produced runs that never happened — a manager "beat" this
+week's opponent on matchdays the two never met. In a duel league the fan-out
+now fetches `/ranking?dayNumber=N` for the last **five** finished matchdays
+(`duelHistory`), and both pages read the pairings those matchdays actually had.
+Where they cannot be had, both fall back to the classic-league reading rather
+than invent results.
+
 > **Untested against a real duel league**, for the third time in this
 > codebase. Neither league the probing token reaches plays duels — the same gap
 > [the report](dritte-halbzeit.md#duel-leagues) records — and here it is worse,
 > because probe 2 could not even establish that `hhoui` is set before kick-off.
 > The duel builders were run against the real league with a **synthetic**
 > pairing overlaid, which proves they do not crash on real data and nothing
-> more. The duel-points ranking added in this change has not been run at all:
+> more. The 2026-12-15 duel changes — real past pairings, the Formbarometer
+> figure, *In Reichweite*'s per-duel lines, the Tabellenrechner's three cases —
+> are covered by unit tests only. The duel-points ranking has not been run at all:
 > `hhsp` is read as the running total, by analogy with `sp`, and that reading
 > is reasoned rather than observed. They start from `duelPairs`, which returns an empty list when nothing
 > names an opponent, so a league where the field turns out to be absent loses
@@ -237,7 +285,10 @@ Three more pages join the catalogue.
 The story stays open until the final whistle and stops pretending nothing has
 happened: *Frühstarter* and *Lücken im Kader* drop out, and every forecast
 page's footnote reads *Prognose, Stand vor dem Anpfiff*. No live scores — the
-[live pages](squad.md#live-tab) do that.
+[live pages](squad.md#live-tab) do that. *Das Wiegen* and *Die Prognose* leave
+the running matchday out of the form and the season average, so a live score
+is never counted as form. *Die Geisterelf* stays: it is about the league, not
+about a lineup the reader could still fix.
 
 ### When there is not enough
 
@@ -259,10 +310,28 @@ builders drop out at once.
   suspended players all read `xP: 0.0` against a `pStartRaw` of up to `0.468`.
   Multiplying `xP` by `pPlay` would discount a discounted number again.
 
+- **Availability is the model's, then Kickbase's.** The pointcast `status`
+  where the model has a row for the player; Kickbase's own `st` where it has
+  none ([codes](../api/codes.md#availability-st-and-the-entries-of-stl):
+  1 injured, 2 and 4 doubtful, 8 suspended). Before, a player without a model
+  row came out *ohne Einschätzung* even with Kickbase saying he was injured.
+  `st: 128` stays undecoded and *ohne Einschätzung*.
+
 The empty-slot penalty **is** counted into an eleven's forecast, unlike the
 squad page's chip. The figure here is compared against other managers', and a
 nine-man lineup that quietly left out its −200 would be ranked above elevens it
-is going to lose to.
+is going to lose to. Pages about **the players themselves** — *Protz und
+Underdog*, *Klumpenrisiko*, *Linien-Vorschau* — leave it out, because nobody
+standing on the pitch is worse for a gap.
+
+**The band** — *Spanne des Modells* on *Die Prognose*, *Das Wiegen* and the
+*Tabellenrechner* — combines the eleven as independent spreads:
+`low = total − √Σ(xP − p20)²`, `high = total + √Σ(p80 − xP)²`, penalty
+subtracted last. It used to add up every `p20` and every `p80`, which assumed
+all eleven have their bad afternoon at once and gave a band about three times
+as wide. The spread is always the model's, also round a player the reader put
+their own guess on. Independence is an assumption — two players of one club
+are not independent — which is why the page still says *Spanne*.
 
 ## The fetch plan
 
@@ -272,21 +341,34 @@ Nothing is fetched before the button is tapped. For matchday `N` in a league of
 | # | Request | Count | Gives |
 | - | ------- | ----- | ----- |
 | 1 | `/v4/leagues/{l}/ranking?dayNumber=N` | 1 | standings, squad values, duel pairings — **and every manager's eleven** |
-| 2 | `/v4/leagues/{l}/managers/{u}/squad` | `M` | squads, positions, market values, and `lo` for who is fielded |
-| 3 | `/v4/leagues/{l}/managers/{u}/performance` | `M` | form, streaks, the personal best |
-| 4 | pointcast `/v1/matchday/N.json` | 1 | every forecast, every status, every kick-off |
-| 5 | `/v4/competitions/1/matchdays`, `…/table` | cached | the fixtures and the clubs |
-| 6 | `/v4/leagues/{l}/activitiesFeed?filter=15&max=300` | 1 | the signings |
+| 2 | `/v4/leagues/{l}/managers/{u}/squad` | `M` | squads, positions, market values, `st`, and `lo` for who is fielded |
+| 3 | `/v4/leagues/{l}/managers/{u}/performance` | `M` | form, streaks, the personal best, the season average |
+| 4 | `/v4/leagues/{l}/managers/{u}/transfer` | `M` × 2 pages | **buys and sales since the previous matchday's last kick-off** — not fetched on matchday 1 |
+| 5 | pointcast `/v1/matchday/N.json` | 1 | every forecast, every status, every kick-off |
+| 6 | `/v4/competitions/1/matchdays`, `…/table` | cached | the fixtures, the clubs, the Bundesliga table |
 | 7 | `/v4/leagues/{l}/market` | 1, usually cached | what is on sale, for *Mauerblümchen* |
 | 8 | `/v4/leagues/{l}/players/{p}/performance` — **the viewer's eleven only** | ≈ 11 | the record against this weekend's opponent |
+| 9 | `/v4/leagues/{l}/ranking?dayNumber=N−5…N−1` — **duel leagues only** | ≤ 5 | real past pairings, for streaks and form |
 
-A ten-manager league is about **37 requests** — an order of magnitude below the
-report's 260, because nothing here needs a per-player breakdown. **The `fun`
-pages and the duel-points ranking added none**: the streaks come out of
-`season` on each manager (row 3), the rebuilding out of the one activity-feed
-call (row 6), and `hhsp` was already on the standings payload (row 1) and
-simply was not being read. They run
-through the same [concurrency limit of six](../../src/lib/limiter.ts).
+A ten-manager league is about **56 requests** (61 in a duel league) — still a
+fraction of the report's 260, because nothing here needs a per-player
+breakdown.
+
+**Row 4 replaced the activity feed.** The signings used to come from
+`activitiesFeed?filter=15&max=300`: one request, but it names managers by
+display name only and the builders never applied a date cut-off to it, so a
+player bought five matchdays ago appeared under *Seit dem letzten Spieltag*
+and *Debütanten* summed weeks of spending. The per-manager log is what the
+report's *Transferbilanz* already reads (`fetchTransferLog`, same cache entry);
+each entry is kept when it is after the **previous matchday's last kick-off**
+(`SeasonMatchday.end`), and a sale is closed against the manager's own last
+purchase of the player. The feed request is gone — nothing else here read it.
+A failed log drops that manager's deals and never the story.
+
+Everything new in the pub half — *Geisterelf*, *Kanonenfutter*,
+*Klumpenrisiko*, *Teuerste Bank*, *Linien-Vorschau*, *Rekordjagd*, the Orakel's
+titles — reads payloads that were already fetched. *Kriegskasse* reads row 4.
+They run through the same [concurrency limit of six](../../src/lib/limiter.ts).
 
 Row 8 is the only expensive one by payload rather than by count: ~100 kB each.
 It is the reader's eleven and never the league's, which is what keeps
@@ -316,6 +398,17 @@ Probed and built against the live API on **2026-12-04**, matchday 12 upcoming:
   against the same real data: *Lücken im Kader* and *Frühstarter* leave when it
   is live, and the rest of the pages change their footnote.
 - **Not a duel league** — see the warning above.
+- **The 2026-12-15 overhaul was not run live at all.** The probing token had
+  expired and Andreas chose to go on from the API docs rather than mint a new
+  one. Every fix and every new page is covered by
+  [`preview.test.ts`](../../src/lib/vorgluehen/preview.test.ts) and the
+  transfer window by
+  [`useVorgluehen.test.ts`](../../src/api/hooks/useVorgluehen.test.ts); the
+  copy was read off a synthetic five-manager league built from the test
+  fixture (one manager without an eleven, one with two empty slots, a
+  suspended and an injured starter, a buy, a sale). The transfer log's shape is
+  the one [the report](dritte-halbzeit.md) probed; its use here, cut at the
+  previous matchday's `end`, has not been seen against real data.
 - **Not in a browser.** The builders, the selection and the mapping were run
   against the real API through a throwaway harness; the page itself, the card
   on the Dritte Halbzeit page, and the shared PNG have been reasoned about and
@@ -339,11 +432,29 @@ that week. That is not a feature, it is a lottery.
 **The fix is on the pointcast side**: publish a frozen `kickoff` copy per
 matchday that survives the run moving on, e.g. `/v1/matchday/{md}/final.json`.
 That is [Andreas' own repo](https://github.com/fundreas/litbase-pointcast), so
-the decision is his. Until then the Orakel signs off by promising the check and
-the Dritte Halbzeit cannot keep the promise — which is noted here rather than
-left as a surprise.
+the decision is his. The Orakel used to sign off promising the check anyway;
+since 2026-12-15 it does not, and *Orakel gegen Wirklichkeit* stays open below.
 
 ## Offen
+
+- **Can a lineup still change once the matchday is live?** For players whose
+  club has not kicked off yet, the Kickbase app may allow it. If it does,
+  *Lücken im Kader* should stay once live (for slots whose candidates have not
+  played) instead of dropping out. Not guessed at — the page still drops out,
+  and the question is with Andreas.
+- **Orakel gegen Wirklichkeit** — marking last week's forecast in the report —
+  needs a frozen pointcast copy per matchday, which is a change in the
+  pointcast repo; see [Phase 2 is not buildable](#phase-2-is-not-buildable).
+- **The 2026-12-15 overhaul has not run against live data.** First things to
+  look at: the transfer window against a real week of deals (row 4 of the
+  fetch plan), *Geisterelf* and the Orakel's titles in league 13145405 (three
+  of five managers field fewer than eleven), and whether the running order
+  still opens on a mix of colours.
+- **Duel leagues, unverified**: whether `/ranking?dayNumber=N` for a *past*
+  matchday carries `hhoui` and `mdp` the way the report assumes; the
+  Formbarometer's duel figure; *In Reichweite*'s per-duel lines; the
+  Tabellenrechner's level, three and one-or-two cases. All drop to the classic
+  reading or out when a pairing is missing.
 
 - **The three duel pages and the duel-points ranking need a real duel league**,
   and so does probe 2. All of it is the same missing thing: a token that
