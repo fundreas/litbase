@@ -1,9 +1,10 @@
 import { ExportAvatar } from '@/components/dritte/ExportAvatar'
 import { useExportImages } from '@/components/dritte/exportImages'
 import { useCountUp } from '@/components/matchday/useCountUp'
+import { Pitch } from '@/components/squad/Pitch'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
-import type { Face, Figure } from '@/lib/story/types'
+import type { Face, Figure, LineupRow, LineupSlot } from '@/lib/story/types'
 import { delta, money, placement, points as fmtPoints } from '@/lib/format'
 
 /**
@@ -120,6 +121,27 @@ export function BigFigure({
   )
 }
 
+/** The picture of a face alone — on screen, or out of the export's map. */
+function FaceAvatar({ face, size }: { face: Face; size: number }) {
+  const exportImages = useExportImages()
+  return exportImages === null ? (
+    <Avatar
+      src={face.image}
+      name={face.name}
+      size={size}
+      square={face.square === true}
+    />
+  ) : (
+    <ExportAvatar
+      src={face.image}
+      name={face.name}
+      size={size}
+      square={face.square === true}
+      images={exportImages}
+    />
+  )
+}
+
 /** A manager's avatar or a club's crest, with the name beside it. */
 export function FaceBlock({
   face,
@@ -130,8 +152,6 @@ export function FaceBlock({
   size?: number
   align?: 'left' | 'center'
 }) {
-  const exportImages = useExportImages()
-
   return (
     <div
       className={cn(
@@ -153,22 +173,7 @@ export function FaceBlock({
             [exported card](./exportImages.ts) the image was already fetched
             and the fallback already decided, because a snapshot cannot wait
             for an `error` event. */}
-        {exportImages === null ? (
-          <Avatar
-            src={face.image}
-            name={face.name}
-            size={size}
-            square={face.square === true}
-          />
-        ) : (
-          <ExportAvatar
-            src={face.image}
-            name={face.name}
-            size={size}
-            square={face.square === true}
-            images={exportImages}
-          />
-        )}
+        <FaceAvatar face={face} size={size} />
       </span>
       <span className="min-w-0">
         {/* **A name truncates; a sentence wraps.** Half a name still names
@@ -226,6 +231,7 @@ export function StoryRow({
   bar,
   isViewer = false,
   tone,
+  onOpen,
 }: {
   face: Face
   value: string
@@ -233,9 +239,15 @@ export function StoryRow({
   bar?: number
   isViewer?: boolean
   tone?: 'positive' | 'negative'
+  /**
+   * The row opens a page of its own. It is then a **real button**, and the
+   * click stops at it: on a story page a click that bubbled on would also
+   * turn the page, and opening a row and moving on would be one gesture.
+   */
+  onOpen?: () => void
 }) {
-  return (
-    <li className="py-2">
+  const body = (
+    <>
       <div className="flex items-center gap-3">
         <FaceBlock face={{ ...face, isViewer }} size={36} />
         <span className={cn('ml-auto text-right', TRAILING)}>
@@ -261,6 +273,15 @@ export function StoryRow({
             </span>
           )}
         </span>
+        {onOpen !== undefined && (
+          <span
+            aria-hidden="true"
+            className="-mr-1 shrink-0 text-lg leading-none"
+            style={{ color: 'var(--dh-accent)' }}
+          >
+            ›
+          </span>
+        )}
       </div>
       {bar !== undefined && (
         <div
@@ -276,6 +297,23 @@ export function StoryRow({
           />
         </div>
       )}
+    </>
+  )
+
+  if (onOpen === undefined) return <li className="py-2">{body}</li>
+
+  return (
+    <li>
+      <button
+        type="button"
+        className="block w-full py-2 text-left transition-opacity hover:opacity-75"
+        onClick={(event) => {
+          event.stopPropagation()
+          onOpen()
+        }}
+      >
+        {body}
+      </button>
     </li>
   )
 }
@@ -406,5 +444,97 @@ function TallyGroupMark({ size }: { size: number }) {
         />
       )}
     </svg>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **An eleven in its formation** — the app's own [`Pitch`](../squad/Pitch.tsx)
+ * with four plain rows on it, attack at the top.
+ *
+ * Not the squad page's sized pitch: that one measures its box with a
+ * `ResizeObserver` to fit portraits and plates, and the exported copy of a
+ * card is rendered off-screen for one frame, where there is nothing to
+ * measure. Eleven faces in four rows fit a phone's width without any of it.
+ *
+ * The ink on the grass is fixed rather than the field's — the pitch is the
+ * same dark green on every field, and `lager`'s dark ink would vanish on it.
+ */
+export function LineupPitch({
+  formation,
+  rows,
+}: {
+  formation: string
+  rows: readonly LineupRow[]
+}) {
+  return (
+    <Pitch className="min-h-0">
+      <div className="flex flex-col gap-3 px-1 pt-7 pb-4">
+        <span
+          className="nums absolute top-2 left-3 text-xs font-black tracking-wide"
+          style={{ color: 'oklch(1 0 0 / 0.85)' }}
+        >
+          {formation}
+        </span>
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            aria-label={row.label}
+            className="flex justify-around gap-1"
+          >
+            {row.slots.map((slot) => (
+              <PitchSlot key={slot.id} slot={slot} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </Pitch>
+  )
+}
+
+/**
+ * One man on the grass: face, surname, points. A slot with a `tag` — *Bank*,
+ * a man who should have played — gets the accent ring and the tag under his
+ * points, because he is what the page is about.
+ */
+function PitchSlot({ slot }: { slot: LineupSlot }) {
+  const tagged = slot.tag !== undefined
+  return (
+    <div className="flex w-16 min-w-0 flex-col items-center gap-0.5 text-center">
+      <span
+        className="shrink-0 rounded-full"
+        style={{
+          boxShadow: tagged
+            ? '0 0 0 2px var(--dh-accent)'
+            : '0 0 0 1px oklch(1 0 0 / 0.35)',
+        }}
+      >
+        <FaceAvatar face={slot.face} size={36} />
+      </span>
+      <span
+        className="block w-full truncate text-[11px] leading-tight font-semibold"
+        style={{ color: 'oklch(0.98 0 0)' }}
+      >
+        {slot.face.name}
+      </span>
+      <span
+        className="nums text-xs leading-none font-black"
+        style={{ color: 'oklch(0.98 0 0)' }}
+      >
+        {slot.value}
+      </span>
+      {tagged && (
+        <span
+          className="mt-0.5 rounded-full px-1.5 py-px text-[10px] leading-tight font-bold"
+          style={{
+            backgroundColor: 'var(--dh-accent)',
+            color: 'oklch(0.2 0.03 270)',
+          }}
+        >
+          {slot.tag}
+        </span>
+      )}
+    </div>
   )
 }

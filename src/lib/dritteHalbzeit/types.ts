@@ -4,6 +4,7 @@ import type {
   DuoPage as StoryDuoPage,
   FinalePage as StoryFinalePage,
   IndexPage as StoryIndexPage,
+  LineupPage as StoryLineupPage,
   RankPage as StoryRankPage,
   StatPage as StoryStatPage,
   StoryBuilder,
@@ -297,6 +298,8 @@ export type {
   StatLine,
   TallyGroup,
   FinaleTitle,
+  LineupRow,
+  LineupSlot,
 } from '@/lib/story/types'
 
 /**
@@ -346,6 +349,7 @@ export type RankPage = StoryRankPage<PageGroup>
 export type TallyPage = StoryTallyPage<PageGroup>
 export type FinalePage = StoryFinalePage<PageGroup>
 export type IndexPage = StoryIndexPage<PageGroup>
+export type LineupPage = StoryLineupPage<PageGroup>
 export type ReportPage = StoryPage<PageGroup>
 
 /**

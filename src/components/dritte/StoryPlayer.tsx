@@ -62,6 +62,14 @@ import type { AnyStoryPage } from '@/lib/story/types'
  * builder, because nothing can know which pages were dropped until the
  * selection has run — see [`alleKarten`](../../lib/story/order.ts).
  *
+ * ## The page behind a row
+ *
+ * A ranking row may carry a `detail` page — *Hätte, hätte, Fahrradkette*
+ * opens each manager's perfect eleven that way. It is mounted as the page
+ * right after its ranking, so the segments grow by one, the share button
+ * exports it like any card, and the way back is the gesture that is always
+ * the way back.
+ *
  * ## Why the body is a component of its own
  *
  * Radix unmounts the portal when the dialog closes, so the page index lives
@@ -155,16 +163,41 @@ function Story({
    * where they came from and where the next row they want is.
    */
   const [extra, setExtra] = useState<AnyStoryPage | null>(null)
+
+  /**
+   * The page behind a ranking row the reader tapped — a manager's perfect
+   * eleven, say — and the page it was opened from.
+   *
+   * Mounted **directly after its parent**, the same trick as the extra above:
+   * one tap back, or one swipe, is the way to the ranking again, and a second
+   * row tapped there replaces it rather than stacking up.
+   */
+  const [detail, setDetail] = useState<{
+    page: AnyStoryPage
+    parentId: string
+  } | null>(null)
   const drag = useRef<{ x: number; y: number } | null>(null)
   /** A touch that travelled is a scroll or a swipe, never a tap. */
   const swallowClick = useRef(false)
 
   const overview = alleKarten(dropped)
-  const sequence: AnyStoryPage[] = [
+  const base: AnyStoryPage[] = [
     ...pages,
     ...(overview === null ? [] : [overview]),
     ...(extra === null ? [] : [extra]),
   ]
+  const parentAt =
+    detail === null
+      ? -1
+      : base.findIndex((entry) => entry.id === detail.parentId)
+  const sequence: AnyStoryPage[] =
+    detail === null || parentAt < 0
+      ? base
+      : [
+          ...base.slice(0, parentAt + 1),
+          detail.page,
+          ...base.slice(parentAt + 1),
+        ]
   const last = sequence.length - 1
 
   const go = (to: number) => {
@@ -176,9 +209,20 @@ function Story({
     const page = dropped.find((entry) => entry.id === id)
     if (page === undefined) return
     setExtra(page)
+    // A detail hangs off the page it was opened from; with a new extra that
+    // page may be gone, and the indices below assume none is mounted.
+    setDetail(null)
     // The overview is the second-to-last entry once an extra is mounted, so
     // the extra's own index is one past wherever the overview sits.
     setIndex(pages.length + 1)
+  }
+
+  /** Open the page behind a row, right after the page the row is on. */
+  const openDetail = (parentId: string, page: AnyStoryPage) => {
+    const at = base.findIndex((entry) => entry.id === parentId)
+    if (at < 0) return
+    setDetail({ page, parentId })
+    setIndex(at + 1)
   }
 
   useEffect(() => {
@@ -320,7 +364,14 @@ function Story({
           go(isBack ? index - 1 : index + 1)
         }}
       >
-        <StoryPage key={page.id} page={page} onSelect={openDropped} />
+        <StoryPage
+          key={page.id}
+          page={page}
+          onSelect={openDropped}
+          onOpen={(detailPage) => {
+            openDetail(page.id, detailPage)
+          }}
+        />
       </div>
     </div>
   )

@@ -153,6 +153,16 @@ export interface RankRow {
   bar?: number
   isViewer?: boolean
   tone?: 'positive' | 'negative'
+  /**
+   * **A page this row opens when it is tapped.**
+   *
+   * A ranking says *how much*; the page behind a row says *how* — the eleven
+   * a manager could have fielded, say. The player mounts it as the page after
+   * this one, so one tap back is the way home, and the row becomes a real
+   * button that does not also turn the page. Rows without one are drawn as
+   * before; the shared image never shows the affordance.
+   */
+  detail?: StoryPage<string>
 }
 
 /** An ordered list — of managers, or of players. */
@@ -222,6 +232,46 @@ export interface IndexPage<
   entries: IndexEntry[]
 }
 
+/** One player on a {@link LineupPage}'s pitch. */
+export interface LineupSlot {
+  id: string
+  face: Face
+  /** His points, spelled out. */
+  value: string
+  /**
+   * A short mark beside him — *Bank* for a man who sat out the day he was
+   * needed. A slot with a tag is drawn picked out, because it is the story.
+   */
+  tag?: string
+}
+
+/** One line of the eleven, from the pitch's top: attack, midfield, defence, keeper. */
+export interface LineupRow {
+  label: string
+  slots: LineupSlot[]
+}
+
+/**
+ * **An eleven, drawn in its formation.**
+ *
+ * The page behind a row — a manager's best possible eleven — rather than a
+ * page of the story itself. Four rows on a pitch, a figure, a few lines, and
+ * the men who would have had to make way under it.
+ */
+export interface LineupPage<
+  TGroup extends string,
+> extends StoryPageBase<TGroup> {
+  shape: 'lineup'
+  figure: Figure
+  /** `3-4-3`, drawn on the pitch. */
+  formation: string
+  /** Attack first, keeper last — the pitch read from the top. */
+  rows: LineupRow[]
+  lines: StatLine[]
+  /** Who would have had to make way, as small rows under the pitch. */
+  out?: { label: string; rows: RankRow[] }
+}
+
 export type StoryPage<TGroup extends string> =
   | StatPage<TGroup>
   | DuoPage<TGroup>
@@ -229,6 +279,7 @@ export type StoryPage<TGroup extends string> =
   | TallyPage<TGroup>
   | FinalePage<TGroup>
   | IndexPage<TGroup>
+  | LineupPage<TGroup>
 
 /**
  * **One page of the story, or nothing.**

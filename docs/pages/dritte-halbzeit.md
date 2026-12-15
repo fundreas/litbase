@@ -154,6 +154,7 @@ answers:
 | **Ein-Mann-Show** | League | KB-Punkte | Largest share of a manager's points from one player | fewer than two managers scored |
 | **Bankdrama** | League | KB-Punkte | Points left on the bench, and the worst single benching — measured against the weakest starter at a position the benched man could legally have taken | nobody benched a scorer |
 | **Was wäre wenn** | Me | KB-Punkte | The best eleven the viewer's squad could have fielded, over all ten formations, and where it would have placed | positions unresolved, or the real eleven already was the best one |
+| **Hätte, hätte, Fahrradkette** 🚲 | League | KB-Punkte | **The league's perfect elevens**: per manager the best eleven their squad could have fielded over all ten formations, ranked best first, with the real score and the gap beside it. The figure is the biggest gap, the note the closest to perfect. **Each row opens that manager's eleven** — see [The page behind a row](#the-page-behind-a-row) | fewer than three managers can be computed — see below |
 | **Lückenbüßer** | League | KB-Punkte | Points handed back for empty slots, −100 each | every lineup was full |
 | **Protzkader und Sparfüchse** | League | Euro | Squad value at kick-off, with points per million beside it | fewer than two managers played |
 | **Kursrakete und Absturz** | League | Euro | Squad value `N-1` → `N` — the whole squad, so buying and selling moves it too | no previous matchday |
@@ -209,6 +210,56 @@ Two rules run through all of them:
   on Bankdrama, because that is the page about them.
 - **The viewer is worth points of priority.** A ranking the reader tops or
   props up is a better page than the same ranking with them in the middle.
+
+### The page behind a row
+
+*Was wäre wenn* asks the reader alone what their best eleven was worth;
+**Hätte, hätte, Fahrradkette** —
+[`perfekteElf.ts`](../../src/lib/dritteHalbzeit/perfekteElf.ts) — asks
+every manager, with the same brute force
+([`perfectEleven`](../../src/lib/dritteHalbzeit/helpers.ts)). *Bankdrama*
+counts the bench's points whether or not a legal formation could have used
+them; this page only counts what one could.
+
+- **Sorted by the perfect eleven's points**, best first. Andreas asked for
+  "sorted" without naming the key, and the figure and the note carry the other
+  ranking — the biggest gap and the smallest.
+- **The real score is `mdp`**, empty-slot penalties included; the perfect
+  eleven has no empty slots. A manager whose gap is partly −100 per hole reads
+  *1 Platz leer, …* under the name, and the line under that names the best
+  benched scorer the perfect eleven would have played.
+- **Ties go to what was actually done**: a benched man level with a starter
+  stays benched, and a formation level with the one played does not replace
+  it. So the perfect eleven differs from the real one only where it scores
+  more.
+- **Duel leagues** stay on Kickbase points, and a row adds *Duell um 12
+  verloren* when the gap was bigger than the margin of a lost duel.
+- **Left out**: a manager whose squad has under 70 % of positions known (the
+  line pages' threshold), or **any player with points and no position** — a
+  scorer the brute force cannot place might belong in the eleven. Positions
+  on a past matchday come from the pointcast file, which lists the top 100
+  per position only. Fewer than three managers left drops the page.
+
+**A tap on a row opens that manager's eleven** — any manager's, not only the
+reader's. The rank row carries an optional `detail` page
+([`RankRow`](../../src/lib/story/types.ts)), which makes it a real button whose
+click stops before the player's page-turn layer, and the player mounts the
+page **directly after the ranking**: one tap on the left third, or one swipe,
+is the way back, and the segments grow by one while it is open. Tapping a
+second row replaces it. Nothing else uses `detail`, so the Vorglühen is
+unchanged.
+
+The page behind it is the seventh shape, `lineup`: the eleven on the app's
+[`Pitch`](../../src/components/squad/Pitch.tsx) in four rows, attack at the
+top, with the formation in the corner; men who sat on the **Bank** that day
+picked out with the accent ring and a tag; the formation set against the one
+played (*4-3-3 statt 4-4-2*); and *Hätten Platz machen müssen* — the
+starters it drops — under it. It is shareable like any card. The ranking's
+own PNG shows plain rows: no chevrons, no buttons.
+
+It is not the squad page's sized pitch, which measures its box with a
+`ResizeObserver` — the exported copy is rendered off-screen for one frame and
+has nothing to measure.
 
 ### Something for everyone
 
@@ -506,7 +557,8 @@ Each field carries its own ink, because `lager` is the one light field and a
 constant ink would be illegible on it.
 
 **Five page shapes between thirty builders** — `stat`, `duo`, `rank`, `tally`
-and `finale`. A report whose every page is its own layout is one nobody can
+and `finale` — plus two that are navigation: `index` (*Alle Karten*) and
+`lineup`, the eleven behind a row of *Hätte, hätte, Fahrradkette*. A report whose every page is its own layout is one nobody can
 read at speed; what should change from page to page is the number, not where to
 look for it.
 
@@ -588,6 +640,7 @@ Two things had to be true for that to work on a phone, and neither was:
 | → / ← | forward / back |
 | Escape, or ✗ | leave |
 | A row of *Alle Karten* | open that card |
+| A row with a › | open the page behind it, mounted as the next page |
 | The share button, top right | [hand this card over as a PNG](#teilen) |
 
 The segments at the top are a **progress bar, not a control**. They were tap
@@ -806,6 +859,16 @@ different report.
   classic league of five, matchdays 6, 7 and 12 — and the counts are those of
   one matchday. Still unseen: a **duel** league (the account has none), so
   the duel honours and the *duellpunktgleich* gaps are unit-tested only.
+- **Hätte, hätte, Fahrradkette has not been run against a live league**, and
+  neither the card nor the tap has been seen in a browser: the agent token had
+  expired and Andreas chose to skip the live run. It is unit-tested
+  ([`perfekteElf.test.ts`](../../src/lib/dritteHalbzeit/perfekteElf.test.ts),
+  [`StoryPlayer.test.tsx`](../../src/components/dritte/StoryPlayer.test.tsx)).
+  The two things to look at first: how many managers survive the
+  *no scorer without a position* rule on a past matchday — the pointcast file
+  lists only the top 100 per position, so a bench man on a few points may be
+  unplaceable — and whether `mdp` equals the eleven's points less the
+  empty-slot penalty, which the gap assumes.
 - **Positions on a past matchday.** `teamcenter` drops `pos`, pointcast lists
   only players who scored, so a league with many unused starters falls under
   the 70 % the line pages need and gets none of the four.

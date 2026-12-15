@@ -40,6 +40,7 @@ import type {
   StatLine,
   TallyGroup,
 } from '@/lib/dritteHalbzeit/types'
+import { haetteHaette } from '@/lib/dritteHalbzeit/perfekteElf'
 import { delta, money, placement, points as fmtPoints } from '@/lib/format'
 import { PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
 
@@ -1722,6 +1723,7 @@ export const PAGE_BUILDERS: readonly PageBuilder[] = [
   einMannShow,
   bankdrama,
   wasWaereWenn,
+  haetteHaette,
   nullnummern,
   lueckenbuesser,
   protzkader,

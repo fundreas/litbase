@@ -1,4 +1,9 @@
-import { FORMATIONS, LINEUP_SIZE, PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
+import {
+  FORMATIONS,
+  LINEUP_SIZE,
+  PENALTY_PER_EMPTY_SLOT,
+  type Formation,
+} from '@/lib/lineup'
 import {
   bucketOf,
   type EventCategory,
@@ -180,10 +185,20 @@ export function emptySlotCostOf(manager: ReportManager): number {
  * case the API forces on a past matchday: `teamcenter` drops `pos`, so the
  * fallback is the current squad, and a player transferred away since is in
  * neither. A perfect eleven built out of guesses is worse than no page.
+ *
+ * **Ties go to what was actually done.** Pass the squad fielded-first and a
+ * benched man level with a starter stays on the bench, because the sort is
+ * stable; pass `prefer`, the formation that was played, and a formation level
+ * with it on points does not replace it. Either way the perfect eleven differs
+ * from the real one only where it scores more — which is what the
+ * [league card](./perfekteElf.ts) marks as the story.
  */
 export function perfectEleven(
   squad: readonly ReportPlayer[],
-): { players: ReportPlayer[]; points: number } | undefined {
+  prefer?: Formation,
+):
+  | { players: ReportPlayer[]; points: number; formation: Formation }
+  | undefined {
   const known = squad.filter((player) => player.position !== undefined)
   if (known.length < LINEUP_SIZE) return undefined
 
@@ -195,7 +210,9 @@ export function perfectEleven(
   }
   if (byPosition.gk.length === 0) return undefined
 
-  let best: { players: ReportPlayer[]; points: number } | undefined
+  let best:
+    | { players: ReportPlayer[]; points: number; formation: Formation }
+    | undefined
 
   for (const formation of FORMATIONS) {
     if (
@@ -212,8 +229,17 @@ export function perfectEleven(
       ...byPosition.fwd.slice(0, formation.fwd),
     ]
     const total = players.reduce((sum, player) => sum + player.points, 0)
-    if (best === undefined || total > best.points) {
-      best = { players, points: total }
+    const isPreferred =
+      prefer !== undefined &&
+      prefer.def === formation.def &&
+      prefer.mid === formation.mid &&
+      prefer.fwd === formation.fwd
+    if (
+      best === undefined ||
+      total > best.points ||
+      (total === best.points && isPreferred)
+    ) {
+      best = { players, points: total, formation }
     }
   }
 

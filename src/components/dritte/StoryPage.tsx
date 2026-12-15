@@ -2,6 +2,7 @@ import {
   BigFigure,
   CAPTION,
   FaceBlock,
+  LineupPitch,
   StoryLine,
   StoryRow,
   Tally,
@@ -26,12 +27,15 @@ import type { AnyStoryPage, DuoSide } from '@/lib/story/types'
  *
  * The sixth shape, `index`, is the odd one: *Alle Karten* is navigation, so
  * its rows are real buttons and its body is read from the top rather than
- * weighted to the foot.
+ * weighted to the foot. The seventh, `lineup`, is never a page of the story
+ * by itself: it is what a ranking row with a `detail` opens — an eleven on a
+ * pitch.
  */
 export function StoryPage({
   page,
   variant = 'screen',
   onSelect,
+  onOpen,
 }: {
   page: AnyStoryPage
   /**
@@ -39,6 +43,12 @@ export function StoryPage({
    * has rows to tap, so every other page ignores it.
    */
   onSelect?: (id: string) => void
+  /**
+   * What a ranking row with a `detail` page opens — see
+   * [`RankRow`](../../lib/story/types.ts). Without it, and always in the
+   * exported image, such a row is drawn as an ordinary one.
+   */
+  onOpen?: (page: AnyStoryPage) => void
   /**
    * `export` is the same card laid out for
    * [the shared image](./StoryExportCard.tsx): no viewport to fill and no
@@ -177,7 +187,11 @@ export function StoryPage({
               page.shape === 'index' ? 'justify-start' : 'justify-end',
             )}
           >
-            <Body page={page} onSelect={onSelect} />
+            <Body
+              page={page}
+              onSelect={onSelect}
+              onOpen={isExport ? undefined : onOpen}
+            />
           </div>
         </div>
 
@@ -202,9 +216,11 @@ const MEDALS = ['🥇', '🥈', '🥉'] as const
 function Body({
   page,
   onSelect,
+  onOpen,
 }: {
   page: AnyStoryPage
   onSelect?: (id: string) => void
+  onOpen?: (page: AnyStoryPage) => void
 }) {
   switch (page.shape) {
     case 'stat':
@@ -284,18 +300,68 @@ function Body({
             <BigFigure figure={page.figure} size="md" />
           )}
           <ul className="flex flex-col">
-            {page.rows.map((row) => (
-              <StoryRow
-                key={row.id}
-                face={row.face}
-                value={row.value}
-                secondary={row.secondary}
-                bar={row.bar}
-                isViewer={row.isViewer === true}
-                tone={row.tone}
-              />
-            ))}
+            {page.rows.map((row) => {
+              const detail = row.detail
+              return (
+                <StoryRow
+                  key={row.id}
+                  face={row.face}
+                  value={row.value}
+                  secondary={row.secondary}
+                  bar={row.bar}
+                  isViewer={row.isViewer === true}
+                  tone={row.tone}
+                  onOpen={
+                    detail === undefined || onOpen === undefined
+                      ? undefined
+                      : () => {
+                          onOpen(detail)
+                        }
+                  }
+                />
+              )
+            })}
           </ul>
+        </div>
+      )
+
+    case 'lineup':
+      return (
+        <div className="flex flex-col gap-4">
+          <BigFigure figure={page.figure} size="md" />
+          <LineupPitch formation={page.formation} rows={page.rows} />
+          {page.lines.length > 0 && (
+            <ul className="flex flex-col">
+              {page.lines.map((line, index) => (
+                <StoryLine key={index} {...line} />
+              ))}
+            </ul>
+          )}
+          {page.out !== undefined && page.out.rows.length > 0 && (
+            <div>
+              <p
+                className="border-t pt-3 text-xs font-semibold tracking-wide uppercase"
+                style={{
+                  borderColor: 'var(--dh-line)',
+                  color: 'var(--dh-dim)',
+                }}
+              >
+                {page.out.label}
+              </p>
+              <ol className="flex flex-col">
+                {page.out.rows.map((row) => (
+                  <StoryRow
+                    key={row.id}
+                    face={row.face}
+                    value={row.value}
+                    secondary={row.secondary}
+                    isViewer={row.isViewer === true}
+                    tone={row.tone}
+                  />
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
       )
 

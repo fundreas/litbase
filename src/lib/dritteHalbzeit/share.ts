@@ -131,6 +131,11 @@ function facesOf(page: AnyStoryPage): Face[] {
     // offered for sharing anyway.
     case 'index':
       return []
+    case 'lineup':
+      return [
+        ...page.rows.flatMap((row) => row.slots.map((slot) => slot.face)),
+        ...(page.out?.rows ?? []).map((row) => row.face),
+      ]
   }
 }
 
@@ -167,7 +172,8 @@ function freezeFigure(figure: Figure): Figure {
  */
 export function freezePage<TPage extends AnyStoryPage>(page: TPage): TPage {
   switch (page.shape) {
-    case 'stat': {
+    case 'stat':
+    case 'lineup': {
       const figure = freezeFigure(page.figure)
       return figure === page.figure ? page : { ...page, figure }
     }
