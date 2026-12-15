@@ -986,20 +986,17 @@ describe('duel pages', () => {
     expect(serienAufDemSpiel(duelLeague().input)).toBeNull()
   })
 
-  it('names a run of three', () => {
-    const { input } = duelLeague()
-    const withSeasons = {
-      ...input,
-      managers: input.managers.map((entry, index) => ({
-        ...entry,
-        season: [9, 10, 11].map((day) => ({
-          day,
-          points: index === 0 ? 400 : 200,
-        })),
-      })),
-    }
+  it('names a run of three, off the real pairings', () => {
+    const { input, me, foe } = duelLeague()
+    const history = [9, 10, 11].map((day) => ({
+      day,
+      byManagerId: new Map([
+        [me.id, { points: 400, opponentId: foe.id }],
+        [foe.id, { points: 200, opponentId: me.id }],
+      ]),
+    }))
 
-    const page = serienAufDemSpiel(withSeasons)
+    const page = serienAufDemSpiel({ ...input, duelHistory: history })
     expect((page as RankPage).rows[0]?.value).toBe('3 Duellsiege in Folge')
   })
 })
@@ -1938,5 +1935,183 @@ describe('spotlight means striking', () => {
         league({ viewerId: me.id, managers: [me], squads: { [me.id]: squad } }),
       )?.spotlight,
     ).toBeUndefined()
+  })
+})
+
+/* -------------------------------------------------------------------------- */
+/* Phase 4 — duel leagues                                                     */
+/* -------------------------------------------------------------------------- */
+
+describe('duel leagues — real past pairings', () => {
+  /**
+   * Four managers. This week A plays B. In the past A played C and D and lost
+   * every time, while scoring more than B — replaying the past against this
+   * week's pairing called that a run of wins.
+   */
+  function fourWay() {
+    const [a, b, c, d] = [
+      manager({ isViewer: true, name: 'A' }),
+      manager({ name: 'B' }),
+      manager({ name: 'C' }),
+      manager({ name: 'D' }),
+    ]
+    const days = [8, 9, 10, 11]
+    const scores = { a: 300, b: 200, c: 400, d: 400 }
+    const season = (points: number) => days.map((day) => ({ day, points }))
+    const history = days.map((day) => ({
+      day,
+      byManagerId: new Map([
+        [a.id, { points: scores.a, opponentId: day % 2 === 0 ? c.id : d.id }],
+        [b.id, { points: scores.b, opponentId: day % 2 === 0 ? d.id : c.id }],
+        [c.id, { points: scores.c, opponentId: day % 2 === 0 ? a.id : b.id }],
+        [d.id, { points: scores.d, opponentId: day % 2 === 0 ? b.id : a.id }],
+      ]),
+    }))
+    const managers = [
+      { ...a, season: season(scores.a), duel: { opponentId: b.id, points: 0 } },
+      { ...b, season: season(scores.b), duel: { opponentId: a.id, points: 0 } },
+      {
+        ...c,
+        season: season(scores.c),
+        duel: { opponentId: d.id, points: 24 },
+      },
+      {
+        ...d,
+        season: season(scores.d),
+        duel: { opponentId: c.id, points: 24 },
+      },
+    ]
+    const input = league({
+      viewerId: a.id,
+      isDuelMode: true,
+      managers,
+      squads: Object.fromEntries(
+        managers.map((entry) => [entry.id, eleven(entry.id)]),
+      ),
+    })
+    return { input, history, a, b }
+  }
+
+  it('reads losses where the losses were', () => {
+    const { input, history, a } = fourWay()
+    const page = serienAufDemSpiel({
+      ...input,
+      duelHistory: history,
+    }) as RankPage
+    const row = page.rows.find((entry) => entry.id === a.id)
+    expect(row?.value).toBe('4 Duellniederlagen in Folge')
+  })
+
+  it('says “mindestens” when the run fills the whole window', () => {
+    const { input, history, a } = fourWay()
+    const longer = [
+      {
+        day: 7,
+        byManagerId: history[0]?.byManagerId ?? new Map(),
+      },
+      ...history,
+    ]
+    const page = serienAufDemSpiel({
+      ...input,
+      duelHistory: longer,
+    }) as RankPage
+    expect(page.rows.find((entry) => entry.id === a.id)?.value).toBe(
+      'mindestens 5 Duellniederlagen in Folge',
+    )
+  })
+
+  it('falls back to the classic reading without past pairings', () => {
+    const { input } = fourWay()
+    const page = serienAufDemSpiel(input)
+    expect(page?.note ?? '').not.toContain('Duell')
+  })
+
+  it('prints the duel points the form is ranked by', () => {
+    const { input, history } = fourWay()
+    const page = formbarometer({
+      ...input,
+      duelHistory: history,
+    }) as DuoPage
+    // C and D won all three of the last matchdays; A and B lost all three.
+    expect(page.left.figure.value).toBe(9)
+    expect(page.right.figure.value).toBe(0)
+    expect(page.left.label).toBe('Duellpunkte aus 3 Spielen')
+  })
+
+  it('reads form as an average when the pairings are missing', () => {
+    const { input } = fourWay()
+    const page = formbarometer(input) as DuoPage
+    expect(page.left.label).toBe('im Schnitt')
+  })
+})
+
+describe('In Reichweite — duel leagues', () => {
+  it('gives a level gap in Kickbase points and asks about each duel', () => {
+    const me = manager({ isViewer: true, name: 'Ich', seasonPoints: 900 })
+    const above = manager({ name: 'Oben', seasonPoints: 1000 })
+    const below = manager({ name: 'Unten', seasonPoints: 800 })
+    const foe = manager({ name: 'Gegner', seasonPoints: 100 })
+    const managers = [
+      { ...me, duel: { opponentId: foe.id, points: 9 } },
+      { ...above, duel: { opponentId: below.id, points: 9 } },
+      { ...below, duel: { opponentId: above.id, points: 6 } },
+      { ...foe, duel: { opponentId: me.id, points: 0 } },
+    ]
+    const page = inReichweite(
+      league({
+        viewerId: me.id,
+        isDuelMode: true,
+        managers,
+        squads: Object.fromEntries(
+          managers.map((entry) => [entry.id, eleven(entry.id)]),
+        ),
+      }),
+    ) as StatPage
+    const value = (label: string) =>
+      page.lines.find((line) => line.label === label)?.value
+
+    expect(value('Auf Oben fehlen')).toBe('100 Pkt · duellpunktgleich')
+    expect(value('Vorsprung auf Unten')).toBe('3 Duellpunkte')
+    expect(value('Dein Duell gegen Gegner')).toBe('0 Pkt laut Modell')
+    expect(value('Oben gegen Unten')).toBeDefined()
+    expect(page.lines.some((line) => line.label.includes('Vergleich'))).toBe(
+      false,
+    )
+  })
+})
+
+describe('Tabellenrechner — duel leagues', () => {
+  function pair(abovePoints: number, belowPoints: number) {
+    const me = manager({ isViewer: true, name: 'Vorn', seasonPoints: 1000 })
+    const other = manager({ name: 'Hinten', seasonPoints: 900 })
+    return tabellenrechner(
+      league({
+        viewerId: me.id,
+        isDuelMode: true,
+        managers: [
+          { ...me, duel: { points: abovePoints } },
+          { ...other, duel: { points: belowPoints } },
+        ],
+        squads: { [me.id]: eleven(me.id), [other.id]: eleven(other.id) },
+      }),
+    ) as RankPage | null
+  }
+
+  it('calls a gap of three drawing level, not passing', () => {
+    expect(pair(12, 9)?.rows[0]?.face.sub).toBe('kann Vorn einholen')
+  })
+
+  it('never reads 0 Duellpunkte zurück', () => {
+    const row = pair(12, 12)?.rows[0]
+    expect(row?.value).toBe('100 Pkt · duellpunktgleich zurück')
+    expect(row?.value).not.toContain('0 Duellpunkte')
+  })
+
+  it('lets a gap of two be passed', () => {
+    expect(pair(12, 10)?.rows[0]?.face.sub).toBe('kann an Vorn vorbei')
+  })
+
+  it('drops a gap of four', () => {
+    expect(pair(13, 9)).toBeNull()
   })
 })

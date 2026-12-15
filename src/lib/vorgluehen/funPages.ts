@@ -29,6 +29,7 @@ import type {
   PreviewManager,
   PreviewPlayer,
 } from '@/lib/vorgluehen/types'
+import { DUEL_HISTORY_WINDOW } from '@/lib/vorgluehen/types'
 import type { RankRow } from '@/lib/story/types'
 
 /**
@@ -74,9 +75,13 @@ const MIN_RUN = 3
  * lose.
  */
 export const serienAufDemSpiel: PreviewBuilder = (input) => {
-  const series = input.isDuelMode
-    ? duelOutcomes(input)
-    : (placementOutcomes(input, 1) ?? placementOutcomes(input, 3))
+  /* A duel league reads its real past pairings; where they could not be had
+     it falls back to the classic reading — winning the matchday — rather
+     than inventing duel results. */
+  const series =
+    (input.isDuelMode ? duelOutcomes(input) : undefined) ??
+    placementOutcomes(input, 1) ??
+    placementOutcomes(input, 3)
   if (series === undefined) return null
 
   const runs = input.managers
@@ -106,7 +111,11 @@ export const serienAufDemSpiel: PreviewBuilder = (input) => {
     return {
       id: entry.manager.id,
       face: managerFace(entry.manager),
-      value: `${String(length)} ${length === 1 ? unit.one : unit.many} in Folge`,
+      value: `${
+        series.capped !== undefined && length >= series.capped
+          ? 'mindestens '
+          : ''
+      }${String(length)} ${length === 1 ? unit.one : unit.many} in Folge`,
       secondary:
         opponent === undefined
           ? 'steht wieder auf dem Spiel'
@@ -138,11 +147,14 @@ export const serienAufDemSpiel: PreviewBuilder = (input) => {
           : `${best.manager.name} verliert seit ${String(-best.run)} Spieltagen`,
       animate: true,
     },
-    note: input.isDuelMode
-      ? 'Ein Sieg ist ein gewonnenes Duell.'
-      : series.wins.one === 'Spieltagssieg'
-        ? 'Ein Sieg ist ein gewonnener Spieltag.'
-        : 'Gezählt wird, wer es aufs Podest geschafft hat.',
+    note:
+      series.wins.one === 'Duellsieg'
+        ? series.capped
+          ? `Ein Sieg ist ein gewonnenes Duell. Zurückgeschaut wird ${String(series.capped)} Spieltage weit.`
+          : 'Ein Sieg ist ein gewonnenes Duell.'
+        : series.wins.one === 'Spieltagssieg'
+          ? 'Ein Sieg ist ein gewonnener Spieltag.'
+          : 'Gezählt wird, wer es aufs Podest geschafft hat.',
   }
 }
 
@@ -152,52 +164,56 @@ interface Outcomes {
   outcomes: Map<number, Map<string, boolean>>
   wins: { one: string; many: string }
   losses: { one: string; many: string }
+  /**
+   * How many matchdays the series reaches back, where that is a limit rather
+   * than the season — the duel history is fetched for a window, so a run as
+   * long as the window may be longer.
+   */
+  capped?: number
 }
 
 /**
- * **Every played matchday's duel results**, as `day → managerId → won`.
+ * **Every fetched matchday's duel results**, as `day → managerId → won`,
+ * off the pairings those matchdays **actually had**.
  *
- * Derived from the two managers' points rather than read off `hhmp`, for the
- * reason the report gives: `hhmp` has one value nobody has ever observed, and
- * a draw is only *presumably* `1`. Comparing the scores is a comparison the
- * app can defend.
+ * This used to replay every past score against *this* week's pairing, which
+ * produced runs that never happened — a manager "beat" this week's opponent
+ * on matchdays the two never met. The real pairings come off each past
+ * matchday's standings, which the fan-out fetches in a duel league for the
+ * last five matchdays; see [`duelHistory`](./types.ts). Undefined without
+ * them, and the page falls back to the classic reading.
  *
- * The pairings of *earlier* matchdays are not fetched here — the standings
- * carry only this matchday's `hhoui` — so the run is measured against the
- * pairing that stands today. That is right for "can this streak continue",
- * which is what the page asks, and wrong for a historical record, which it
- * does not claim to be.
+ * A result is the two scores compared rather than `hhmp`, for the reason the
+ * report gives: `hhmp` has one value nobody has ever observed. A draw has no
+ * entry, and so ends a run either way.
  */
 function duelOutcomes(input: PreviewInput): Outcomes | undefined {
-  const pairs = duelPairs(input)
-  if (pairs.length === 0) return undefined
-
-  const byDay = new Map<number, Map<string, number>>()
-  for (const manager of input.managers) {
-    for (const entry of manager.season) {
-      const day = byDay.get(entry.day) ?? new Map<string, number>()
-      day.set(manager.id, entry.points)
-      byDay.set(entry.day, day)
-    }
-  }
+  const history = input.duelHistory
+  if (history === undefined || history.length < MIN_RUN) return undefined
 
   const outcomes = new Map<number, Map<string, boolean>>()
-  for (const [day, points] of byDay) {
+  for (const day of history) {
+    if (day.day >= input.day) continue
     const result = new Map<string, boolean>()
-    for (const pair of pairs) {
-      const a = points.get(pair.a.id)
-      const b = points.get(pair.b.id)
-      if (a === undefined || b === undefined || a === b) continue
-      result.set(pair.a.id, a > b)
-      result.set(pair.b.id, b > a)
+    for (const [managerId, own] of day.byManagerId) {
+      if (own.opponentId === undefined) continue
+      const opponent = day.byManagerId.get(own.opponentId)
+      if (opponent === undefined || opponent.points === own.points) continue
+      result.set(managerId, own.points > opponent.points)
     }
-    outcomes.set(day, result)
+    outcomes.set(day.day, result)
   }
+  if (outcomes.size < MIN_RUN) return undefined
 
   return {
     outcomes,
     wins: { one: 'Duellsieg', many: 'Duellsiege' },
     losses: { one: 'Duellniederlage', many: 'Duellniederlagen' },
+    /* Only a limit when the window was full and the season is longer than
+       it: a run as long as the window may have started before it. */
+    ...(outcomes.size >= DUEL_HISTORY_WINDOW && Math.min(...outcomes.keys()) > 1
+      ? { capped: outcomes.size }
+      : {}),
   }
 }
 
