@@ -3,12 +3,22 @@ import { describe, expect, it } from 'vitest'
 import { GROUP_LIMIT, STORY_LENGTH } from '@/lib/story/order'
 import { dasWiegen, favoritensturz, topduell } from '@/lib/vorgluehen/duelPages'
 import {
+  geisterelf,
   kaderumbau,
+  kanonenfutter,
+  klumpenrisiko,
   neuInDerElf,
   serienAufDemSpiel,
+  teuersteBank,
 } from '@/lib/vorgluehen/funPages'
 import {
+  kriegskasse,
+  linienVorschau,
+  rekordjagd,
+} from '@/lib/vorgluehen/insightPages'
+import {
   arrival,
+  departure,
   eleven,
   fixture,
   forecast,
@@ -332,7 +342,7 @@ describe('Bank-Dilemma', () => {
     ).toBeNull()
   })
 
-  it('names the swap when the bench is better', () => {
+  it('calls it a swap when the formation can stay', () => {
     const me = manager({ isViewer: true })
     const squad = eleven(me.id, 50)
     const weak = squad.find((one) => one.position === 'mid')
@@ -353,7 +363,8 @@ describe('Bank-Dilemma', () => {
 
     expect(page?.id).toBe('bank-dilemma')
     expect((page as StatPage).figure.value).toBe(150)
-    expect((page as StatPage).lines[0]?.label).toBe('Rein: Bankspieler')
+    expect((page as StatPage).lines[0]?.label).toBe('Rein: Bankspieler · MF')
+    expect(page?.title).toBe('Auf der Bank liegt mehr')
     expect(weak).toBeDefined()
   })
 })
@@ -1286,5 +1297,530 @@ describe('Das Orakel — no promise it cannot keep', () => {
   it('does not promise the report will mark it', () => {
     const { input } = quietLeague()
     expect(orakel(input)?.note).not.toContain('Dritte Halbzeit')
+  })
+})
+
+/* -------------------------------------------------------------------------- */
+/* Phase 2 — the pub half                                                     */
+/* -------------------------------------------------------------------------- */
+
+describe('Geisterelf', () => {
+  it('drops out when every eleven is full and fit', () => {
+    expect(geisterelf(quietLeague().input)).toBeNull()
+  })
+
+  it('names the man who will not play, and the manager with no eleven', () => {
+    const me = manager({ isViewer: true })
+    const sloppy = manager({ name: 'Schlampig' })
+    const absent = manager({ name: 'Abwesend', fieldedCount: 0 })
+    const squad = eleven(sloppy.id, 100)
+    const first = squad[0]
+    if (first !== undefined) {
+      squad[0] = {
+        ...first,
+        name: 'Gesperrt',
+        forecast: forecast({ status: 'suspended', expected: 0 }),
+      }
+    }
+    const page = geisterelf(
+      league({
+        viewerId: me.id,
+        managers: [me, sloppy, absent],
+        squads: {
+          [me.id]: eleven(me.id),
+          [sloppy.id]: squad,
+          [absent.id]: eleven(absent.id).map((one) => ({
+            ...one,
+            isFielded: false,
+          })),
+        },
+      }),
+    ) as RankPage
+
+    expect(page.rows[0]?.value).toBe('keine Elf')
+    expect(page.rows[1]?.secondary).toBe('Gesperrt (gesperrt)')
+    expect(page.figure?.value).toBe(12)
+  })
+})
+
+describe('Kanonenfutter und Schützenfest', () => {
+  function table(withPlaces: boolean) {
+    const me = manager({ isViewer: true, name: 'Ich' })
+    const other = manager({ name: 'Du' })
+    const third = manager({ name: 'Er' })
+    const at = (managerId: string, teamId: string) =>
+      eleven(managerId, 100, { teamId })
+    return league({
+      viewerId: me.id,
+      managers: [me, other, third],
+      teams: [
+        { id: 't1', name: 'Spitze', ...(withPlaces ? { tablePlace: 1 } : {}) },
+        { id: 't2', name: 'Gegner', ...(withPlaces ? { tablePlace: 9 } : {}) },
+        { id: 't3', name: 'Keller', ...(withPlaces ? { tablePlace: 18 } : {}) },
+        { id: 't4', name: 'Gast', ...(withPlaces ? { tablePlace: 5 } : {}) },
+      ],
+      squads: {
+        [me.id]: at(me.id, 't2'),
+        [other.id]: at(other.id, 't4'),
+        [third.id]: at(third.id, 't1'),
+      },
+      fixtures: [
+        fixture({ homeTeamId: 't1', awayTeamId: 't2' }),
+        fixture({ homeTeamId: 't3', awayTeamId: 't4' }),
+      ],
+    })
+  }
+
+  it('drops out when the table is not known', () => {
+    expect(kanonenfutter(table(false))).toBeNull()
+  })
+
+  it('sends the right managers to the leader and to the bottom', () => {
+    const page = kanonenfutter(table(true)) as DuoPage
+    expect(page.right.face.name).toBe('Ich')
+    expect(page.right.label).toBe('gegen Spitze')
+    expect(page.left.face.name).toBe('Du')
+    expect(page.left.figure.value).toBe(11)
+  })
+})
+
+describe('Klumpenrisiko', () => {
+  it('names the player carrying the biggest share', () => {
+    const { me, other } = quietLeague()
+    const squad = eleven(other.id, 50)
+    const first = squad[0]
+    if (first !== undefined) {
+      squad[0] = {
+        ...first,
+        name: 'Last',
+        forecast: forecast({ expected: 500 }),
+      }
+    }
+    const page = klumpenrisiko(
+      league({
+        viewerId: me.id,
+        managers: [me, other],
+        squads: { [me.id]: eleven(me.id, 100), [other.id]: squad },
+      }),
+    ) as RankPage
+
+    // 500 of 500 + 10 × 50.
+    expect(page.rows[0]?.value).toBe('50 %')
+    expect(page.rows[0]?.face.sub).toContain('Last')
+  })
+
+  it('drops out with one eleven', () => {
+    const me = manager({ isViewer: true })
+    expect(
+      klumpenrisiko(
+        league({
+          viewerId: me.id,
+          managers: [me],
+          squads: { [me.id]: eleven(me.id) },
+        }),
+      ),
+    ).toBeNull()
+  })
+})
+
+describe('Teuerste Bank', () => {
+  it('drops out when nobody has a bench', () => {
+    expect(teuersteBank(quietLeague().input)).toBeNull()
+  })
+
+  it('ranks by the forecast left out and names the best of it', () => {
+    const { me, other } = quietLeague()
+    const bench = (managerId: string, expected: number, name: string) =>
+      player({
+        managerId,
+        isFielded: false,
+        name,
+        forecast: forecast({ expected }),
+      })
+    const page = teuersteBank(
+      league({
+        viewerId: me.id,
+        managers: [me, other],
+        squads: {
+          [me.id]: [...eleven(me.id), bench(me.id, 20, 'Klein')],
+          [other.id]: [...eleven(other.id), bench(other.id, 140, 'Groß')],
+        },
+      }),
+    ) as RankPage
+
+    expect(page.rows[0]?.id).toBe(other.id)
+    expect(page.rows[0]?.face.sub).toContain('Groß')
+  })
+})
+
+describe('Linien-Vorschau', () => {
+  it('calls out an eleven without a forward', () => {
+    const { me, other } = quietLeague()
+    const noStrikers = eleven(other.id, 90).map((one) =>
+      one.position === 'fwd' ? { ...one, position: 'mid' as const } : one,
+    )
+    const page = linienVorschau(
+      league({
+        viewerId: me.id,
+        managers: [me, { ...other, name: 'Ohnesturm' }],
+        squads: { [me.id]: eleven(me.id, 100), [other.id]: noStrikers },
+      }),
+    ) as RankPage
+
+    expect(page.rows.find((row) => row.id === other.id)?.value).toBe(
+      'ohne Sturm',
+    )
+    expect(page.note).toContain('Ohnesturm')
+  })
+})
+
+describe('Kriegskasse', () => {
+  it('drops out without deals or without a window', () => {
+    expect(kriegskasse(quietLeague().input)).toBeNull()
+    const { me } = quietLeague()
+    expect(
+      kriegskasse(
+        league({
+          day: 1,
+          transferWindowFrom: null,
+          managers: [me],
+          departures: [departure({ managerId: me.id })],
+        }),
+      ),
+    ).toBeNull()
+  })
+
+  it('nets buys against sales, with the telling deal', () => {
+    const { me, other } = quietLeague()
+    const page = kriegskasse(
+      league({
+        viewerId: me.id,
+        managers: [me, other],
+        squads: { [me.id]: eleven(me.id), [other.id]: eleven(other.id) },
+        arrivals: [
+          arrival({
+            playerId: 'x',
+            playerName: 'Teuer',
+            managerId: other.id,
+            price: 12_000_000,
+          }),
+        ],
+        departures: [
+          departure({
+            playerName: 'Gewinn',
+            managerId: me.id,
+            price: 8_000_000,
+            boughtFor: 5_000_000,
+          }),
+        ],
+      }),
+    ) as RankPage
+
+    expect(page.rows[0]?.id).toBe(me.id)
+    expect(page.rows[0]?.face.sub).toContain('Gewinn')
+    expect(page.rows[0]?.face.sub).toContain('+')
+    expect(page.figure?.value).toBe(-4_000_000)
+    expect(page.note).toContain('Teuer')
+  })
+})
+
+describe('Das Orakel — titles', () => {
+  function four() {
+    const managers = [
+      manager({ isViewer: true, name: 'Vorne' }),
+      manager({ name: 'Mitte' }),
+      manager({ name: 'Lücke', fieldedCount: 9 }),
+      manager({ name: 'Fehlt', fieldedCount: 0 }),
+    ]
+    const [a, b, c, d] = managers
+    if (!a || !b || !c || !d) throw new Error('fixture')
+    return league({
+      viewerId: a.id,
+      managers,
+      squads: {
+        [a.id]: eleven(a.id, 120),
+        [b.id]: eleven(b.id, 80),
+        [c.id]: eleven(c.id, 100).slice(0, 9),
+        [d.id]: eleven(d.id).map((one) => ({ ...one, isFielded: false })),
+      },
+    })
+  }
+
+  it('gives one title each, and keeps the manager with no eleven', () => {
+    const page = orakel(four()) as RankPage
+    const sub = (name: string) =>
+      page.rows.find((row) => row.face.name === name)?.face.sub
+
+    expect(sub('Vorne')).toBe('Favorit')
+    expect(sub('Lücke')).toBe('Schlafmütze')
+    expect(page.rows.at(-1)?.value).toBe('keine Elf')
+    expect(page.note).toContain('keine Elf')
+  })
+
+  it('calls a toss-up when the top two overlap', () => {
+    const { me, other } = quietLeague()
+    const page = orakel(
+      league({
+        viewerId: me.id,
+        managers: [me, other],
+        squads: {
+          [me.id]: eleven(me.id, 100),
+          [other.id]: eleven(other.id, 99),
+        },
+      }),
+    ) as RankPage
+    expect(page.figure?.caption).toContain('Münzwurf')
+  })
+
+  it('names a winner when it is not close', () => {
+    const page = orakel(four()) as RankPage
+    expect(page.figure?.caption).toBe('Vorne wird Spieltagssieger')
+  })
+})
+
+describe('Die Prognose — the reader’s own measure', () => {
+  it('compares with the season average and names the best man', () => {
+    const me = manager({
+      isViewer: true,
+      season: [
+        { day: 10, points: 1000 },
+        { day: 11, points: 1000 },
+      ],
+    })
+    const squad = eleven(me.id, 100)
+    const first = squad[0]
+    if (first !== undefined) {
+      squad[0] = {
+        ...first,
+        name: 'Star',
+        forecast: forecast({ expected: 300 }),
+      }
+    }
+    const page = prognose(
+      league({ viewerId: me.id, managers: [me], squads: { [me.id]: squad } }),
+    ) as StatPage
+    const labels = page.lines.map((line) => line.label)
+
+    expect(labels).toContain('Dein Schnitt: 1.000 Pkt')
+    expect(labels).toContain('Dein Bester: Star')
+  })
+})
+
+describe('Die Liga setzt auf … — the clubs nobody fielded', () => {
+  it('names them on the card', () => {
+    const { me, other } = quietLeague()
+    const spread = (managerId: string) =>
+      eleven(managerId, 100).map((one, index) => ({
+        ...one,
+        teamId: ['t1', 't2', 't3'][index % 3] ?? 't1',
+      }))
+    const page = ligaSetztAuf(
+      league({
+        viewerId: me.id,
+        managers: [me, other],
+        squads: { [me.id]: spread(me.id), [other.id]: spread(other.id) },
+        teams: [
+          { id: 't1', name: 'Eins' },
+          { id: 't2', name: 'Zwei' },
+          { id: 't3', name: 'Drei' },
+          { id: 't4', name: 'Vergessen' },
+        ],
+        fixtures: [
+          fixture({ homeTeamId: 't1', awayTeamId: 't2' }),
+          fixture({ homeTeamId: 't3', awayTeamId: 't4' }),
+        ],
+      }),
+    ) as StatPage
+
+    expect(page.lines.at(-1)?.value).toBe('Vergessen')
+    expect(page.lines[0]?.label).toContain('Am meisten')
+  })
+})
+
+describe('Spiel der Liga — fielded players only', () => {
+  it('does not count the bench', () => {
+    const managers = [manager({ isViewer: true }), manager(), manager()]
+    const squads = Object.fromEntries(
+      managers.map((entry, index) => [
+        entry.id,
+        index === 2
+          ? eleven(entry.id, 100, { teamId: 't3' }).map((one) => ({
+              ...one,
+              teamId: one.position === 'gk' ? 't3' : 't9',
+              isFielded: one.position !== 'gk',
+            }))
+          : eleven(entry.id, 100, { teamId: 't1' }),
+      ]),
+    )
+    // The third manager's only player in the fixture sits on the bench.
+    const page = spielDerLiga(
+      league({
+        viewerId: managers[0]?.id,
+        managers,
+        squads,
+        fixtures: [fixture({ homeTeamId: 't1', awayTeamId: 't3' })],
+      }),
+    )
+    expect(page).toBeNull()
+  })
+})
+
+describe('Frühstarter — names', () => {
+  it('names the managers with nobody in the first game', () => {
+    const { me, other } = quietLeague()
+    const page = fruehstarter(
+      league({
+        viewerId: me.id,
+        managers: [me, { ...other, name: 'Spät' }],
+        squads: {
+          [me.id]: eleven(me.id, 100, { teamId: 't1' }),
+          [other.id]: eleven(other.id, 100, { teamId: 't3' }),
+        },
+        fixtures: [
+          fixture({
+            homeTeamId: 't1',
+            awayTeamId: 't2',
+            kickoff: '2026-12-04T19:30:00Z',
+          }),
+          fixture({
+            homeTeamId: 't3',
+            awayTeamId: 't4',
+            kickoff: '2026-12-06T16:30:00Z',
+          }),
+        ],
+      }),
+    ) as RankPage
+    expect(page.note).toContain('Spät')
+    expect(page.rows[0]?.secondary).toContain('Spieler 100')
+  })
+})
+
+describe('Kaderumbau — both directions', () => {
+  it('counts a manager who only sold', () => {
+    const { me, other } = quietLeague()
+    const page = kaderumbau(
+      league({
+        viewerId: me.id,
+        managers: [me, other],
+        squads: { [me.id]: eleven(me.id), [other.id]: eleven(other.id) },
+        departures: [
+          departure({ playerId: 'a', playerName: 'Weg', managerId: other.id }),
+        ],
+      }),
+    ) as RankPage
+
+    expect(page.rows[0]?.id).toBe(other.id)
+    expect(page.rows[0]?.value).toBe('0 rein · 1 raus')
+    expect(page.note).toContain('verkauft nur')
+  })
+})
+
+describe('Angstgegner — the next ones', () => {
+  it('lists the other striking records under the big one', () => {
+    const me = manager({ isViewer: true })
+    const squad = eleven(me.id, 100)
+    const record = (index: number, average: number) => ({
+      playerId: squad[index]?.id ?? '',
+      opponentTeamId: 't2',
+      meetings: 4,
+      average,
+      overall: 90,
+      best: 200,
+      worst: 0,
+    })
+    const page = angstgegner(
+      league({
+        viewerId: me.id,
+        managers: [me],
+        squads: { [me.id]: squad },
+        opponentRecords: [record(0, 10), record(1, 160), record(2, 95)],
+      }),
+    ) as StatPage
+
+    expect(page.title).toBe('Sein Angstgegner')
+    expect(page.runnersUp?.rows).toHaveLength(1)
+    expect(page.spotlight).toBeUndefined()
+  })
+})
+
+describe('Bank-Dilemma — a swap or a formation', () => {
+  it('calls a cross-position change a change of formation', () => {
+    const me = manager({ isViewer: true })
+    // Weak midfield, so the joker is worth more for a midfielder than for a
+    // striker: the best eleven has to change shape to take him.
+    const squad = eleven(me.id, 50).map((one) =>
+      one.position === 'mid'
+        ? { ...one, forecast: forecast({ expected: 10 }) }
+        : one,
+    )
+    const page = bankDilemma(
+      league({
+        viewerId: me.id,
+        managers: [me],
+        squads: {
+          [me.id]: [
+            ...squad,
+            player({
+              managerId: me.id,
+              position: 'fwd',
+              isFielded: false,
+              name: 'Joker',
+              forecast: forecast({ expected: 200 }),
+            }),
+          ],
+        },
+      }),
+    ) as StatPage
+
+    expect(page.title).toBe('Mit anderer Formation geht mehr')
+    expect(page.lines.at(-1)?.value).toBe('4-3-3 statt 4-4-2')
+    expect(page.spotlight).toBe(true)
+  })
+})
+
+describe('Rekordjagd', () => {
+  function chase(expected: number) {
+    const me = manager({
+      isViewer: true,
+      name: 'Jäger',
+      season: [
+        { day: 9, points: 900 },
+        { day: 10, points: 1000 },
+        { day: 11, points: 950 },
+      ],
+    })
+    const holder = manager({
+      name: 'Rekord',
+      season: [
+        { day: 9, points: 1500 },
+        { day: 10, points: 700 },
+        { day: 11, points: 800 },
+      ],
+    })
+    return rekordjagd(
+      league({
+        viewerId: me.id,
+        managers: [me, holder],
+        squads: {
+          [me.id]: eleven(me.id, expected),
+          [holder.id]: eleven(holder.id, 60),
+        },
+      }),
+    ) as StatPage | null
+  }
+
+  it('drops out when nobody can reach anything', () => {
+    expect(chase(60)).toBeNull()
+  })
+
+  it('names the league record and who is chasing their own best', () => {
+    const page = chase(95)
+    expect(page?.figure.value).toBe(1500)
+    expect(page?.kicker).toContain('Rekord')
+    expect(page?.runnersUp?.rows[0]?.face.name).toBe('Jäger')
+  })
+
+  it('says when the league record is in danger', () => {
+    expect(chase(140)?.lines[0]?.label).toBe('Jäger kann ihn knacken')
   })
 })

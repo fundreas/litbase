@@ -2,6 +2,7 @@ import { selectStory } from '@/lib/story/order'
 import { DUEL_PREVIEW_BUILDERS } from '@/lib/vorgluehen/duelPages'
 import { orakel, orakelDuelle, prognose } from '@/lib/vorgluehen/fixedPages'
 import { FUN_PREVIEW_BUILDERS } from '@/lib/vorgluehen/funPages'
+import { INSIGHT_PREVIEW_BUILDERS } from '@/lib/vorgluehen/insightPages'
 import { PREVIEW_PAGE_BUILDERS } from '@/lib/vorgluehen/pages'
 import type {
   Preview,
@@ -67,6 +68,7 @@ export function buildPreview(input: PreviewInput): Preview {
 
   const catalogue: PreviewBuilder[] = [
     ...PREVIEW_PAGE_BUILDERS,
+    ...INSIGHT_PREVIEW_BUILDERS,
     ...FUN_PREVIEW_BUILDERS,
     ...(input.isDuelMode ? DUEL_PREVIEW_BUILDERS : []),
   ]

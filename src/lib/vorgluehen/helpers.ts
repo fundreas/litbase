@@ -211,6 +211,12 @@ export function emptySlotCostOf(manager: PreviewManager): number {
  */
 export function bestEleven(
   squad: readonly PreviewPlayer[],
+  /**
+   * The eleven as it stands. Where two formations come to the same total, the
+   * one that keeps more of it wins — otherwise a tie between a 4-4-2 and a
+   * 3-4-3 would be reported as a change of formation nobody needs.
+   */
+  current: ReadonlySet<string> = new Set(),
 ): { players: PreviewPlayer[]; total: number } | undefined {
   const byPosition: Record<PositionKey, PreviewPlayer[]> = {
     gk: ranked(squad, 'gk'),
@@ -219,8 +225,12 @@ export function bestEleven(
     fwd: ranked(squad, 'fwd'),
   }
   if (byPosition.gk.length === 0) return undefined
+  const currentShape = formationOf(
+    squad.filter((player) => current.has(player.id)),
+  )
 
-  let best: { players: PreviewPlayer[]; total: number } | undefined
+  let best:
+    { players: PreviewPlayer[]; total: number; kept: number } | undefined
 
   for (const formation of FORMATIONS) {
     if (
@@ -240,10 +250,22 @@ export function bestEleven(
       (sum, player) => sum + expectedOrZero(player),
       0,
     )
-    if (best === undefined || total > best.total) best = { players, total }
+    // Kept players, then the saved shape itself, break a tie on points.
+    const kept =
+      players.filter((player) => current.has(player.id)).length * 2 +
+      (formationOf(players) === currentShape ? 1 : 0)
+    if (
+      best === undefined ||
+      total > best.total + 1e-9 ||
+      (Math.abs(total - best.total) <= 1e-9 && kept > best.kept)
+    ) {
+      best = { players, total, kept }
+    }
   }
 
-  return best
+  return best === undefined
+    ? undefined
+    : { players: best.players, total: best.total }
 }
 
 function ranked(

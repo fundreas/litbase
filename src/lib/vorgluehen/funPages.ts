@@ -1,18 +1,33 @@
 import { duelPairs } from '@/lib/vorgluehen/fixedPages'
+import { PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
 import {
+  AVAILABILITY_LABEL,
+  activeManagers,
   arrivalsOf,
+  availabilityOf,
   barOf,
+  benchOf,
+  count,
   elevenOf,
+  emptySlotsOf,
   expectedOrZero,
+  hasForecast,
+  isOut,
   managerFace,
+  marketValueOf,
   moneyLabel,
+  opponentTeamOf,
+  percentLabel,
+  playersForecast,
   pointsLabel,
   squadOf,
+  topRated,
 } from '@/lib/vorgluehen/helpers'
 import type {
   PreviewBuilder,
   PreviewInput,
   PreviewManager,
+  PreviewPlayer,
 } from '@/lib/vorgluehen/types'
 import type { RankRow } from '@/lib/story/types'
 
@@ -278,48 +293,85 @@ function runOf(
  * The pre-match counterpart of the report's *Der große Umbau*: that one counts
  * places of the eleven that changed between two matchdays, which cannot be
  * asked before a matchday has been played. What *can* be asked is how much of
- * the squad standing here is new since the last whistle, which is the same
- * question with the answer still open.
+ * the squad standing here is new since the last whistle, and who left it —
+ * the same question with the answer still open.
  *
- * Drops out when nobody signed anybody, which in a quiet league is most weeks.
+ * Both directions count. It used to count arrivals only, so a manager who
+ * sold four and bought one read as having barely touched anything.
+ *
+ * Drops out when nobody signed or sold anybody, which in a quiet league is
+ * most weeks.
  */
 export const kaderumbau: PreviewBuilder = (input) => {
   if (input.transferWindowFrom === undefined) return null
-  if (input.arrivals.length === 0) return null
+  if (input.arrivals.length === 0 && input.departures.length === 0) return null
 
   const scored = input.managers
     .map((manager) => {
       const newIds = new Set(arrivalsOf(input, manager))
       const squad = squadOf(input, manager.id)
-      return {
-        manager,
-        count: squad.filter((player) => newIds.has(player.id)).length,
-        squad: squad.length,
-        spent: input.arrivals
-          .filter((arrival) => newIds.has(arrival.playerId))
-          .reduce((sum, arrival) => sum + arrival.price, 0),
-      }
+      const incoming = squad
+        .filter((player) => newIds.has(player.id))
+        .sort((left, right) => expectedOrZero(right) - expectedOrZero(left))
+      const goneIds = new Set<string>()
+      const gone = input.departures.filter((entry) => {
+        if (entry.managerId !== manager.id || goneIds.has(entry.playerId)) {
+          return false
+        }
+        goneIds.add(entry.playerId)
+        return true
+      })
+      return { manager, incoming, gone, squad: squad.length }
     })
     .filter((entry) => entry.squad > 0)
   if (scored.length < 2) return null
-  if (scored.every((entry) => entry.count === 0)) return null
+
+  const moves = (entry: (typeof scored)[number]) =>
+    entry.incoming.length + entry.gone.length
+  if (scored.every((entry) => moves(entry) === 0)) return null
 
   scored.sort(
-    (left, right) => right.count - left.count || right.spent - left.spent,
+    (left, right) =>
+      moves(right) - moves(left) ||
+      right.incoming.length - left.incoming.length,
   )
   const busiest = scored[0]
   if (busiest === undefined) return null
-  const max = busiest.count
+  const max = moves(busiest)
 
-  const rows: RankRow[] = scored.map(({ manager, count, squad, spent }) => ({
-    id: manager.id,
-    face: managerFace(manager),
+  const names = (list: ReadonlyArray<{ name?: string; playerName?: string }>) =>
+    list
+      .slice(0, 3)
+      .map((entry) => entry.name ?? entry.playerName ?? '')
+      .join(', ')
+
+  const rows: RankRow[] = scored.map((entry) => ({
+    id: entry.manager.id,
+    face: managerFace(
+      entry.manager,
+      entry.incoming.length > 0
+        ? `neu: ${names(entry.incoming)}`
+        : entry.gone.length > 0
+          ? `weg: ${names(entry.gone)}`
+          : undefined,
+    ),
     value:
-      count === 0 ? 'unverändert' : `${String(count)} von ${String(squad)} neu`,
-    ...(spent > 0 ? { secondary: `${moneyLabel(spent)} ausgegeben` } : {}),
-    bar: barOf(count, max),
-    isViewer: manager.isViewer,
+      moves(entry) === 0
+        ? 'unverändert'
+        : `${String(entry.incoming.length)} rein · ${String(entry.gone.length)} raus`,
+    ...(entry.incoming.length > 0 && entry.gone.length > 0
+      ? { secondary: `weg: ${names(entry.gone)}` }
+      : entry.incoming.length > 0
+        ? {
+            secondary: `${String(entry.incoming.length)} von ${String(entry.squad)} im Kader neu`,
+          }
+        : {}),
+    bar: barOf(moves(entry), max),
+    isViewer: entry.manager.isViewer,
   }))
+
+  const share = Math.round((busiest.incoming.length / busiest.squad) * 100)
+  const idle = scored.filter((entry) => moves(entry) === 0)
 
   return {
     id: 'kaderumbau',
@@ -336,7 +388,14 @@ export const kaderumbau: PreviewBuilder = (input) => {
     kicker: `Seit dem ${String(input.day - 1)}. Spieltag`,
     title: 'Der Kaderumbau',
     rows,
-    note: `${busiest.manager.name} hat diese Woche am meisten angefasst.`,
+    note:
+      busiest.incoming.length === 0
+        ? `${busiest.manager.name} verkauft nur — ${count(busiest.gone.length, 'Spieler', 'Spieler')} weg, keiner dazu.`
+        : `Bei ${busiest.manager.name} sind ${String(share)} % des Kaders neu.${
+            idle.length > 0
+              ? ` ${idle.map((entry) => entry.manager.name).join(', ')} ${idle.length === 1 ? 'hat' : 'haben'} nichts angefasst.`
+              : ''
+          }`,
   }
 }
 
@@ -429,9 +488,383 @@ export const neuInDerElf: PreviewBuilder = (input) => {
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Geisterelf                                                                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **Geisterelf** — the shame card: who leaves slots empty, and who has
+ * fielded a man who will not play.
+ *
+ * League-wide and by name. An empty slot is a flat −100 that everybody can
+ * see coming; a suspended striker in the eleven is the same −100 with a
+ * player's face on it. Both are free points handed to the rest of the league,
+ * which is why the page names them rather than counting them.
+ *
+ * *Lücken im Kader* tells the reader about their own gaps while they can still
+ * fix them. This one tells the league about everybody's, which is a different
+ * job — so it stays once the matchday is live.
+ *
+ * Drops out when every eleven is full and fit.
+ */
+export const geisterelf: PreviewBuilder = (input) => {
+  const rows = input.managers
+    .map((manager) => {
+      const eleven = elevenOf(input, manager.id)
+      return {
+        manager,
+        empty: emptySlotsOf(manager),
+        none: eleven.length === 0,
+        ghosts: eleven.filter(isOut),
+      }
+    })
+    .filter((entry) => entry.empty > 0 || entry.ghosts.length > 0)
+    .sort(
+      (left, right) =>
+        right.empty + right.ghosts.length - (left.empty + left.ghosts.length) ||
+        right.empty - left.empty,
+    )
+
+  const worst = rows[0]
+  if (worst === undefined) return null
+  const total = rows.reduce(
+    (sum, entry) => sum + entry.empty + entry.ghosts.length,
+    0,
+  )
+  const max = worst.empty + worst.ghosts.length
+
+  const ghostLabel = (player: PreviewPlayer) =>
+    `${player.name} (${AVAILABILITY_LABEL[availabilityOf(player)]})`
+
+  const firstGhost = worst.ghosts[0]
+
+  return {
+    id: 'geisterelf',
+    shape: 'rank',
+    scope: 'league',
+    group: 'fun',
+    emoji: '👻',
+    tone: 'rust',
+    priority: 40 + Math.min(20, total * 3),
+    spotlight: worst.manager.isViewer,
+    kicker: 'Leere Plätze und Spieler, die nicht spielen',
+    title: 'Die Geisterelf',
+    rows: rows.map((entry) => {
+      const parts = [
+        ...(entry.none
+          ? ['keine Elf']
+          : entry.empty > 0
+            ? [`${String(entry.empty)} leer`]
+            : []),
+        ...(entry.ghosts.length > 0
+          ? [`${String(entry.ghosts.length)} fällt aus`]
+          : []),
+      ]
+      return {
+        id: entry.manager.id,
+        face: managerFace(
+          entry.manager,
+          entry.none ? 'hat niemanden aufgestellt' : undefined,
+        ),
+        value: parts.join(' · '),
+        secondary:
+          entry.ghosts.length > 0
+            ? entry.ghosts.map(ghostLabel).join(', ')
+            : `kostet −${pointsLabel(entry.empty * PENALTY_PER_EMPTY_SLOT)}`,
+        bar: barOf(entry.empty + entry.ghosts.length, max),
+        isViewer: entry.manager.isViewer,
+        tone: 'negative' as const,
+      }
+    }),
+    figure: {
+      value: total,
+      format: 'plain',
+      caption:
+        total === 1
+          ? 'Geist in den Elfen der Liga'
+          : 'Geister in den Elfen der Liga',
+      animate: true,
+    },
+    note: worst.none
+      ? `${worst.manager.name} hat gar keine Elf aufgestellt — ${pointsLabel(worst.empty * PENALTY_PER_EMPTY_SLOT)} Strafe, wenn das so bleibt.`
+      : firstGhost !== undefined
+        ? `${worst.manager.name} schickt ${ghostLabel(firstGhost)} aufs Feld${
+            worst.empty > 0
+              ? ` und lässt ${count(worst.empty, 'Platz', 'Plätze')} frei`
+              : ''
+          }.`
+        : `${worst.manager.name} lässt ${count(worst.empty, 'Platz', 'Plätze')} frei — ${pointsLabel(worst.empty * PENALTY_PER_EMPTY_SLOT)} geschenkt.`,
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Kanonenfutter und Schützenfest                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **Kanonenfutter und Schützenfest** — who has sent the most players against
+ * the Bundesliga leader this weekend, and who the most against the bottom
+ * club.
+ *
+ * Nothing about it is a forecast, which is the point: a defender away at the
+ * leader is cannon fodder whatever the model says, and a striker at home to
+ * the bottom club is the one fixture everybody wishes they had more of. Read
+ * off `tablePlace` and the fixtures, so it costs nothing.
+ *
+ * Drops out unless both ends have somebody facing them, or when the table is
+ * not known.
+ */
+export const kanonenfutter: PreviewBuilder = (input) => {
+  const placed = [...input.teams.values()].filter(
+    (team) => team.tablePlace !== undefined,
+  )
+  const leader = placed.find((team) => team.tablePlace === 1)
+  const bottom = [...placed].sort(
+    (left, right) => (right.tablePlace ?? 0) - (left.tablePlace ?? 0),
+  )[0]
+  if (leader === undefined || bottom === undefined || leader === bottom) {
+    return null
+  }
+
+  const against = (teamId: string) =>
+    activeManagers(input)
+      .map((manager) => {
+        const players = elevenOf(input, manager.id)
+          .filter((player) => opponentTeamOf(player, input) === teamId)
+          .sort((left, right) => expectedOrZero(right) - expectedOrZero(left))
+        return { manager, players }
+      })
+      .filter((entry) => entry.players.length > 0)
+      .sort(
+        (left, right) =>
+          right.players.length - left.players.length ||
+          playersForecast(right.players) - playersForecast(left.players),
+      )
+
+  const fodder = against(leader.id)
+  const feast = against(bottom.id)
+  const cannon = fodder[0]
+  const party = feast[0]
+  if (cannon === undefined || party === undefined) return null
+
+  const names = (players: PreviewPlayer[]) =>
+    players.map((player) => player.name).join(', ')
+
+  return {
+    id: 'kanonenfutter',
+    shape: 'duo',
+    scope: 'league',
+    group: 'fun',
+    emoji: '💣',
+    tone: 'night',
+    priority:
+      38 + Math.min(16, (cannon.players.length + party.players.length) * 2),
+    spotlight: cannon.manager.isViewer || party.manager.isViewer,
+    kicker: `Gegen den Ersten und gegen den Letzten`,
+    title: 'Kanonenfutter und Schützenfest',
+    left: {
+      face: managerFace(party.manager, 'Schützenfest'),
+      figure: { value: party.players.length, format: 'plain' },
+      label: `gegen ${bottom.name}`,
+      verdict: 'win',
+    },
+    right: {
+      face: managerFace(cannon.manager, 'Kanonenfutter'),
+      figure: { value: cannon.players.length, format: 'plain' },
+      label: `gegen ${leader.name}`,
+      verdict: 'loss',
+    },
+    middle: `1. gegen ${String(bottom.tablePlace)}.`,
+    lines: [
+      { label: `Gegen ${bottom.name}`, value: names(party.players) },
+      { label: `Gegen ${leader.name}`, value: names(cannon.players) },
+      ...(fodder[1] === undefined
+        ? []
+        : [
+            {
+              label: 'Auch gegen den Tabellenführer',
+              value: `${fodder[1].manager.name} · ${count(fodder[1].players.length, 'Spieler', 'Spieler')}`,
+            },
+          ]),
+    ],
+    note:
+      cannon.manager.id === party.manager.id
+        ? `${cannon.manager.name} hat beides — Kanonenfutter beim Ersten und Gäste beim Schützenfest.`
+        : `${cannon.manager.name} schickt ${count(cannon.players.length, 'Mann', 'Mann')} zum Tabellenführer. ${party.manager.name} darf zum Schützenfest.`,
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Klumpenrisiko                                                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **Klumpenrisiko** — per manager, the one player carrying the biggest share
+ * of the eleven's forecast.
+ *
+ * The question a manager does not like being asked: if he gets a knock in the
+ * warm-up, what is left? The share is of the players' own forecast, without
+ * the empty-slot penalty, so a nine-man eleven is not made to look
+ * concentrated by a −200 nobody is standing in.
+ *
+ * Drops out without a forecast, or with fewer than two elevens to compare.
+ */
+export const klumpenrisiko: PreviewBuilder = (input) => {
+  if (!hasForecast(input)) return null
+
+  const rows = activeManagers(input)
+    .map((manager) => {
+      const eleven = elevenOf(input, manager.id)
+      const total = playersForecast(eleven)
+      const top = topRated(eleven)
+      return { manager, total, top }
+    })
+    .filter(
+      (entry): entry is typeof entry & { top: PreviewPlayer } =>
+        entry.top !== undefined && entry.total > 0,
+    )
+    .map((entry) => ({
+      ...entry,
+      share: Math.max(expectedOrZero(entry.top), 0) / entry.total,
+    }))
+    .sort((left, right) => right.share - left.share)
+
+  const heaviest = rows[0]
+  const lightest = rows.at(-1)
+  if (heaviest === undefined || lightest === undefined || rows.length < 2) {
+    return null
+  }
+
+  return {
+    id: 'klumpenrisiko',
+    shape: 'rank',
+    scope: 'league',
+    group: 'fun',
+    emoji: '🎳',
+    tone: 'night',
+    priority: 36 + Math.min(16, Math.round((heaviest.share - 0.12) * 100)),
+    spotlight: heaviest.manager.isViewer,
+    kicker: 'Wer an einem Spieler hängt',
+    title: 'Klumpenrisiko',
+    rows: rows.map((entry) => ({
+      id: entry.manager.id,
+      face: managerFace(
+        entry.manager,
+        `${entry.top.name} · ${pointsLabel(expectedOrZero(entry.top))}`,
+      ),
+      value: percentLabel(entry.share),
+      secondary: `der ${pointsLabel(entry.total)} seiner Elf`,
+      bar: barOf(entry.share, heaviest.share),
+      isViewer: entry.manager.isViewer,
+    })),
+    figure: {
+      value: Math.round(heaviest.share * 100),
+      format: 'plain',
+      caption: `Prozent von ${heaviest.manager.name}s Prognose hängen an ${heaviest.top.name}`,
+      animate: true,
+    },
+    note: `Knickt ${heaviest.top.name} beim Aufwärmen um, ist ${heaviest.manager.name}s Wochenende gelaufen. Am breitesten aufgestellt: ${lightest.manager.name}.`,
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Teuerste Bank                                                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **Teuerste Bank** — the forecast and the market value each manager is
+ * leaving on the bench.
+ *
+ * The forecast twin of the report's *Bankdrücker*: that one counts points
+ * that were scored on the bench, this one the points the model expects to
+ * watch from it. Ranked by the forecast, because those are the points that
+ * could have counted; the money is the second line, because that is what the
+ * group chat will quote.
+ *
+ * Drops out with fewer than two benches, or when nobody's bench is expected
+ * to score.
+ */
+export const teuersteBank: PreviewBuilder = (input) => {
+  const forecast = hasForecast(input)
+  const rows = activeManagers(input)
+    .map((manager) => {
+      const bench = benchOf(input, manager.id)
+      return {
+        manager,
+        bench,
+        value: marketValueOf(bench),
+        expected: playersForecast(bench.filter((player) => !isOut(player))),
+        best: topRated(bench.filter((player) => !isOut(player))),
+      }
+    })
+    .filter((entry) => entry.bench.length > 0)
+    .sort((left, right) =>
+      forecast
+        ? right.expected - left.expected || right.value - left.value
+        : right.value - left.value,
+    )
+
+  const top = rows[0]
+  if (top === undefined || rows.length < 2) return null
+  if (forecast ? top.expected <= 0 : top.value <= 0) return null
+
+  const richest = [...rows].sort((left, right) => right.value - left.value)[0]
+  const max = forecast ? top.expected : top.value
+
+  return {
+    id: 'teuerste-bank',
+    shape: 'rank',
+    scope: 'league',
+    group: 'fun',
+    emoji: '🛋️',
+    tone: 'lager',
+    priority: 36 + Math.min(16, Math.round((forecast ? top.expected : 0) / 25)),
+    spotlight: top.manager.isViewer,
+    kicker: 'Was draußen sitzt',
+    title: 'Die teuerste Bank',
+    rows: rows.map((entry) => ({
+      id: entry.manager.id,
+      face: managerFace(
+        entry.manager,
+        entry.best === undefined
+          ? undefined
+          : forecast
+            ? `${entry.best.name} · ${pointsLabel(expectedOrZero(entry.best))}`
+            : entry.best.name,
+      ),
+      value: forecast ? pointsLabel(entry.expected) : moneyLabel(entry.value),
+      secondary: forecast
+        ? `${moneyLabel(entry.value)} auf der Bank`
+        : count(entry.bench.length, 'Spieler', 'Spieler'),
+      bar: barOf(forecast ? entry.expected : entry.value, max),
+      isViewer: entry.manager.isViewer,
+    })),
+    ...(forecast
+      ? {
+          figure: {
+            value: Math.round(top.expected),
+            format: 'points' as const,
+            caption: `sieht ${top.manager.name} von der Bank aus`,
+            animate: true,
+          },
+        }
+      : {}),
+    note:
+      emptySlotsOf(top.manager) > 0
+        ? `${top.manager.name} lässt ${pointsLabel(top.expected)} draußen — und ${count(emptySlotsOf(top.manager), 'Platz', 'Plätze')} frei.`
+        : richest !== undefined && richest.manager.id !== top.manager.id
+          ? `Am meisten Geld parkt ${richest.manager.name}: ${moneyLabel(richest.value)}.`
+          : `${top.manager.name} parkt ${moneyLabel(top.value)} auf der Bank.`,
+  }
+}
+
 /** The forecast's pub pages, in catalogue order. */
 export const FUN_PREVIEW_BUILDERS: readonly PreviewBuilder[] = [
   serienAufDemSpiel,
+  geisterelf,
+  kanonenfutter,
+  klumpenrisiko,
+  teuersteBank,
   kaderumbau,
   neuInDerElf,
 ]

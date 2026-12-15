@@ -6,6 +6,7 @@ import { duelPairs } from '@/lib/vorgluehen/fixedPages'
 import {
   AVAILABILITY_LABEL,
   DUEL_POINTS_PER_WIN,
+  activeManagers,
   allFielded,
   allPlayers,
   availabilityOf,
@@ -22,6 +23,7 @@ import {
   expectedTotal,
   forecastNote,
   forecastTable,
+  formationOf,
   hasForecast,
   isDoubtful,
   isOut,
@@ -30,6 +32,7 @@ import {
   marketValueOf,
   moneyLabel,
   perMillionLabel,
+  percentLabel,
   playerFace,
   playersForecast,
   pointsLabel,
@@ -145,13 +148,23 @@ export const lueckenImKader: PreviewBuilder = (input) => {
 }
 
 /**
- * **Bank-Dilemma** — the one substitution that would be worth the most.
+ * **Bank-Dilemma** — the change to the saved eleven that would be worth the
+ * most, and the next ones under it.
  *
  * The best **legal** eleven over all ten formations against the one that is
- * saved, and the single swap that opens the gap. Legality is the point: a
- * bench forward who outscores a starting defender is not a swap, because the
- * formation that results has to be one Kickbase allows — which is why this
- * reaches for [`bestEleven`](./helpers.ts) rather than comparing two players.
+ * saved. Legality is the point: a bench forward who outscores a starting
+ * defender is not a swap, because the formation that results has to be one
+ * Kickbase allows — which is why this reaches for
+ * [`bestEleven`](./helpers.ts) rather than comparing two players.
+ *
+ * The difference is then paired off, man for man: a bench player against a
+ * starter **of the same position** is a swap; one that only works by moving
+ * the shape is called what it is, a change of formation. The page used to
+ * call both a swap, and a reader who tried it found Kickbase would not let a
+ * forward replace a defender.
+ *
+ * Players who would only fill an empty slot are *Lücken im Kader*'s business
+ * and stay out of the figure here.
  *
  * Drops out when the saved eleven already is the best one, which is the
  * common case for a reader who tends their lineup.
@@ -164,14 +177,10 @@ export const bankDilemma: PreviewBuilder = (input) => {
   const current = elevenOf(input, me.id)
   if (current.length === 0) return null
 
-  const best = bestEleven(squad)
+  const fieldedIds = new Set(current.map((player) => player.id))
+  const best = bestEleven(squad, fieldedIds)
   if (best === undefined) return null
 
-  const currentTotal = expectedTotal(current).total
-  const gain = best.total - currentTotal
-  if (gain < MIN_SWAP_GAIN) return null
-
-  const fieldedIds = new Set(current.map((player) => player.id))
   const bestIds = new Set(best.players.map((player) => player.id))
   const coming = best.players
     .filter((player) => !fieldedIds.has(player.id))
@@ -180,30 +189,80 @@ export const bankDilemma: PreviewBuilder = (input) => {
     .filter((player) => !bestIds.has(player.id))
     .sort((left, right) => expectedOrZero(left) - expectedOrZero(right))
 
-  const inPlayer = coming[0]
-  const outPlayer = going[0]
-  if (inPlayer === undefined || outPlayer === undefined) return null
+  /* Same position first, so a real swap is never mislabelled as a change of
+     shape; what is left over is paired in order, and is the formation. */
+  const pairs: Array<{
+    inPlayer: PreviewPlayer
+    outPlayer: PreviewPlayer
+    sameLine: boolean
+    gain: number
+  }> = []
+  const leftIn: PreviewPlayer[] = []
+  const leftOut = [...going]
+  for (const inPlayer of coming) {
+    const index = leftOut.findIndex(
+      (outPlayer) => outPlayer.position === inPlayer.position,
+    )
+    const outPlayer = index < 0 ? undefined : leftOut.splice(index, 1)[0]
+    if (outPlayer === undefined) {
+      leftIn.push(inPlayer)
+      continue
+    }
+    pairs.push({
+      inPlayer,
+      outPlayer,
+      sameLine: true,
+      gain: expectedOrZero(inPlayer) - expectedOrZero(outPlayer),
+    })
+  }
+  leftIn.forEach((inPlayer, index) => {
+    const outPlayer = leftOut[index]
+    if (outPlayer === undefined) return
+    pairs.push({
+      inPlayer,
+      outPlayer,
+      sameLine: false,
+      gain: expectedOrZero(inPlayer) - expectedOrZero(outPlayer),
+    })
+  })
+  pairs.sort((left, right) => right.gain - left.gain)
+
+  const gain = pairs.reduce((sum, pair) => sum + pair.gain, 0)
+  if (gain < MIN_SWAP_GAIN) return null
+  const top = pairs[0]
+  if (top === undefined) return null
+
+  const own = playersForecast(current)
+  const shapeChanges = pairs.some((pair) => !pair.sameLine)
+  const improved = [
+    ...current.filter(
+      (player) => !pairs.some((pair) => pair.outPlayer === player),
+    ),
+    ...pairs.map((pair) => pair.inPlayer),
+  ]
 
   const lines: StatLine[] = [
     {
-      label: `Rein: ${inPlayer.name}`,
-      value: pointsLabel(expectedOrZero(inPlayer)),
+      label: `Rein: ${top.inPlayer.name} · ${POSITION_LABEL[top.inPlayer.position]}`,
+      value: pointsLabel(expectedOrZero(top.inPlayer)),
       tone: 'positive',
     },
     {
-      label: `Raus: ${outPlayer.name}`,
-      value: pointsLabel(expectedOrZero(outPlayer)),
+      label: `Raus: ${top.outPlayer.name} · ${POSITION_LABEL[top.outPlayer.position]}`,
+      value: pointsLabel(expectedOrZero(top.outPlayer)),
       tone: 'negative',
     },
-    { label: 'Deine Elf', value: pointsLabel(currentTotal) },
-    { label: 'Die beste Elf', value: pointsLabel(best.total) },
+    { label: 'Deine Elf', value: pointsLabel(own) },
+    { label: 'Mit allen Wechseln', value: pointsLabel(own + gain) },
   ]
-  if (coming.length > 1) {
+  if (shapeChanges) {
     lines.push({
-      label: 'Weitere Wechsel',
-      value: String(coming.length - 1),
+      label: 'Formation',
+      value: `${formationOf(improved)} statt ${formationOf(current)}`,
     })
   }
+
+  const rest = pairs.slice(1)
 
   return {
     id: 'bank-dilemma',
@@ -213,10 +272,16 @@ export const bankDilemma: PreviewBuilder = (input) => {
     emoji: '🪑',
     tone: 'rust',
     priority: Math.min(90, 55 + Math.round(gain / 10)),
-    spotlight: true,
+    spotlight: gain >= CLEAR_SWAP_GAIN,
     kicker: 'Deine Aufstellung',
-    title: 'Auf der Bank liegt mehr',
-    face: playerFace(inPlayer, input, POSITION_LABEL[inPlayer.position]),
+    title: top.sameLine
+      ? 'Auf der Bank liegt mehr'
+      : 'Mit anderer Formation geht mehr',
+    face: playerFace(
+      top.inPlayer,
+      input,
+      top.sameLine ? `für ${top.outPlayer.name}` : 'Formationswechsel',
+    ),
     figure: {
       value: Math.round(gain),
       format: 'points',
@@ -224,12 +289,40 @@ export const bankDilemma: PreviewBuilder = (input) => {
       animate: true,
     },
     lines,
-    note: forecastNote(input),
+    ...(rest.length === 0
+      ? {}
+      : {
+          runnersUp: {
+            label: 'Die nächsten Wechsel',
+            rows: rest.slice(0, 4).map((pair) => ({
+              id: pair.inPlayer.id,
+              face: playerFace(
+                pair.inPlayer,
+                input,
+                `für ${pair.outPlayer.name}`,
+              ),
+              value: `+${pointsLabel(pair.gain)}`,
+              secondary: pair.sameLine
+                ? `Tausch im ${POSITION_LABEL[pair.inPlayer.position]}`
+                : 'Formationswechsel',
+              tone: 'positive' as const,
+            })),
+          },
+        }),
+    note: top.sameLine
+      ? forecastNote(input)
+      : forecastNote(
+          input,
+          `${top.inPlayer.name} passt nur mit ${formationOf(improved)} hinein`,
+        ),
   }
 }
 
 /** Below this a "better eleven" is rounding, not advice. */
 const MIN_SWAP_GAIN = 15
+
+/** From here it is worth putting in front of everything else. */
+const CLEAR_SWAP_GAIN = 40
 
 /**
  * **Wackelkandidaten** — the starters the model does not expect on the pitch.
@@ -597,15 +690,6 @@ export const inReichweite: PreviewBuilder = (input) => {
     })
   }
 
-  const best = me.season.reduce((top, entry) => Math.max(top, entry.points), 0)
-  if (best > 0 && mine >= best * NEAR_PERSONAL_BEST) {
-    lines.push({
-      label: 'Deine Bestmarke',
-      value: pointsLabel(best),
-      tone: 'positive',
-    })
-  }
-
   return {
     id: 'in-reichweite',
     shape: 'stat',
@@ -632,9 +716,6 @@ export const inReichweite: PreviewBuilder = (input) => {
     ),
   }
 }
-
-/** Within this much of the personal best, the page says so. */
-const NEAR_PERSONAL_BEST = 0.9
 
 /**
  * **Dein Tipp gegen das Modell** — where the reader's own guesses and the
@@ -816,32 +897,41 @@ export const lazarett: PreviewBuilder = (input) => {
 }
 
 /**
- * **Spiel der Liga** — the real fixture the league has the most riding on.
+ * **Spiel der Liga** — the real fixture the league's elevens have the most
+ * riding on.
  *
- * Ranked by market value owned in it rather than by headcount: a fixture with
- * nine squad fillers in it is not the one the group chat will be watching, and
- * value is the closest thing to "how much does this league care" that costs
- * nothing to compute.
+ * Counted in **fielded** players, the ones who actually score for somebody on
+ * Saturday: it used to add up the market value of every squad player in the
+ * fixture, bench included, which crowned the game with the most expensive
+ * reserves. The managers with the most at stake are named, with their men.
  *
- * Drops out when no fixture holds players of three different managers.
+ * Drops out when no fixture holds fielded players of three different
+ * managers.
  */
 export const spielDerLiga: PreviewBuilder = (input) => {
-  const owned = allPlayers(input)
-  if (owned.length === 0) return null
+  const fielded = allFielded(input)
+  if (fielded.length === 0) return null
 
   const ranked = input.fixtures
     .map((fixture) => {
-      const inIt = owned.filter(
+      const inIt = fielded.filter(
         (player) =>
           player.teamId === fixture.homeTeamId ||
           player.teamId === fixture.awayTeamId,
       )
       const managers = new Set(inIt.map((player) => player.managerId))
-      const value = inIt.reduce((sum, player) => sum + player.marketValue, 0)
-      return { fixture, inIt, managers: managers.size, value }
+      return {
+        fixture,
+        inIt,
+        managers: managers.size,
+        expected: playersForecast(inIt),
+      }
     })
     .filter((entry) => entry.managers >= 3)
-    .sort((left, right) => right.value - left.value)
+    .sort(
+      (left, right) =>
+        right.inIt.length - left.inIt.length || right.expected - left.expected,
+    )
 
   const best = ranked[0]
   if (best === undefined) return null
@@ -851,12 +941,28 @@ export const spielDerLiga: PreviewBuilder = (input) => {
   if (home === undefined || away === undefined) return null
 
   const side = (teamId: string) =>
-    best.inIt.filter((player) => player.teamId === teamId)
+    best.inIt
+      .filter((player) => player.teamId === teamId)
+      .sort((left, right) => expectedOrZero(right) - expectedOrZero(left))
   const homeSide = side(best.fixture.homeTeamId)
   const awaySide = side(best.fixture.awayTeamId)
 
-  const topOf = (players: PreviewPlayer[]) =>
-    [...players].sort((left, right) => right.marketValue - left.marketValue)[0]
+  /* Who has the most riding on it: by forecast where there is one, by head
+     count otherwise. */
+  const stakes = input.managers
+    .map((manager) => {
+      const own = best.inIt
+        .filter((player) => player.managerId === manager.id)
+        .sort((left, right) => expectedOrZero(right) - expectedOrZero(left))
+      return { manager, own, expected: playersForecast(own) }
+    })
+    .filter((entry) => entry.own.length > 0)
+    .sort(
+      (left, right) =>
+        right.own.length - left.own.length || right.expected - left.expected,
+    )
+  const most = stakes[0]
+  const forecast = hasForecast(input)
 
   return {
     id: 'spiel-der-liga',
@@ -864,38 +970,33 @@ export const spielDerLiga: PreviewBuilder = (input) => {
     scope: 'league',
     group: 'fixtures',
     emoji: '🎪',
-    tone: 'lager',
+    tone: 'night',
     priority: 45 + best.managers * 3,
-    spotlight: best.inIt.some((player) => player.managerId === input.viewerId),
+    spotlight: most?.manager.isViewer === true,
     kicker: slotLabel(best.fixture.kickoff),
     title: 'Das Spiel der Liga',
     left: {
-      face: teamFace(home, `${String(homeSide.length)} aus der Liga`),
-      figure: {
-        value: homeSide.reduce((sum, player) => sum + player.marketValue, 0),
-        format: 'money',
-      },
-      label: topOf(homeSide)?.name,
+      face: teamFace(home, count(homeSide.length, 'Spieler', 'Spieler')),
+      figure: { value: homeSide.length, format: 'plain' },
+      label: homeSide[0]?.name,
     },
     right: {
-      face: teamFace(away, `${String(awaySide.length)} aus der Liga`),
-      figure: {
-        value: awaySide.reduce((sum, player) => sum + player.marketValue, 0),
-        format: 'money',
-      },
-      label: topOf(awaySide)?.name,
+      face: teamFace(away, count(awaySide.length, 'Spieler', 'Spieler')),
+      figure: { value: awaySide.length, format: 'plain' },
+      label: awaySide[0]?.name,
     },
     middle: `${String(best.managers)} Manager`,
-    lines: [
-      {
-        label: 'Marktwert auf dem Platz',
-        value: moneyLabel(best.value),
-      },
-      {
-        label: 'Spieler der Liga im Spiel',
-        value: String(best.inIt.length),
-      },
-    ],
+    lines: stakes.slice(0, 3).map((entry) => ({
+      label: entry.manager.name,
+      value: forecast
+        ? `${entry.own.map((player) => player.name).join(', ')} · ${pointsLabel(entry.expected)}`
+        : entry.own.map((player) => player.name).join(', '),
+      ...(entry.manager.isViewer ? { tone: 'positive' as const } : {}),
+    })),
+    note:
+      most === undefined
+        ? undefined
+        : `${count(best.inIt.length, 'Spieler', 'Spieler')} aus euren Elfen auf dem Platz. ${most.manager.name} hat hier am meisten zu verlieren.`,
   }
 }
 
@@ -1272,7 +1373,7 @@ export const debuetanten: PreviewBuilder = (input) => {
 const DEBUT_ROWS = 8
 
 /**
- * **Frühstarter** — who has the most players in the first kick-off.
+ * **Frühstarter** — who has the most players in the first kick-off, by name.
  *
  * A page with a shelf life of one evening, which is the whole joke: it drops
  * out the moment the matchday is live, because by then the Friday game is
@@ -1287,22 +1388,33 @@ export const fruehstarter: PreviewBuilder = (input) => {
   if (first === undefined) return null
 
   const inIt = (managerId: string) =>
-    elevenOf(input, managerId).filter(
-      (player) =>
-        player.teamId === first.homeTeamId ||
-        player.teamId === first.awayTeamId,
-    )
+    elevenOf(input, managerId)
+      .filter(
+        (player) =>
+          player.teamId === first.homeTeamId ||
+          player.teamId === first.awayTeamId,
+      )
+      .sort((left, right) => expectedOrZero(right) - expectedOrZero(left))
 
-  const rows = input.managers
-    .map((manager) => ({ manager, players: inIt(manager.id) }))
+  const everyone = activeManagers(input).map((manager) => ({
+    manager,
+    players: inIt(manager.id),
+  }))
+  const rows = everyone
     .filter((entry) => entry.players.length > 0)
-    .sort((left, right) => right.players.length - left.players.length)
+    .sort(
+      (left, right) =>
+        right.players.length - left.players.length ||
+        playersForecast(right.players) - playersForecast(left.players),
+    )
+  const idle = everyone.filter((entry) => entry.players.length === 0)
 
   const best = rows[0]
   if (best === undefined) return null
 
   const home = input.teams.get(first.homeTeamId)
   const away = input.teams.get(first.awayTeamId)
+  const forecast = hasForecast(input)
 
   return {
     id: 'fruehstarter',
@@ -1315,14 +1427,20 @@ export const fruehstarter: PreviewBuilder = (input) => {
     spotlight: best.manager.isViewer,
     kicker:
       home === undefined || away === undefined
-        ? 'Das erste Spiel'
-        : `${home.name} – ${away.name}`,
+        ? `Das erste Spiel · ${slotLabel(first.kickoff)}`
+        : `${home.name} – ${away.name} · ${slotLabel(first.kickoff)}`,
     title: 'Wer früh dabei ist',
     rows: rows.map((entry) => ({
       id: entry.manager.id,
       face: managerFace(entry.manager),
-      value: `${String(entry.players.length)} ${entry.players.length === 1 ? 'Spieler' : 'Spieler'}`,
-      secondary: entry.players.map((player) => player.name).join(', '),
+      value: count(entry.players.length, 'Spieler', 'Spieler'),
+      secondary: entry.players
+        .map((player) =>
+          forecast
+            ? `${player.name} ${String(Math.round(expectedOrZero(player)))}`
+            : player.name,
+        )
+        .join(', '),
       bar: barOf(entry.players.length, best.players.length),
       isViewer: entry.manager.isViewer,
     })),
@@ -1332,17 +1450,21 @@ export const fruehstarter: PreviewBuilder = (input) => {
       caption: `${best.manager.name} startet am frühesten`,
       animate: true,
     },
-    note: `Anpfiff: ${slotLabel(first.kickoff)}.`,
+    note:
+      idle.length > 0
+        ? `${idle.map((entry) => entry.manager.name).join(', ')} ${idle.length === 1 ? 'hat' : 'haben'} niemanden im ersten Spiel und ${idle.length === 1 ? 'schaut' : 'schauen'} erst einmal nur zu.`
+        : `Alle sind ab dem ersten Spiel dabei — ${best.manager.name} mit ${count(best.players.length, 'Mann', 'Mann')}.`,
   }
 }
 
 /**
- * **Die Liga setzt auf …** — the Bundesliga club the league owns most of, by
- * expected points, and the one it avoids.
+ * **Die Liga setzt auf …** — the Bundesliga club the league's elevens expect
+ * most from, the manager most exposed to it, and the clubs nobody fielded.
  *
- * Both halves matter and the second one more: a club eighteen managers have
- * nobody from is a statement about that club, and it is the sort of thing
- * nobody notices until it is counted.
+ * The second half used to be a footnote and is the better joke: a club that
+ * plays this weekend with nobody from the league in it is a statement about
+ * that club, and it is the sort of thing nobody notices until it is counted.
+ * So it is a line on the card now, by name.
  *
  * Drops out below three clubs represented, where "most" and "least" are the
  * same two names.
@@ -1365,53 +1487,96 @@ export const ligaSetztAuf: PreviewBuilder = (input) => {
       fixture.awayTeamId,
     ]),
   )
-  const missing = [...playing].filter((teamId) => !byTeam.has(teamId))
+  const missing = [...playing]
+    .filter((teamId) => !byTeam.has(teamId))
+    .map((teamId) => input.teams.get(teamId)?.name)
+    .filter((name): name is string => name !== undefined)
 
   const ranked = [...byTeam.entries()].sort(
     ([, left], [, right]) => right.expected - left.expected,
   )
   const top = ranked[0]
   if (top === undefined) return null
-  const topTeam = input.teams.get(top[0])
+  const [topId, topEntry] = top
+  const topTeam = input.teams.get(topId)
   if (topTeam === undefined) return null
 
-  const rows: RankRow[] = ranked.slice(0, 6).map(([teamId, entry]) => {
-    const team = input.teams.get(teamId)
-    return {
-      id: teamId,
-      face:
-        team === undefined
-          ? { name: teamId, square: true }
-          : teamFace(team, `${String(entry.count)} Spieler`),
-      value: pointsLabel(entry.expected),
-      bar: barOf(entry.expected, top[1].expected),
-    }
+  /* **The manager most exposed to it**: the biggest share of his own
+     eleven's forecast that rides on this one club. */
+  const exposed = activeManagers(input)
+    .map((manager) => {
+      const eleven = elevenOf(input, manager.id)
+      const from = eleven.filter((player) => player.teamId === topId)
+      const total = playersForecast(eleven)
+      return {
+        manager,
+        from,
+        share: total > 0 ? playersForecast(from) / total : 0,
+      }
+    })
+    .filter((entry) => entry.from.length > 0)
+    .sort((left, right) => right.share - left.share)[0]
+
+  const lines: StatLine[] = []
+  if (exposed !== undefined) {
+    lines.push({
+      label: `Am meisten ${topTeam.name}: ${exposed.manager.name}`,
+      value: `${percentLabel(exposed.share)} seiner Prognose`,
+    })
+  }
+  lines.push({
+    label:
+      missing.length === 0
+        ? 'Ohne einen Spieler aus der Liga'
+        : `${count(missing.length, 'Verein', 'Vereine')} ohne einen Spieler aus der Liga`,
+    value: missing.length === 0 ? 'keiner' : missing.join(', '),
+    ...(missing.length > 0 ? { tone: 'negative' as const } : {}),
   })
+
+  const next = ranked.slice(1, 5)
 
   return {
     id: 'liga-setzt-auf',
-    shape: 'rank',
+    shape: 'stat',
     scope: 'league',
     group: 'squads',
     emoji: '❤️',
     tone: 'night',
-    priority: 30,
-    kicker: 'Die Liga',
-    title: 'Worauf alle setzen',
-    rows,
+    priority: 30 + (missing.length > 0 ? 6 : 0),
+    spotlight: exposed?.manager.isViewer === true && exposed.share >= 0.3,
+    kicker: 'Worauf die Liga setzt',
+    title: `Alle auf ${topTeam.name}`,
+    face: teamFace(
+      topTeam,
+      `${count(topEntry.count, 'Spieler', 'Spieler')} in euren Elfen`,
+    ),
     figure: {
-      value: Math.round(top[1].expected),
+      value: Math.round(topEntry.expected),
       format: 'points',
-      caption: `${topTeam.name} trägt die Liga`,
+      caption: `erwartet die Liga von ${topTeam.name}`,
       animate: true,
     },
-    note:
-      missing.length === 0
-        ? forecastNote(input)
-        : forecastNote(
-            input,
-            `${String(missing.length)} ${missing.length === 1 ? 'Verein spielt' : 'Vereine spielen'} ohne einen einzigen Spieler aus eurer Liga`,
-          ),
+    lines,
+    ...(next.length === 0
+      ? {}
+      : {
+          runnersUp: {
+            label: 'Danach',
+            rows: next.map(([teamId, entry]) => {
+              const team = input.teams.get(teamId)
+              return {
+                id: teamId,
+                face:
+                  team === undefined
+                    ? { name: teamId, square: true }
+                    : teamFace(team, count(entry.count, 'Spieler', 'Spieler')),
+                value: pointsLabel(entry.expected),
+                bar: barOf(entry.expected, topEntry.expected),
+              }
+            }),
+          },
+        }),
+    note: forecastNote(input),
   }
 }
 
@@ -1647,13 +1812,17 @@ export const tabellenrechner: PreviewBuilder = (input) => {
 
 /**
  * **Angstgegner** — one of the reader's players with a striking record against
- * the club he faces this weekend.
+ * the club he faces this weekend, and the next ones under him.
  *
  * Built on the one endpoint that carries it: every season of a player's
  * fixtures, with the opposition on each —
  * [probed 2026-12-04](../../../docs/api/players.md#points-by-opponent-across-seasons-from-one-request).
  * It costs one request per player, so it is only ever asked of the reader's
  * eleven.
+ *
+ * The most striking record is the page — big figure, face, lines — and the
+ * rest of the eleven's striking records follow as a short list, so a reader
+ * with a bogey side *and* a favourite one sees both.
  *
  * **Three meetings is the floor.** Two good afternoons in 2019 are not a
  * record, and a page that called them one would be the kind of statistic that
@@ -1669,18 +1838,31 @@ export const angstgegner: PreviewBuilder = (input) => {
 
   const striking = input.opponentRecords
     .filter((record) => record.meetings >= MIN_MEETINGS)
-    .map((record) => ({ record, gap: record.average - record.overall }))
-    .filter((entry) => Math.abs(entry.gap) >= MIN_OPPONENT_GAP)
+    .map((record) => ({
+      record,
+      gap: record.average - record.overall,
+      player: byPlayerId.get(record.playerId),
+      opponent: input.teams.get(record.opponentTeamId),
+    }))
+    .filter(
+      (
+        entry,
+      ): entry is typeof entry & {
+        player: PreviewPlayer
+        opponent: NonNullable<(typeof entry)['opponent']>
+      } =>
+        Math.abs(entry.gap) >= MIN_OPPONENT_GAP &&
+        entry.player !== undefined &&
+        entry.opponent !== undefined,
+    )
     .sort((left, right) => Math.abs(right.gap) - Math.abs(left.gap))
 
   const best = striking[0]
   if (best === undefined) return null
-  const player = byPlayerId.get(best.record.playerId)
-  if (player === undefined) return null
-  const opponent = input.teams.get(best.record.opponentTeamId)
-  if (opponent === undefined) return null
+  const { player, opponent } = best
 
   const isGood = best.gap > 0
+  const rest = striking.slice(1, 5)
 
   return {
     id: 'angstgegner',
@@ -1690,7 +1872,6 @@ export const angstgegner: PreviewBuilder = (input) => {
     emoji: isGood ? '😈' : '😰',
     tone: isGood ? 'grass' : 'rust',
     priority: 45 + Math.min(20, Math.round(Math.abs(best.gap) / 5)),
-    spotlight: true,
     kicker: `Gegen ${opponent.name}`,
     title: isGood ? 'Sein Lieblingsgegner' : 'Sein Angstgegner',
     face: playerFace(player, input, POSITION_LABEL[player.position]),
@@ -1715,7 +1896,28 @@ export const angstgegner: PreviewBuilder = (input) => {
         value: `${pointsLabel(best.record.best)} · ${pointsLabel(best.record.worst)}`,
       },
     ],
-    note: 'Aus allen Saisons, die Kickbase für ihn führt.',
+    ...(rest.length === 0
+      ? {}
+      : {
+          runnersUp: {
+            label: 'Noch mehr Geschichte',
+            rows: rest.map((entry) => ({
+              id: entry.player.id,
+              face: playerFace(
+                entry.player,
+                input,
+                `gegen ${entry.opponent.name}`,
+              ),
+              value: `${pointsLabel(entry.record.average)} im Schnitt`,
+              secondary: `${delta(Math.round(entry.gap))} Pkt · ${String(entry.record.meetings)} Duelle`,
+              tone:
+                entry.gap > 0 ? ('positive' as const) : ('negative' as const),
+            })),
+          },
+        }),
+    note: isGood
+      ? `${player.name} mag ${opponent.name}. Aus allen Saisons, die Kickbase für ihn führt.`
+      : `${player.name} und ${opponent.name}, das wird nichts. Aus allen Saisons, die Kickbase für ihn führt.`,
   }
 }
 

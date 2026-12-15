@@ -3,16 +3,27 @@ import type { RankRow, StatLine } from '@/lib/story/types'
 import { LINEUP_SIZE } from '@/lib/lineup'
 import {
   activeManagers,
+  average,
   barOf,
+  count,
+  dealsOf,
   emptySlotCostOf,
+  emptySlotsOf,
   elevenOf,
+  expectedOrZero,
   expectedTotal,
   forecastNote,
   forecastTable,
   hasForecast,
+  isDoubtful,
   managerFace,
+  moneyLabel,
+  playedBefore,
   pointsLabel,
+  soleEnd,
+  topRated,
   viewerOf,
+  type ForecastRow,
 } from '@/lib/vorgluehen/helpers'
 import type { PreviewBuilder, PreviewInput } from '@/lib/vorgluehen/types'
 
@@ -81,6 +92,31 @@ export const prognose: PreviewBuilder = (input) => {
     lines.unshift({
       label: 'Vorhergesagter Platz',
       value: `${placement(place)} von ${String(table.length)}`,
+    })
+  }
+
+  /* **Against the reader's own season**, which is the comparison a reader
+     makes first: is this a good week for *me*? The running matchday is left
+     out, so the line means the same before kick-off and once it is live. */
+  const seasonAverage = average(
+    playedBefore(input, me).map((entry) => entry.points),
+  )
+  if (seasonAverage !== undefined) {
+    const versus = Math.round(mine.total - seasonAverage)
+    lines.push({
+      label: `Dein Schnitt: ${pointsLabel(seasonAverage)}`,
+      value:
+        versus >= 0
+          ? `${delta(versus)} Pkt drüber`
+          : `${String(Math.abs(versus))} Pkt drunter`,
+      tone: versus >= 0 ? 'positive' : 'negative',
+    })
+  }
+  const star = topRated(eleven)
+  if (star !== undefined && expectedOrZero(star) > 0) {
+    lines.push({
+      label: `Dein Bester: ${star.name}`,
+      value: pointsLabel(expectedOrZero(star)),
     })
   }
 
@@ -208,16 +244,25 @@ function duelOf(
  * story closes on.
  *
  * Every manager's eleven ranked by what the model expects of it, the reader's
- * row marked.
+ * row marked, and **one pre-match title each** — chosen the way the report's
+ * [Siegerehrung](../dritteHalbzeit/siegerehrung.ts) chooses its honours: every
+ * title a manager holds is weighed by how good it is plus how clearly they
+ * hold it, and the best one is read out. See {@link oracleTitles}.
+ *
+ * A manager who named no team stays in the table, at the bottom, marked as
+ * not having picked one — leaving them out made the league look smaller than
+ * it is and let the absentee off.
+ *
+ * When the top two are inside each other's bands, the caption says it is a
+ * coin toss instead of naming a winner the model cannot actually separate.
  *
  * It used to sign off promising that the Dritte Halbzeit would mark it on
  * Sunday. The report cannot: the pointcast file for a matchday is gone the
  * night after (see the docs' *Phase 2 is not buildable*), so the promise is
  * gone too until the forecast is frozen somewhere a report can read it.
  *
- * Drops out when there is no forecast — which is the one case where the story
- * ends on whatever page happened to be last, and that is better than closing
- * on a table of zeroes.
+ * Drops out when there is no forecast, or fewer than two managers named a
+ * team.
  */
 export const orakel: PreviewBuilder = (input) => {
   if (!hasForecast(input)) return null
@@ -226,26 +271,54 @@ export const orakel: PreviewBuilder = (input) => {
   if (table.length < 2) return null
 
   const best = table[0]
+  const second = table[1]
   const worst = table.at(-1)
-  if (best === undefined || worst === undefined) return null
+  if (best === undefined || second === undefined || worst === undefined) {
+    return null
+  }
 
-  const rows: RankRow[] = table.map((row, index) => ({
-    id: row.manager.id,
-    face: managerFace(row.manager),
-    value: pointsLabel(row.expected.total),
-    secondary: `${placement(index + 1)}${
-      row.expected.penalty > 0
-        ? ` · −${pointsLabel(row.expected.penalty)} für leere Plätze`
-        : ''
-    }`,
-    bar: barOf(row.expected.total, Math.max(best.expected.total, 1)),
-    isViewer: row.manager.isViewer,
-    ...(index === 0
-      ? { tone: 'positive' as const }
-      : index === table.length - 1
-        ? { tone: 'negative' as const }
-        : {}),
-  }))
+  const titles = oracleTitles(input, table)
+
+  const rows: RankRow[] = table.map((row, index) => {
+    const title = titles.get(row.manager.id)
+    return {
+      id: row.manager.id,
+      face: managerFace(row.manager, title?.title),
+      value: pointsLabel(row.expected.total),
+      secondary:
+        title?.detail ??
+        (row.expected.penalty > 0
+          ? `−${pointsLabel(row.expected.penalty)} für leere Plätze`
+          : `Spanne ${spanLabel(row)}`),
+      bar: barOf(row.expected.total, Math.max(best.expected.total, 1)),
+      isViewer: row.manager.isViewer,
+      ...(index === 0
+        ? { tone: 'positive' as const }
+        : index === table.length - 1
+          ? { tone: 'negative' as const }
+          : {}),
+    }
+  })
+
+  const absent = input.managers.filter(
+    (manager) => elevenOf(input, manager.id).length === 0,
+  )
+  for (const manager of absent) {
+    rows.push({
+      id: manager.id,
+      face: managerFace(manager, 'keine Elf'),
+      value: 'keine Elf',
+      secondary: 'hat niemanden aufgestellt',
+      isViewer: manager.isViewer,
+      tone: 'negative',
+    })
+  }
+
+  /* **A toss-up is said out loud.** The two are inside each other's bands
+     when each one's expected total reaches the other's range. */
+  const tossUp =
+    second.expected.total >= best.expected.low &&
+    best.expected.total <= second.expected.high
 
   return {
     id: 'orakel',
@@ -261,11 +334,138 @@ export const orakel: PreviewBuilder = (input) => {
     figure: {
       value: Math.round(best.expected.total),
       format: 'points',
-      caption: `${best.manager.name} wird Spieltagssieger`,
+      caption: tossUp
+        ? `Münzwurf zwischen ${best.manager.name} und ${second.manager.name}`
+        : `${best.manager.name} wird Spieltagssieger`,
       animate: true,
     },
-    note: forecastNote(input),
+    note: forecastNote(
+      input,
+      absent.length === 0
+        ? undefined
+        : `${count(absent.length, 'Manager hat', 'Manager haben')} keine Elf`,
+    ),
   }
+}
+
+function spanLabel(row: ForecastRow): string {
+  return `${pointsLabel(row.expected.low)}–${pointsLabel(row.expected.high)}`
+}
+
+/** One pre-match title, for one manager. */
+interface OracleTitle {
+  managerId: string
+  title: string
+  detail: string
+  margin: number
+}
+
+/**
+ * **How good a pre-match title is**, before anybody has it — the Orakel's
+ * half of the report's `APPEAL`.
+ *
+ * *Favorit* first, because it is the one thing the page is for. Then the ones
+ * at somebody's expense — a manager asleep at the lineup, the outsider, the
+ * one whose starters are all on crutches, the one who spent the week
+ * shopping — and last the two that describe the band, which are true about
+ * everybody and interesting about few.
+ */
+const ORACLE_APPEAL: Record<string, number> = {
+  Favorit: 95,
+  Schlafmütze: 88,
+  Außenseiter: 84,
+  Sorgenkind: 80,
+  Großeinkäufer: 76,
+  Wundertüte: 70,
+  Beamter: 62,
+}
+
+/** How much a clear lead is worth on top, as in the Siegerehrung. */
+const ORACLE_MARGIN_WORTH = 30
+
+/**
+ * **One title per manager**: every candidate they hold alone, the best one
+ * kept. A tie is nobody's title, and the bottom of a ranking needs three
+ * entries before it is a fact — {@link soleEnd} enforces both.
+ */
+export function oracleTitles(
+  input: PreviewInput,
+  table: readonly ForecastRow[],
+): Map<string, OracleTitle> {
+  const titles: OracleTitle[] = []
+  const give = (
+    found: { entry: ForecastRow; value: number; margin: number } | undefined,
+    title: string,
+    detail: (value: number, row: ForecastRow) => string,
+    floor = Number.NEGATIVE_INFINITY,
+  ) => {
+    if (found === undefined || found.value <= floor) return
+    titles.push({
+      managerId: found.entry.manager.id,
+      title,
+      detail: detail(found.value, found.entry),
+      margin: found.margin,
+    })
+  }
+
+  const total = (row: ForecastRow) => row.expected.total
+  const width = (row: ForecastRow) => row.expected.high - row.expected.low
+
+  give(
+    soleEnd(table, total, 'top'),
+    'Favorit',
+    (_value, row) => `Spanne ${spanLabel(row)}`,
+  )
+  give(
+    soleEnd(table, total, 'bottom'),
+    'Außenseiter',
+    (_value, row) => `Spanne ${spanLabel(row)}`,
+  )
+  give(
+    soleEnd(table, width, 'top'),
+    'Wundertüte',
+    (_value, row) => `alles zwischen ${spanLabel(row)}`,
+  )
+  give(
+    soleEnd(table, width, 'bottom'),
+    'Beamter',
+    (value) => `Spanne nur ${pointsLabel(value)} breit`,
+  )
+  give(
+    soleEnd(
+      table,
+      (row) => elevenOf(input, row.manager.id).filter(isDoubtful).length,
+      'top',
+    ),
+    'Sorgenkind',
+    (value) => `${count(value, 'fraglicher Starter', 'fragliche Starter')}`,
+    0,
+  )
+  give(
+    soleEnd(table, (row) => emptySlotsOf(row.manager), 'top'),
+    'Schlafmütze',
+    (value) => `${count(value, 'Platz', 'Plätze')} leer`,
+    0,
+  )
+  give(
+    soleEnd(table, (row) => dealsOf(input, row.manager.id).spent, 'top'),
+    'Großeinkäufer',
+    (value) => `${moneyLabel(value)} diese Woche ausgegeben`,
+    0,
+  )
+
+  const chosen = new Map<string, { title: OracleTitle; appeal: number }>()
+  for (const title of titles) {
+    const appeal =
+      (ORACLE_APPEAL[title.title] ?? 0) + title.margin * ORACLE_MARGIN_WORTH
+    const held = chosen.get(title.managerId)
+    if (held === undefined || appeal > held.appeal) {
+      chosen.set(title.managerId, { title, appeal })
+    }
+  }
+  return new Map(
+    [...chosen.entries()].map(([managerId, entry]) => [managerId, entry.title]),
+  )
 }
 
 /**
