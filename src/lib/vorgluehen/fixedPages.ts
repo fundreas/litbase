@@ -128,7 +128,10 @@ export const prognose: PreviewBuilder = (input) => {
   }
   if (mine.penalty > 0) {
     lines.push({
-      label: `${String(11 - eleven.length)} Plätze leer`,
+      label:
+        eleven.length === 10
+          ? 'Ein Platz leer'
+          : `${String(11 - eleven.length)} Plätze leer`,
       value: `−${pointsLabel(mine.penalty)}`,
       tone: 'negative',
     })
@@ -463,9 +466,38 @@ export function oracleTitles(
       chosen.set(title.managerId, { title, appeal })
     }
   }
-  return new Map(
+  const result = new Map(
     [...chosen.entries()].map(([managerId, entry]) => [managerId, entry.title]),
   )
+
+  /* **Nobody leaves without one.** The titles above are won alone, so a
+     manager who leads nothing and trails nothing would stand in the table
+     bare — the Siegerehrung's fallback, before the fact: the runner-up is
+     chasing, and whoever is left is simply there. */
+  const favourite = table[0]
+  table.forEach((row, index) => {
+    if (result.has(row.manager.id)) return
+    if (index === 1 && favourite !== undefined) {
+      result.set(row.manager.id, {
+        managerId: row.manager.id,
+        title: 'Verfolger',
+        detail: `${pointsLabel(favourite.expected.total - row.expected.total)} hinter ${favourite.manager.name}`,
+        margin: 0,
+      })
+      return
+    }
+    if (index === 0) return
+    result.set(row.manager.id, {
+      managerId: row.manager.id,
+      title: 'Graue Maus',
+      detail:
+        row.expected.penalty > 0
+          ? `−${pointsLabel(row.expected.penalty)} für leere Plätze`
+          : `Spanne ${spanLabel(row)}`,
+      margin: 0,
+    })
+  })
+  return result
 }
 
 /**

@@ -330,6 +330,8 @@ export const rekordjagd: PreviewBuilder = (input) => {
         entry.forecast !== undefined &&
         entry.played >= MIN_DAYS &&
         Number.isFinite(entry.best) &&
+        // A best of nothing is a manager who never fielded a team, not a mark.
+        entry.best > 0 &&
         entry.forecast.high >= entry.best,
     )
     .sort(

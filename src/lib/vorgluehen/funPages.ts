@@ -78,19 +78,32 @@ export const serienAufDemSpiel: PreviewBuilder = (input) => {
   /* A duel league reads its real past pairings; where they could not be had
      it falls back to the classic reading — winning the matchday — rather
      than inventing duel results. */
-  const series =
-    (input.isDuelMode ? duelOutcomes(input) : undefined) ??
-    placementOutcomes(input, 1) ??
-    placementOutcomes(input, 3)
-  if (series === undefined) return null
+  const runsOf = (candidate: Outcomes, winsOnly: boolean) =>
+    input.managers
+      .map((manager) => ({
+        manager,
+        run: runOf(candidate.outcomes, manager.id, input.day),
+      }))
+      .filter((entry) => Math.abs(entry.run) >= MIN_RUN)
+      .filter((entry) => !winsOnly || entry.run > 0)
+      .sort((left, right) => Math.abs(right.run) - Math.abs(left.run))
 
-  const runs = input.managers
-    .map((manager) => ({
-      manager,
-      run: runOf(series.outcomes, manager.id, input.day),
-    }))
-    .filter((entry) => Math.abs(entry.run) >= MIN_RUN)
-    .sort((left, right) => Math.abs(right.run) - Math.abs(left.run))
+  /* **Not winning the matchday is not a streak** — in any league all but one
+     manager do it every week, so the strong reading only counts its winning
+     runs, and the page falls through to the podium when there are none. */
+  const duel = input.isDuelMode ? duelOutcomes(input) : undefined
+  const winners = duel === undefined ? placementOutcomes(input, 1) : undefined
+  const podium = duel === undefined ? placementOutcomes(input, 3) : undefined
+  const picked =
+    duel !== undefined
+      ? { series: duel, runs: runsOf(duel, false) }
+      : winners !== undefined && runsOf(winners, true).length > 0
+        ? { series: winners, runs: runsOf(winners, true) }
+        : podium !== undefined
+          ? { series: podium, runs: runsOf(podium, false) }
+          : undefined
+  if (picked === undefined) return null
+  const { series, runs } = picked
 
   const best = runs[0]
   if (best === undefined) return null
@@ -571,7 +584,9 @@ export const geisterelf: PreviewBuilder = (input) => {
             ? [`${String(entry.empty)} leer`]
             : []),
         ...(entry.ghosts.length > 0
-          ? [`${String(entry.ghosts.length)} fällt aus`]
+          ? [
+              `${String(entry.ghosts.length)} ${entry.ghosts.length === 1 ? 'fällt' : 'fallen'} aus`,
+            ]
           : []),
       ]
       return {

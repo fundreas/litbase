@@ -1565,6 +1565,14 @@ describe('Das Orakel — titles', () => {
     expect(page.note).toContain('keine Elf')
   })
 
+  it('leaves nobody who named a team without a title', () => {
+    const page = orakel(four()) as RankPage
+    const titled = page.rows.filter((row) => row.value !== 'keine Elf')
+
+    expect(titled.every((row) => row.face.sub !== undefined)).toBe(true)
+    expect(titled.map((row) => row.face.sub)).toContain('Verfolger')
+  })
+
   it('calls a toss-up when the top two overlap', () => {
     const { me, other } = quietLeague()
     const page = orakel(

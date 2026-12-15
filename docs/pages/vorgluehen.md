@@ -172,7 +172,7 @@ number would be a lie about one of them.
 | Page | Scope | Misst | What it shows | Drops out when |
 | ---- | ----- | ----- | ------------- | -------------- |
 | **Die Prognose** 🔮 (first) | Me | Prognose | The eleven's expected points with the model's band, the predicted place among the league's elevens, the reader's own season average beside it, the eleven's top-rated player, and the gap to the predicted winner. In a duel league the duel leads instead | never — without a forecast, or with nobody fielded, it becomes a plain *Dein Spieltag* with the kick-off, the slots filled and what the empty ones cost |
-| **Das Orakel** 🧙 (last) | League | Prognose | The predicted matchday table with **one pre-match title per manager** — *Favorit*, *Schlafmütze*, *Außenseiter*, *Sorgenkind*, *Großeinkäufer*, *Wundertüte*, *Beamter* — chosen by appeal plus margin the way the [Siegerehrung](dritte-halbzeit.md) chooses. Managers with no eleven stay in the table, at the bottom, marked *keine Elf*. When the top two are inside each other's bands the caption calls it a *Münzwurf* instead of naming a winner | no forecast, or fewer than two managers have named a team |
+| **Das Orakel** 🧙 (last) | League | Prognose | The predicted matchday table with **one pre-match title per manager** — *Favorit*, *Schlafmütze*, *Außenseiter*, *Sorgenkind*, *Großeinkäufer*, *Wundertüte*, *Beamter* — chosen by appeal plus margin the way the [Siegerehrung](dritte-halbzeit.md) chooses. Those are won alone; whoever holds none is the *Verfolger* (second) or a *Graue Maus*, so nobody with an eleven stands bare. Managers with no eleven stay in the table, at the bottom, marked *keine Elf*. When the top two are inside each other's bands the caption calls it a *Münzwurf* instead of naming a winner | no forecast, or fewer than two managers have named a team |
 | **Das Orakel** 🧙 (duel leagues) | League | Prognose | The same prediction read as pairings: predicted winner and margin per duel (no titles — the rows are pairings, not managers) | no pairing is named |
 
 The Orakel used to sign off with *die Dritte Halbzeit rechnet am Sonntag nach,
@@ -221,7 +221,7 @@ need nothing but the lineups.
 
 | Page | Group | Misst | What it shows | Drops out when |
 | ---- | ----- | ----- | ------------- | -------------- |
-| **Was heute reißen kann** 🔥 | fun | Tabelle | The running streaks this matchday can extend or end. A win is a duel win in a duel league — off the **real past pairings** — and winning the matchday in a classic one, falling through to the podium where nobody has won two in a row. A run as long as the fetched window reads *mindestens* | nobody is on a run of three |
+| **Was heute reißen kann** 🔥 | fun | Tabelle | The running streaks this matchday can extend or end. A win is a duel win in a duel league — off the **real past pairings** — and winning the matchday in a classic one — **winning runs only**, because not winning the matchday is what all but one manager do every week — falling through to the podium where nobody has won three in a row. A run as long as the fetched window reads *mindestens* | nobody is on a run of three |
 | **Die Geisterelf** 👻 | fun | Verfügbarkeit | The shame card: every manager who leaves slots empty, or has fielded a man who is injured, suspended or not in the squad — by name. A manager with no eleven at all leads it | every eleven is full and fit |
 | **Kanonenfutter und Schützenfest** 💣 | fun | Tabelle (Bundesliga) | Who sent the most fielded players against the Bundesliga leader, and who the most against the bottom club, with the players named | the club table is not known, or either end has nobody facing it |
 | **Klumpenrisiko** 🎳 | fun | Prognose | Per manager, the one player carrying the biggest share of the eleven's forecast | no forecast, or fewer than two elevens |
@@ -398,17 +398,16 @@ Probed and built against the live API on **2026-12-04**, matchday 12 upcoming:
   against the same real data: *Lücken im Kader* and *Frühstarter* leave when it
   is live, and the rest of the pages change their footnote.
 - **Not a duel league** — see the warning above.
-- **The 2026-12-15 overhaul was not run live at all.** The probing token had
-  expired and Andreas chose to go on from the API docs rather than mint a new
-  one. Every fix and every new page is covered by
-  [`preview.test.ts`](../../src/lib/vorgluehen/preview.test.ts) and the
-  transfer window by
-  [`useVorgluehen.test.ts`](../../src/api/hooks/useVorgluehen.test.ts); the
-  copy was read off a synthetic five-manager league built from the test
-  fixture (one manager without an eleven, one with two empty slots, a
-  suspended and an injured starter, a buy, a sale). The transfer log's shape is
-  the one [the report](dritte-halbzeit.md) probed; its use here, cut at the
-  previous matchday's `end`, has not been seen against real data.
+- **The 2026-12-15 overhaul was run live afterwards**, on the five-manager
+  classic league with matchday 14 upcoming, through `assemble` and
+  `buildPreview`. The transfer window held: nobody had dealt since matchday
+  13's last kick-off, so *Debütanten*, *Kaderumbau* and *Kriegskasse* dropped
+  out, and with the window opened to October they showed the one buy and four
+  sales the logs carry. Three of five managers fielded fewer than eleven, which
+  is what *Geisterelf* and the Orakel's titles were read against. That run
+  found six slips — a *Bestmarke 0 Pkt* row, managers left without an Orakel
+  title, *12 Spieltage ohne Sieg* reported as a streak, and three pieces of
+  grammar — all fixed in the same change.
 - **Not in a browser.** The builders, the selection and the mapping were run
   against the real API through a throwaway harness; the page itself, the card
   on the Dritte Halbzeit page, and the shared PNG have been reasoned about and

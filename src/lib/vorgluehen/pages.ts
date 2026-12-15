@@ -1388,7 +1388,10 @@ export const debuetanten: PreviewBuilder = (input) => {
      argument the page exists to settle. */
   const bargain = forecast
     ? [...held]
-        .filter((entry) => entry.arrival.price > 0)
+        .filter(
+          (entry) =>
+            entry.arrival.price > 0 && expectedOrZero(entry.player) > 0,
+        )
         .sort(
           (left, right) =>
             (pointsPerMillion(
