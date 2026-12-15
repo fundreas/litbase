@@ -1,4 +1,3 @@
-import { POSITION_NAME } from '@/api/models'
 import { BUCKET_LABEL, type PointBucket } from '@/lib/dritteHalbzeit/events'
 import {
   activeManagers,
@@ -8,6 +7,7 @@ import {
   countCategory,
   fieldedOf,
   firstHalfPoints,
+  goalsOf,
   hasBreakdowns,
   lateePoints,
   managerFace,
@@ -15,7 +15,6 @@ import {
   playerFace,
   pointsLabel,
   leagueTable,
-  tableValueLabel,
   tableValueOf,
 } from '@/lib/dritteHalbzeit/helpers'
 import type {
@@ -367,7 +366,7 @@ export const fleissbienchen: PageBuilder = (input) => {
     (player) =>
       player.hasBreakdown &&
       player.points > 0 &&
-      countCategory([player], 'goal') === 0 &&
+      goalsOf([player]) === 0 &&
       countCategory([player], 'penaltyScored') === 0 &&
       countCategory([player], 'assist') === 0,
   )
@@ -381,9 +380,7 @@ export const fleissbienchen: PageBuilder = (input) => {
   )
   const owner = managerById.get(best.managerId)
 
-  const scorers = fielded.filter(
-    (player) => countCategory([player], 'goal') > 0,
-  )
+  const scorers = fielded.filter((player) => goalsOf([player]) > 0)
   const bestScorer = scorers.reduce<ReportPlayer | undefined>(
     (high, player) =>
       high === undefined || player.points > high.points ? player : high,
@@ -491,86 +488,306 @@ export const minuspunkteKoenig: PageBuilder = (input) => {
 
 /** The four lines, in the order they stand on a pitch. */
 const LINES = ['gk', 'def', 'mid', 'fwd'] as const
+type Line = (typeof LINES)[number]
+
+/** What each line is called when it is somebody's pride or somebody's problem. */
+const LINE_NOUN: Record<Line, string> = {
+  gk: 'Tor',
+  def: 'Abwehr',
+  mid: 'Mittelfeld',
+  fwd: 'Sturm',
+}
+
+export interface LineSplit {
+  manager: ReportManager
+  /** Points and head count per line, and the line's best man. */
+  lines: Record<Line, { points: number; count: number; best?: ReportPlayer }>
+  total: number
+}
 
 /**
- * **Points per line, and the best and worst line in the league.**
+ * **Every manager's eleven, cut into its four lines.**
  *
  * Needs positions, which a past matchday does not carry — they are back-filled
  * from the pointcast ranking and the viewer's own squad, so a league where too
- * many are unknown gets no page rather than a table built on a third of the
- * eleven.
+ * many are unknown gets no line page at all rather than three built on a third
+ * of the eleven.
  */
-export const abwehrbollwerk: PageBuilder = (input) => {
+export function lineSplits(input: ReportInput): LineSplit[] | undefined {
   const played = activeManagers(input)
-  if (played.length < 2) return null
+  if (played.length < 2) return undefined
 
-  const known = allFielded(input).filter(
-    (player) => player.position !== undefined,
-  )
   const all = allFielded(input)
-  if (all.length === 0 || known.length < all.length * 0.7) return null
+  const known = all.filter((player) => player.position !== undefined)
+  if (all.length === 0 || known.length < all.length * 0.7) return undefined
 
-  const byManager = played.map((manager) => {
+  return played.map((manager) => {
     const own = fieldedOf(input, manager.id)
-    const perLine = Object.fromEntries(
-      LINES.map((line) => [
-        line,
-        own
-          .filter((player) => player.position === line)
-          .reduce((sum, player) => sum + player.points, 0),
-      ]),
-    ) as Record<(typeof LINES)[number], number>
-    return { manager, perLine }
+    const lines = Object.fromEntries(
+      LINES.map((line) => {
+        const men = own.filter((player) => player.position === line)
+        const best = men.reduce<ReportPlayer | undefined>(
+          (high, player) =>
+            high === undefined || player.points > high.points ? player : high,
+          undefined,
+        )
+        return [
+          line,
+          {
+            points: men.reduce((sum, player) => sum + player.points, 0),
+            count: men.length,
+            ...(best === undefined ? {} : { best }),
+          },
+        ]
+      }),
+    ) as LineSplit['lines']
+    return {
+      manager,
+      lines,
+      total: own.reduce((sum, player) => sum + player.points, 0),
+    }
   })
+}
 
-  let strongest:
-    | { manager: ReportManager; line: (typeof LINES)[number]; points: number }
-    | undefined
-  let weakest: typeof strongest
-  for (const entry of byManager) {
-    for (const line of LINES) {
-      const points = entry.perLine[line]
-      if (strongest === undefined || points > strongest.points) {
-        strongest = { manager: entry.manager, line, points }
-      }
-      if (weakest === undefined || points < weakest.points) {
-        weakest = { manager: entry.manager, line, points }
-      }
+/** Points per head of a line — what makes a 3-4-3 comparable with a 5-4-1. */
+export function perHead(entry: { points: number; count: number }): number {
+  return entry.count === 0 ? 0 : entry.points / entry.count
+}
+
+/**
+ * **One line of the pitch as a league table.**
+ *
+ * The page this replaced printed four numbers per manager — *12 · 148 · 201 ·
+ * 77* — and left the reader to work out which was which. Three tables say it
+ * instead, each with a joke of its own: the wall, the engine room and the
+ * attack that never arrived. Ranked **per player of that line**, because a
+ * manager fielding five defenders would otherwise win the defence by turning
+ * up.
+ */
+function linePage({
+  id,
+  line,
+  emoji,
+  tone,
+  kicker,
+  title,
+  unit,
+  ascending = false,
+  priority,
+  note,
+}: {
+  id: string
+  line: Line
+  emoji: string
+  tone: 'night' | 'grass' | 'rust'
+  kicker: string
+  title: string
+  /** `Verteidiger`, `Stürmer` — the same in the singular and the plural. */
+  unit: string
+  /** Worst first: the page is about who had the least. */
+  ascending?: boolean
+  priority: number
+  note: (first: LineSplit, splits: LineSplit[], input: ReportInput) => string
+}): PageBuilder {
+  return (input) => {
+    const splits = lineSplits(input)
+    if (splits === undefined) return null
+
+    const ranked = splits
+      .filter((entry) => entry.lines[line].count > 0)
+      .sort((left, right) =>
+        ascending
+          ? perHead(left.lines[line]) - perHead(right.lines[line])
+          : perHead(right.lines[line]) - perHead(left.lines[line]),
+      )
+    const first = ranked[0]
+    if (first === undefined || ranked.length < 2) return null
+
+    const scale = Math.max(
+      ...ranked.map((entry) => Math.abs(entry.lines[line].points)),
+      1,
+    )
+    const spread = Math.abs(
+      perHead(first.lines[line]) - perHead(ranked.at(-1)!.lines[line]),
+    )
+
+    return {
+      id,
+      shape: 'rank',
+      scope: 'league',
+      group: 'anatomy',
+      emoji,
+      tone,
+      priority: priority + Math.min(14, Math.round(spread / 10)),
+      spotlight: first.manager.isViewer || ranked.at(-1)?.manager.isViewer,
+      kicker,
+      title,
+      rows: ranked.map((entry) => {
+        const own = entry.lines[line]
+        return {
+          id: entry.manager.id,
+          face: managerFace(
+            entry.manager,
+            own.best === undefined
+              ? undefined
+              : `${own.best.name} · ${pointsLabel(own.best.points)}`,
+          ),
+          value: pointsLabel(own.points),
+          secondary: `${String(own.count)} ${unit} · ${fmtPoints(
+            Math.round(perHead(own)),
+          )} im Schnitt`,
+          bar: barOf(Math.max(own.points, 0), scale),
+          isViewer: entry.manager.isViewer,
+          ...(own.points < 0 ? { tone: 'negative' as const } : {}),
+        }
+      }),
+      note: note(first, ranked, input),
     }
   }
-  if (strongest === undefined || weakest === undefined) return null
+}
 
-  const scale = Math.max(
-    ...byManager.flatMap((entry) =>
-      LINES.map((line) => Math.abs(entry.perLine[line])),
-    ),
-    1,
-  )
+/** **Abwehrbollwerk** — the defence, best first. */
+export const abwehrbollwerk = linePage({
+  id: 'abwehrbollwerk',
+  line: 'def',
+  emoji: '🧱',
+  tone: 'night',
+  kicker: 'Die Abwehrreihen der Liga',
+  title: 'Abwehrbollwerk',
+  unit: 'Verteidiger',
+  priority: 46,
+  note: (first, ranked) => {
+    const last = ranked.at(-1)
+    const wall = `${first.manager.name} mauert am besten`
+    if (last === undefined || last === first) return `${wall}.`
+    return last.lines.def.points < 0
+      ? `${wall}. Bei ${last.manager.name} stand hinten die Tür offen: ${pointsLabel(last.lines.def.points)}.`
+      : `${wall} — ${last.manager.name}s Abwehr war eher ein Vorschlag.`
+  },
+})
+
+/** **Sturmflaute** — the attack, *worst* first. */
+export const sturmflaute = linePage({
+  id: 'sturmflaute',
+  line: 'fwd',
+  emoji: '🌬️',
+  tone: 'rust',
+  kicker: 'Die Angriffe der Liga, der laueste zuerst',
+  title: 'Sturmflaute',
+  unit: 'Stürmer',
+  ascending: true,
+  priority: 46,
+  note: (first, _ranked, input) => {
+    const goals = goalsOf(
+      fieldedOf(input, first.manager.id).filter(
+        (player) => player.position === 'fwd',
+      ),
+    )
+    const keeper = first.lines.gk
+    if (keeper.count > 0 && keeper.points > first.lines.fwd.points) {
+      return `${first.manager.name}s Torwart holte mehr Punkte als sein kompletter Sturm.`
+    }
+    return goals === 0
+      ? `${first.manager.name}s Sturm blieb ohne Tor. Windstille.`
+      : `${first.manager.name}s Sturm traf ${String(goals)}× — und war trotzdem der laueste der Liga.`
+  },
+})
+
+/** **Mittelfeldmotor** — the engine room, best first. */
+export const mittelfeldmotor = linePage({
+  id: 'mittelfeldmotor',
+  line: 'mid',
+  emoji: '⚙️',
+  tone: 'grass',
+  kicker: 'Die Mittelfelder der Liga',
+  title: 'Mittelfeldmotor',
+  unit: 'Mittelfeldspieler',
+  priority: 42,
+  note: (first) => {
+    const share =
+      first.total <= 0
+        ? undefined
+        : Math.round((first.lines.mid.points / first.total) * 100)
+    return share === undefined
+      ? `Bei ${first.manager.name} läuft alles durch die Mitte.`
+      : `Bei ${first.manager.name} kamen ${String(share)} % aller Punkte aus dem Mittelfeld.`
+  },
+})
+
+/**
+ * **Prunkstück und Baustelle** — each manager's best line and worst line, by
+ * name.
+ *
+ * The one page that still looks at all four lines at once, and it reports the
+ * two that matter instead of all four: which part of the team carried the
+ * weekend, and which part needs the transfer market. Per player, so a lone
+ * goalkeeper can be a showpiece and a five-man defence cannot win on numbers.
+ */
+export const prunkstueck: PageBuilder = (input) => {
+  const splits = lineSplits(input)
+  if (splits === undefined) return null
+
+  const rows = splits
+    .map((entry) => {
+      const fielded = LINES.filter((line) => entry.lines[line].count > 0)
+      if (fielded.length < 2) return undefined
+      const sorted = [...fielded].sort(
+        (left, right) =>
+          perHead(entry.lines[right]) - perHead(entry.lines[left]),
+      )
+      const best = sorted[0] as Line
+      const worst = sorted.at(-1) as Line
+      return {
+        entry,
+        best,
+        worst,
+        gap: perHead(entry.lines[best]) - perHead(entry.lines[worst]),
+      }
+    })
+    .filter((row): row is NonNullable<typeof row> => row !== undefined)
+    .sort((left, right) => right.gap - left.gap)
+  const widest = rows[0]
+  if (widest === undefined || rows.length < 2) return null
+
+  const max = Math.max(...rows.map((row) => row.gap), 1)
+
+  // The league's favourite problem: the line most managers have as theirs.
+  const problems = new Map<Line, number>()
+  for (const row of rows) {
+    problems.set(row.worst, (problems.get(row.worst) ?? 0) + 1)
+  }
+  const common = [...problems.entries()].sort(
+    (left, right) => right[1] - left[1],
+  )[0]
 
   return {
-    id: 'abwehrbollwerk',
+    id: 'prunkstueck',
     shape: 'rank',
     scope: 'league',
     group: 'anatomy',
-    emoji: '🧱',
+    emoji: '🏗️',
     tone: 'night',
-    priority: 44 + Math.min(14, Math.round(strongest.points / 25)),
-    spotlight: strongest.manager.isViewer || weakest.manager.isViewer,
-    kicker: 'Punkte je Mannschaftsteil',
-    title: 'Abwehrbollwerk und Sturmflaute',
-    rows: byManager.map((entry) => ({
-      id: entry.manager.id,
-      face: managerFace(entry.manager),
-      value: LINES.map((line) => fmtPoints(entry.perLine[line])).join(' · '),
-      secondary: LINES.map((line) => POSITION_NAME[line]).join(' · '),
-      bar: barOf(Math.max(...LINES.map((line) => entry.perLine[line])), scale),
-      isViewer: entry.manager.isViewer,
+    priority: 44 + Math.min(14, Math.round(max / 12)),
+    spotlight: widest.entry.manager.isViewer,
+    kicker: 'Bester und schwächster Mannschaftsteil, je Spieler',
+    title: 'Prunkstück und Baustelle',
+    rows: rows.map((row) => ({
+      id: row.entry.manager.id,
+      face: managerFace(
+        row.entry.manager,
+        `Baustelle: ${LINE_NOUN[row.worst]} · ${pointsLabel(
+          row.entry.lines[row.worst].points,
+        )}`,
+      ),
+      value: `${LINE_NOUN[row.best]} · ${fmtPoints(row.entry.lines[row.best].points)}`,
+      secondary: `${fmtPoints(Math.round(row.gap))} Pkt je Spieler Gefälle`,
+      bar: barOf(row.gap, max),
+      isViewer: row.entry.manager.isViewer,
     })),
-    note: `Stärkste Reihe: ${POSITION_NAME[strongest.line]} von ${
-      strongest.manager.name
-    } mit ${pointsLabel(strongest.points)}. Schwächste: ${
-      POSITION_NAME[weakest.line]
-    } von ${weakest.manager.name} mit ${pointsLabel(weakest.points)}.`,
+    note:
+      common !== undefined && common[1] > 1
+        ? `${String(common[1])} von ${String(rows.length)} Managern haben dieselbe Baustelle: ${LINE_NOUN[common[0]]}.`
+        : `Das größte Gefälle hat ${widest.entry.manager.name}: ${LINE_NOUN[widest.best]} top, ${LINE_NOUN[widest.worst]} Flop.`,
   }
 }
 
@@ -582,9 +799,7 @@ export const jokerTor: PageBuilder = (input) => {
   const jokers = fielded
     .filter(
       (player) =>
-        player.cameOnAsSub &&
-        !player.didStart &&
-        countCategory([player], 'goal') > 0,
+        player.cameOnAsSub && !player.didStart && goalsOf([player]) > 0,
     )
     .sort((left, right) => right.points - left.points)
   if (jokers.length === 0) return null
@@ -612,7 +827,7 @@ export const jokerTor: PageBuilder = (input) => {
       return {
         id: player.id,
         face: playerFace(player, input, owner?.name),
-        value: `${String(countCategory([player], 'goal'))}× Tor`,
+        value: `${String(goalsOf([player]))}× Tor`,
         secondary: pointsLabel(player.points),
         bar: barOf(player.points, max),
         isViewer: owner?.isViewer,
@@ -717,6 +932,16 @@ export const teuersterFlop: PageBuilder = (input) => {
   )
   const owner = managerById.get(flop.managerId)
 
+  /* **Places two to five.** The page is still about one man — he keeps the
+     face and the figure — but the next four are who the argument is actually
+     about, so they follow as a short list. Only players who really flopped:
+     a starter who delivered is not a runner-up to anything. */
+  const next = ranked
+    .slice(1)
+    .filter((player) => player.points <= 40)
+    .slice(0, 4)
+  const scale = costOf(flop)
+
   return {
     id: 'teuerster-flop',
     shape: 'stat',
@@ -743,15 +968,32 @@ export const teuersterFlop: PageBuilder = (input) => {
         value: pointsLabel(flop.points),
         tone: flop.points >= 0 ? 'positive' : 'negative',
       },
-      ...(ranked[1] === undefined
-        ? []
-        : [
-            {
-              label: 'Knapp dahinter',
-              value: `${ranked[1].name} · ${money(Math.round(costOf(ranked[1])))}`,
-            },
-          ]),
     ],
+    ...(next.length === 0
+      ? {}
+      : {
+          runnersUp: {
+            label: 'Die nächsten Flops',
+            rows: next.map((player) => {
+              const holder = managerById.get(player.managerId)
+              return {
+                id: player.id,
+                face: playerFace(player, input, holder?.name),
+                value:
+                  player.points > 0
+                    ? `${money(Math.round(costOf(player)))} je Pkt`
+                    : moneyLabel(player.marketValue),
+                secondary:
+                  player.points > 0
+                    ? `${moneyLabel(player.marketValue)} · ${pointsLabel(player.points)}`
+                    : `für ${pointsLabel(player.points)}`,
+                bar: barOf(costOf(player), scale),
+                isViewer: holder?.isViewer,
+                tone: 'negative' as const,
+              }
+            }),
+          },
+        }),
   }
 }
 
@@ -794,7 +1036,7 @@ export const eigenbeschuss: PageBuilder = (input) => {
       const manager = managerById.get(managerId)
       if (manager === undefined) continue
       for (const scorer of players) {
-        const goals = countCategory([scorer], 'goal')
+        const goals = goalsOf([scorer])
         if (goals === 0 || scorer.position !== 'fwd') continue
         const otherTeam =
           fixture.home.id === scorer.teamId ? fixture.away.id : fixture.home.id
@@ -1028,11 +1270,9 @@ export const abstandZurSpitze: PageBuilder = (input) => {
   if (me === undefined || me.previous === undefined) return null
 
   /* **The table, as this league actually ranks itself.** In a duel league
-     that is duel points with Kickbase points as the tie-break, so the leader,
-     the neighbours and every gap on this page are measured in duel points —
-     see [`compareTable`](../story/standings.ts). A page that said "48 Punkte
-     Rückstand" to a manager who is in fact three duel points behind would be
-     describing a table the app does not have. */
+     that is duel points with Kickbase points as the tie-break, so the leader
+     and the neighbours are found in duel-table order — see
+     [`compareTable`](../story/standings.ts). */
   const table = leagueTable(input)
   const leader = table[0]
   if (leader === undefined || table.length < 3) return null
@@ -1042,21 +1282,27 @@ export const abstandZurSpitze: PageBuilder = (input) => {
   const above = table[myIndex - 1]
   const below = table[myIndex + 1]
 
-  const mine = tableValueOf(input, me)
-  const gapNow = tableValueOf(input, leader) - mine
-  // The leader's total before this matchday: their own, less what this
-  // matchday was worth to them. In a duel league that is `hhsp` of `N-1`,
-  // which the previous standings carry; in a classic one it is the same
-  // arithmetic on Kickbase points.
-  const leaderBefore = input.isDuelMode
-    ? (leader.duel?.previousSeasonPoints ??
-      tableValueOf(input, leader) - (leader.duel?.duelPoints ?? 0))
-    : leader.seasonPoints - leader.points
-  const myBefore = input.isDuelMode
-    ? (me.duel?.previousSeasonPoints ?? mine - (me.duel?.duelPoints ?? 0))
-    : me.previous.seasonPoints
-  const gapBefore = leaderBefore - myBefore
-  const moved = gapBefore - gapNow
+  const isLeader = leader.id === me.id
+  /* The manager the headline measures against. The leader's own lead is over
+     the **runner-up** — it used to be measured against the leader, i.e.
+     against himself, and so always read nought. */
+  const rival = isLeader ? table[1] : leader
+  if (rival === undefined) return null
+
+  const headline = gapBetween(
+    input,
+    isLeader ? me : rival,
+    isLeader ? rival : me,
+  )
+  const before = gapBefore(input, isLeader ? me : rival, isLeader ? rival : me)
+  // Positive when the reader's position improved: the lead grew, or the
+  // deficit shrank. Only comparable when both gaps are in the same currency.
+  const moved =
+    before.inKickbasePoints !== headline.inKickbasePoints
+      ? undefined
+      : isLeader
+        ? headline.value - before.value
+        : before.value - headline.value
 
   const topPlayer = fieldedOf(input, me.id).reduce<ReportPlayer | undefined>(
     (high, player) =>
@@ -1064,8 +1310,8 @@ export const abstandZurSpitze: PageBuilder = (input) => {
     undefined,
   )
 
-  const isLeader = leader.id === me.id
   const myPlace = myIndex + 1
+  const unit = headline.inKickbasePoints ? 'Pkt' : 'Duellpunkte'
 
   return {
     id: 'abstand-zur-spitze',
@@ -1074,24 +1320,26 @@ export const abstandZurSpitze: PageBuilder = (input) => {
     group: 'season',
     emoji: '🔭',
     tone: 'night',
-    priority: 60 + Math.min(16, Math.round(Math.abs(moved) / 15)),
+    priority: 60 + Math.min(16, Math.round(Math.abs(moved ?? 0) / 15)),
     spotlight: true,
     kicker: isLeader
-      ? input.isDuelMode
-        ? 'Du führst die Duell-Tabelle an'
-        : 'Du führst die Tabelle an'
+      ? `${input.isDuelMode ? 'Du führst die Duell-Tabelle an' : 'Du führst die Tabelle an'} — vor ${rival.name}`
       : `Rückstand auf ${leader.name}`,
     title: isLeader ? 'Dein Vorsprung' : 'Abstand zur Spitze',
     figure: {
-      value: Math.abs(gapNow),
-      format: input.isDuelMode ? 'plain' : 'points',
-      caption: input.isDuelMode
+      value: headline.value,
+      format: headline.inKickbasePoints ? 'points' : 'plain',
+      caption: headline.levelOnDuelPoints
         ? isLeader
-          ? 'Duellpunkte Vorsprung'
-          : 'Duellpunkte Rückstand'
-        : isLeader
-          ? 'Vorsprung'
-          : 'Punkte Rückstand',
+          ? 'Punkte Vorsprung — nach Duellpunkten gleichauf'
+          : 'Punkte Rückstand — nach Duellpunkten gleichauf'
+        : headline.inKickbasePoints
+          ? isLeader
+            ? 'Punkte Vorsprung'
+            : 'Punkte Rückstand'
+          : isLeader
+            ? 'Duellpunkte Vorsprung'
+            : 'Duellpunkte Rückstand',
       animate: true,
     },
     lines: [
@@ -1099,19 +1347,21 @@ export const abstandZurSpitze: PageBuilder = (input) => {
         label: 'Dein Platz',
         value: `${placement(myPlace)} von ${String(table.length)}`,
       },
-      {
-        label: 'Gegen den letzten Spieltag',
-        value: input.isDuelMode
-          ? `${delta(moved)} Duellpunkte`
-          : `${delta(moved)} Pkt`,
-        tone: moved >= 0 ? 'positive' : 'negative',
-      },
+      ...(moved === undefined
+        ? []
+        : [
+            {
+              label: 'Gegen den letzten Spieltag',
+              value: `${delta(moved)} ${unit}`,
+              tone: moved >= 0 ? ('positive' as const) : ('negative' as const),
+            },
+          ]),
       ...(above === undefined
         ? []
         : [
             {
               label: `Auf ${above.name} (${placement(myPlace - 1)})`,
-              value: tableValueLabel(input, tableValueOf(input, above) - mine),
+              value: gapLabel(gapBetween(input, above, me)),
             },
           ]),
       ...(below === undefined
@@ -1119,7 +1369,7 @@ export const abstandZurSpitze: PageBuilder = (input) => {
         : [
             {
               label: `Vor ${below.name} (${placement(myPlace + 1)})`,
-              value: tableValueLabel(input, mine - tableValueOf(input, below)),
+              value: gapLabel(gapBetween(input, me, below)),
             },
           ]),
       ...(topPlayer === undefined
@@ -1132,6 +1382,85 @@ export const abstandZurSpitze: PageBuilder = (input) => {
           ]),
     ],
   }
+}
+
+/** A gap between two table neighbours, in whichever currency says something. */
+interface TableGap {
+  value: number
+  /** Measured in Kickbase points rather than duel points. */
+  inKickbasePoints: boolean
+  /** A duel league where the two are level on duel points. */
+  levelOnDuelPoints: boolean
+}
+
+/**
+ * **How far `ahead` is in front of `behind`.**
+ *
+ * In a classic league that is Kickbase points and nothing else. In a duel
+ * league it is duel points — **unless the two are level on them**, which
+ * between table neighbours is the usual case: duel points come three at a
+ * time, so half the table sits in clusters. "0 Duellpunkte" between two
+ * managers is true and useless; what separates them is the tie-break, so the
+ * gap is given in Kickbase points instead, which is exactly what the table
+ * itself falls back to.
+ */
+function gapBetween(
+  input: ReportInput,
+  ahead: ReportManager,
+  behind: ReportManager,
+): TableGap {
+  if (!input.isDuelMode) {
+    return {
+      value: ahead.seasonPoints - behind.seasonPoints,
+      inKickbasePoints: true,
+      levelOnDuelPoints: false,
+    }
+  }
+  const duel = tableValueOf(input, ahead) - tableValueOf(input, behind)
+  if (duel !== 0) {
+    return { value: duel, inKickbasePoints: false, levelOnDuelPoints: false }
+  }
+  return {
+    value: ahead.seasonPoints - behind.seasonPoints,
+    inKickbasePoints: true,
+    levelOnDuelPoints: true,
+  }
+}
+
+/** The same gap one matchday earlier, where both managers were there. */
+function gapBefore(
+  input: ReportInput,
+  ahead: ReportManager,
+  behind: ReportManager,
+): TableGap {
+  // `sp` of `N-1` where the previous standings carried the manager; otherwise
+  // this matchday's points taken back off the running total, which is the
+  // same number by definition.
+  const pointsBefore = (manager: ReportManager) =>
+    manager.previous?.seasonPoints ?? manager.seasonPoints - manager.points
+  const points = pointsBefore(ahead) - pointsBefore(behind)
+  if (!input.isDuelMode) {
+    return { value: points, inKickbasePoints: true, levelOnDuelPoints: false }
+  }
+  // `hhsp` of `N-1` where the previous standings carried it; otherwise this
+  // matchday's duel points taken back off the running total.
+  const duelBefore = (manager: ReportManager) =>
+    manager.duel?.previousSeasonPoints ??
+    tableValueOf(input, manager) - (manager.duel?.duelPoints ?? 0)
+  const duel = duelBefore(ahead) - duelBefore(behind)
+  if (duel !== 0) {
+    return { value: duel, inKickbasePoints: false, levelOnDuelPoints: false }
+  }
+  return { value: points, inKickbasePoints: true, levelOnDuelPoints: true }
+}
+
+function gapLabel(gap: TableGap): string {
+  if (!gap.inKickbasePoints) {
+    return `${String(gap.value)} ${gap.value === 1 ? 'Duellpunkt' : 'Duellpunkte'}`
+  }
+  return gap.levelOnDuelPoints
+    ? `${pointsLabel(gap.value)} · duellpunktgleich`
+    : pointsLabel(gap.value)
 }
 
 /**
@@ -1310,6 +1639,9 @@ export const INSIGHT_PAGE_BUILDERS: readonly PageBuilder[] = [
   fleissbienchen,
   minuspunkteKoenig,
   abwehrbollwerk,
+  sturmflaute,
+  mittelfeldmotor,
+  prunkstueck,
   jokerTor,
   tribuenengast,
   teuersterFlop,

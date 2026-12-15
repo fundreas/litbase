@@ -116,6 +116,14 @@ export interface StatPage<TGroup extends string> extends StoryPageBase<TGroup> {
   face?: Face
   figure: Figure
   lines: StatLine[]
+  /**
+   * **The runners-up**, as a short list under the lines.
+   *
+   * A stat page is one figure about one face, and that is its strength — but
+   * the first question after "who was worst" is "and who was next". A handful
+   * of small rows answers it without turning the page into a table.
+   */
+  runnersUp?: { label: string; rows: RankRow[] }
 }
 
 /** One side of a head-to-head. */

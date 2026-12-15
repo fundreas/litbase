@@ -67,6 +67,12 @@ export interface ReportPlayer {
   matchId?: string
   /** Market value at kick-off, where the series reached back that far. */
   marketValue?: number
+  /**
+   * His market value at the **previous** matchday's first kick-off — the same
+   * moment the squad value of `N-1` was taken at, so the two can be compared.
+   * Only ever set for a fielded player; the bench has no series fetched.
+   */
+  previousMarketValue?: number
   /** His scoring actions. Empty when the breakdown was not fetched for him. */
   events: ReportEvent[]
   /** A breakdown was fetched and answered — tells "none" from "not asked". */
@@ -147,6 +153,26 @@ export interface ReportTransfer {
   direction: 'bought' | 'sold'
   price: number
   /** ISO 8601. */
+  at: string
+}
+
+/**
+ * **One sale of the window, closed against the purchase it ends.**
+ *
+ * Out of the manager's own transfer log, which lists both ends with their
+ * fees. `profit` is realised money: what the sale brought in, less what that
+ * same manager last paid for the player.
+ */
+export interface ReportSale {
+  managerId: string
+  playerId: string
+  playerName: string
+  /** What he was bought for. */
+  bought: number
+  /** What he went for. */
+  sold: number
+  profit: number
+  /** ISO 8601, the sale. */
   at: string
 }
 
@@ -233,6 +259,14 @@ export interface ReportInput {
   transfers: ReportTransfer[]
   /** That window, for the page that reports on it. ISO 8601. */
   transferWindow?: { from: string; to: string }
+  /**
+   * **Every sale of that window with a known purchase price**, per manager.
+   * Absent when the transfer logs were not fetched at all — which is not the
+   * same as an empty list, where they were and nobody sold anything.
+   */
+  sales?: ReportSale[]
+  /** Sales of the window whose purchase the log does not hold. */
+  salesWithoutPrice?: number
 }
 
 /* -------------------------------------------------------------------------- */

@@ -89,7 +89,7 @@ describe('categoryOf', () => {
     expect(categoryOf('Rote Karte')).toBe('red')
     expect(categoryOf('Handspiel')).toBe('handBall')
     expect(categoryOf('Abseits')).toBe('offside')
-    expect(categoryOf('Zweikampf gewonnen')).toBe('tackleWon')
+    expect(categoryOf('Gewonnener Zweikampf')).toBe('tackleWon')
     expect(categoryOf('Ecke herausgeholt')).toBe('cornerWon')
     expect(categoryOf('Fehler vor dem Gegentor')).toBe('mistakeBeforeGoal')
     expect(categoryOf('Große Chance vergeben')).toBe('bigChanceMissed')
@@ -123,8 +123,8 @@ describe('categoryOf', () => {
    * in isolation and the opposite inside a compound.
    */
   it('reads the traps the real catalogue contains', () => {
-    // A goal *set up* is an assist, and it is the word "goal" that hid it.
-    expect(categoryOf('Goal Set up (Striker)')).toBe('assist')
+    // A goal *set up* is the pass before the assist — neither a goal nor one.
+    expect(categoryOf('Goal Set up (Striker)')).toBe('secondAssist')
     // "Team Goal" is the club scoring, credited to the whole eleven.
     expect(categoryOf('Team Goal')).toBe('teamGoal')
     // Forcing an opponent into an own goal is a credit, not an own goal.
@@ -149,8 +149,59 @@ describe('categoryOf', () => {
   it('keeps a shot assist apart from an assist', () => {
     expect(categoryOf('Shot Assist')).toBe('shotAssist')
     expect(categoryOf('Assist')).toBe('assist')
-    expect(categoryOf('Secondary Assist (Midfielder)')).toBe('assist')
-    expect(categoryOf('Woodwork Assist')).toBe('assist')
+    expect(categoryOf('Assist (Defender)')).toBe('assist')
+    expect(categoryOf('Secondary Assist (Midfielder)')).toBe('secondAssist')
+    // Passes to shots that went elsewhere, and a bonus paid on top of an
+    // assist: none of them is a second assist.
+    expect(categoryOf('Woodwork Assist')).toBeUndefined()
+    expect(categoryOf('Deflected Assist')).toBeUndefined()
+    expect(categoryOf('Intentional Assist')).toBeUndefined()
+  })
+
+  /**
+   * **The live `de-DE` catalogue, 2026-12-15.** These are the titles the app
+   * actually receives. The first block is the bug that made one matchday look
+   * like a season: every one of them begins with *Tor* and is not a goal.
+   */
+  it('reads the German catalogue as it really is', () => {
+    expect(categoryOf('Tor kassiert')).toBe('goalConceded')
+    expect(categoryOf('Tor eingeleitet (MF)')).toBe('secondAssist')
+    expect(categoryOf('Teamtor')).toBe('teamGoal')
+    expect(categoryOf('Torschuss (aufs Tor)')).toBeUndefined()
+    expect(categoryOf('Torschuss (knapp vorbei) "3 Play"')).toBeUndefined()
+    expect(categoryOf('Fehler vor Torschuss')).toBeUndefined()
+    expect(categoryOf('Shot on goal')).toBeUndefined()
+
+    expect(categoryOf('Tor (MF)')).toBe('goal')
+    expect(categoryOf('Tor (ANG)')).toBe('goal')
+    expect(categoryOf('Tor (ABW)')).toBe('goal')
+    expect(categoryOf('Tor "3 Play"')).toBe('goal')
+
+    expect(categoryOf('Torvorlage (ABW)')).toBe('assist')
+    expect(categoryOf('Absichtliche Vorlage (Bonus)')).toBeUndefined()
+    expect(categoryOf('Abgefälschte Torvorlage')).toBeUndefined()
+    expect(categoryOf('Aluminium-Assist')).toBeUndefined()
+    expect(categoryOf('Torschussvorlage "Plus One"')).toBe('shotAssist')
+
+    expect(categoryOf('Fehler vor Gegentor')).toBe('mistakeBeforeGoal')
+    expect(categoryOf('Fernschusstor (Bonus)')).toBe('longRange')
+    expect(categoryOf('Pass des Todes')).toBe('deadlyPass')
+    expect(categoryOf('Großchance kreiert')).toBe('bigChanceCreated')
+    expect(categoryOf('Großchance vergeben')).toBe('bigChanceMissed')
+    expect(categoryOf('Großchance vereitelt (TW)')).toBeUndefined()
+    expect(categoryOf('Schuss gehalten (TW)')).toBe('save')
+    expect(categoryOf('Parade (TW)')).toBe('save')
+    expect(categoryOf('Fernschuss gehalten (TW)')).toBe('save')
+    expect(categoryOf('Lattenkracher')).toBe('post')
+    expect(categoryOf('Pfostentreffer (links)')).toBe('post')
+    expect(categoryOf('Gelb-Rote-Karte')).toBe('secondYellow')
+    expect(categoryOf('Gefoult im letzten Drittel')).toBe('fouled')
+    expect(categoryOf('Gewonnener Zweikampf')).toBe('tackleWon')
+    expect(categoryOf('Luftzweikampf gewonnen')).toBeUndefined()
+    expect(categoryOf('Ecke rausgeholt')).toBe('cornerWon')
+    expect(categoryOf('Elfmeter rausgeholt')).toBe('penaltyWon')
+    expect(categoryOf('Elfmeter verschuldet')).toBe('penaltyConceded')
+    expect(categoryOf('Elfmeter gehalten (TW)')).toBe('penaltySaved')
   })
 
   it('leaves the structural entries alone', () => {

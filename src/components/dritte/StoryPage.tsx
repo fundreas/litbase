@@ -219,6 +219,35 @@ function Body({
               ))}
             </ul>
           )}
+          {/* The runners-up: the same rows a ranking uses, under a small
+              heading, so "and who was next" is answered on the page that
+              raised it. */}
+          {page.runnersUp !== undefined && page.runnersUp.rows.length > 0 && (
+            <div>
+              <p
+                className="border-t pt-3 text-xs font-semibold tracking-wide uppercase"
+                style={{
+                  borderColor: 'var(--dh-line)',
+                  color: 'var(--dh-dim)',
+                }}
+              >
+                {page.runnersUp.label}
+              </p>
+              <ol className="flex flex-col">
+                {page.runnersUp.rows.map((row) => (
+                  <StoryRow
+                    key={row.id}
+                    face={row.face}
+                    value={row.value}
+                    secondary={row.secondary}
+                    bar={row.bar}
+                    isViewer={row.isViewer === true}
+                    tone={row.tone}
+                  />
+                ))}
+              </ol>
+            </div>
+          )}
         </div>
       )
 

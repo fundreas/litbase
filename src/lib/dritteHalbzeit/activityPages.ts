@@ -285,6 +285,115 @@ export const direkteinsteiger: PageBuilder = (input) => {
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Transferbilanz                                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **Transferbilanz** — what the window's sales made or lost, per manager.
+ *
+ * Realised money only: every player sold between the two matchdays, his sale
+ * price against what *that manager* once paid for him. A squad that merely
+ * rose in value has made nothing yet, and *Kursrakete* is the page for that.
+ *
+ * It is built on each manager's own transfer log rather than on the league's
+ * feed, because the purchase a sale closes can be months old — see
+ * [`useDritteHalbzeit`](../../api/hooks/useDritteHalbzeit.ts). A player dealt
+ * out at league start was never bought, so his sale cannot be priced; those
+ * are counted in the footnote rather than booked as pure profit.
+ */
+export const transferbilanz: PageBuilder = (input) => {
+  const sales = input.sales
+  if (sales === undefined || sales.length === 0) return null
+
+  const signed = (value: number) =>
+    `${value >= 0 ? '+' : '−'}${money(Math.abs(value))}`
+
+  const scored = activeManagers(input)
+    .map((manager) => {
+      const own = sales.filter((sale) => sale.managerId === manager.id)
+      const sorted = [...own].sort((left, right) => right.profit - left.profit)
+      return {
+        manager,
+        deals: own.length,
+        profit: own.reduce((sum, sale) => sum + sale.profit, 0),
+        best: sorted[0],
+        worst: sorted.at(-1),
+      }
+    })
+    .filter((entry) => entry.deals > 0)
+    .sort((left, right) => right.profit - left.profit)
+  const top = scored[0]
+  const bottom = scored.at(-1)
+  if (top === undefined || bottom === undefined) return null
+
+  const max = Math.max(...scored.map((entry) => Math.abs(entry.profit)), 1)
+  const league = scored.reduce((sum, entry) => sum + entry.profit, 0)
+  const idle = activeManagers(input).length - scored.length
+
+  const rows: RankRow[] = scored.map((entry) => {
+    // The one deal that explains the row: the best for a winner, the worst
+    // for a loser.
+    const telling = entry.profit >= 0 ? entry.best : entry.worst
+    return {
+      id: entry.manager.id,
+      face: managerFace(
+        entry.manager,
+        telling === undefined
+          ? undefined
+          : `${telling.playerName} ${signed(telling.profit)}`,
+      ),
+      value: signed(entry.profit),
+      secondary: `${String(entry.deals)} ${entry.deals === 1 ? 'Verkauf' : 'Verkäufe'}`,
+      bar: barOf(Math.abs(entry.profit), max),
+      isViewer: entry.manager.isViewer,
+      tone: entry.profit >= 0 ? ('positive' as const) : ('negative' as const),
+    }
+  })
+
+  const allSales = [...sales].sort((left, right) => right.profit - left.profit)
+  const coup = allSales[0]
+  const blunder = allSales.at(-1)
+  const nameOf = (managerId: string) =>
+    input.managers.find((manager) => manager.id === managerId)?.name ?? '—'
+
+  const parts = [
+    coup !== undefined && coup.profit > 0
+      ? `Coup der Woche: ${nameOf(coup.managerId)} mit ${coup.playerName} (${signed(coup.profit)}).`
+      : undefined,
+    blunder !== undefined && blunder.profit < 0 && blunder !== coup
+      ? `Lehrgeld: ${nameOf(blunder.managerId)} mit ${blunder.playerName} (${signed(blunder.profit)}).`
+      : undefined,
+    idle > 0
+      ? `${String(idle)} ${idle === 1 ? 'Manager verkaufte' : 'Manager verkauften'} nichts.`
+      : undefined,
+    (input.salesWithoutPrice ?? 0) > 0
+      ? `${String(input.salesWithoutPrice)} ${input.salesWithoutPrice === 1 ? 'Verkauf' : 'Verkäufe'} ohne bekannten Kaufpreis nicht mitgezählt.`
+      : undefined,
+  ].filter((part): part is string => part !== undefined)
+
+  return {
+    id: 'transferbilanz',
+    shape: 'rank',
+    scope: 'league',
+    group: 'market',
+    emoji: '💰',
+    tone: 'lager',
+    priority: 54 + Math.min(16, Math.round(max / 1_000_000)) + viewerEdge(rows),
+    spotlight: top.manager.isViewer || bottom.manager.isViewer,
+    kicker: `Transfergewinn seit dem ${String(input.day - 1)}. Spieltag`,
+    title: 'Transferbilanz',
+    figure: {
+      value: league,
+      format: 'moneyDelta',
+      caption: 'Gewinn und Verlust der ganzen Liga',
+      animate: true,
+    },
+    rows,
+    ...(parts.length === 0 ? {} : { note: parts.join(' ') }),
+  }
+}
+
 function viewerEdge(rows: readonly RankRow[]): number {
   if (rows[0]?.isViewer === true || rows.at(-1)?.isViewer === true) return 10
   return rows.some((row) => row.isViewer === true) ? 4 : 0
@@ -350,6 +459,7 @@ function topBy(
 /** The window's tables, in catalogue order. */
 export const ACTIVITY_PAGE_BUILDERS: readonly PageBuilder[] = [
   umbau,
+  transferbilanz,
   einkaufswagen,
   abverkauf,
   direkteinsteiger,

@@ -28,6 +28,8 @@ import type {
   ActivitiesFeedResponse,
   ActivityTransferData,
   ManagerPerformanceResponse,
+  ManagerTransferEntry,
+  ManagerTransfersResponse,
   PlayerCenterResponse,
   PlayerMarketValueResponse,
   RankingResponse,
@@ -43,6 +45,7 @@ import type {
   ReportInput,
   ReportManager,
   ReportPlayer,
+  ReportSale,
   ReportTransfer,
 } from '@/lib/dritteHalbzeit/types'
 import { Limiter } from '@/lib/limiter'
@@ -67,6 +70,7 @@ import { Limiter } from '@/lib/limiter'
  * | one market-value series per fielded player | ≈ 11·M | his value at kick-off |
  * | the transfer feed, the fixtures, the club list, the event catalogue, the pointcast file, the viewer's season | 6 | fees, clubs, names, positions, the viewer's own form |
  * | one standings call per earlier matchday | `N` | duel streaks — **duel leagues only** |
+ * | one transfer log per manager, paged | ≥ 2·M | realised transfer profit — *Transferbilanz* |
  *
  * The last four stages depend on the squads, so they start when those land.
  * Every stage is an ordinary React Query entry under the app's existing keys,
@@ -100,6 +104,37 @@ const limiter = new Limiter(CONCURRENCY)
 
 /** How far back the transfer feed is walked for fees. One call in practice. */
 const FEED_MAX = 1000
+
+/** A transfer log longer than this many pages is cut off rather than walked. */
+const TRANSFER_LOG_PAGES = 8
+
+/**
+ * **One manager's whole transfer log**, every page of it.
+ *
+ * The page size is not documented and the one log probed fitted in a single
+ * page, so this walks `?start=` until a page comes back empty — one extra
+ * request per manager in the usual case, which is what tells "the end" from
+ * "a full page". A sale and the purchase it closes can be months apart, so the
+ * first page alone is not enough for a manager who trades a lot.
+ */
+async function fetchTransferLog(
+  leagueId: string,
+  managerId: string,
+): Promise<ManagerTransfersResponse> {
+  const entries: ManagerTransferEntry[] = []
+  for (let page = 0; page < TRANSFER_LOG_PAGES; page += 1) {
+    const data = await limiter.run(() =>
+      get<ManagerTransfersResponse>(
+        endpoints.leagues.managerTransfers(leagueId, managerId),
+        { params: { start: entries.length } },
+      ),
+    )
+    const items = data.it ?? []
+    if (items.length === 0) break
+    entries.push(...items)
+  }
+  return { u: managerId, it: entries }
+}
 
 export interface DritteHalbzeitProgress {
   done: number
@@ -323,6 +358,24 @@ export function useDritteHalbzeitData({
     })),
   })
 
+  /**
+   * **Every manager's transfer log** — what *Transferbilanz* is built on.
+   *
+   * The activity feed below would be one request instead of `M`, but it names
+   * the two ends of a deal by display name and holds no purchase older than
+   * its window, so a sale could not be matched to what the player once cost.
+   * A failed log drops that manager off the page; it never fails the report.
+   */
+  const transferLogs = useQueries({
+    queries: managerIds.map((managerId) => ({
+      queryKey: qk.managerTransfers(leagueId ?? 'none', managerId),
+      enabled: on,
+      ...FOREVER,
+      retry: false,
+      queryFn: () => fetchTransferLog(leagueId as string, managerId),
+    })),
+  })
+
   const transfers = useQuery({
     queryKey: [...qk.activities(leagueId ?? 'none'), 'transfers', FEED_MAX],
     enabled: on,
@@ -371,6 +424,7 @@ export function useDritteHalbzeitData({
     ...values,
     ...duelQueries,
     ...seasons,
+    ...transferLogs,
     names,
     teams,
     fixtures,
@@ -427,6 +481,7 @@ export function useDritteHalbzeitData({
   )
   const windowFrom = beforeMatchday?.end
   const windowTo = matchday?.start
+  const previousKickoff = beforeMatchday?.start
   const lastKickoff = matchday?.end
 
   /**
@@ -489,8 +544,14 @@ export function useDritteHalbzeitData({
         ),
       ),
       seasonIds,
+      transferLogData: seasonIds.map((managerId) =>
+        queryClient.getQueryData<ManagerTransfersResponse>(
+          qk.managerTransfers(leagueId ?? 'none', managerId),
+        ),
+      ),
       windowFrom,
       windowTo,
+      previousKickoff,
       lastKickoff,
     })
   }, [
@@ -516,6 +577,7 @@ export function useDritteHalbzeitData({
     seasonIds,
     windowFrom,
     windowTo,
+    previousKickoff,
     lastKickoff,
   ])
 
@@ -535,7 +597,7 @@ export function useDritteHalbzeitData({
 /* The wire → the builders' input                                             */
 /* -------------------------------------------------------------------------- */
 
-interface AssembleArgs {
+export interface AssembleArgs {
   day: number
   leagueId: string
   viewerId: string | undefined
@@ -573,6 +635,10 @@ interface AssembleArgs {
   duelData: Array<RankingResponse | undefined>
   seasonIds: string[]
   seasonData: Array<ManagerPerformanceResponse | undefined>
+  /** One transfer log per entry of `seasonIds`, where it answered. */
+  transferLogData: Array<ManagerTransfersResponse | undefined>
+  /** The previous matchday's first kick-off — where last week's values stood. */
+  previousKickoff: string | undefined
   /** The transfer window: previous matchday's last kick-off → this one's first. */
   windowFrom: string | undefined
   windowTo: string | undefined
@@ -580,7 +646,7 @@ interface AssembleArgs {
   lastKickoff: string | undefined
 }
 
-function assemble(args: AssembleArgs): ReportInput {
+export function assemble(args: AssembleArgs): ReportInput {
   const {
     day,
     leagueId,
@@ -756,6 +822,13 @@ function assemble(args: AssembleArgs): ReportInput {
     if (wire.pim !== undefined) player.image = wire.pim
     if (wire.mi !== undefined) player.matchId = String(wire.mi)
     if (value?.value !== undefined) player.marketValue = value.value
+    const valueBefore =
+      args.previousKickoff === undefined
+        ? undefined
+        : marketValueAt(history, args.previousKickoff)
+    if (valueBefore?.value !== undefined) {
+      player.previousMarketValue = valueBefore.value
+    }
     return player
   }
 
@@ -880,6 +953,50 @@ function assemble(args: AssembleArgs): ReportInput {
   // Oldest first, so a buy always precedes the sale it may be flipped into.
   windowTransfers.sort((left, right) => left.at.localeCompare(right.at))
 
+  /* -- what the window's sales made --------------------------------------- */
+
+  /**
+   * Every sale of the window, closed against **that manager's own last
+   * purchase of the same player** — the log is newest first, so the purchase
+   * is the first buy found after the sale's position in it.
+   *
+   * A player dealt out at league start was never bought, so his sale has no
+   * purchase to stand against. It is counted, not guessed at: the page says
+   * how many sales it could not price.
+   */
+  const sales: ReportSale[] = []
+  let salesWithoutPrice = 0
+  let anyLog = false
+  args.seasonIds.forEach((managerId, index) => {
+    const log = args.transferLogData[index]?.it
+    if (log === undefined) return
+    anyLog = true
+    const newestFirst = [...log].sort((left, right) =>
+      right.dt.localeCompare(left.dt),
+    )
+    newestFirst.forEach((entry, position) => {
+      if (entry.tty !== 2) return
+      if (args.windowFrom !== undefined && entry.dt <= args.windowFrom) return
+      if (args.windowTo !== undefined && entry.dt > args.windowTo) return
+      const purchase = newestFirst
+        .slice(position + 1)
+        .find((older) => older.tty === 1 && older.pi === entry.pi)
+      if (purchase === undefined) {
+        salesWithoutPrice += 1
+        return
+      }
+      sales.push({
+        managerId,
+        playerId: entry.pi,
+        playerName: entry.pn,
+        bought: purchase.trp,
+        sold: entry.trp,
+        profit: entry.trp - purchase.trp,
+        at: entry.dt,
+      })
+    })
+  })
+
   /* -- every manager's season --------------------------------------------- */
 
   const seasonByManagerId = new Map<
@@ -957,6 +1074,11 @@ function assemble(args: AssembleArgs): ReportInput {
   }
   if (args.windowFrom !== undefined && args.windowTo !== undefined) {
     input.transferWindow = { from: args.windowFrom, to: args.windowTo }
+    // Without the window every sale of the season would count as this week's.
+    if (anyLog) {
+      input.sales = sales
+      input.salesWithoutPrice = salesWithoutPrice
+    }
   }
   const viewerSeason =
     viewerId === undefined ? undefined : seasonByManagerId.get(viewerId)

@@ -4,6 +4,7 @@ import {
   barOf,
   countCategory,
   fieldedOf,
+  goalsOf,
   hasBreakdowns,
   managerFace,
   marketValueOf,
@@ -232,8 +233,7 @@ export const torjaegerTabelle = leagueRanking({
   priority: 50,
   needsBreakdowns: true,
   requiresNonZero: true,
-  value: (input, manager) =>
-    countCategory(fieldedOf(input, manager.id), 'goal'),
+  value: (input, manager) => goalsOf(fieldedOf(input, manager.id)),
   label: (value) => `${String(value)} ${value === 1 ? 'Tor' : 'Tore'}`,
   secondary: (_value, manager, input) => {
     const assists = countCategory(fieldedOf(input, manager.id), 'assist')

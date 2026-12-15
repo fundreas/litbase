@@ -115,7 +115,10 @@ export function exportImageUrl(
 function facesOf(page: AnyStoryPage): Face[] {
   switch (page.shape) {
     case 'stat':
-      return page.face === undefined ? [] : [page.face]
+      return [
+        ...(page.face === undefined ? [] : [page.face]),
+        ...(page.runnersUp?.rows ?? []).map((row) => row.face),
+      ]
     case 'duo':
       return [page.left.face, page.right.face]
     case 'rank':

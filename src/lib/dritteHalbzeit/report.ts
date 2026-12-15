@@ -14,9 +14,9 @@ import {
   PAGE_BUILDERS,
   anpfiff,
   glueckspilz,
-  siegerehrung,
   type PageBuilder,
 } from '@/lib/dritteHalbzeit/pages'
+import { siegerehrung } from '@/lib/dritteHalbzeit/siegerehrung'
 import type {
   Report,
   ReportInput,

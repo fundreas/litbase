@@ -92,6 +92,51 @@ export function countCategory(
   return total
 }
 
+/**
+ * **Goals scored**, which is two categories and not one.
+ *
+ * A converted penalty is its own entry in the catalogue (*Elfmeter
+ * verwandelt*) and arrives **instead of** the ordinary goal entry, not beside
+ * it — checked on a matchday where one player had both a goal from play and a
+ * penalty, and one had only the penalty. Every page that says "Tore" means
+ * both.
+ */
+export function goalsOf(players: readonly ReportPlayer[]): number {
+  return (
+    countCategory(players, 'goal') + countCategory(players, 'penaltyScored')
+  )
+}
+
+/** Cards, weighted the way a reader would rank them: red 3, second yellow 2. */
+export function cardWeightOf(players: readonly ReportPlayer[]): number {
+  return (
+    countCategory(players, 'yellow') +
+    countCategory(players, 'secondYellow') * 2 +
+    countCategory(players, 'red') * 3
+  )
+}
+
+/**
+ * **A starter who played and came home with nothing** — nought points or
+ * fewer.
+ *
+ * *Played* is the point: a man his club never brought on also has no points,
+ * but he is a [Tribünengast](./insightPages.ts), and that is a different
+ * complaint. Where no breakdown came back the report cannot tell the two
+ * apart, and the score alone has to do.
+ */
+export function isNullnummer(player: ReportPlayer): boolean {
+  return player.points <= 0 && (!player.hasBreakdown || player.didPlay)
+}
+
+/** What a manager left on the bench — positive scores only. */
+export function benchPointsOf(input: ReportInput, managerId: string): number {
+  return benchOf(input, managerId).reduce(
+    (sum, player) => sum + Math.max(0, player.points),
+    0,
+  )
+}
+
 /** What those actions were worth, in points — usually a negative number. */
 export function pointsFromCategory(
   players: readonly ReportPlayer[],

@@ -148,12 +148,16 @@ answers:
 | ---- | ----- | ----- | ------------- | -------------- |
 | **Anpfiff** | Me | Tabelle | Points, matchday place, gap to the league average and to the winner, the table before → after | never — a manager who sat it out gets the *nicht angetreten* variant |
 | **Held und Depp** | Me | KB-Punkte | Best and worst starter, with their biggest actions | fewer than two starters, or they all scored the same |
+| **König und Kellerkind** 👑 | League | KB-Punkte | The best and the worst fielded player of the whole league, with their two biggest actions each | fewer than four fielded players, or they all scored the same |
+| **Der Hunderter-Klub** 💯 | League | KB-Punkte | Every fielded player on 100 points or more, and whose he was | fewer than two |
+| **Nullnummern** 🥚 | League | KB-Punkte | Starters who **played** and still scored nought or fewer, per manager. Those the club never used are *Tribünengäste* | fewer than two in the league |
 | **Ein-Mann-Show** | League | KB-Punkte | Largest share of a manager's points from one player | fewer than two managers scored |
 | **Bankdrama** | League | KB-Punkte | Points left on the bench, and the worst single benching — measured against the weakest starter at a position the benched man could legally have taken | nobody benched a scorer |
 | **Was wäre wenn** | Me | KB-Punkte | The best eleven the viewer's squad could have fielded, over all ten formations, and where it would have placed | positions unresolved, or the real eleven already was the best one |
 | **Lückenbüßer** | League | KB-Punkte | Points handed back for empty slots, −100 each | every lineup was full |
 | **Protzkader und Sparfüchse** | League | Euro | Squad value at kick-off, with points per million beside it | fewer than two managers played |
-| **Kursrakete und Absturz** | League | Euro | Squad value `N-1` → `N` | no previous matchday |
+| **Kursrakete und Absturz** | League | Euro | Squad value `N-1` → `N` — the whole squad, so buying and selling moves it too | no previous matchday |
+| **Kursrakete der Startelf** 📈 | League | Euro | The same for the **eleven alone**: each fielded player's value at the previous matchday's kick-off against this one's. Pure price movement, no transfers in it | fewer than two managers have a fielded player with both values |
 | **Schnäppchen und Fehlkäufe** | League | KB-Punkte | Players new this week, by points, with fee and points per million | nobody signed anybody |
 | **Verkauft und explodiert** | League | KB-Punkte | Players let go since `N-1` and what they then scored | nothing that left scored |
 | **Die, die entkamen** | League | KB-Punkte | Best Bundesliga players nobody in the league owned | the pointcast file is not published yet |
@@ -173,14 +177,16 @@ answers:
 | **Punkte-Anatomie** 🧬 | Me | KB-Punkte | The viewer's score split into Angriff, Spielaufbau, Abwehr, Tor, Boni and Minuspunkte — six buckets that add up to it exactly | any starter has no breakdown, or the six do not reconcile with the score |
 | **Fleißbienchen** 🐝 | League | KB-Punkte | The highest-scoring player with no goal and no assist | nobody qualifies |
 | **Minuspunkte-König** 📉 | League | KB-Punkte | The manager whose starters lost the most points, and what the cards alone cost | nobody lost a point |
-| **Abwehrbollwerk und Sturmflaute** 🧱 | League | KB-Punkte | Points per line for every manager, with the league's strongest and weakest line named | fewer than two managers, or more than 30 % of positions unknown |
+| **Abwehrbollwerk** 🧱 · **Sturmflaute** 🌬️ · **Mittelfeldmotor** ⚙️ | League | KB-Punkte | **Three tables, one per line**, ranked per player of that line so a five-man defence does not win by turning up. The attack is drawn *worst first*. Each row names the line's best man | fewer than two managers, or more than 30 % of positions unknown |
+| **Prunkstück und Baustelle** 🏗️ | League | KB-Punkte | Each manager's best line and worst line by name, and the gap between them — plus the line most of the league has as its problem | as above |
 | **Joker stechen** 🎭 | League | Ereignisse | Goals by players who came off their **club's** bench | no substitute scored |
 | **Tribünengäste** 🪧 | League | Ereignisse | Starters whose club never put them on, per manager | everybody played |
-| **Teuerster Flop** 💔 | League | Euro je Punkt | Euros per point — the dearest starter who returned the least | fewer than three starters over 2 Mio. €, or the dearest one delivered |
+| **Teuerster Flop** 💔 | League | Euro je Punkt | Euros per point — the dearest starter who returned the least, big, with **places two to five as a short list under him** | fewer than three starters over 2 Mio. €, or the dearest one delivered |
 | **Eigenbeschuss** 🤦 | League | Ereignisse | A manager's attacker scored in a fixture where he had also fielded the opposing keeper or a defender | it did not happen, or positions are unknown |
 | **Lieblingsverein der Liga** ❤️ | League | KB-Punkte | The Bundesliga club whose players paid the league's managers the most | fewer than three clubs represented |
 | **Rekordjagd** 🥇 | Me / League | KB-Punkte | A new personal best for the viewer, or the league's highest matchday score of the season | neither record was set |
-| **Abstand zur Spitze** 🔭 | Me | Tabelle | How the gap to the leader and to the table neighbours moved, and the player who made the difference | no previous matchday, or fewer than three managers |
+| **Abstand zur Spitze** 🔭 | Me | Tabelle | How the gap to the leader and to the table neighbours moved, and the player who made the difference. In a duel league a gap between two managers **level on duel points is given in Kickbase points** — see [Duel leagues](#duel-leagues) | no previous matchday, or fewer than three managers |
+| **Transferbilanz** 💰 | League | Euro | **Realised transfer profit and loss since the previous matchday**: every sale of the window against what that manager once paid, per manager, with the deal that explains each row | nobody sold a player with a known purchase price |
 | **Transferfieber** 🤝 | League | Transfers | Who dealt most and spent most since the previous matchday, and the best quick flip of that window | nobody made two deals |
 | **Kurssprung nach Abpfiff** 📊 | League | Euro | The fielded player whose market value rose most in the days after the matchday | fewer than two daily values after the last kick-off, or fewer than three players have any |
 | **Sparfüchse** 🦊 | League | KB-Punkte je Euro | **The whole league, ranked** by points per million of the market value he actually *fielded* — the bench is not in the divisor any more | fewer than two managers have a fielded value |
@@ -193,7 +199,7 @@ answers:
 | **Der Einkaufswagen** 🛒 | League | Transfers | Who bought the most since the last matchday, and what it cost | nobody bought anybody |
 | **Der Abverkauf** 🏷️ | League | Transfers | Who sold the most, and what it brought in | nobody sold anybody |
 | **Direkteinsteiger** 🎰 | League | KB-Punkte | Signings that went straight into the eleven, ranked by what they scored there | nobody fielded a new signing |
-| **Siegerehrung** | League | gemischt | One honour per manager, drawn from every ranking the report builds. The **Rote Laterne** goes to the manager who finished last, and only to them. A manager who tops nothing at all is **left off the page** — see below | never |
+| **Siegerehrung** | League | gemischt | One honour per manager, drawn from **every statistic the report holds, from the top and from the bottom of each**. The **Rote Laterne** goes to the manager who finished last and is read out last. A manager alone at neither end of anything is **left off the page** — see below | never |
 | **Alle Karten** 🗂️ | League | — | **After** the closing page: every page a builder filled and the selection left out, each row tappable | nothing was dropped |
 
 Two rules run through all of them:
@@ -206,48 +212,53 @@ Two rules run through all of them:
 
 ### Something for everyone
 
-The closing page still hands out **at most one honour each, and only to
-managers who earned one**. The honours are tried in order of what they are
-worth and a manager already holding one is skipped, so the matchday winner
-cannot sweep four of them; the *Rote Laterne* is given out early, before any
-other honour could take the last-placed manager off the list.
+The closing page hands out **one honour each, and only to managers who earned
+one** — [`siegerehrung.ts`](../../src/lib/dritteHalbzeit/siegerehrung.ts).
 
-A manager who topped nothing is still simply not on the page. The consolation
-line that used to be there — a placement under the invented title *Mittelfeld*
-— is still gone, and for the reason it was removed: a ceremony that hands out a
-certificate for turning up makes the real honours worth less.
+`honoursOf` walks every statistic the report holds and names whoever is
+**alone at the top — or alone at the bottom — of each**. A manager takes the
+first one on that list that is theirs; the list runs from what is worth most
+to what is merely true. The next two are named in the small print (*· auch
+Spätzünder, Nachspielzeit-Held*), so a manager who led four things is seen to
+have.
 
-**What changed is the pool.** There were eight honours, all of them serious, so
-in a league of ten the back half of the table left empty-handed every week —
-which is the same complaint from the other end. The page now draws from
-everything the report builds: the full-league tables, all sixteen
-[nonsense statistics](../../src/lib/dritteHalbzeit/nonsensePages.ts), the
-[streaks](../../src/lib/dritteHalbzeit/streakPages.ts) and the
-[window's activity](../../src/lib/dritteHalbzeit/activityPages.ts). There are
-now far more honours than there are managers, most of them ridiculous, and the
-practical effect is that almost everybody tops *something* — as themselves, for
-something they actually did.
+Three rules did not change:
 
-Nothing was invented to achieve that. Every honour is the top of a ranking that
-exists, and a tie is not a title: two managers level on lost balls have each
-lost exactly as many as somebody else, so neither is named. The footnote counts
-whoever is left out.
+- **A tie is not a title.** Two managers level on lost balls have each lost
+  exactly as many as somebody else.
+- **No consolation prize.** Whoever is alone at neither end of anything is not
+  on the page, and the footnote counts them. *Last* place needs at least three
+  managers — last of two is second.
+- **Only fielded players count.**
+
+**What changed on 2026-12-15 is the first honour of a duel league.** It used
+to be *Duellsieger*, for everybody who won their pairing — half the field,
+every week, the same word. It is now the **last** entry on the list: what a
+winner is called when nothing more particular can be said about their weekend.
+The highest score of the round is *Spieltagssieger* in both kinds of league.
 
 The order of worth, best first:
 
-1. **Spieltagssieger** — or, in a duel league, **Duellsieger** for everybody who
-   won their pairing, biggest margin first, followed by **Topscorer des
-   Spieltags** for the highest score of the round.
-2. **Rote Laterne**, which is last place and nothing else.
-3. **Serientäter** and **Dauerleidender** — the longest running winning and
-   losing streaks. The one honour nobody could have bought this week.
-4. Bankdrücker, Kartenkönig, Sparfuchs, Luxuself, Lückenbüßer, Torjäger,
-   Vorlagengeber, Rückhalt.
-5. The window: Shoppingkönig, Ausmister, Umbauleiter.
-6. The ridiculous half — Ballverlust-Beauftragter, Holzfäller, Abseitskönig,
-   Aluminium-Beauftragter, Chancentod, Paradenkönig, Zweikampfmonster,
-   Prügelknabe, Eckenlieferant, Patzer-Pate, Handwerker, Vorarbeiter,
-   Jokerbankhalter, Frühschichtler, Dauerläufer, Tribünenwirt.
+1. **Spieltagssieger** and the **Rote Laterne** — the best and the worst score.
+2. Duel leagues: **Abrissbirne** and **Watschenmann** (the two ends of the
+   biggest margin), **Zittersieger** (the narrowest win), **Pechvogel** (the
+   loser who outscored other winners), **Dusel-Sieger** (the lowest-scoring
+   winner).
+3. **Serientäter** and **Dauerleidender** — the running streaks.
+4. The players: Glücksgriff, Rohrkrepierer-Halter, Ein-Mann-Show,
+   Hunderter-Sammler, Nullnummern-Sammler. Then Bankdrücker and Lückenbüßer.
+5. The breakdowns: Kartenkönig, Torjäger, Vorlagengeber, Halbzeitmeister,
+   Spätzünder, Nachspielzeit-Held, Minuspunkte-König, Schießbude.
+6. The lines: Abwehrbollwerk, Sturmflaute, Mittelfeldmotor, Sturmtank, Tag der
+   offenen Tür.
+7. Money: Sparfuchs, Geldverbrenner, Luxuself, Billigheimer, Kursrakete,
+   Kurssturz.
+8. The window: Börsenguru, Verzocker, Shoppingkönig, Ausmister, Umbauleiter.
+9. The sixteen nonsense tables from the top — Ballverlust-Beauftragter,
+   Holzfäller, Abseitskönig … Tribünenwirt — and six of them **from the
+   bottom**: Klebefuß, Chorknabe, Zweikampf-Allergiker, Der Unberührbare,
+   Egoistentruppe, Kurzarbeiter.
+10. **Duellsieger**, for a duel winner still without a title.
 
 ### Alle Karten
 
@@ -284,10 +295,17 @@ their Kickbase figures — they are about scoring — and gain a line saying wha
 the score was actually worth: the duel it won or lost, and the season's duel
 record.
 
-**Winning the matchday means winning your duel.** Half the field does it, so
-the closing page honours every duel winner as *Duellsieger* and gives the
-highest score of the round *Topscorer des Spieltags* — still worth something,
-no longer the headline.
+**Winning the matchday means winning your duel** — but half the field does
+it, so on the closing page *Duellsieger* is only the fallback; see
+[Something for everyone](#something-for-everyone).
+
+**Level on duel points is the usual case, not the exception.** Duel points
+come three at a time, so table neighbours are mostly level, and *Abstand zur
+Spitze* used to tell them they were "0 Duellpunkte" apart. A gap between two
+managers level on duel points is now given in **Kickbase points** — the
+tie-break the table itself falls back to — and marked *duellpunktgleich*. The
+headline figure does the same. And the leader's own lead is measured against
+the runner-up; it used to be measured against the leader, i.e. always nought.
 
 Four more pages join the catalogue and *Glückspilz und Pechvogel* leaves it:
 the narrowest gap in the matchday table is the question a duel league answers
@@ -335,6 +353,16 @@ For matchday `N` in a league of `M` managers, all `GET`, all read-only:
 | 9 | `/v4/competitions/1/table`, `/v4/leagues/{l}/squad` | 2 | club names and crests, the viewer's positions |
 | 10 | `/v4/leagues/{l}/managers/{u}/performance` — **one per manager** | M | every manager's points per matchday: the season pages |
 | 11 | `/v4/leagues/{l}/ranking?dayNumber=…` per earlier matchday | `N` | duel streaks — **duel leagues only** |
+| 12 | `/v4/leagues/{l}/managers/{u}/transfer?start=…` — per manager, paged until empty | ≥ 2·M | every completed deal with its fee: *Transferbilanz* |
+
+Row 12 was added on 2026-12-15 for *Transferbilanz*. The activity feed (row
+6) could not do it: it names managers by display name and holds no purchase
+older than its own reach, and a sale is only a profit against what the player
+once cost. The log is newest first and its page size is undocumented, so it is
+walked until a page comes back empty. A sale of a player dealt out at league
+start has no purchase to stand against and is counted in the footnote, not
+booked as profit. *Kursrakete der Startelf* costs nothing: the value series
+of every fielded player (row 5) is read at a second moment.
 
 Row 10 is the **only request the second wave of pages added**; everything else
 they need was already being fetched. **The third wave — the full-league
@@ -418,23 +446,29 @@ the report reads them off the raw payload first. They are what *Früh geduscht*,
 several of them are **German in an otherwise English catalogue** — which is the
 clearest evidence yet that nothing may assume one language.
 
-> **Where the plan and the API disagreed.** The hand-over this feature was
-> built from recorded `ti` as English "regardless of app language". It is not:
-> this repo's own
-> [earlier probe](../api/matches.md#get-v4liveeventtypes) found the same id
-> answering *Ballverlust* to a `de-DE` request and *Possession lost* to an
-> `en-US` one, and the app's client sends `de-DE` — so in the app the
-> catalogue arrives **German**. The plan's probe simply sent no
-> `Accept-Language`.
->
-> Every rule therefore carries needles in both languages, which also means the
-> ordering problem exists twice: *Eigentor*, *Gegentor*, *Torschussvorlage*
-> and *Fehler vor dem Gegentor* all contain **Tor** and none of them is a goal.
-> The German spellings are the expected ones and have **not** been checked
-> against a live `de-DE` catalogue — the token in the agent container had
-> expired. They fail safe: an unrecognised title is uncategorised, which
-> empties a tally group and drops its page rather than filing a goal under
-> fouls.
+### The German catalogue, checked — and what it had been doing
+
+`ti` is localised and the app asks for `de-DE`, so the catalogue arrives
+German. Until 2026-12-15 the German needles were guesses, and one of them was
+wrong in the loudest way available:
+
+| Title | English | Was read as | Is |
+| ----- | ------- | ----------- | -- |
+| `Tor kassiert` | Goal conceded | **a goal** | a goal conceded |
+| `Tor eingeleitet (MF)` | Goal Set up / Secondary Assist | a goal | `secondAssist`, the pass before the assist |
+| `Absichtliche Vorlage (Bonus)` | Intentional Assist | a second assist | nothing — a bonus paid on top of the assist |
+| `Elfmeter verwandelt` | Penalty scored | a penalty, not a goal | counted with the goals: it arrives *instead of* the goal entry |
+| `Shot on goal` (English) | — | a goal | nothing |
+| `Teamtor`, `Großchance kreiert/vergeben`, `Pass des Todes`, `Gewonnener Zweikampf`, `Ecke rausgeholt`, `Elfmeter rausgeholt`, `Fernschusstor (Bonus)` | | unclassified | their categories |
+
+Every player on the pitch gets one `Tor kassiert` per goal against, so every
+page that counted goals — *Torjäger*, *Zauberfüße*, *Joker stechen* — counted
+the goals **against** as well, eleven times over. That is what made one
+matchday look like the whole season. All 190 distinct German titles are now
+paired by id with the English ones, and
+[`events.test.ts`](../../src/lib/dritteHalbzeit/events.test.ts) holds the real
+spellings. "Tore" everywhere means `goalsOf`: goals from play plus converted
+penalties.
 
 ## The look
 
@@ -753,13 +787,14 @@ different report.
   If it turns out to be the total *before* the matchday instead, the table on
   *Was sich bewegt hat* and the gap on *Abstand zur Spitze* are a matchday
   stale and nothing else breaks.
-- **The German event titles** in
-  [`events.ts`](../../src/lib/dritteHalbzeit/events.ts) are spellings, not
-  observations. One run against a live `de-DE` catalogue would confirm or
-  correct them, and
-  [`events.test.ts`](../../src/lib/dritteHalbzeit/events.test.ts) is where the
-  answer goes.
-- **Nothing in the second wave has been run against the live API.** The token
+- **The whole report was run against a live league on 2026-12-15** — a
+  classic league of five, matchdays 6, 7 and 12 — and the counts are those of
+  one matchday. Still unseen: a **duel** league (the account has none), so
+  the duel honours and the *duellpunktgleich* gaps are unit-tested only.
+- **Positions on a past matchday.** `teamcenter` drops `pos`, pointcast lists
+  only players who scored, so a league with many unused starters falls under
+  the 70 % the line pages need and gets none of the four.
+- *(Older note, kept for the parts still true.)* The token
   in the agent container expired on 2026-09-10 and was still expired when
   these pages were built, so every one of them was written against the
   captured catalogue and the fixtures, not against a weekend. The half-time

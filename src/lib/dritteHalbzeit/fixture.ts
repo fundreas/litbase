@@ -58,6 +58,7 @@ export function player({
   position,
   events = [],
   marketValue,
+  previousMarketValue,
   teamId = 't1',
   name,
   matchId,
@@ -84,6 +85,7 @@ export function player({
     ...(valueAfter === undefined ? {} : { valueAfter }),
     ...(position === undefined ? {} : { position }),
     ...(marketValue === undefined ? {} : { marketValue }),
+    ...(previousMarketValue === undefined ? {} : { previousMarketValue }),
     ...(matchId === undefined ? {} : { matchId }),
   }
 }
@@ -138,6 +140,7 @@ export function league({
   halfTimeByMatchId = {},
   transfers = [],
   transferWindow,
+  sales,
 }: {
   day?: number
   viewerId?: string
@@ -157,6 +160,7 @@ export function league({
   halfTimeByMatchId?: Record<string, number>
   transfers?: ReportInput['transfers']
   transferWindow?: ReportInput['transferWindow']
+  sales?: ReportInput['sales']
 } = {}): ReportInput {
   const bySquad = new Map<
     string,
@@ -198,6 +202,7 @@ export function league({
     transfers,
   }
   if (transferWindow !== undefined) input.transferWindow = transferWindow
+  if (sales !== undefined) input.sales = sales
   if (viewerId !== undefined) input.viewerId = viewerId
   if (scorers !== undefined) input.scorers = scorers
   if (duelHistory !== undefined) input.duelHistory = duelHistory

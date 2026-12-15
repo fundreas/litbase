@@ -2397,6 +2397,35 @@ export interface ActivityAchievementData {
 }
 
 /**
+ * `GET /v4/leagues/{leagueId}/managers/{managerId}/transfer` — one manager's
+ * completed deals, newest first. Probed 2026-12-15: sixteen entries came back
+ * in one page and `?start=16` answered an empty `it`.
+ */
+export interface ManagerTransfersResponse {
+  /** The manager's id and display name. */
+  u?: string
+  unm?: string
+  it?: ManagerTransferEntry[]
+}
+
+export interface ManagerTransferEntry {
+  /** Player id. */
+  pi: string
+  /** Player's last name. */
+  pn: string
+  tid?: string
+  /** `1` bought, `2` sold. */
+  tty: number
+  /** The fee, in €. */
+  trp: number
+  /** ISO 8601. */
+  dt: string
+  pim?: string
+  /** The other manager, when the deal was not with Kickbase. */
+  othnm?: string
+}
+
+/**
  * `GET /v4/leagues/{leagueId}/managers/{managerId}/performance`.
  *
  * Probed 2026-09-08 for every manager of a first-season league; the shape of

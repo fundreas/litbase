@@ -71,6 +71,13 @@ export interface NonsenseStat {
   needsBreakdowns?: boolean
   /** The line at the foot, given the winner's name and count. */
   note?: (name: string, count: number) => string
+  /**
+   * **What the manager with the fewest is called**, where the bottom of the
+   * table is as much a fact as the top: the eleven that never fouled, the one
+   * that never lost the ball. Only the [Siegerehrung](./siegerehrung.ts) reads
+   * it; a stat without one has no honour for its last place.
+   */
+  last?: { title: string; detail: (count: number) => string }
 }
 
 /** Counting one event category over a set of players. */
@@ -95,6 +102,10 @@ export const NONSENSE_STATS: readonly NonsenseStat[] = [
     count: category('possessionLost'),
     needsBreakdowns: true,
     minimum: 4,
+    last: {
+      title: 'Klebefuß',
+      detail: (count) => `nur ${String(count)} Ballverluste in der ganzen Elf`,
+    },
     note: (name, count) =>
       `${name}s Elf gab den Ball ${String(count)}× her — freiwillig.`,
   },
@@ -108,6 +119,13 @@ export const NONSENSE_STATS: readonly NonsenseStat[] = [
     count: category('foul'),
     needsBreakdowns: true,
     minimum: 3,
+    last: {
+      title: 'Chorknabe',
+      detail: (count) =>
+        count === 0
+          ? 'kein einziges Foul in der ganzen Elf'
+          : `nur ${String(count)} ${count === 1 ? 'Foul' : 'Fouls'} in der ganzen Elf`,
+    },
     note: (name, count) =>
       `${String(count)} Fouls aus einer Elf. Respekt, ${name}.`,
   },
@@ -172,6 +190,10 @@ export const NONSENSE_STATS: readonly NonsenseStat[] = [
     count: category('tackleWon'),
     needsBreakdowns: true,
     minimum: 5,
+    last: {
+      title: 'Zweikampf-Allergiker',
+      detail: (count) => `nur ${String(count)} gewonnene Zweikämpfe`,
+    },
     note: (name) => `${name} gewinnt alles außer dem Spieltag.`,
   },
   {
@@ -184,6 +206,10 @@ export const NONSENSE_STATS: readonly NonsenseStat[] = [
     count: category('fouled'),
     needsBreakdowns: true,
     minimum: 3,
+    last: {
+      title: 'Der Unberührbare',
+      detail: (count) => `nur ${String(count)}× gefoult worden`,
+    },
     note: (name) => `${name} stellt die meistgefoulte Elf der Liga.`,
   },
   {
@@ -232,6 +258,10 @@ export const NONSENSE_STATS: readonly NonsenseStat[] = [
     count: category('shotAssist'),
     needsBreakdowns: true,
     minimum: 4,
+    last: {
+      title: 'Egoistentruppe',
+      detail: (count) => `nur ${String(count)} Schussvorlagen — jeder für sich`,
+    },
     note: (name) =>
       `${name}s Elf legt auf. Ob jemand trifft, ist eine andere Tabelle.`,
   },
@@ -269,6 +299,10 @@ export const NONSENSE_STATS: readonly NonsenseStat[] = [
     count: (players) =>
       players.reduce((sum, player) => sum + minutesOf(player), 0),
     minimum: 180,
+    last: {
+      title: 'Kurzarbeiter',
+      detail: (count) => `nur ${String(count)} Minuten auf dem Platz`,
+    },
     note: (name, count) =>
       `${String(count)} Minuten Fußball für ${name}. Ein ganzer Nachmittag.`,
   },
@@ -405,6 +439,51 @@ export function nonsenseLeaders(
   }
 
   return leaders
+}
+
+/**
+ * **The other end of the same tables**: the manager alone at the *bottom* of
+ * a nonsense statistic, for the stats where that is worth a title.
+ *
+ * Same rules as the leaders — a tie is not a title — plus two of its own: the
+ * league must have produced enough of the thing for a table to exist at all,
+ * and there must be at least three managers, because last of two is second.
+ */
+export function nonsenseLasts(
+  input: ReportInput,
+): Array<{ managerId: string; title: string; detail: string }> {
+  const lasts: Array<{ managerId: string; title: string; detail: string }> = []
+  const breakdowns = hasBreakdowns(allFielded(input))
+
+  for (const stat of NONSENSE_STATS) {
+    if (stat.last === undefined) continue
+    if (stat.needsBreakdowns === true && !breakdowns) continue
+    const scored = activeManagers(input)
+      // An eleven with no breakdown at all has no count, not a count of zero.
+      .filter(
+        (manager) =>
+          stat.needsBreakdowns !== true ||
+          hasBreakdowns(fieldedOf(input, manager.id)),
+      )
+      .map((manager) => ({
+        manager,
+        count: stat.count(fieldedOf(input, manager.id)),
+      }))
+      .sort((left, right) => left.count - right.count)
+    if (scored.length < 3) continue
+    const total = scored.reduce((sum, entry) => sum + entry.count, 0)
+    if (total < (stat.minimum ?? 1)) continue
+    const last = scored[0]
+    if (last === undefined) continue
+    if (scored[1] !== undefined && scored[1].count === last.count) continue
+    lasts.push({
+      managerId: last.manager.id,
+      title: stat.last.title,
+      detail: stat.last.detail(last.count),
+    })
+  }
+
+  return lasts
 }
 
 /**

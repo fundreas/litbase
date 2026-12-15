@@ -1,5 +1,4 @@
 import { POSITION_LABEL } from '@/api/models'
-import { activityHonours } from '@/lib/dritteHalbzeit/activityPages'
 import {
   CATEGORY_LABEL,
   CATEGORY_SINGULAR,
@@ -17,10 +16,9 @@ import {
   emptySlotsOf,
   fieldedOf,
   hasBreakdowns,
+  isNullnummer,
   leaguePlacements,
   managerFace,
-  marketValueOf,
-  matchdayWinners,
   moneyLabel,
   perMillionLabel,
   perfectEleven,
@@ -31,7 +29,6 @@ import {
   previousPlacements,
   tableValueLabel,
   tableValueOf,
-  topScorer,
 } from '@/lib/dritteHalbzeit/helpers'
 import type {
   Face,
@@ -43,8 +40,6 @@ import type {
   StatLine,
   TallyGroup,
 } from '@/lib/dritteHalbzeit/types'
-import { nonsenseLeaders } from '@/lib/dritteHalbzeit/nonsensePages'
-import { streakHonours } from '@/lib/dritteHalbzeit/streakPages'
 import { delta, money, placement, points as fmtPoints } from '@/lib/format'
 import { PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
 
@@ -70,6 +65,9 @@ import { PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
  */
 
 export type { PageBuilder } from '@/lib/dritteHalbzeit/types'
+
+/** The closing page lives in [its own file](./siegerehrung.ts) now. */
+export { siegerehrung } from '@/lib/dritteHalbzeit/siegerehrung'
 
 /* -------------------------------------------------------------------------- */
 /* 1 — Anpfiff                                                                */
@@ -573,7 +571,7 @@ export const kursrakete: PageBuilder = (input) => {
       46 +
       Math.min(16, Math.round(max / 1_000_000)) +
       viewerEdgeOf(moved.map((entry) => entry.manager)),
-    kicker: `Kaderwert vom ${String(input.day - 1)}. auf den ${String(input.day)}. Spieltag`,
+    kicker: `Ganzer Kader, vom ${String(input.day - 1)}. auf den ${String(input.day)}. Spieltag — Transfers inklusive`,
     title: 'Kursrakete und Absturz',
     rows: moved.map(({ manager, change }) => ({
       id: manager.id,
@@ -587,6 +585,99 @@ export const kursrakete: PageBuilder = (input) => {
       top === undefined || bottom === undefined || top === bottom
         ? undefined
         : `${top.manager.name} gewann am meisten, ${bottom.manager.name} verlor am meisten.`,
+  }
+}
+
+/**
+ * **The same question for the eleven alone.**
+ *
+ * The squad figure above moves for two reasons at once: the players' prices
+ * moved, *and* the manager bought and sold. This one holds the team still —
+ * the eleven fielded on `N`, each man's value at the previous matchday's
+ * kick-off against his value at this one's — so it is purely what the market
+ * did to the players he chose to field. Costs nothing: the value series of
+ * every fielded player is fetched for the money pages anyway.
+ */
+export const kursraketeElf: PageBuilder = (input) => {
+  const moved = activeManagers(input)
+    .map((manager) => {
+      const priced = fieldedOf(input, manager.id).filter(
+        (player) =>
+          player.marketValue !== undefined &&
+          player.previousMarketValue !== undefined,
+      )
+      if (priced.length === 0) return undefined
+      const changeOf = (player: ReportPlayer) =>
+        (player.marketValue ?? 0) - (player.previousMarketValue ?? 0)
+      const sorted = [...priced].sort(
+        (left, right) => changeOf(right) - changeOf(left),
+      )
+      return {
+        manager,
+        change: priced.reduce((sum, player) => sum + changeOf(player), 0),
+        value: priced.reduce(
+          (sum, player) => sum + (player.marketValue ?? 0),
+          0,
+        ),
+        best: sorted[0] as ReportPlayer,
+        worst: sorted.at(-1) as ReportPlayer,
+        changeOf,
+      }
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== undefined)
+  if (moved.length < 2) return null
+
+  moved.sort((a, b) => b.change - a.change)
+  const max = Math.max(...moved.map((entry) => Math.abs(entry.change)), 1)
+  const top = moved[0]
+  const bottom = moved[moved.length - 1]
+  if (top === undefined || bottom === undefined) return null
+
+  // The single biggest mover in anybody's eleven, either way.
+  const everyone = moved.flatMap((entry) => [
+    { player: entry.best, change: entry.changeOf(entry.best), entry },
+    { player: entry.worst, change: entry.changeOf(entry.worst), entry },
+  ])
+  const rocket = [...everyone].sort((a, b) => b.change - a.change)[0]
+  const crash = [...everyone].sort((a, b) => a.change - b.change)[0]
+
+  const signed = (value: number) =>
+    `${value >= 0 ? '+' : '−'}${money(Math.abs(value))}`
+
+  return {
+    id: 'kursrakete-elf',
+    shape: 'rank',
+    scope: 'league',
+    group: 'money',
+    emoji: '📈',
+    tone: 'lager',
+    priority:
+      47 +
+      Math.min(16, Math.round(max / 1_000_000)) +
+      viewerEdgeOf(moved.map((entry) => entry.manager)),
+    kicker: `Marktwert der Startelf seit dem ${String(input.day - 1)}. Spieltag`,
+    title: 'Kursrakete der Startelf',
+    rows: moved.map((entry) => {
+      const mover = entry.change >= 0 ? entry.best : entry.worst
+      return {
+        id: entry.manager.id,
+        face: managerFace(
+          entry.manager,
+          `${mover.name} ${signed(entry.changeOf(mover))}`,
+        ),
+        value: signed(entry.change),
+        secondary: `Elf: ${money(entry.value)}`,
+        bar: barOf(Math.abs(entry.change), max),
+        isViewer: entry.manager.isViewer,
+        tone: entry.change >= 0 ? ('positive' as const) : ('negative' as const),
+      }
+    }),
+    note:
+      rocket === undefined || crash === undefined || rocket.change <= 0
+        ? 'Nur die Aufgestellten, ohne Zu- und Verkäufe: reine Kursbewegung.'
+        : crash.change >= 0
+          ? `Rakete der Woche: ${rocket.player.name} mit ${signed(rocket.change)} bei ${rocket.entry.manager.name}.`
+          : `Rakete: ${rocket.player.name} (${signed(rocket.change)}) bei ${rocket.entry.manager.name}. Absturz: ${crash.player.name} (${signed(crash.change)}) bei ${crash.entry.manager.name}.`,
   }
 }
 
@@ -833,6 +924,20 @@ export const joker: PageBuilder = (input) => {
  * page. The **worst offender** is the manager with the most of whichever
  * category the group leads with.
  */
+/** One tally row: a category, or several that are the same thing to a reader. */
+type TallyEntry = EventCategory | readonly EventCategory[]
+
+function partsOf(entry: TallyEntry): readonly EventCategory[] {
+  return typeof entry === 'string' ? [entry] : entry
+}
+
+function countEntry(players: readonly ReportPlayer[], entry: TallyEntry) {
+  return partsOf(entry).reduce(
+    (sum, category) => sum + countCategory(players, category),
+    0,
+  )
+}
+
 function tallyPage({
   id,
   title,
@@ -843,27 +948,38 @@ function tallyPage({
   lead,
   priority,
   costed = false,
+  punchline,
 }: {
   id: string
   title: string
   emoji: string
   kicker: string
   tone: 'rust' | 'night' | 'grass'
-  categories: EventCategory[]
-  /** Which category decides the offender named at the foot. */
-  lead: EventCategory
+  /**
+   * A row per entry. An entry of several categories is counted together and
+   * labelled by its first — *Tore* is goals from play **and** converted
+   * penalties, which the catalogue files apart.
+   */
+  categories: TallyEntry[]
+  /** Which entry decides the offender named at the foot. */
+  lead: TallyEntry
   priority: number
   /** Also report what these actions cost in points. */
   costed?: boolean
+  /** The line at the foot, given the league total and the offender. */
+  punchline?: (
+    total: number,
+    worst?: { name: string; count: number },
+  ) => string | undefined
 }): PageBuilder {
   return (input) => {
     const fielded = allFielded(input)
     if (!hasBreakdowns(fielded)) return null
 
     const groups: TallyGroup[] = categories
-      .map((category) => ({
-        label: CATEGORY_LABEL[category],
-        count: countCategory(fielded, category),
+      .map((entry) => ({
+        label: CATEGORY_LABEL[partsOf(entry)[0] as EventCategory],
+        count: countEntry(fielded, entry),
       }))
       .filter((group) => group.count > 0)
     if (groups.length === 0) return null
@@ -877,14 +993,13 @@ function tallyPage({
       | undefined
     for (const manager of activeManagers(input)) {
       const own = fieldedOf(input, manager.id)
-      const count = countCategory(own, lead)
+      const count = countEntry(own, lead)
       if (count === 0) continue
       if (worst === undefined || count > worst.count) {
         const player = own.reduce<ReportPlayer | undefined>(
           (leader, candidate) => {
-            const theirs = countCategory([candidate], lead)
-            const best =
-              leader === undefined ? 0 : countCategory([leader], lead)
+            const theirs = countEntry([candidate], lead)
+            const best = leader === undefined ? 0 : countEntry([leader], lead)
             return theirs > best ? candidate : leader
           },
           undefined,
@@ -895,10 +1010,26 @@ function tallyPage({
 
     const cost = costed
       ? categories.reduce(
-          (sum, category) => sum + pointsFromCategory(fielded, category),
+          (sum, entry) =>
+            sum +
+            partsOf(entry).reduce(
+              (inner, category) =>
+                inner + pointsFromCategory(fielded, category),
+              0,
+            ),
           0,
         )
       : 0
+
+    const joke = punchline?.(
+      total,
+      worst === undefined
+        ? undefined
+        : { name: worst.manager.name, count: worst.count },
+    )
+    const costLine =
+      costed && cost !== 0 ? `Zusammen ${delta(cost)} Punkte.` : undefined
+    const note = [joke, costLine].filter(Boolean).join(' ')
 
     return {
       id,
@@ -919,11 +1050,12 @@ function tallyPage({
                 worst.manager,
                 worst.player === undefined ? undefined : worst.player.name,
               ),
-              value: `${String(worst.count)}× ${CATEGORY_SINGULAR[lead]}`,
+              value: `${String(worst.count)}× ${
+                CATEGORY_SINGULAR[partsOf(lead)[0] as EventCategory]
+              }`,
             },
           }),
-      note:
-        costed && cost !== 0 ? `Zusammen ${delta(cost)} Punkte.` : undefined,
+      ...(note === '' ? {} : { note }),
     }
   }
 }
@@ -945,6 +1077,10 @@ export const suenderkartei = tallyPage({
   ],
   lead: 'foul',
   priority: 50,
+  punchline: (_total, worst) =>
+    worst === undefined
+      ? 'Eine Liga von Chorknaben.'
+      : `${worst.name}s Elf langte ${String(worst.count)}× hin. Der Schiri kennt sie beim Vornamen.`,
 })
 
 /** Everything given away: chances, the woodwork, the ball. */
@@ -964,6 +1100,10 @@ export const chancentod = tallyPage({
   lead: 'possessionLost',
   priority: 44,
   costed: true,
+  punchline: (_total, worst) =>
+    worst === undefined
+      ? undefined
+      : `${worst.name}s Elf schenkte den Ball ${String(worst.count)}× her.`,
 })
 
 /** The good half of the same ledger. */
@@ -973,9 +1113,22 @@ export const zauberfuesse = tallyPage({
   title: 'Zauberfüße',
   kicker: 'Was die Liga zustande brachte',
   tone: 'grass',
-  categories: ['goal', 'assist', 'deadlyPass', 'bigChanceCreated', 'longRange'],
-  lead: 'goal',
+  categories: [
+    ['goal', 'penaltyScored'],
+    'assist',
+    'secondAssist',
+    'deadlyPass',
+    'bigChanceCreated',
+    'longRange',
+  ],
+  lead: ['goal', 'penaltyScored'],
   priority: 52,
+  punchline: (_total, worst) =>
+    worst === undefined
+      ? 'Viel Vorarbeit, kein einziges Tor. Schön anzusehen war es.'
+      : worst.count === 1
+        ? `Ein Tor reichte ${worst.name} für die Bestmarke der Liga.`
+        : `${worst.name} ließ ${String(worst.count)}× jubeln — mehr als jeder andere.`,
 })
 
 /** The spot. */
@@ -988,6 +1141,10 @@ export const elfmeterkrimi = tallyPage({
   categories: ['penaltyScored', 'penaltyMissed', 'penaltySaved', 'penaltyWon'],
   lead: 'penaltyScored',
   priority: 46,
+  punchline: (total) =>
+    total === 1
+      ? 'Ein einziger Elfmeter — und die halbe Liga hat hingeschaut.'
+      : `${String(total)}× lag der Ball auf dem Punkt.`,
 })
 
 /* -------------------------------------------------------------------------- */
@@ -1343,276 +1500,204 @@ function duelRecordLine(input: ReportInput, managerId: string): StatLine[] {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 22 — Siegerehrung                                                          */
+/* 22 — König und Kellerkind                                                  */
 /* -------------------------------------------------------------------------- */
 
 /**
- * The closing page: **one honour each — and only for those who earned one.**
- *
- * The honours are tried in order of how much they are worth, and a manager
- * already holding one is skipped, so the matchday winner cannot collect four
- * of them. The *Rote Laterne* is the exception to the order: it means last
- * place, so the manager who finished last is given it second, before any other
- * honour can take them off the list.
- *
- * ## Something for everyone, without a consolation prize
- *
- * There was a consolation line once — a manager's placement, under the
- * invented title *Mittelfeld* — and Andreas was right that it was worse than
- * nothing: a ceremony that hands out a certificate for turning up devalues the
- * ones that were won. It is still gone, and the rule is unchanged: **a manager
- * who tops no ranking at all is simply not on the page.**
- *
- * What changed is the **pool**. The honours used to come from eight rankings,
- * all of them serious, so in a league of ten the back half of the table left
- * empty-handed every week — which is the same complaint from the other end.
- * The page now draws from everything the report builds: the full-league
- * tables, every one of the [nonsense statistics](./nonsensePages.ts), the
- * [streaks](./streakPages.ts) and the [window's activity](./activityPages.ts).
- * There are far more honours than managers, most of them ridiculous, and the
- * practical effect is that almost everybody tops *something* — as themselves,
- * for something they actually did, and not for attending.
- *
- * ## Winning the matchday
- *
- * In a classic league the top honour is the highest score. In a **duel
- * league** it is winning your duel, which half the field does — so the duel
- * winners are honoured as *Duellsieger* with their margin, and the highest
- * score of the round becomes *Topscorer*: still worth something, no longer the
- * headline. See [`matchdayWinners`](./helpers.ts).
+ * **The best and the worst fielded player in the whole league**, face to face
+ * — *Held und Depp* for everybody, with the two managers who picked them.
  */
-export const siegerehrung: PageBuilder = (input) => {
-  const played = activeManagers(input)
-  if (played.length === 0) return null
+export const koenigUndKellerkind: PageBuilder = (input) => {
+  const fielded = allFielded(input)
+  if (fielded.length < 4) return null
 
-  const byId = new Map(input.managers.map((manager) => [manager.id, manager]))
-  const taken = new Set<string>()
-  const titles: Array<{
-    managerId: string
-    face: Face
-    title: string
-    detail: string
-  }> = []
-
-  const award = (
-    manager: ReportManager | undefined,
-    title: string,
-    detail: string,
-  ) => {
-    if (manager === undefined || taken.has(manager.id)) return
-    taken.add(manager.id)
-    titles.push({
-      managerId: manager.id,
-      face: managerFace(manager),
-      title,
-      detail,
-    })
+  const sorted = [...fielded].sort((a, b) => b.points - a.points)
+  const king = sorted[0]
+  const dud = sorted.at(-1)
+  if (king === undefined || dud === undefined || king.points === dud.points) {
+    return null
   }
 
-  const byPoints = [...played].sort((a, b) => b.points - a.points)
-
-  if (input.isDuelMode) {
-    /* The duel winners first, best margin first so the podium glyphs land on
-       the most convincing wins. Every one of them won the thing the matchday
-       was actually about. */
-    const winners = matchdayWinners(input)
-      .map((manager) => {
-        const opponent = byId.get(manager.duel?.opponentId ?? '')
-        return { manager, margin: manager.points - (opponent?.points ?? 0) }
-      })
-      .sort((left, right) => right.margin - left.margin)
-    for (const { manager, margin } of winners) {
-      award(manager, 'Duellsieger', `${fmtPoints(margin)} Pkt Vorsprung`)
-    }
-    const top = topScorer(input)
-    award(
-      top,
-      'Topscorer des Spieltags',
-      top === undefined ? '' : pointsLabel(top.points),
-    )
-  } else {
-    const winner = byPoints[0]
-    award(
-      winner,
-      'Spieltagssieger',
-      winner === undefined ? '' : pointsLabel(winner.points),
-    )
-  }
-
-  // The *Rote Laterne* is last place and nothing else, so it goes out next:
-  // exactly one manager carries it, and no other honour can take it off them.
-  const last = byPoints.at(-1)
-  if (last !== undefined && byPoints.length > 1) {
-    award(last, 'Rote Laterne', `Letzter · ${pointsLabel(last.points)}`)
-  }
-
-  /* The streaks come high: being on a run of four is the one honour a manager
-     cannot have bought this week. */
-  for (const honour of streakHonours(input)) {
-    award(byId.get(honour.managerId), honour.title, honour.detail)
-  }
-
-  const benchKing = [...played].sort(
-    (a, b) => benchPoints(input, b.id) - benchPoints(input, a.id),
-  )[0]
-  if (benchKing !== undefined && benchPoints(input, benchKing.id) > 0) {
-    award(
-      benchKing,
-      'Bankdrücker',
-      `${pointsLabel(benchPoints(input, benchKing.id))} draußen gelassen`,
-    )
-  }
-
-  /* **Every card, not only the yellow ones.** It counted `yellow` alone until
-     Andreas caught it: a manager whose starter was sent off collected the
-     heaviest card of the weekend and was not even a candidate. A red is worth
-     three bookings in the count, which is roughly what it costs. */
-  const cardKing = mostByCards(input, played)
-  if (cardKing !== undefined && cardKing.weight > 0) {
-    award(cardKing.manager, 'Kartenkönig', cardKing.detail)
-  }
-
-  const thrifty = [...played]
-    .map((manager) => ({
-      manager,
-      rate: pointsPerMillion(
-        manager.points,
-        marketValueOf(fieldedOf(input, manager.id)),
-      ),
-    }))
-    .filter(
-      (entry): entry is { manager: ReportManager; rate: number } =>
-        entry.rate !== undefined,
-    )
-    .sort((a, b) => b.rate - a.rate)[0]
-  if (thrifty !== undefined) {
-    award(thrifty.manager, 'Sparfuchs', perMillionLabel(thrifty.rate))
-  }
-
-  const lavish = [...played]
-    .map((manager) => ({
-      manager,
-      value: marketValueOf(fieldedOf(input, manager.id)),
-    }))
-    .filter(
-      (entry): entry is { manager: ReportManager; value: number } =>
-        entry.value !== undefined,
-    )
-    .sort((a, b) => b.value - a.value)[0]
-  if (lavish !== undefined) {
-    award(lavish.manager, 'Luxuself', moneyLabel(lavish.value))
-  }
-
-  const gaps = [...played].sort((a, b) => emptySlotsOf(b) - emptySlotsOf(a))[0]
-  if (gaps !== undefined && emptySlotsOf(gaps) > 0) {
-    award(gaps, 'Lückenbüßer', `${String(emptySlotsOf(gaps))} leere Plätze`)
-  }
-
-  const scorer = mostOf(input, played, 'goal')
-  if (scorer !== undefined && scorer.count > 0) {
-    award(scorer.manager, 'Torjäger', `${String(scorer.count)} Tore in der Elf`)
-  }
-
-  const provider = mostOf(input, played, 'assist')
-  if (provider !== undefined && provider.count > 0) {
-    award(
-      provider.manager,
-      'Vorlagengeber',
-      `${String(provider.count)} Vorlagen in der Elf`,
-    )
-  }
-
-  const keeperOwner = played.find((manager) =>
-    fieldedOf(input, manager.id).some(
-      (player) =>
-        player.position === 'gk' && countCategory([player], 'save') >= 3,
-    ),
+  const managerById = new Map(
+    input.managers.map((manager) => [manager.id, manager]),
   )
-  if (keeperOwner !== undefined)
-    award(keeperOwner, 'Rückhalt', 'Sein Torwart hielt')
-
-  /* The window, and then the ridiculous half. By the time these are reached
-     every manager who did something serious already has a title, so what is
-     left is the back half of the table — and this is where they get theirs. */
-  for (const honour of activityHonours(input)) {
-    award(byId.get(honour.managerId), honour.title, honour.detail)
-  }
-  for (const honour of nonsenseLeaders(input)) {
-    award(byId.get(honour.managerId), honour.title, honour.detail)
-  }
-
-  // No fallback: whoever is still untitled here topped nothing, and the page
-  // leaves them off rather than inventing an honour for them.
-  if (titles.length === 0) return null
-
-  const empty = played.length - titles.length
+  const kingOwner = managerById.get(king.managerId)
+  const dudOwner = managerById.get(dud.managerId)
+  const sameOwner = kingOwner !== undefined && kingOwner.id === dudOwner?.id
 
   return {
-    id: 'siegerehrung',
-    shape: 'finale',
+    id: 'koenig-und-kellerkind',
+    shape: 'duo',
     scope: 'league',
-    group: 'finale',
-    emoji: '🏆',
-    tone: 'lager',
-    priority: 100,
-    kicker: `${String(input.day)}. Spieltag`,
-    title: 'Siegerehrung',
-    titles,
-    note:
-      empty > 0
-        ? `${String(empty)} ${empty === 1 ? 'Manager geht' : 'Manager gehen'} leer aus. Bis zum nächsten Spieltag.`
-        : 'Bis zum nächsten Spieltag.',
+    group: 'squad',
+    emoji: '👑',
+    tone: 'night',
+    priority:
+      56 +
+      Math.min(14, Math.round((king.points - dud.points) / 30)) +
+      (kingOwner?.isViewer === true || dudOwner?.isViewer === true ? 8 : 0),
+    spotlight: kingOwner?.isViewer === true || dudOwner?.isViewer === true,
+    kicker: 'Bester und schwächster Aufgestellter der Liga',
+    title: 'König und Kellerkind',
+    left: {
+      face: playerFace(king, input, kingOwner?.name),
+      figure: { value: king.points, format: 'points', animate: true },
+      label: 'König',
+      verdict: 'win',
+    },
+    right: {
+      face: playerFace(dud, input, dudOwner?.name),
+      figure: { value: dud.points, format: 'points', animate: true },
+      label: 'Kellerkind',
+      verdict: 'loss',
+    },
+    middle: `${fmtPoints(king.points - dud.points)} Pkt auseinander`,
+    lines: [...topActions(king, 2), ...topActions(dud, 2)],
+    note: sameOwner
+      ? `Beide standen in derselben Elf. ${kingOwner.name} hat Geschmack — und Pech.`
+      : dud.points < 0
+        ? `${dud.name} hätte ${dudOwner?.name ?? 'seinem Manager'} mehr gebracht, wäre er zu Hause geblieben.`
+        : undefined,
   }
 }
 
-function benchPoints(input: ReportInput, managerId: string): number {
-  return benchOf(input, managerId).reduce(
-    (sum, player) => sum + Math.max(0, player.points),
-    0,
-  )
-}
+/* -------------------------------------------------------------------------- */
+/* 23 — Nullnummern                                                           */
+/* -------------------------------------------------------------------------- */
 
 /**
- * The manager whose starters collected the most cards, with a red weighted
- * as three bookings — so one sending-off outranks two yellows, which is the
- * order a reader would put them in.
+ * **Starters who played and came home with nothing** — nought points or
+ * fewer. Those their club never used are *Tribünengäste*, not these.
  */
-function mostByCards(
-  input: ReportInput,
-  managers: readonly ReportManager[],
-): { manager: ReportManager; weight: number; detail: string } | undefined {
-  let best:
-    { manager: ReportManager; weight: number; detail: string } | undefined
-  for (const manager of managers) {
-    const own = fieldedOf(input, manager.id)
-    const yellow = countCategory(own, 'yellow')
-    const second = countCategory(own, 'secondYellow')
-    const red = countCategory(own, 'red')
-    const weight = yellow + second * 2 + red * 3
-    if (weight === 0) continue
-    const parts = [
-      ...(yellow > 0 ? [`${String(yellow)}× Gelb`] : []),
-      ...(second > 0 ? [`${String(second)}× Gelb-Rot`] : []),
-      ...(red > 0 ? [`${String(red)}× Rot`] : []),
-    ]
-    if (best === undefined || weight > best.weight) {
-      best = { manager, weight, detail: parts.join(' · ') }
-    }
+export const nullnummern: PageBuilder = (input) => {
+  const rows = activeManagers(input)
+    .map((manager) => {
+      const zeros = fieldedOf(input, manager.id)
+        .filter(isNullnummer)
+        .sort((a, b) => a.points - b.points)
+      return {
+        manager,
+        zeros,
+        cost: zeros.reduce((sum, player) => sum + player.points, 0),
+      }
+    })
+    .filter((entry) => entry.zeros.length > 0)
+    .sort((a, b) => b.zeros.length - a.zeros.length || a.cost - b.cost)
+  const worst = rows[0]
+  if (worst === undefined) return null
+
+  const total = rows.reduce((sum, entry) => sum + entry.zeros.length, 0)
+  if (total < 2) return null
+  const max = worst.zeros.length
+  const clean = activeManagers(input).length - rows.length
+
+  return {
+    id: 'nullnummern',
+    shape: 'rank',
+    scope: 'league',
+    group: 'lineup',
+    emoji: '🥚',
+    tone: 'rust',
+    priority:
+      46 + Math.min(14, total * 2) + viewerEdgeOf(rows.map((r) => r.manager)),
+    spotlight: worst.manager.isViewer,
+    kicker: 'Gespielt — und trotzdem keinen einzigen Punkt geholt',
+    title: 'Nullnummern',
+    figure: {
+      value: total,
+      format: 'plain',
+      caption: 'Spieler auf dem Platz mit null Punkten oder weniger',
+      animate: true,
+    },
+    rows: rows.map((entry) => ({
+      id: entry.manager.id,
+      face: managerFace(
+        entry.manager,
+        entry.zeros.map((player) => player.name).join(', '),
+      ),
+      value: `${String(entry.zeros.length)}×`,
+      ...(entry.cost < 0 ? { secondary: `${fmtPoints(entry.cost)} Pkt` } : {}),
+      bar: barOf(entry.zeros.length, max),
+      isViewer: entry.manager.isViewer,
+      tone: 'negative' as const,
+    })),
+    note:
+      clean > 0
+        ? `${String(clean)} ${clean === 1 ? 'Manager kam' : 'Manager kamen'} ohne Nullnummer durch.`
+        : 'Jeder hatte mindestens einen dabei. Geteiltes Leid.',
   }
-  return best
 }
 
-function mostOf(
-  input: ReportInput,
-  managers: readonly ReportManager[],
-  category: EventCategory,
-): { manager: ReportManager; count: number } | undefined {
-  let best: { manager: ReportManager; count: number } | undefined
-  for (const manager of managers) {
-    const count = countCategory(fieldedOf(input, manager.id), category)
-    if (best === undefined || count > best.count) best = { manager, count }
+/* -------------------------------------------------------------------------- */
+/* 24 — Hunderter-Klub                                                        */
+/* -------------------------------------------------------------------------- */
+
+/** What it takes to be let in. */
+const CLUB_ENTRY = 100
+
+/** **Every fielded player who cleared a hundred**, and whose he was. */
+export const hunderterKlub: PageBuilder = (input) => {
+  const members = allFielded(input)
+    .filter((player) => player.points >= CLUB_ENTRY)
+    .sort((a, b) => b.points - a.points)
+  if (members.length < 2) return null
+
+  const managerById = new Map(
+    input.managers.map((manager) => [manager.id, manager]),
+  )
+  const max = members[0]?.points ?? CLUB_ENTRY
+
+  const counts = new Map<string, number>()
+  for (const player of members) {
+    counts.set(player.managerId, (counts.get(player.managerId) ?? 0) + 1)
   }
-  return best
+  const sortedCounts = [...counts.entries()].sort((a, b) => b[1] - a[1])
+  const host = sortedCounts[0]
+  const hostManager = host === undefined ? undefined : managerById.get(host[0])
+  const outside = activeManagers(input).filter(
+    (manager) => !counts.has(manager.id),
+  )
+
+  return {
+    id: 'hunderter-klub',
+    shape: 'rank',
+    scope: 'league',
+    group: 'squad',
+    emoji: '💯',
+    tone: 'grass',
+    priority:
+      48 +
+      Math.min(12, members.length * 2) +
+      (members.some((p) => managerById.get(p.managerId)?.isViewer) ? 6 : 0),
+    spotlight: managerById.get(members[0]?.managerId ?? '')?.isViewer === true,
+    kicker: `Aufgestellte mit ${String(CLUB_ENTRY)} Punkten oder mehr`,
+    title: 'Der Hunderter-Klub',
+    figure: {
+      value: members.length,
+      format: 'plain',
+      caption: 'Mitglieder an diesem Spieltag',
+      animate: true,
+    },
+    rows: members.slice(0, 12).map((player) => {
+      const owner = managerById.get(player.managerId)
+      return {
+        id: player.id,
+        face: playerFace(player, input, owner?.name),
+        value: pointsLabel(player.points),
+        bar: barOf(player.points, max),
+        isViewer: owner?.isViewer,
+        tone: 'positive' as const,
+      }
+    }),
+    note:
+      outside.length === 1 && outside[0] !== undefined
+        ? `Nur ${outside[0].name} musste draußen bleiben.`
+        : host !== undefined && hostManager !== undefined && host[1] >= 2
+          ? `${hostManager.name} stellt allein ${String(host[1])} Mitglieder.`
+          : outside.length > 0
+            ? `${String(outside.length)} Manager mussten draußen bleiben.`
+            : undefined,
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1632,12 +1717,16 @@ function viewerEdgeOf(managers: readonly ReportManager[]): number {
 /** Every builder of the ordinary (non-duel) catalogue, in storyline order. */
 export const PAGE_BUILDERS: readonly PageBuilder[] = [
   heldUndDepp,
+  koenigUndKellerkind,
+  hunderterKlub,
   einMannShow,
   bankdrama,
   wasWaereWenn,
+  nullnummern,
   lueckenbuesser,
   protzkader,
   kursrakete,
+  kursraketeElf,
   schnaeppchen,
   verkauft,
   derEntkam,

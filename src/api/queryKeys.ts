@@ -118,6 +118,9 @@ export const qk = {
    */
   managerPerformance: (leagueId: string, userId: string) =>
     [...qk.league(leagueId), 'manager', userId, 'performance'] as const,
+  /** One manager's completed deals, every page of them. */
+  managerTransfers: (leagueId: string, userId: string) =>
+    [...qk.league(leagueId), 'manager', userId, 'transfers'] as const,
   /**
    * One player's detail. **Not scoped to a matchday** — the response carries
    * every matchday's points in `ph`, so one cache entry serves them all.
