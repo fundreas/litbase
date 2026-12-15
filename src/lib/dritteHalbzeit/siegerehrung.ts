@@ -48,9 +48,11 @@ import { money, points as fmtPoints } from '@/lib/format'
  * the worst transfer business of the week, sixteen nonsense tables from both
  * ends. Sixty-odd honours for a league of ten or so, most of them ridiculous.
  *
- * A manager takes the **first** one on the list that is theirs — the list runs
- * from what is worth most to what is merely true — and the next two are named
- * in the small print, so a manager who led four things is seen to have.
+ * A manager gets **exactly one** of them, and it is chosen, not merely found:
+ * {@link appealOf} scores every honour they hold by how good the title is and
+ * by how clearly they won it, and the best one is read out. The rest are not
+ * shown at all — a list of five titles under one name is a table, and the
+ * tables are on the other pages.
  *
  * ## Why not simply *Duellsieger*
  *
@@ -77,12 +79,18 @@ export interface Honour {
   managerId: string
   title: string
   detail: string
+  /**
+   * **How clearly it was won**, `0…1`: the lead over the runner-up as a share
+   * of the bigger figure. Absent where the honour is not the end of a ranking
+   * — a duel result, a streak — and read as {@link PLAIN_MARGIN} there.
+   */
+  margin?: number
 }
 
 /** A ranking needs at least this many managers before its *last* place is a fact. */
 const MIN_FOR_LAST = 3
 
-type Scored = { manager: ReportManager; value: number }
+type Scored = { manager: ReportManager; value: number; margin?: number }
 
 /** The manager alone at the top of a figure, or nobody. */
 function soleLeader(
@@ -114,10 +122,14 @@ function soleEnd(
   const first = scored[0]
   if (first === undefined) return undefined
   if (end === 'bottom' && scored.length < MIN_FOR_LAST) return undefined
-  if (scored[1] !== undefined && scored[1].value === first.value) {
-    return undefined
+  const second = scored[1]
+  if (second === undefined) return { ...first, margin: 1 }
+  if (second.value === first.value) return undefined
+  const scale = Math.max(Math.abs(first.value), Math.abs(second.value))
+  return {
+    ...first,
+    margin: Math.min(1, Math.abs(first.value - second.value) / scale),
   }
-  return first
 }
 
 /**
@@ -130,20 +142,26 @@ export function honoursOf(input: ReportInput): Honour[] {
   const played = activeManagers(input)
   const honours: Honour[] = []
   const give = (
-    manager: ReportManager | undefined,
+    winner: ReportManager | Scored | undefined,
     title: string,
     detail: string,
   ) => {
-    if (manager !== undefined) {
-      honours.push({ managerId: manager.id, title, detail })
-    }
+    if (winner === undefined) return
+    const scored = 'manager' in winner ? winner : undefined
+    const manager = scored?.manager ?? (winner as ReportManager)
+    honours.push({
+      managerId: manager.id,
+      title,
+      detail,
+      ...(scored?.margin === undefined ? {} : { margin: scored.margin }),
+    })
   }
   const elevenOf = (manager: ReportManager) => fieldedOf(input, manager.id)
 
   /* -- the score itself ---------------------------------------------------- */
 
   const best = soleLeader(played, (manager) => manager.points)
-  give(best?.manager, 'Spieltagssieger', pointsLabel(best?.value ?? 0))
+  give(best, 'Spieltagssieger', pointsLabel(best?.value ?? 0))
 
   if (played.length > 1) {
     const last = [...played].sort((a, b) => a.points - b.points)[0]
@@ -198,7 +216,7 @@ export function honoursOf(input: ReportInput): Honour[] {
         ).length
         if (beaten > 0) {
           give(
-            unlucky.manager,
+            unlucky,
             'Pechvogel',
             `verlor mit ${pointsLabel(unlucky.value)} — genug für ${String(beaten)} andere ${beaten === 1 ? 'Sieger' : 'Sieger'}`,
           )
@@ -206,7 +224,7 @@ export function honoursOf(input: ReportInput): Honour[] {
       }
       if (lowestWinner !== undefined) {
         give(
-          lowestWinner.manager,
+          lowestWinner,
           'Dusel-Sieger',
           `gewann mit nur ${pointsLabel(lowestWinner.value)}`,
         )
@@ -255,7 +273,7 @@ export function honoursOf(input: ReportInput): Honour[] {
       (a, b) => b.points - a.points,
     )[0]
     give(
-      carried.manager,
+      carried,
       'Ein-Mann-Show',
       `${man?.name ?? 'Einer'} holte ${String(Math.round(carried.value * 100))} % der Punkte`,
     )
@@ -268,7 +286,7 @@ export function honoursOf(input: ReportInput): Honour[] {
   )
   if (hundreds !== undefined && hundreds.value >= 2) {
     give(
-      hundreds.manager,
+      hundreds,
       'Hunderter-Sammler',
       `${String(hundreds.value)} Spieler mit 100 Punkten oder mehr`,
     )
@@ -280,7 +298,7 @@ export function honoursOf(input: ReportInput): Honour[] {
   )
   if (zeros !== undefined && zeros.value >= 2) {
     give(
-      zeros.manager,
+      zeros,
       'Nullnummern-Sammler',
       `${String(zeros.value)} Spieler auf dem Platz, null Punkte`,
     )
@@ -292,17 +310,13 @@ export function honoursOf(input: ReportInput): Honour[] {
     benchPointsOf(input, manager.id),
   )
   if (bench !== undefined && bench.value > 0) {
-    give(
-      bench.manager,
-      'Bankdrücker',
-      `${pointsLabel(bench.value)} draußen gelassen`,
-    )
+    give(bench, 'Bankdrücker', `${pointsLabel(bench.value)} draußen gelassen`)
   }
 
   const gaps = soleLeader(played, (manager) => emptySlotsOf(manager))
   if (gaps !== undefined && gaps.value > 0) {
     give(
-      gaps.manager,
+      gaps,
       'Lückenbüßer',
       `${String(gaps.value)} ${gaps.value === 1 ? 'leerer Platz' : 'leere Plätze'}`,
     )
@@ -317,13 +331,13 @@ export function honoursOf(input: ReportInput): Honour[] {
       cardWeightOf(elevenOf(manager)),
     )
     if (cards !== undefined && cards.value > 0) {
-      give(cards.manager, 'Kartenkönig', cardDetail(elevenOf(cards.manager)))
+      give(cards, 'Kartenkönig', cardDetail(elevenOf(cards.manager)))
     }
 
     const scorer = soleLeader(played, (manager) => goalsOf(elevenOf(manager)))
     if (scorer !== undefined && scorer.value > 0) {
       give(
-        scorer.manager,
+        scorer,
         'Torjäger',
         `${String(scorer.value)} ${scorer.value === 1 ? 'Tor' : 'Tore'} in der Elf`,
       )
@@ -334,7 +348,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (provider !== undefined && provider.value > 0) {
       give(
-        provider.manager,
+        provider,
         'Vorlagengeber',
         `${String(provider.value)} ${provider.value === 1 ? 'Vorlage' : 'Vorlagen'} in der Elf`,
       )
@@ -345,7 +359,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (atBreak !== undefined && atBreak.manager.id !== best?.manager.id) {
       give(
-        atBreak.manager,
+        atBreak,
         'Halbzeitmeister',
         `${pointsLabel(atBreak.value)} zur Pause — danach kam weniger`,
       )
@@ -357,7 +371,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (secondHalf !== undefined && secondHalf.value > 0) {
       give(
-        secondHalf.manager,
+        secondHalf,
         'Spätzünder',
         `${pointsLabel(secondHalf.value)} nach der Pause`,
       )
@@ -368,7 +382,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (late !== undefined && late.value > 0) {
       give(
-        late.manager,
+        late,
         'Nachspielzeit-Held',
         `${pointsLabel(late.value)} nach der 85. Minute`,
       )
@@ -382,7 +396,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (minus !== undefined && minus.value < 0) {
       give(
-        minus.manager,
+        minus,
         'Minuspunkte-König',
         `${fmtPoints(minus.value)} Pkt verschenkt`,
       )
@@ -396,7 +410,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (sieve !== undefined && sieve.value >= 3) {
       give(
-        sieve.manager,
+        sieve,
         'Schießbude',
         `Sein Torwart kassierte ${String(sieve.value)} Stück`,
       )
@@ -426,7 +440,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (wall !== undefined) {
       give(
-        wall.manager,
+        wall,
         'Abwehrbollwerk',
         `${pointsLabel(totalOf(wall.manager, 'def'))} aus der Abwehr`,
       )
@@ -437,7 +451,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (calm !== undefined) {
       give(
-        calm.manager,
+        calm,
         'Sturmflaute',
         `${pointsLabel(totalOf(calm.manager, 'fwd'))} aus dem Sturm`,
       )
@@ -448,7 +462,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (engine !== undefined) {
       give(
-        engine.manager,
+        engine,
         'Mittelfeldmotor',
         `${pointsLabel(totalOf(engine.manager, 'mid'))} aus dem Mittelfeld`,
       )
@@ -459,7 +473,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (storm !== undefined) {
       give(
-        storm.manager,
+        storm,
         'Sturmtank',
         `${pointsLabel(totalOf(storm.manager, 'fwd'))} aus dem Sturm`,
       )
@@ -470,7 +484,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     )
     if (door !== undefined) {
       give(
-        door.manager,
+        door,
         'Tag der offenen Tür',
         `${pointsLabel(totalOf(door.manager, 'def'))} aus der Abwehr`,
       )
@@ -486,25 +500,21 @@ export function honoursOf(input: ReportInput): Honour[] {
     pointsPerMillion(manager.points, fieldedValue(manager)),
   )
   if (thrifty !== undefined) {
-    give(thrifty.manager, 'Sparfuchs', perMillionLabel(thrifty.value))
+    give(thrifty, 'Sparfuchs', perMillionLabel(thrifty.value))
   }
   const wasteful = soleLast(played, (manager) =>
     pointsPerMillion(manager.points, fieldedValue(manager)),
   )
   if (wasteful !== undefined) {
-    give(
-      wasteful.manager,
-      'Geldverbrenner',
-      `nur ${perMillionLabel(wasteful.value)}`,
-    )
+    give(wasteful, 'Geldverbrenner', `nur ${perMillionLabel(wasteful.value)}`)
   }
   const lavish = soleLeader(played, fieldedValue)
   if (lavish !== undefined) {
-    give(lavish.manager, 'Luxuself', moneyLabel(lavish.value))
+    give(lavish, 'Luxuself', moneyLabel(lavish.value))
   }
   const cheap = soleLast(played, fieldedValue)
   if (cheap !== undefined) {
-    give(cheap.manager, 'Billigheimer', `Elf für ${moneyLabel(cheap.value)}`)
+    give(cheap, 'Billigheimer', `Elf für ${moneyLabel(cheap.value)}`)
   }
 
   const valueMove = (manager: ReportManager) =>
@@ -516,7 +526,7 @@ export function honoursOf(input: ReportInput): Honour[] {
   const rocket = soleLeader(played, valueMove)
   if (rocket !== undefined && rocket.value > 0) {
     give(
-      rocket.manager,
+      rocket,
       'Kursrakete',
       `Kaderwert +${money(rocket.value)} seit dem letzten Spieltag`,
     )
@@ -524,7 +534,7 @@ export function honoursOf(input: ReportInput): Honour[] {
   const crash = soleLast(played, valueMove)
   if (crash !== undefined && crash.value < 0) {
     give(
-      crash.manager,
+      crash,
       'Kurssturz',
       `Kaderwert −${money(Math.abs(crash.value))} seit dem letzten Spieltag`,
     )
@@ -544,7 +554,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     const guru = soleLeader(played, profitOf)
     if (guru !== undefined && guru.value > 0) {
       give(
-        guru.manager,
+        guru,
         'Börsenguru',
         `+${money(guru.value)} Transfergewinn seit dem letzten Spieltag`,
       )
@@ -559,7 +569,7 @@ export function honoursOf(input: ReportInput): Honour[] {
       gambler.manager.id !== guru?.manager.id
     ) {
       give(
-        gambler.manager,
+        gambler,
         'Verzocker',
         `−${money(Math.abs(gambler.value))} Transferverlust seit dem letzten Spieltag`,
       )
@@ -612,57 +622,142 @@ function cardDetail(players: readonly ReportPlayer[]): string {
   ].join(' · ')
 }
 
-/** How many further honours are named in the small print. */
-const ALSO = 2
+/**
+ * **How good a title is, before anybody has won it** — the editorial half of
+ * {@link appealOf}.
+ *
+ * Three things raise a title: it is about the *result* (those two are pinned
+ * at the top and nothing can outbid them), it is **rare** (a streak, a rout,
+ * an empty slot — most weekends nobody earns it), or it is a **joke at
+ * somebody's expense** that the table will repeat on Monday. What lowers one
+ * is being a plain fact with a number on it: *Luxuself* says a manager is
+ * rich, which everybody already knew.
+ *
+ * A title missing from here is one of the nonsense tables, which share
+ * {@link NONSENSE_APPEAL}: individually silly, collectively the fallback.
+ */
+const APPEAL: Record<string, number> = {
+  Spieltagssieger: 1000,
+  'Rote Laterne': 900,
+
+  // Rare, and nobody could have bought them this week.
+  Serientäter: 86,
+  Dauerleidender: 85,
+  Pechvogel: 84,
+  'Dusel-Sieger': 82,
+  Abrissbirne: 80,
+  Watschenmann: 79,
+  Zittersieger: 74,
+  Lückenbüßer: 78,
+
+  // Jokes at somebody's expense.
+  Verzocker: 76,
+  Schießbude: 74,
+  Bankdrücker: 72,
+  Kartenkönig: 72,
+  Börsenguru: 72,
+  'Ein-Mann-Show': 70,
+  'Rohrkrepierer-Halter': 68,
+  'Nullnummern-Sammler': 68,
+  Geldverbrenner: 68,
+  Sturmflaute: 68,
+  'Tag der offenen Tür': 66,
+  'Minuspunkte-König': 66,
+  Halbzeitmeister: 66,
+
+  // Real achievements, said plainly.
+  Glücksgriff: 66,
+  Torjäger: 66,
+  'Nachspielzeit-Held': 64,
+  'Hunderter-Sammler': 64,
+  Abwehrbollwerk: 62,
+  Sparfuchs: 62,
+  Kurssturz: 60,
+  Sturmtank: 58,
+  Vorlagengeber: 58,
+  Kursrakete: 58,
+  Spätzünder: 56,
+  Mittelfeldmotor: 56,
+  Billigheimer: 56,
+  Luxuself: 52,
+
+  // The window's head counts.
+  Shoppingkönig: 54,
+  Ausmister: 52,
+  Umbauleiter: 52,
+
+  // What a winner is called when nothing else can be said.
+  Duellsieger: 10,
+}
+
+/** Every nonsense table, top or bottom. */
+const NONSENSE_APPEAL = 50
+
+/** How much a runaway win is worth on top of the title's own appeal. */
+const MARGIN_WORTH = 30
+
+/** The margin assumed where an honour is not the end of a ranking. */
+const PLAIN_MARGIN = 0.4
+
+/**
+ * **Which of a manager's honours is the one to read out.**
+ *
+ * Two parts, added: what the title is worth ({@link APPEAL}) and **how
+ * emphatically this manager won it** — the lead over the runner-up, as a
+ * share. So the choice is made per manager and per weekend: *Sparfuchs* by a
+ * tenth of a point loses to *Holzfäller* with twice anybody else's fouls,
+ * because the second one is the thing that actually happened to them, and a
+ * narrow *Kartenkönig* still beats a narrow *Luxuself*, because it is the
+ * better title.
+ *
+ * The margin can move a title by {@link MARGIN_WORTH}, which is about the
+ * spread between a plain fact and a good joke — enough to reorder neighbours,
+ * never enough to lift a nonsense table over a streak.
+ */
+export function appealOf(honour: Honour): number {
+  return (
+    (APPEAL[honour.title] ?? NONSENSE_APPEAL) +
+    (honour.margin ?? PLAIN_MARGIN) * MARGIN_WORTH
+  )
+}
 
 export const siegerehrung: PageBuilder = (input) => {
   const played = activeManagers(input)
   if (played.length === 0) return null
 
   const byId = new Map(input.managers.map((manager) => [manager.id, manager]))
-  const honours = honoursOf(input)
 
-  // First come, first served — the list is already in order of worth.
-  const firstOf = new Map<string, Honour>()
-  const restOf = new Map<string, string[]>()
-  for (const honour of honours) {
+  /* **One title each, and it is the best one they have** — not the first on
+     the list, and not a list. A manager who led five things is told the one
+     worth telling; see {@link appealOf}. Level scores keep the list's order,
+     which runs from the serious to the silly. */
+  const chosen = new Map<string, { honour: Honour; appeal: number }>()
+  for (const honour of honoursOf(input)) {
     if (!byId.has(honour.managerId)) continue
-    if (!firstOf.has(honour.managerId)) {
-      firstOf.set(honour.managerId, honour)
-      continue
+    const appeal = appealOf(honour)
+    const held = chosen.get(honour.managerId)
+    if (held === undefined || appeal > held.appeal) {
+      chosen.set(honour.managerId, { honour, appeal })
     }
-    const rest = restOf.get(honour.managerId) ?? []
-    // *Duellsieger* is the fallback, not a second title worth mentioning.
-    if (honour.title !== 'Duellsieger' && !rest.includes(honour.title)) {
-      rest.push(honour.title)
-    }
-    restOf.set(honour.managerId, rest)
   }
 
-  if (firstOf.size === 0) return null
+  if (chosen.size === 0) return null
 
-  const titles: FinaleTitle[] = [...firstOf.values()].map((honour) => {
-    const manager = byId.get(honour.managerId) as ReportManager
-    const also = (restOf.get(honour.managerId) ?? []).slice(0, ALSO)
-    return {
-      managerId: honour.managerId,
-      face: managerFace(manager),
-      title: honour.title,
-      detail:
-        also.length === 0
-          ? honour.detail
-          : `${honour.detail} · auch ${also.join(', ')}`,
-    }
+  /* Read out best first, so the podium's three medals land on the three
+     strongest titles — and the *Rote Laterne* last, where a ceremony puts it
+     and where no medal can reach it. */
+  const ordered = [...chosen.values()].sort((left, right) => {
+    const lantern = (entry: { honour: Honour }) =>
+      entry.honour.title === 'Rote Laterne' ? 1 : 0
+    return lantern(left) - lantern(right) || right.appeal - left.appeal
   })
 
-  /* The first three rows wear the podium's medals, and a medal on the *Rote
-     Laterne* is a joke at the wrong person's expense — so last place is read
-     out last, where a ceremony puts it anyway. */
-  const lantern = titles.findIndex((entry) => entry.title === 'Rote Laterne')
-  if (lantern >= 0 && titles.length > 1) {
-    const [entry] = titles.splice(lantern, 1)
-    if (entry !== undefined) titles.push(entry)
-  }
+  const titles: FinaleTitle[] = ordered.map(({ honour }) => ({
+    managerId: honour.managerId,
+    face: managerFace(byId.get(honour.managerId) as ReportManager),
+    title: honour.title,
+    detail: honour.detail,
+  }))
 
   const empty = played.length - titles.length
 

@@ -216,11 +216,25 @@ The closing page hands out **one honour each, and only to managers who earned
 one** — [`siegerehrung.ts`](../../src/lib/dritteHalbzeit/siegerehrung.ts).
 
 `honoursOf` walks every statistic the report holds and names whoever is
-**alone at the top — or alone at the bottom — of each**. A manager takes the
-first one on that list that is theirs; the list runs from what is worth most
-to what is merely true. The next two are named in the small print (*· auch
-Spätzünder, Nachspielzeit-Held*), so a manager who led four things is seen to
-have.
+**alone at the top — or alone at the bottom — of each**.
+
+**A manager gets exactly one of them, and it is chosen rather than found.**
+Somebody who leads five things is not shown five titles — that is a table, and
+the tables are on the other pages. `appealOf` scores every honour a manager
+holds as the sum of two things, and the highest is read out:
+
+| Part | What it is |
+| ---- | ---------- |
+| The title's **appeal** | An editorial figure per title. *Spieltagssieger* and the *Rote Laterne* are pinned above everything. Below them: **rare** beats common (a streak, a rout, an empty slot), a **joke at somebody's expense** beats a plain fact (*Schießbude* over *Luxuself*), and the nonsense tables share one modest value |
+| The **margin** | How clearly this manager won it — the lead over the runner-up as a share, worth up to 30 points |
+
+So the choice differs per manager and per weekend: *Bankdrücker* by five
+points loses to *Holzfäller* with five times anybody else's fouls, because the
+second is the thing that actually happened to them. The margin can reorder
+neighbours; it cannot lift a nonsense table over a streak.
+
+The page is read out best first, so the three medals land on the three
+strongest titles, and the *Rote Laterne* last.
 
 Three rules did not change:
 
@@ -237,7 +251,8 @@ every week, the same word. It is now the **last** entry on the list: what a
 winner is called when nothing more particular can be said about their weekend.
 The highest score of the round is *Spieltagssieger* in both kinds of league.
 
-The order of worth, best first:
+The honours, grouped as `honoursOf` collects them (the order only breaks
+ties — `APPEAL` in the file decides):
 
 1. **Spieltagssieger** and the **Rote Laterne** — the best and the worst score.
 2. Duel leagues: **Abrissbirne** and **Watschenmann** (the two ends of the

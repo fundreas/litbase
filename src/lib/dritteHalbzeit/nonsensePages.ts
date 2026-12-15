@@ -409,11 +409,13 @@ function viewerEdge(rows: readonly RankRow[]): number {
  * nothing serious still walks out of the pub with something — see
  * [the docs](../../../docs/pages/dritte-halbzeit.md#something-for-everyone).
  */
-export function nonsenseLeaders(
-  input: ReportInput,
-): Array<{ managerId: string; title: string; detail: string }> {
-  const leaders: Array<{ managerId: string; title: string; detail: string }> =
-    []
+export function nonsenseLeaders(input: ReportInput): Array<{
+  managerId: string
+  title: string
+  detail: string
+  margin: number
+}> {
+  const leaders: ReturnType<typeof nonsenseLeaders> = []
   const breakdowns = hasBreakdowns(allFielded(input))
 
   for (const stat of NONSENSE_STATS) {
@@ -431,6 +433,10 @@ export function nonsenseLeaders(
     if (scored[1] !== undefined && scored[1].count === leader.count) continue
     leaders.push({
       managerId: leader.manager.id,
+      margin:
+        scored[1] === undefined
+          ? 1
+          : (leader.count - scored[1].count) / leader.count,
       title: HONOUR_TITLE[stat.id] ?? stat.title,
       detail: `${String(leader.count)} ${
         leader.count === 1 ? stat.unit.one : stat.unit.many
@@ -449,10 +455,13 @@ export function nonsenseLeaders(
  * league must have produced enough of the thing for a table to exist at all,
  * and there must be at least three managers, because last of two is second.
  */
-export function nonsenseLasts(
-  input: ReportInput,
-): Array<{ managerId: string; title: string; detail: string }> {
-  const lasts: Array<{ managerId: string; title: string; detail: string }> = []
+export function nonsenseLasts(input: ReportInput): Array<{
+  managerId: string
+  title: string
+  detail: string
+  margin: number
+}> {
+  const lasts: ReturnType<typeof nonsenseLasts> = []
   const breakdowns = hasBreakdowns(allFielded(input))
 
   for (const stat of NONSENSE_STATS) {
@@ -478,6 +487,10 @@ export function nonsenseLasts(
     if (scored[1] !== undefined && scored[1].count === last.count) continue
     lasts.push({
       managerId: last.manager.id,
+      margin:
+        scored[1] === undefined || scored[1].count === 0
+          ? 1
+          : (scored[1].count - last.count) / scored[1].count,
       title: stat.last.title,
       detail: stat.last.detail(last.count),
     })

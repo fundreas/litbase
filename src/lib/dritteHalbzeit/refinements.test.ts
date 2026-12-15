@@ -22,7 +22,11 @@ import {
   zauberfuesse,
 } from '@/lib/dritteHalbzeit/pages'
 import { torjaegerTabelle } from '@/lib/dritteHalbzeit/rankingPages'
-import { honoursOf, siegerehrung } from '@/lib/dritteHalbzeit/siegerehrung'
+import {
+  appealOf,
+  honoursOf,
+  siegerehrung,
+} from '@/lib/dritteHalbzeit/siegerehrung'
 import type {
   RankPage,
   ReportManager,
@@ -421,6 +425,66 @@ describe('siegerehrung, from every statistic', () => {
     // Last place is read out last, never under a medal.
     expect(page.titles.at(-1)?.title).toBe('Rote Laterne')
     expect(page.titles[0]?.title).toBe('Spieltagssieger')
+  })
+
+  /**
+   * One title each, and the best one they have: a manager who leads several
+   * things is told the one worth telling, with nothing in the small print.
+   */
+  it('shows one title per manager, chosen by appeal and margin', () => {
+    const top = manager({ name: 'Top', points: 400 })
+    const mid = manager({ name: 'Mitte', points: 300 })
+    const low = manager({ name: 'Unten', points: 200 })
+    const managers = [top, mid, low]
+    // Mitte leaves a little more on the bench than the others (a narrow
+    // *Bankdrücker*) and fouls five times as often (a runaway *Holzfäller*).
+    const fouls = [1, 10, 2]
+    const bench = [90, 100, 95]
+    const input = league({
+      managers,
+      squads: Object.fromEntries(
+        managers.map((entry, index) => [
+          entry.id,
+          {
+            fielded: [
+              ...eleven(entry.id).slice(1),
+              player({
+                points: 10,
+                events: Array.from({ length: fouls[index] ?? 0 }, () =>
+                  event({ category: 'foul', points: -3 }),
+                ),
+              }),
+            ],
+            bench: [player({ points: bench[index] ?? 0 })],
+          },
+        ]),
+      ),
+    })
+
+    const mine = honoursOf(input).filter(
+      (honour) => honour.managerId === mid.id,
+    )
+    const bankdruecker = mine.find((honour) => honour.title === 'Bankdrücker')
+    const holzfaeller = mine.find((honour) => honour.title === 'Holzfäller')
+    if (bankdruecker === undefined || holzfaeller === undefined) {
+      throw new Error('expected both honours')
+    }
+    // The better title, won by a whisker, loses to the sillier one won big.
+    expect(appealOf(holzfaeller)).toBeGreaterThan(appealOf(bankdruecker))
+
+    const page = siegerehrung(input)
+    if (page?.shape !== 'finale') throw new Error('expected a finale')
+    const row = page.titles.find((entry) => entry.managerId === mid.id)
+    // Whatever Mitte holds, the row is the single best of it — here the
+    // minus points those ten fouls cost, which outbids both of the above.
+    const best = [...mine].sort((a, b) => appealOf(b) - appealOf(a))[0]
+    expect(mine.length).toBeGreaterThan(2)
+    expect(row?.title).toBe(best?.title)
+    expect(row?.title).not.toBe('Bankdrücker')
+    for (const entry of page.titles) expect(entry.detail).not.toContain('auch')
+    // The result itself cannot be outbid, and last place is read out last.
+    expect(page.titles[0]?.title).toBe('Spieltagssieger')
+    expect(page.titles.at(-1)?.title).toBe('Rote Laterne')
   })
 
   it('honours the bottom of a table as well as the top', () => {
