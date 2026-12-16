@@ -111,8 +111,13 @@ export const limiter = new Limiter(CONCURRENCY)
 /** How far back the transfer feed is walked for fees. One call in practice. */
 const FEED_MAX = 1000
 
-/** A transfer log longer than this many pages is cut off rather than walked. */
-const TRANSFER_LOG_PAGES = 8
+/**
+ * A guard against a log that never answers an empty page, not a budget: the
+ * walk ends at the first empty page. It was 8 until 2026-12-16, which could
+ * cut a busy trader's oldest deals — the pre-season ones — out of the
+ * [Saison-Wrapped](./useSeasonWrapped.ts).
+ */
+const TRANSFER_LOG_PAGES = 100
 
 /**
  * **One manager's whole transfer log**, every page of it.
