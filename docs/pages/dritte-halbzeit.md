@@ -568,6 +568,18 @@ and `finale` — plus two that are navigation: `index` (*Alle Karten*) and
 read at speed; what should change from page to page is the number, not where to
 look for it.
 
+**A `stat` page puts its subject on a stage** — since 2026-12-16, and in the
+Vorglühen too, which draws with the same component. The face is centred, 96 px
+inside a ring and a glow in the page's accent, the name under it and the big
+figure under that; the block takes whatever height the lines and runners-up
+leave, instead of sitting at the foot of the page under empty space. A `stat`
+page without a face is its figure alone, centred the same way. It is the
+`Stage` of [`StoryPage.tsx`](../../src/components/dritte/StoryPage.tsx),
+shared with the [Saison-Wrapped](saison-wrapped.md)'s rankings, where it also
+carries a medal. The `rank` lists are unchanged: their first row is not always
+a winner, and their rows can be tapped. Not looked at in a browser by the
+agent.
+
 The counts on the tally pages are drawn as a **Strichliste** — four uprights and
 a stroke through them, the way a German pub table keeps score of rounds. It
 reads at a glance where a six-category bar chart does not, and above 25 it gives

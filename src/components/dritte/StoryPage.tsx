@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import {
   BigFigure,
   CAPTION,
@@ -15,6 +17,8 @@ import type {
   AnyStoryPage,
   CardSplit,
   DuoSide,
+  Face,
+  Figure,
   LeaderboardPage,
   LeaderboardRow,
 } from '@/lib/story/types'
@@ -254,9 +258,16 @@ function Body({
   switch (page.shape) {
     case 'stat':
       return (
-        <div className="flex flex-col gap-5">
-          {page.face !== undefined && <FaceBlock face={page.face} />}
-          <BigFigure figure={page.figure} />
+        <div className="flex flex-1 flex-col gap-5">
+          {/* The same stage the season's rankings put their winner on: the
+              subject and the figure centred in whatever height the lines
+              leave, rather than stacked at the foot under an empty page. */}
+          <Stage
+            face={page.face}
+            isViewer={page.face?.isViewer === true}
+            figure={page.figure}
+            figureSize="lg"
+          />
           {page.lines.length > 0 && (
             <ul className="flex flex-col">
               {page.lines.map((line, index) => (
@@ -678,77 +689,20 @@ function Leaderboard({ page }: { page: LeaderboardPage<string> }) {
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 py-2 text-center">
-        <span className="relative flex items-center justify-center">
-          {/* The spotlight: two rings and a glow, in the page's accent. */}
-          <span
-            aria-hidden="true"
-            className="absolute h-[168px] w-[168px] rounded-full"
-            style={{
-              background:
-                'radial-gradient(closest-side, var(--dh-accent) 0%, transparent 100%)',
-              opacity: 0.22,
-            }}
-          />
-          <span
-            aria-hidden="true"
-            className="absolute h-[132px] w-[132px] rounded-full border"
-            style={{ borderColor: 'var(--dh-line)' }}
-          />
-          <span
-            className="relative m-[14px] rounded-full"
-            style={{
-              boxShadow: isViewer
-                ? '0 0 0 3px var(--dh-accent), 0 10px 28px rgb(0 0 0 / 0.35)'
-                : '0 0 0 2px var(--dh-ink), 0 10px 28px rgb(0 0 0 / 0.35)',
-            }}
-          >
-            <FaceAvatar face={leader.face} size={96} />
-            <span
-              aria-hidden="true"
-              className="absolute -right-2 -bottom-1 text-3xl leading-none"
-              style={{ rotate: '8deg' }}
-            >
-              🥇
-            </span>
-          </span>
-        </span>
-
-        <span className="max-w-full min-w-0">
-          <span
-            className="block truncate text-2xl leading-tight font-black tracking-[-0.02em]"
-            style={{ color: 'var(--dh-ink)' }}
-          >
-            {leader.face.name}
-          </span>
-          {leader.face.sub !== undefined && leader.face.sub !== '' && (
-            <span
-              className="line-clamp-2 block text-xs leading-snug"
-              style={{ color: 'var(--dh-dim)' }}
-            >
-              {leader.face.sub}
-            </span>
-          )}
-        </span>
-
-        <BigFigure figure={leader.figure} size="md" />
-
-        {(leader.cards !== undefined || leader.secondary !== undefined) && (
-          <span
-            className={cn(
-              'nums rounded-full border px-3 py-1 text-xs font-semibold',
-              CAPTION,
-            )}
-            style={{ borderColor: 'var(--dh-line)', color: 'var(--dh-ink)' }}
-          >
-            {leader.cards !== undefined ? (
-              <Cards split={leader.cards} size={12} />
-            ) : (
-              leader.secondary
-            )}
-          </span>
-        )}
-      </div>
+      <Stage
+        face={leader.face}
+        isViewer={isViewer}
+        figure={leader.figure}
+        figureSize="md"
+        medal="🥇"
+        pill={
+          leader.cards !== undefined ? (
+            <Cards split={leader.cards} size={12} />
+          ) : (
+            leader.secondary
+          )
+        }
+      />
 
       {podium.length > 0 && (
         <ol
@@ -772,6 +726,118 @@ function Leaderboard({ page }: { page: LeaderboardPage<string> }) {
             <DenseRow key={row.id} row={row} />
           ))}
         </ol>
+      )}
+    </div>
+  )
+}
+
+/**
+ * **The stage**: one subject, centred, under a spotlight — and the figure
+ * that is theirs.
+ *
+ * A large face inside a ring and a glow in the page's accent, the name under
+ * it, the figure counting up, and one short line as a pill. It grows into
+ * **whatever height the rest of the page leaves** (`flex-1`), so a page with
+ * little under it is a poster and a page with a long list is a header.
+ *
+ * Shared by the [season's rankings](../../../docs/pages/saison-wrapped.md),
+ * where the subject is place one and wears the medal, and by every `stat`
+ * page of the two matchday stories. A page without a face is the figure
+ * alone, centred the same way.
+ */
+function Stage({
+  face,
+  isViewer,
+  figure,
+  figureSize,
+  medal,
+  pill,
+}: {
+  face: Face | undefined
+  isViewer: boolean
+  figure: Figure
+  figureSize: 'lg' | 'md'
+  medal?: string
+  pill?: ReactNode
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 py-2 text-center">
+      {face !== undefined && (
+        <>
+          <span className="relative flex items-center justify-center">
+            <span
+              aria-hidden="true"
+              className="absolute h-[168px] w-[168px] rounded-full"
+              style={{
+                background:
+                  'radial-gradient(closest-side, var(--dh-accent) 0%, transparent 100%)',
+                opacity: 0.22,
+              }}
+            />
+            <span
+              aria-hidden="true"
+              className="absolute h-[132px] w-[132px] rounded-full border"
+              style={{ borderColor: 'var(--dh-line)' }}
+            />
+            <span
+              className={cn(
+                'relative m-[14px]',
+                face.square === true ? 'rounded-2xl' : 'rounded-full',
+              )}
+              style={{
+                boxShadow: isViewer
+                  ? '0 0 0 3px var(--dh-accent), 0 10px 28px rgb(0 0 0 / 0.35)'
+                  : face.square === true
+                    ? undefined
+                    : '0 0 0 2px var(--dh-ink), 0 10px 28px rgb(0 0 0 / 0.35)',
+              }}
+            >
+              <FaceAvatar face={face} size={96} />
+              {medal !== undefined && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-2 -bottom-1 text-3xl leading-none"
+                  style={{ rotate: '8deg' }}
+                >
+                  {medal}
+                </span>
+              )}
+            </span>
+          </span>
+
+          <span className="max-w-full min-w-0">
+            <span
+              className="block truncate text-2xl leading-tight font-black tracking-[-0.02em]"
+              style={{ color: 'var(--dh-ink)' }}
+            >
+              {face.name}
+            </span>
+            {face.sub !== undefined && face.sub !== '' && (
+              <span
+                className="line-clamp-2 block text-xs leading-snug text-pretty"
+                style={{ color: 'var(--dh-dim)' }}
+              >
+                {face.sub}
+              </span>
+            )}
+          </span>
+        </>
+      )}
+
+      <div className={cn('max-w-full', face !== undefined && 'mt-1')}>
+        <BigFigure figure={figure} size={figureSize} />
+      </div>
+
+      {pill !== undefined && pill !== '' && (
+        <span
+          className={cn(
+            'nums rounded-full border px-3 py-1 text-xs font-semibold',
+            CAPTION,
+          )}
+          style={{ borderColor: 'var(--dh-line)', color: 'var(--dh-ink)' }}
+        >
+          {pill}
+        </span>
       )}
     </div>
   )
