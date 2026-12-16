@@ -117,6 +117,12 @@ export interface WrappedDeal {
    * only where the value series reached back that far.
    */
   marketValue?: number
+  /**
+   * Not a purchase: the player was **dealt out when the manager joined**, and
+   * `price` is his market value on that day. It exists so that selling him
+   * has something to stand against; no card about buying counts it.
+   */
+  isGranted?: boolean
 }
 
 /** Everything the season's builders are allowed to look at. */

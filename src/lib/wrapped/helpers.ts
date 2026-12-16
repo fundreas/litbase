@@ -105,8 +105,8 @@ export function latestPlayers(input: WrappedInput): Map<string, WrappedPlayer> {
 export function seasonDeals(input: WrappedInput): WrappedDeal[] {
   const start = input.seasonStart
   return start === undefined
-    ? input.deals
-    : input.deals.filter((deal) => deal.at >= start)
+    ? input.deals.filter((deal) => deal.isGranted !== true)
+    : input.deals.filter((deal) => deal.isGranted !== true && deal.at >= start)
 }
 
 /* -------------------------------------------------------------------------- */

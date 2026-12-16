@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   assembleWrapped,
+  grantDate,
   type AssembleWrappedArgs,
 } from '@/api/hooks/useSeasonWrapped'
 import type {
@@ -130,6 +131,7 @@ function args(
     breakdown: (playerId, day) => breakdowns[`${playerId}-${String(day)}`],
     events: () => undefined,
     file: () => undefined,
+    grantedAt: () => undefined,
     transferLog: (managerId) => logs[managerId],
     marketValues: () => undefined,
     currentSquad: () => undefined,
@@ -256,6 +258,74 @@ describe('assembleWrapped', () => {
     expect(own?.fielded[1]?.didPlay).toBe(false)
     expect(own?.fielded[1]?.minutes).toBe(0)
     expect(own?.fielded[1]?.counts).toEqual({})
+  })
+
+  it('prices a sold starting-squad player at his value on the day he was dealt out', () => {
+    const granted = assembleWrapped(
+      args({
+        transferLog: (managerId) =>
+          managerId === 'b'
+            ? {
+                u: 'b',
+                it: [
+                  {
+                    pi: 'p7',
+                    pn: 'Startelf',
+                    tty: 2,
+                    trp: 9_000_000,
+                    dt: '2026-08-20T10:00:00Z',
+                  },
+                ],
+              }
+            : undefined,
+        grantedAt: (managerId) =>
+          managerId === 'b' ? '2026-08-11T09:00:00Z' : undefined,
+        marketValues: (playerId) =>
+          playerId === 'p7'
+            ? {
+                days: [
+                  {
+                    timestamp: Date.parse('2026-08-05'),
+                    date: '2026-08-05',
+                    value: 4_000_000,
+                    change: undefined,
+                  },
+                  {
+                    timestamp: Date.parse('2026-08-19'),
+                    date: '2026-08-19',
+                    value: 8_000_000,
+                    change: undefined,
+                  },
+                ],
+              }
+            : undefined,
+      }),
+    )
+    expect(granted.deals).toEqual([
+      expect.objectContaining({
+        playerId: 'p7',
+        direction: 'bought',
+        isGranted: true,
+        price: 4_000_000,
+        at: '2026-08-11T09:00:00Z',
+      }),
+      expect.objectContaining({ playerId: 'p7', direction: 'sold' }),
+    ])
+  })
+
+  it('dates the starting squad off the ownership history', () => {
+    expect(
+      grantDate(
+        {
+          it: [
+            { u: 'x', dt: '2026-08-01T00:00:00Z', trp: 0, t: 0 },
+            { u: 'b', dt: '2026-08-11T09:00:00Z', trp: 0, t: 0 },
+            { dt: '2026-08-20T10:00:00Z', trp: 9, t: 2 },
+          ],
+        },
+        'b',
+      ),
+    ).toBe('2026-08-11T09:00:00Z')
   })
 
   it('keeps the matchday points as settled, and the deals up to the cutoff', () => {

@@ -33,9 +33,10 @@ interface ClosedSale {
 }
 
 /**
- * Every sale of the season with a known purchase price. A player dealt out
- * when the manager joined was never bought, so his sale has nothing to stand
- * against — it is left out, as on the report's *Transferbilanz*.
+ * Every sale of the season with something to stand against: the manager's
+ * last purchase of the player, or — for one dealt out when the manager joined
+ * — his market value on that day, which the fan-out puts into the deals as an
+ * `isGranted` entry. A sale with neither is left out.
  */
 function closedSales(input: WrappedInput): ClosedSale[] {
   const season = new Set(seasonDeals(input))
@@ -77,7 +78,7 @@ function saleEntry(input: WrappedInput, closed: ClosedSale): Entry | undefined {
     ),
     score: closed.profit,
     value: moneyDeltaLabel(closed.profit),
-    secondary: `${money(closed.purchase.price)} → ${money(closed.sale.price)}`,
+    secondary: `${closed.purchase.isGranted === true ? 'Startkader · ' : ''}${money(closed.purchase.price)} → ${money(closed.sale.price)}`,
     isViewer: manager.isViewer,
     tone: closed.profit >= 0 ? 'positive' : 'negative',
   }

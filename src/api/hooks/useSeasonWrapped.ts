@@ -32,11 +32,13 @@ import {
   type SeasonSchedule,
 } from '@/api/models'
 import { qk } from '@/api/queryKeys'
+import { TRANSFER_TYPE } from '@/api/types'
 import type {
   ManagerSquadResponse,
   ManagerTransfersResponse,
   PlayerCenterResponse,
   PlayerMarketValueResponse,
+  PlayerTransferHistoryResponse,
   RankingResponse,
   RankingUser,
   TeamcenterPlayer,
@@ -79,7 +81,8 @@ import type {
  * | one `teamcenter` per manager per matchday they were in the league | ≤ `M·X` | squads, elevens, points per player |
  * | one `playercenter` per **fielded** player — **only on a matchday without an events file** | ≈ `11·M` per such matchday | the same counts, the slow way |
  * | one transfer log per manager, paged | ≥ `2·M` | every deal with its fee |
- * | one market-value series per player **bought** this season | one per player | the value on the day of a purchase |
+ * | one market-value series per player **bought** this season, or sold out of a starting squad | one per player | the value on the day of a purchase, or on the day he was dealt out |
+ * | one transfer history per manager who sold a starting-squad player | ≤ `M` | the day the squad was dealt out |
  * | every manager's current squad | `M` | positions the pointcast files missed |
  * | the event catalogue, the clubs | 2, cached | names, crests |
  *
@@ -394,8 +397,59 @@ export function useSeasonWrappedData({
     return [...ids]
   }, [logsReady, managerIds, queryClient, league, seasonStart, cutoff])
 
+  /**
+   * **Sales with no purchase before them: the starting squad.** The log holds
+   * buys and sales only, so a player dealt out when the manager joined is sold
+   * out of nowhere. His market value on the day he was dealt out stands in
+   * for a purchase price — which needs that day, and the log does not have
+   * it either.
+   */
+  const grantedSales = useMemo(() => {
+    if (!logsReady) return new Map<string, string[]>()
+    const byManager = new Map<string, string[]>()
+    for (const managerId of managerIds) {
+      const log = queryClient.getQueryData<ManagerTransfersResponse>(
+        qk.managerTransfers(league, managerId),
+      )
+      const ids = grantedSaleIds(log, seasonStart, cutoff)
+      if (ids.length > 0) byManager.set(managerId, ids)
+    }
+    return byManager
+  }, [logsReady, managerIds, queryClient, league, seasonStart, cutoff])
+
+  /**
+   * One squad is dealt out in one go, so **one** player's ownership history
+   * per manager dates all of them: the first such sale's.
+   */
+  const grantProbes = useMemo(
+    () =>
+      [...grantedSales].flatMap(([managerId, ids]) =>
+        ids[0] === undefined ? [] : [{ managerId, playerId: ids[0] }],
+      ),
+    [grantedSales],
+  )
+  const grantHistories = useQueries({
+    queries: grantProbes.map(({ playerId }) => ({
+      queryKey: qk.playerTransfers(league, playerId),
+      enabled: on,
+      staleTime: 30 * 60_000,
+      retry: false,
+      queryFn: () =>
+        limiter.run(() =>
+          get<PlayerTransferHistoryResponse>(
+            endpoints.leagues.playerTransfers(league, playerId),
+          ),
+        ),
+    })),
+  })
+
+  const valuedIds = useMemo(
+    () => [...new Set([...boughtIds, ...[...grantedSales.values()].flat()])],
+    [boughtIds, grantedSales],
+  )
+
   const values = useQueries({
-    queries: boughtIds.map((playerId) => {
+    queries: valuedIds.map((playerId) => {
       const options = playerMarketValueQuery(leagueId, playerId)
       return {
         ...options,
@@ -436,6 +490,7 @@ export function useSeasonWrappedData({
     ...squadQueries,
     ...transferLogs,
     ...values,
+    ...grantHistories,
     ...currentSquads,
     names,
     teams,
@@ -523,6 +578,16 @@ export function useSeasonWrappedData({
         )
         return raw === undefined ? undefined : mapMarketValue(raw)
       },
+      grantedAt: (managerId) => {
+        const probe = grantProbes.find((entry) => entry.managerId === managerId)
+        if (probe === undefined) return undefined
+        return grantDate(
+          queryClient.getQueryData<PlayerTransferHistoryResponse>(
+            qk.playerTransfers(league, probe.playerId),
+          ),
+          managerId,
+        )
+      },
       currentSquad: (managerId) =>
         queryClient.getQueryData<ManagerSquadResponse>(
           qk.managerSquad(league, managerId),
@@ -546,6 +611,7 @@ export function useSeasonWrappedData({
     teams.data,
     seasonStart,
     cutoff,
+    grantProbes,
   ])
 
   return {
@@ -586,11 +652,50 @@ export interface AssembleWrappedArgs {
   marketValues: (
     playerId: string,
   ) => ReturnType<typeof mapMarketValue> | undefined
+  /** When the manager's starting squad was dealt out, ISO 8601. */
+  grantedAt: (managerId: string) => string | undefined
   currentSquad: (managerId: string) => ManagerSquadResponse | undefined
   eventNames: Map<number, string> | undefined
   teams: Map<string, { id: string; name: string; image?: string }> | undefined
   seasonStart: string | undefined
   cutoff: string | undefined
+}
+
+/**
+ * **The players a manager sold without ever buying them** — the starting
+ * squad, as far as it was sold this season. Exported for the test.
+ *
+ * The log is walked oldest first, so a player bought back and sold again
+ * later is a real purchase from then on.
+ */
+export function grantedSaleIds(
+  log: ManagerTransfersResponse | undefined,
+  seasonStart: string | undefined,
+  cutoff: string | undefined,
+): string[] {
+  const entries = [...(log?.it ?? [])].sort((left, right) =>
+    left.dt.localeCompare(right.dt),
+  )
+  const bought = new Set<string>()
+  const ids = new Set<string>()
+  for (const entry of entries) {
+    if (cutoff !== undefined && entry.dt > cutoff) continue
+    if (entry.tty === 1) bought.add(entry.pi)
+    if (entry.tty !== 2 || bought.has(entry.pi)) continue
+    if (seasonStart !== undefined && entry.dt < seasonStart) continue
+    ids.add(entry.pi)
+  }
+  return [...ids]
+}
+
+/** The day a player was dealt out to this manager, off his ownership history. */
+export function grantDate(
+  history: PlayerTransferHistoryResponse | undefined,
+  managerId: string,
+): string | undefined {
+  return (history?.it ?? []).find(
+    (entry) => entry.t === TRANSFER_TYPE.GRANTED && entry.u === managerId,
+  )?.dt
 }
 
 /**
@@ -782,6 +887,30 @@ export function assembleWrapped(args: AssembleWrappedArgs): WrappedInput {
     const log = args.transferLog(managerId)
     if (log === undefined) continue
     anyLog = true
+
+    /* The starting squad, as far as it was sold: one stand-in purchase each,
+       at the market value of the day the squad was dealt out. */
+    const grantedAt = args.grantedAt(managerId)
+    if (grantedAt !== undefined) {
+      const sold = new Set(grantedSaleIds(log, args.seasonStart, args.cutoff))
+      for (const playerId of sold) {
+        const sale = (log.it ?? []).find(
+          (entry) => entry.pi === playerId && entry.tty === 2,
+        )
+        const value = marketValueAt(args.marketValues(playerId), grantedAt)
+        if (sale === undefined || value === undefined) continue
+        deals.push({
+          managerId,
+          playerId,
+          playerName: sale.pn,
+          direction: 'bought',
+          price: value.value,
+          at: grantedAt,
+          isGranted: true,
+        })
+      }
+    }
+
     for (const entry of log.it ?? []) {
       if (entry.tty !== 1 && entry.tty !== 2) continue
       if (args.cutoff !== undefined && entry.dt > args.cutoff) continue

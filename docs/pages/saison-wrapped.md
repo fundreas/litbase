@@ -252,6 +252,30 @@ the first matchday** — the pre-season market is open weeks before kick-off,
 and the previous season ended about three months before it. An older purchase
 still closes a sale in the season; it is just not one of the season's deals.
 
+### A sold starting-squad player is priced at the day he was dealt out
+
+The transfer log holds buys and sales only. A player dealt out when the
+manager joined is therefore sold out of nowhere, and the transfer cards
+(*Börsenhaie* and its losing twin) used to leave him out for want of a
+purchase price.
+
+Now his **market value on the day the squad was dealt out** stands in for one,
+and the row says *Startkader · 4,0 Mio. → 9,0 Mio.* The day comes from one
+[`transferHistory`](../api/players.md#get-v4leaguesleagueidplayersplayeridtransferhistory)
+per manager — its `GRANTED` entry, on the first such player; a squad is dealt
+out in one go, so one date serves all of them — and the value from the
+player's market-value series, which is fetched for these players as well as
+for the bought ones. That is at most `M` requests more, plus one series per
+sold starting-squad player.
+
+The stand-in is marked `isGranted` and **only closes sales**: it is no
+purchase for the overpay, flop or bargain cards. Where the value series does
+not reach back to that day, the sale is left out as before.
+
+The log itself is read to its end — the first empty page — since 2026-12-16;
+before that it was cut after eight pages, which could cost a busy trader the
+pre-season deals.
+
 ## Not verified against a real league
 
 - **Nothing here has been run against live data or seen in a browser.** It
