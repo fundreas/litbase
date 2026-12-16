@@ -171,6 +171,13 @@ export interface RankPage<TGroup extends string> extends StoryPageBase<TGroup> {
   rows: RankRow[]
   /** Optional headline figure above the list. */
   figure?: Figure
+  /**
+   * Whether the first row is drawn large, as the page's winner. Left out, the
+   * page decides by its bars — see `rankHero` in
+   * [`StoryPage.tsx`](../../components/dritte/StoryPage.tsx); set, a builder
+   * overrules that for a list it knows is, or is not, a ranking.
+   */
+  hero?: boolean
 }
 
 export interface TallyGroup {

@@ -576,9 +576,24 @@ leave, instead of sitting at the foot of the page under empty space. A `stat`
 page without a face is its figure alone, centred the same way. It is the
 `Stage` of [`StoryPage.tsx`](../../src/components/dritte/StoryPage.tsx),
 shared with the [Saison-Wrapped](saison-wrapped.md)'s rankings, where it also
-carries a medal. The `rank` lists are unchanged: their first row is not always
-a winner, and their rows can be tapped. Not looked at in a browser by the
-agent.
+carries a medal.
+
+**A `rank` page gets the stage too**, one of two ways. With a headline
+`figure`, that figure is centred on it and the list follows whole. Without
+one, **the list's first row goes on the stage** — face, name, its value set
+large, its second line as a pill — and the list starts at the second.
+
+Not every ordered list is a ranking, though: kick-off slots run by the clock,
+duel pairings by the draw. Nothing on the page says which it is except the
+**bars** — a builder that ranks draws each bar against the best, so a ranking
+starts on its longest bar. `rankHero` reads exactly that: the first row is a
+winner when its bar is the longest on the page. A list without bars, or one
+that does not start on its longest (*Kursrakete und Absturz* when the fall was
+bigger than the rise), stays a plain list; so does a first row that opens a
+page of its own, which has to remain a button. A builder that knows better
+sets `hero` on the page.
+
+None of this has been looked at in a browser by the agent.
 
 The counts on the tally pages are drawn as a **Strichliste** — four uprights and
 a stroke through them, the way a German pub table keeps score of rounds. It

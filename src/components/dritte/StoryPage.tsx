@@ -333,14 +333,34 @@ function Body({
         </div>
       )
 
-    case 'rank':
+    case 'rank': {
+      const hero = rankHero(page)
+      const rows = hero === undefined ? page.rows : page.rows.slice(1)
       return (
-        <div className="flex flex-col gap-4">
-          {page.figure !== undefined && (
-            <BigFigure figure={page.figure} size="md" />
+        <div className="flex flex-1 flex-col gap-4">
+          {/* The stage, as on every other shape: the headline figure where
+              the page has one, the list's own first place where it is a
+              ranking. See {@link rankHero}. */}
+          {page.figure !== undefined ? (
+            <Stage
+              face={undefined}
+              isViewer={false}
+              figure={page.figure}
+              figureSize="lg"
+            />
+          ) : (
+            hero !== undefined && (
+              <Stage
+                face={hero.face}
+                isViewer={hero.isViewer === true}
+                text={hero.value}
+                tone={hero.tone}
+                pill={hero.secondary}
+              />
+            )
           )}
           <ul className="flex flex-col">
-            {page.rows.map((row) => {
+            {rows.map((row) => {
               const detail = row.detail
               return (
                 <StoryRow
@@ -364,6 +384,7 @@ function Body({
           </ul>
         </div>
       )
+    }
 
     case 'leaderboard':
       return <Leaderboard page={page} />
@@ -732,6 +753,33 @@ function Leaderboard({ page }: { page: LeaderboardPage<string> }) {
 }
 
 /**
+ * **Whether a list's first row is a winner**, and so belongs on the stage.
+ *
+ * A `rank` page is an ordered list, and not every order is a ranking: a
+ * weekend's kick-off slots run by the clock, the duel pairings by the draw.
+ * Nothing on the page says which it is — except the **bars**. A builder that
+ * ranks draws each row's bar against the best, so in a ranking the first bar
+ * is the longest; a list in any other order either has no bars or does not
+ * start on its longest. That is read here, and a builder that knows better
+ * says so with `hero`.
+ *
+ * Never with a headline figure, which already is the page's hero; never a
+ * row that opens a page of its own, which has to stay a button; and never a
+ * list of one.
+ */
+function rankHero(
+  page: AnyStoryPage & { shape: 'rank' },
+): (typeof page.rows)[number] | undefined {
+  const first = page.rows[0]
+  if (first === undefined || page.rows.length < 2) return undefined
+  if (page.figure !== undefined || first.detail !== undefined) return undefined
+  if (page.hero !== undefined) return page.hero ? first : undefined
+  const bar = first.bar
+  if (bar === undefined || bar <= 0) return undefined
+  return page.rows.every((row) => (row.bar ?? 0) <= bar) ? first : undefined
+}
+
+/**
  * **The stage**: one subject, centred, under a spotlight — and the figure
  * that is theirs.
  *
@@ -749,14 +797,20 @@ function Stage({
   face,
   isViewer,
   figure,
-  figureSize,
+  figureSize = 'md',
+  text,
+  tone,
   medal,
   pill,
 }: {
   face: Face | undefined
   isViewer: boolean
-  figure: Figure
-  figureSize: 'lg' | 'md'
+  /** The number, counting up — or `text`, for a row that only has a string. */
+  figure?: Figure
+  figureSize?: 'lg' | 'md'
+  /** A figure already spelled out: `+3,2 Mio. €`, `2 Tore`. */
+  text?: string
+  tone?: 'positive' | 'negative'
   medal?: string
   pill?: ReactNode
 }) {
@@ -824,9 +878,24 @@ function Stage({
         </>
       )}
 
-      <div className={cn('max-w-full', face !== undefined && 'mt-1')}>
-        <BigFigure figure={figure} size={figureSize} />
-      </div>
+      {figure !== undefined && (
+        <div className={cn('max-w-full', face !== undefined && 'mt-1')}>
+          <BigFigure figure={figure} size={figureSize} />
+        </div>
+      )}
+      {text !== undefined && (
+        <div
+          className="nums mt-1 max-w-full leading-[0.95] font-black tracking-[-0.04em] text-balance break-words"
+          style={{
+            color: toneColor(tone),
+            // A spelled-out figure carries its unit, so it is set a step
+            // below a bare number or `+12,4 Mio. €` would not fit the page.
+            fontSize: 'calc(var(--dh-figure-size-md) * 0.8)',
+          }}
+        >
+          {text}
+        </div>
+      )}
 
       {pill !== undefined && pill !== '' && (
         <span
