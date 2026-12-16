@@ -22,7 +22,7 @@ import { env } from '@/lib/env'
  * league would otherwise ask for a file that cannot exist, once per chip, and
  * fall back to the live list anyway — so ask the live list first.
  */
-const POINTCAST_COMPETITION_ID = '1'
+export const POINTCAST_COMPETITION_ID = '1'
 
 /**
  * How many rows a pointcast list shows.

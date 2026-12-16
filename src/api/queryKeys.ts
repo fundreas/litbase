@@ -305,6 +305,9 @@ export const qk = {
    */
   pointcastRankingsIndex: (competitionId: string) =>
     [...qk.competition(competitionId), 'pointcastRankingsIndex'] as const,
+  /** One matchday's [events file](./hooks/usePointcastEvents.ts). */
+  pointcastEvents: (competitionId: string, matchday: number) =>
+    [...qk.competition(competitionId), 'pointcastEvents', matchday] as const,
   pointcastRanking: (
     competitionId: string,
     scope: string,

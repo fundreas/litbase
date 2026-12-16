@@ -128,6 +128,7 @@ function args(
     standing: (day) => standings[day],
     squad: (managerId, day) => squads[`${managerId}-${String(day)}`],
     breakdown: (playerId, day) => breakdowns[`${playerId}-${String(day)}`],
+    events: () => undefined,
     file: () => undefined,
     transferLog: (managerId) => logs[managerId],
     marketValues: () => undefined,
@@ -210,6 +211,51 @@ describe('assembleWrapped', () => {
     // the eleven counts.
     expect(own?.bench[0]?.position).toBe('mid')
     expect(own?.bench[0]?.minutes).toBeUndefined()
+  })
+
+  it('reads a matchday off its events file and asks no breakdown for it', () => {
+    const fromFile = assembleWrapped(
+      args({
+        breakdown: () => {
+          throw new Error('a matchday with an events file needs no breakdown')
+        },
+        events: (day) =>
+          day === 2
+            ? {
+                day: 2,
+                isFinal: true,
+                players: new Map([
+                  [
+                    'p1',
+                    {
+                      teamId: '1',
+                      points: 40,
+                      minutes: 88,
+                      started: true,
+                      cameOn: false,
+                      counts: new Map([
+                        [1, 2],
+                        [2, 3],
+                        [999, 5],
+                      ]),
+                    },
+                  ],
+                ]),
+              }
+            : undefined,
+        days: [1, 2],
+        present: [{ day: 2, managerId: 'a' }],
+      }),
+    )
+    const own = fromFile.days[0]?.squads.get('a')
+    expect(own?.fielded[0]?.counts).toEqual({ goal: 2, foul: 3 })
+    expect(own?.fielded[0]?.minutes).toBe(88)
+    expect(own?.fielded[0]?.didPlay).toBe(true)
+    // Not in the file: he was not on the pitch.
+    expect(own?.fielded[1]?.hasBreakdown).toBe(true)
+    expect(own?.fielded[1]?.didPlay).toBe(false)
+    expect(own?.fielded[1]?.minutes).toBe(0)
+    expect(own?.fielded[1]?.counts).toEqual({})
   })
 
   it('keeps the matchday points as settled, and the deals up to the cutoff', () => {

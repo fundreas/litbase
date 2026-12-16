@@ -176,51 +176,62 @@ For `X` matchdays and `M` managers, all `GET`, all read-only, through the same
 | - | ------- | ----- | ----- |
 | 1 | `/v4/leagues/{l}/ranking?dayNumber=N`, `N = 1…X` | `X` | the table, `mdp`, duel pairings, **who was in the league yet** |
 | 2 | pointcast `/v1/rankings/matchday/N.json` | `X` | minutes played, positions |
-| 3 | `/v4/leagues/{l}/users/{u}/teamcenter?dayNumber=N` — only where row 1 placed the manager | ≤ `M·X` | squads, elevens, points per player |
-| 4 | `/v4/leagues/{l}/playercenter/{p}?dayNumber=N` — **fielded players only** | ≈ `11·M·X` | the event counts, who played |
-| 5 | `/v4/leagues/{l}/managers/{u}/transfer?start=…`, paged until empty | ≥ `2·M` | every deal with its fee |
-| 6 | `/v4/leagues/{l}/players/{p}/marketvalue/365` — each player **bought** this season, once | one per player | the value on the purchase date |
-| 7 | `/v4/leagues/{l}/managers/{u}/squad` | `M` | positions the pointcast files missed |
-| 8 | `/v4/live/eventtypes`, `/v4/competitions/1/table` | cached | names, crests |
+| 3 | pointcast [`/v1/events/matchday/N.json`](../pointcast.md#match-events) | `X` | the event counts, who played |
+| 4 | `/v4/leagues/{l}/users/{u}/teamcenter?dayNumber=N` — only where row 1 placed the manager | ≤ `M·X` | squads, elevens, points per player |
+| 5 | `/v4/leagues/{l}/playercenter/{p}?dayNumber=N` — fielded players, **only on a matchday row 3 had no file for** | ≈ `11·M` per such matchday | the same counts, the slow way |
+| 6 | `/v4/leagues/{l}/managers/{u}/transfer?start=…`, paged until empty | ≥ `2·M` | every deal with its fee |
+| 7 | `/v4/leagues/{l}/players/{p}/marketvalue/365` — each player **bought** this season, once | one per player | the value on the purchase date |
+| 8 | `/v4/leagues/{l}/managers/{u}/squad` | `M` | positions the pointcast files missed |
+| 9 | `/v4/live/eventtypes`, `/v4/competitions/1/table` | cached | names, crests |
 
-**A ten-manager league at matchday 14 is roughly 1,900 requests**: 14 + 14 +
-140 + ≈ 1,540 + ≈ 20 + ≈ 150 (purchases vary) + 10. At six in parallel — 43
-breakdowns took half a second when probed — that is **about twenty seconds**.
-Every entry is under the app's existing query key with `FOREVER` caching for
-closed matchdays, so each matchday whose report was opened this session takes
-`2 + 2·M + ≈ 11·M` off it, and a second wrapped is instant.
+**A ten-manager league at matchday 14 is roughly 350 requests to Kickbase**:
+14 + 140 + ≈ 20 + ≈ 150 (purchases vary) + 10, plus 28 static files from
+pointcast. Every entry is under the app's existing query key with `FOREVER`
+caching for closed matchdays, so a second wrapped is instant.
 
-### Why the breakdown is one request per player per matchday
+### The event counts come from pointcast, not from Kickbase
 
-It is 80 % of the count, so the cheaper sources were checked first
+Kickbase serves a player's scoring actions only as `playercenter` — one
+request per player per matchday. Fouls, passes, the woodwork and missed
+chances exist nowhere else
 ([`players.md`](../api/players.md),
 [`matches.md`](../api/matches.md#there-is-no-live-player-event-endpoint)):
+`/players/{p}/performance`, the club teamcenter and `/matches/{m}/details` all
+carry only the small `k` scale of goals, assists, cards and saved penalties.
 
-| Source | Cost | Has |
-| ------ | ---- | --- |
-| `/players/{p}/performance` | one per player, whole season | points, minutes (`mp`), and `k` on the **small** scale: goals, own goals, assists, cards, saved penalties, substitutions |
-| `/competitions/{c}/teams/{t}/teamcenter?dayNumber=N` | `18·X` | the same `k` scale for a whole club — spec-only, never called |
-| `/matches/{m}/details` | `9·X` | the same `k` scale, per match |
-| `/playercenter/{p}?dayNumber=N` | one per player per matchday | **every scoring action**, on the big `eti` scale |
+Asked from the phone, that was ≈ `11·M·X` requests — about 1,540 for ten
+managers at matchday 14, **more than the 1,200 a minute Cloudflare lets
+through** before it blocks for sixty seconds
+([measured](../api/README.md#the-rate-limit-1200-requests-a-minute-then-60-seconds-out)),
+and long enough for a phone to fall asleep over.
 
-Fouls, passes, the woodwork and missed chances exist only on the last one, and
-four of the eight event cards need them. Once the breakdown is fetched it
-answers the other four too, so a second, cheaper source for those would only
-add requests. **The bench is never broken down** — only the eleven counts.
+The counts are the same for every league. So the nightly pointcast run fetches
+each finished matchday once and publishes it as
+[one file](../pointcast.md#match-events), and the wrapped reads `X` files.
 
-Minutes are the one thing the breakdown does not carry. They come from the
-pointcast file of each matchday (`minutes`, top hundred per position — in
-practice everybody who played), and for anybody missing from it from the
-breakdown's substitution entries: a starter is on until he went off or until
-90, a substitute from the minute he came on. That fallback ignores stoppage
-time.
+**`playercenter` is the fallback, per matchday.** A matchday whose file is a
+404 — played today, not yet through tonight's run — or whose fetch failed, or
+any matchday of a competition pointcast does not cover, is still asked of
+Kickbase one fielded player at a time: ≈ `11·M` requests, the cost of one
+matchday report. Only if pointcast is unreachable altogether does the old
+count come back. **The bench is never broken down** either way.
 
-**The stage is one query, not fifteen hundred.** Every other stage is a
-`useQueries` list, as in the report. This one would re-render the page once
-per answer and re-read every observer each time, which is quadratic at this
-length; so it is a single query whose function walks the pairs through
-`queryClient.fetchQuery` under the report's keys and options, and ticks the
-progress bar at most four times a second.
+A player missing from a matchday's file was not on the pitch: no counts, no
+minutes, and he is one of the *nicht eingesetzt*.
+
+Minutes come from the pointcast **ranking** file of each matchday (Kickbase's
+own figure, top hundred per position — in practice everybody who played). For
+anybody missing from it the events file's `minutes` stand in — computed from
+event minutes, up to a few short — and on the fallback road the breakdown's
+substitution entries: a starter is on until he went off or until 90, a
+substitute from the minute he came on.
+
+**The fallback stage is one query, not an observer per entry.** Every other
+stage is a `useQueries` list, as in the report. This one can be fifteen
+hundred long, which would re-render the page once per answer and re-read every
+observer each time; so it is a single query whose function walks the pairs
+through `queryClient.fetchQuery` under the report's keys and options, and
+ticks the progress bar at most four times a second.
 
 ### Absences
 
@@ -252,9 +263,10 @@ still closes a sale in the season; it is just not one of the season's deals.
   `sp`/`mdp` and `tv: 0`*). If a late joiner turns out to carry `sp: 0`
   instead of none, they will be counted present with an empty squad — which
   the squad check then still treats as an absence.
-- **The request count** is arithmetic, not a measurement, and a league above
-  five managers has never been run through the limiter. Fifteen hundred
-  breakdowns is six times anything the app has asked for at once.
+- **The request count** is arithmetic, not a measurement. The events files
+  were read live on 2026-12-16 (matchdays 1–13, every `eti` in them resolves
+  in the catalogue); the wrapped itself has not been run over them in a
+  browser.
 - **The leaderboard on a real phone.** The height budget is reasoned, not
   measured; the long German titles (*Bis dass der Markt euch scheidet*) wrap
   to two lines and are the first thing to look at on a small screen.

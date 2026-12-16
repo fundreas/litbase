@@ -384,8 +384,19 @@ export function toPlayerMatchBreakdown(
   const reversed = new Set<string>()
   let revisions = 0
 
-  for (const event of all) {
+  /*
+   * In the order Kickbase created them, and each entry in one pair at most.
+   * Kickbase sometimes awards, withdraws and re-awards the same action: A +3,
+   * B −3 taking back A, C +3 taking back B. B pairs with A and C **stands** —
+   * dropping C as well, because it too points at a negation of itself, loses
+   * points Kickbase counted. The pointcast events files pair the same way.
+   */
+  const inOrder = [...all].sort(
+    (left, right) => Number(left.ei ?? 0) - Number(right.ei ?? 0),
+  )
+  for (const event of inOrder) {
     if (event.cei === undefined || event.ei === undefined) continue
+    if (reversed.has(event.ei) || reversed.has(event.cei)) continue
     const cancelled = byId.get(event.cei)
     // Not an exact negation: keep both and let the reader see it.
     if (cancelled === undefined) continue

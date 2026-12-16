@@ -35,6 +35,7 @@ against.
 | [Rankings](#rankings) | `/v1/rankings/matchday/{md}.json` | [Spieltag — Rangliste](pages/matchday.md#rangliste) |
 | [Rankings](#rankings) | `/v1/rankings/season/{md\|current}.json` | [Saison — Rangliste](pages/season.md#rangliste) |
 | [Rankings](#rankings) | `/v1/rankings/index.json` | The Saison picker — which matchdays it may offer |
+| [Match events](#match-events) | `/v1/events/matchday/{md}.json` | [Saison-Wrapped](pages/saison-wrapped.md#the-fan-out) — the event counts |
 | [Lineups](#expected-lineups) | `/v1/lineups/{md}/{teamId}.json` | [Spiel — Aufstellung](pages/match-detail.md#when-there-is-no-lineup-yet) before the sheets are out, and the [club](pages/team.md#tapping-the-strip-the-projected-eleven-or-the-match) page's second projected XI |
 
 The spec also publishes `/v1/index.json`, `/v1/players/index.json`,
@@ -364,3 +365,84 @@ forever. Kimmich's matchday 2 read `253` on 2026-09-07 and `254` a day later,
 his season total moving `556` → `557` to match — Kickbase revising a score. The
 nightly run rebuilds the whole season for exactly that reason, and the app's
 one-hour `staleTime` is what lets a revision reach the screen.
+
+## Match events
+
+**Everybody's scoring actions of a finished matchday, in one file.** Kickbase
+serves these only as `playercenter` — one request per player per matchday — so
+the run fetches every player who was on the pitch once and publishes the
+counts. The [Saison-Wrapped](pages/saison-wrapped.md#the-fan-out) is the
+reader; [`usePointcastEvents.ts`](../src/api/hooks/usePointcastEvents.ts) the
+mapper.
+
+| | |
+| --- | --- |
+| `GET /v1/events/index.json` | Which matchdays have a file, and whether each is `final` |
+| `GET /v1/events/matchday/{matchday}.json` | One finished matchday |
+
+A matchday still being played, or finished today and not yet through the
+night's run, is a **404** — the app's cue to fall back to `playercenter` for
+that matchday. The app does not read the index: it asks for the matchdays it
+needs and takes the 404.
+
+### Response `200`
+
+```json
+{
+  "apiVersion": "v1",
+  "seasonId": "42",
+  "matchday": 1,
+  "final": true,
+  "generatedAt": "2026-12-16T15:24:18Z",
+  "eventFields": ["count", "points"],
+  "count": 284,
+  "players": {
+    "32": {
+      "teamId": "8",
+      "matchId": "11929",
+      "points": 142,
+      "minutes": 93,
+      "started": true,
+      "cameOn": false,
+      "leftAt": null,
+      "events": { "4003": [3, 3], "4111": [2, 30], "4240": [19, -19] }
+    }
+  }
+}
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `players` | Keyed by player id. **Only players who were on the pitch** — a fielded player missing here did not play |
+| `teamId` | The club he played for that day |
+| `points` | His Kickbase points for the matchday |
+| `minutes` | Computed from event minutes, the first half clocked at 45: usually 0–4 below Kickbase's own, up to ~10 after long stoppages |
+| `started`, `cameOn` | Starting eleven, or on from the bench |
+| `leftAt` | The minute he was substituted off or sent off; `null` if on at the whistle |
+| `events` | `{ "<eti>": [count, points] }` on the **big** scale of `/v4/live/eventtypes` — raw ids, no names, classified by the app's own [catalogue rules](../src/lib/dritteHalbzeit/events.ts) |
+| `eventFields` | What the positions of that tuple mean. The app finds `count` by name, since `/v1/` only ever adds fields |
+| `final` | `false` while Kickbase may still correct points — the file is rebuilt nightly; `true` from three days after the matchday's last kick-off, and then it never changes |
+
+Read 2026-12-16: matchdays 1–13, all final, 275–285 players and ≈ 93 KB each
+(≈ 10 KB over the wire).
+
+### Already cleaned, the same way the app cleans
+
+Reversal pairs are removed and zero-point entries are not counted, so the
+per-`eti` points sum to `points` and a count here is what
+[`toPlayerMatchBreakdown`](../src/api/hooks/usePlayerMatchEvents.ts) counts off
+a raw breakdown.
+
+**Chains are paired once each, in `ei` order.** Kickbase sometimes awards,
+withdraws and re-awards one action: A +3, B −3 taking back A, C +3 taking back
+B. B pairs with A and C stands. The app's mapper used to drop all three —
+every entry that was in *any* zero-sum pair — and so disagreed with Kickbase's
+total on about a tenth of player-matchdays this season, by pointcast's count.
+It was changed on 2026-12-16 to pair the way the files do.
+
+### Caching
+
+A `final` file is cached for the session; one still inside the correction
+window for an hour. One known hole: player `6217` is missing from matchday 1 —
+he has changed clubs and Kickbase no longer serves that breakdown.
+
