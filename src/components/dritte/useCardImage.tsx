@@ -13,7 +13,11 @@ import {
   pageImageSources,
   shareFileName,
 } from '@/lib/dritteHalbzeit/share'
-import { DRITTE_HALBZEIT, type StoryIdentity } from '@/lib/story/identity'
+import {
+  daySlug,
+  DRITTE_HALBZEIT,
+  type StoryIdentity,
+} from '@/lib/story/identity'
 import type { AnyStoryPage } from '@/lib/story/types'
 
 /**
@@ -147,6 +151,7 @@ export function useCardImage({
                 leagueName,
                 pageTitle: page.title,
                 story: story.slug,
+                dayPart: daySlug(story, day),
               }),
               { type: 'image/png' },
             ),
@@ -168,7 +173,7 @@ export function useCardImage({
       // Anything still in flight belongs to a page that is no longer showing.
       cancelled = true
     }
-  }, [page, day, leagueName, story.slug, attempt])
+  }, [page, day, leagueName, story, attempt])
 
   return {
     status,

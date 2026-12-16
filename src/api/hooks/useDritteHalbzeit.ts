@@ -94,13 +94,19 @@ import { Limiter } from '@/lib/limiter'
  * `finally`.
  */
 
-/** A closed matchday cannot change. */
-const FOREVER = { staleTime: Infinity, gcTime: 60 * 60_000 } as const
+/** A closed matchday cannot change. Shared with the
+ * [Saison-Wrapped](./useSeasonWrapped.ts), which reads the same entries. */
+export const FOREVER = { staleTime: Infinity, gcTime: 60 * 60_000 } as const
 
 /** How many of the heavy per-player requests run at once. */
 const CONCURRENCY = 6
 
-const limiter = new Limiter(CONCURRENCY)
+/**
+ * **One limiter for every story fan-out**, exported so the
+ * [Saison-Wrapped](./useSeasonWrapped.ts) queues behind the same six slots
+ * rather than opening six more of its own.
+ */
+export const limiter = new Limiter(CONCURRENCY)
 
 /** How far back the transfer feed is walked for fees. One call in practice. */
 const FEED_MAX = 1000
@@ -1104,9 +1110,11 @@ export function assemble(args: AssembleArgs): ReportInput {
 /* -------------------------------------------------------------------------- */
 
 /** What the zero-point entries of one breakdown say about the afternoon. */
-interface Structural {
+export interface Structural {
   started: boolean
   cameOn: boolean
+  /** The minute he came on, where he did. */
+  onMinute?: number
   /** The minute he was substituted off. */
   offMinute?: number
   /** When the first half ended for this fixture, added time included. */
@@ -1122,7 +1130,7 @@ interface Structural {
  * [`structuralOf`](../../lib/dritteHalbzeit/events.ts) for the titles, which
  * were taken out of the catalogue captured in `test-data/eventtypes/`.
  */
-function readStructural(
+export function readStructural(
   data: PlayerCenterResponse | undefined,
   names: Map<number, string> | undefined,
 ): Structural {
@@ -1138,6 +1146,7 @@ function readStructural(
         break
       case 'cameOn':
         result.cameOn = true
+        if (event.mt !== undefined) result.onMinute = event.mt
         break
       case 'cameOff':
         if (event.mt !== undefined) result.offMinute = event.mt

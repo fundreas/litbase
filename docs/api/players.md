@@ -482,6 +482,13 @@ throttling, which is where Dritte Halbzeit's
 [Match detail](../pages/match-detail.md), polled every **ten seconds** for
 players whose own match is under way.
 
+[`useSeasonWrappedData`](../../src/api/hooks/useSeasonWrapped.ts) → the
+[Saison-Wrapped](../pages/saison-wrapped.md): every **fielded** player of
+every matchday up to the cutoff, ≈ `11·M·X` requests and the largest fan-out in
+the app. Checked against `/performance` and the match feed first: neither has
+fouls, passes, the woodwork or missed chances. Same keys as the report, so a
+matchday whose report was opened costs nothing.
+
 [`useDuelLiveEvents`](../../src/api/hooks/useDuelLiveEvents.ts) → the
 [duel's Live tab](../pages/duel-detail.md#live): both elevens, polled at the
 same rate **only while that tab is open** — the rest of the duel page reads
@@ -640,6 +647,10 @@ entry is `0` for anything but a real buy.
 [`usePlayerMarketValue`](../../src/api/hooks/usePlayer.ts) →
 [Player detail](../pages/player-detail.md). One cache entry serves all four UI
 windows.
+
+[`useSeasonWrappedData`](../../src/api/hooks/useSeasonWrapped.ts) → the
+[Saison-Wrapped](../pages/saison-wrapped.md), once per player bought this
+season, for the value on the purchase date (*Überzahlungen*).
 
 ---
 

@@ -1,0 +1,260 @@
+# Saison-Wrapped
+
+[← Back to index](../README.md) ·
+No route of its own — the second card on
+[Dritte Halbzeit](dritte-halbzeit.md), `/leagues/:leagueId/dritte-halbzeit?day=N` ·
+[`src/pages/DritteHalbzeitPage.tsx`](../../src/pages/DritteHalbzeitPage.tsx)
+
+The league's season up to a closed matchday, told as a story of rankings: who
+sat on top longest, whose favourite player was whose, who sold best, who
+fouled most. The third story the app tells, after the
+[report](dritte-halbzeit.md) of one matchday and the
+[Vorglühen](vorgluehen.md) before one — and the only one about more than a
+weekend.
+
+## The shape of it
+
+The same three layers as the two matchday stories:
+
+| Layer | Where | What it does |
+| ----- | ----- | ------------ |
+| The fan-out | [`useSeasonWrapped.ts`](../../src/api/hooks/useSeasonWrapped.ts) | Fetches matchdays `1…X`, reports progress, assembles a `WrappedInput` |
+| The builders | [`lib/wrapped/`](../../src/lib/wrapped/) | **Pure.** One function per card; each returns `null` when its data is too thin. `buildWrapped` runs them all in catalogue order |
+| The player | [`components/dritte/`](../../src/components/dritte/) | The report's own player, with the identity `SAISON_WRAPPED` |
+
+The builders are tested against a hand-written season in
+[`wrapped.test.ts`](../../src/lib/wrapped/wrapped.test.ts) — every card's drop
+rule and its ranking — and the wire mapping against captured shapes in
+[`useSeasonWrapped.test.ts`](../../src/api/hooks/useSeasonWrapped.test.ts).
+
+## Where it starts
+
+```
+  ‹   15. Spieltag ⌄                     ›     ← the picker, outside the pager
+  ─────────────────────────────────────────
+  ┌────────────────────────────────────────────┐
+  │ 🔥  Der Spieltag, vorweggenommen          │  ← card one: the report, or
+  │ …                                          │    the Vorglühen
+  ├────────────────────────────────────────────┤
+  │          ▶  Vorglühen starten              │
+  └────────────────────────────────────────────┘
+  ┌────────────────────────────────────────────┐
+  │ 🏆                                         │
+  │ Die Saison bis hierher                     │  ← card two, in `lager`
+  │ Die ganze Liga bis Spieltag 14: …          │
+  ├────────────────────────────────────────────┤
+  │        ▶  Saison-Wrapped starten           │
+  │ Lädt die ganze Saison — das dauert …       │
+  └────────────────────────────────────────────┘
+```
+
+**The cutoff `X`** is the selected matchday if it is closed, otherwise the
+latest closed matchday before it —
+[`wrappedCutoff`](../../src/lib/wrapped/cutoff.ts). The card names it, because
+it is not always the one in the picker: on an upcoming matchday the wrapped is
+the season up to the last one played. Before the season's first final whistle
+the button is disabled and the line under it says when it opens.
+
+The card wears **`lager`**, the light field — the report is `grass`, the
+Vorglühen `night` — so the three stories never look alike.
+
+### The running state is not in the URL
+
+The opposite of the report's `?play=1`, on purpose. Nothing links into the
+wrapped from elsewhere, and it is the most expensive thing the app does: a
+refresh that replayed it would refetch a season. So the tap sets component
+state — `{ day, upTo }` — which enables the fetch, swaps the card for the
+progress bar and then opens the story. A refresh lands on the cards with
+nothing fetched and nothing playing. Closing the story, or changing the
+matchday by any route (picker, swipe, back button), clears it: the state
+remembers the matchday it was started on and stops when `?day=` no longer
+matches. **Nothing is fetched before the tap.**
+
+## The cards
+
+Every card is a ranking: **place one big, then the rest of the top ten as one
+dense line each**. Where a card ranks players, each row names the manager or
+managers involved. The reader's row is marked wherever it appears.
+
+There is **no selection and no cap** — unlike the two matchday stories, every
+card that builds is shown, in a fixed order: the table, the lineups, the
+events, the money. Two readers in one league see the same card at the same
+place. `dropped` is empty, so there is no *Alle Karten* at the end.
+
+Only fielded players count towards a manager, except where a card is about
+the squad itself.
+
+| # | Card | Working title | Ranks | Definition | Drops out when |
+| - | ---- | ------------- | ----- | ---------- | -------------- |
+| 1 | **Platz an der Sonne** ☀️ | Tabellenführer-Tage | managers | Matchdays at the top of the table after the matchday — duel points first in a duel league, via [`compareTable`](../../src/lib/story/standings.ts). Ties share the top. The line under each names the longest reign | fewer than two matchdays, or a table of under three |
+| 2 | **Die Rote Laterne** 🏮 | — | managers | The same for last place | as above |
+| 3 | **Der Fahrstuhl** 🛗 | biggest climb and crash | moves | Every manager's place change between two consecutive matchdays, ranked by size; climbs green, crashes red, a tie goes to the climb | fewer than two moves |
+| 4 | **Nicht zu stoppen** 🔥 | Längste Siegesserie | managers | The **season's longest** run of wins, not the current one; *läuft noch* where it is still going. Duel league: duel wins. Classic: matchday wins, and if nobody won two in a row, podium places — the report's *Serien* rules | nobody has a run of two |
+| 5 | **Der lange Winter** 🧊 | Längste Niederlagenserie | managers | Duel league: lost duels. Classic: matchdays in the bottom third (from six managers), else matchdays off the podium (four or five). *Not winning the matchday* is what almost everybody does almost every week, so it is not used | as above, or a classic league of three |
+| 6 | **Die Dauerbrenner** 🔋 | Dauerbrenner der Liga | players | Lineup appearances summed over every manager who fielded him, the managers named with their share | fewer than two players |
+| 7 | **Treue Liebe** 💘 | Lieblingsspieler (Einsätze) | manager + player | Per manager the player fielded most often (ties: more points) | fewer than two managers fielded anybody |
+| 8 | **Der Goldesel** 💰 | Lieblingsspieler (Punkte) | manager + player | Per manager the player with the most points in their eleven | as above |
+| 9 | **Bis dass der Markt euch scheidet** 🪢 | Am längsten gehalten | manager + player | Per manager the longest unbroken stay of one player in the squad, fielded or not, in matchdays. A sale by that manager between two matchdays breaks it, even when he was bought straight back. Held from the league's first matchday counts from there | fewer than two managers held anybody two matchdays running |
+| 10 | **Die Marathonläufer** ⏱️ | Meiste Spielminuten | managers | Minutes of the fielded players, summed | no minutes known at all |
+| 11 | **Das Rotationsprinzip** 🔄 | Eingesetzte Spieler | managers | Different players fielded | fewer than two managers |
+| 12 | **Liegen gelassen** 🪑 | Punkte auf der Bank | managers | Per matchday the best legal eleven of the squad ([`perfectEleven`](../../src/lib/dritteHalbzeit/helpers.ts), all ten formations) minus `mdp`, summed. A matchday with a scorer of unknown position is skipped for that manager, and the note counts them | fewer than two managers left anything |
+| 13 | **Die Eierlieferanten** 🥚 | Nullnummern | managers | Fielded players who scored nought or fewer, or whom their club never used — [`isNullnummer`](../../src/lib/dritteHalbzeit/helpers.ts) and the *Tribünengast* rule together. The note names the single worst pick of the season | fewer than two managers |
+| 14 | **Die Lieblingsvereine der Liga** ❤️ | — | clubs | Points the club's players earned in the league's elevens; each names the manager it paid most | fewer than three clubs |
+| 15 | **Die Vereinsbrille** 👓 | — | manager + club | Per manager the one club that paid them most, and its share of their points | fewer than two managers |
+| 16–23 | **Torfabrik** ⚽️ · **Vorlagengeber** 🎯 · **Holzfäller-Saison** 🪓 · **Kartensammler** 🟨 · **Elfmetertöter** 🧤 · **Passmaschinen** 🪄 · **Aluminium-Abo** 🪵 · **Chancentod** 🙈 | one card per stat | managers | Counted over the fielded players' breakdowns; each row names its manager's top contributor (*Karten*: the split by colour) | no breakdowns came back, or fewer than two managers had any — **one** for the two rare ones, saved penalties and the woodwork |
+| 24 | **Die Börsenhaie** 🤑 | Größte Transfergewinne | deals | Realised profit: a sale against **that manager's** last purchase of the player | transfer logs missing, or fewer than two profitable sales |
+| 25 | **Teuer gekauft, billig vertickt** 📉 | Größte Transferverluste | deals | The same, worst first | as above, for losses |
+| 26 | **Koste es, was es wolle** 🧾 | Größte Überzahlungen | purchases | Fee minus the market value on the purchase date ([`marketValueAt`](../../src/api/models.ts), the value in force at that moment) | fewer than two purchases above value |
+| 27 | **Die teuersten Flops** 💸 | Teuerste Flops | purchases | Euros per point the player then scored **in the buyer's eleven**, from the purchase to the buyer's next sale of him or the cutoff. Fees from 3 Mio. €; a purchase that returned no points at all ranks above every finite price. Every manager who fielded him this season is named, the buyer first | fewer than two purchases held over a matchday |
+| 28 | **Die Schnäppchen** 🏷️ | Schnäppchen des Halbjahrs | purchases | Points per million paid, same window; fees from 0,5 Mio. € | fewer than two purchases scored |
+| 29 | **Der Wanderpokal** 🏆 | Wanderhure | players | Different managers who held him on a matchday or bought him this season, in the order they had him | fewer than two players had two owners |
+
+### Where the catalogue has no clean match
+
+The event catalogue ([`events.ts`](../../src/lib/dritteHalbzeit/events.ts))
+was built for the report, and three words of the brief are not categories in
+it:
+
+| Card | Counts | Why |
+| ---- | ------ | --- |
+| **Pässe** | `shotAssist` + `deadlyPass` — *Schussvorlage* and *Pass des Todes* | Kickbase credits a pass only when it led to a shot or a chance. A plain completed pass is not an event in the breakdown |
+| **Fehlschüsse** | `bigChanceMissed` + `penaltyMissed` | An ordinary shot off target is not credited either; a missed big chance is the nearest thing that is |
+| **Karten** | `yellow` + `secondYellow` + `red`, one each | The report's *Kartenlese* weights them 1/2/3; here the row spells out the split instead |
+
+*Tore* counts `goal` plus `penaltyScored`, as everywhere in the report.
+
+### What a win is
+
+Duel league: a duel won, by comparing the two `mdp` values of the pairing.
+Classic league: winning the matchday, placed by `mdp` among the managers who
+had a squad that day, ties sharing a place. These are the report's
+[*Serien*](dritte-halbzeit.md#the-pages) rules.
+
+## The look
+
+**One new page shape, `leaderboard`**
+([`LeaderboardPage`](../../src/lib/story/types.ts)), drawn in
+[`StoryPage.tsx`](../../src/components/dritte/StoryPage.tsx) and therefore in
+the shared PNG too. Neither existing shape could carry a top ten:
+
+- a `rank` row is a 36 px face and two lines — about 52 px — so ten of them are
+  520 px on their own and scroll on any phone;
+- a `stat` page's `runnersUp` are the same rows again under a figure.
+
+So the leader gets a 52 px face with a 🥇, the name, the line under it and the
+big figure (counting up), and places two to ten are **one dense line each**:
+place, a 22 px face, the name with its manager beside it, the figure, and a
+small second line only where a row has one. The masthead goes compact on this
+shape — the emoji tile moves beside the title instead of above it — and the
+body's padding halves.
+
+The budget it was laid out to is a **375 × 600** viewport with the player's
+chrome (64 px): masthead ≈ 100, leader ≈ 64, nine rows ≈ 270, note ≈ 45, padding
+≈ 40. The list is never cut to fit; a shorter phone scrolls the body, as every
+other page does.
+
+The player's heading, the share text, the exported card's footer and the file
+name say **bis Spieltag X** rather than *X. Spieltag*: `SAISON_WRAPPED` sets
+`cumulative`, and [`dayLabel`/`daySlug`](../../src/lib/story/identity.ts) spell
+it for all four.
+
+## The fan-out
+
+For `X` matchdays and `M` managers, all `GET`, all read-only, through the same
+[limiter of six](../../src/lib/limiter.ts) as the report:
+
+| # | Request | Count | Gives |
+| - | ------- | ----- | ----- |
+| 1 | `/v4/leagues/{l}/ranking?dayNumber=N`, `N = 1…X` | `X` | the table, `mdp`, duel pairings, **who was in the league yet** |
+| 2 | pointcast `/v1/rankings/matchday/N.json` | `X` | minutes played, positions |
+| 3 | `/v4/leagues/{l}/users/{u}/teamcenter?dayNumber=N` — only where row 1 placed the manager | ≤ `M·X` | squads, elevens, points per player |
+| 4 | `/v4/leagues/{l}/playercenter/{p}?dayNumber=N` — **fielded players only** | ≈ `11·M·X` | the event counts, who played |
+| 5 | `/v4/leagues/{l}/managers/{u}/transfer?start=…`, paged until empty | ≥ `2·M` | every deal with its fee |
+| 6 | `/v4/leagues/{l}/players/{p}/marketvalue/365` — each player **bought** this season, once | one per player | the value on the purchase date |
+| 7 | `/v4/leagues/{l}/managers/{u}/squad` | `M` | positions the pointcast files missed |
+| 8 | `/v4/live/eventtypes`, `/v4/competitions/1/table` | cached | names, crests |
+
+**A ten-manager league at matchday 14 is roughly 1,900 requests**: 14 + 14 +
+140 + ≈ 1,540 + ≈ 20 + ≈ 150 (purchases vary) + 10. At six in parallel — 43
+breakdowns took half a second when probed — that is **about twenty seconds**.
+Every entry is under the app's existing query key with `FOREVER` caching for
+closed matchdays, so each matchday whose report was opened this session takes
+`2 + 2·M + ≈ 11·M` off it, and a second wrapped is instant.
+
+### Why the breakdown is one request per player per matchday
+
+It is 80 % of the count, so the cheaper sources were checked first
+([`players.md`](../api/players.md),
+[`matches.md`](../api/matches.md#there-is-no-live-player-event-endpoint)):
+
+| Source | Cost | Has |
+| ------ | ---- | --- |
+| `/players/{p}/performance` | one per player, whole season | points, minutes (`mp`), and `k` on the **small** scale: goals, own goals, assists, cards, saved penalties, substitutions |
+| `/competitions/{c}/teams/{t}/teamcenter?dayNumber=N` | `18·X` | the same `k` scale for a whole club — spec-only, never called |
+| `/matches/{m}/details` | `9·X` | the same `k` scale, per match |
+| `/playercenter/{p}?dayNumber=N` | one per player per matchday | **every scoring action**, on the big `eti` scale |
+
+Fouls, passes, the woodwork and missed chances exist only on the last one, and
+four of the eight event cards need them. Once the breakdown is fetched it
+answers the other four too, so a second, cheaper source for those would only
+add requests. **The bench is never broken down** — only the eleven counts.
+
+Minutes are the one thing the breakdown does not carry. They come from the
+pointcast file of each matchday (`minutes`, top hundred per position — in
+practice everybody who played), and for anybody missing from it from the
+breakdown's substitution entries: a starter is on until he went off or until
+90, a substitute from the minute he came on. That fallback ignores stoppage
+time.
+
+**The stage is one query, not fifteen hundred.** Every other stage is a
+`useQueries` list, as in the report. This one would re-render the page once
+per answer and re-read every observer each time, which is quadratic at this
+length; so it is a single query whose function walks the pairs through
+`queryClient.fetchQuery` under the report's keys and options, and ticks the
+progress bar at most four times a second.
+
+### Absences
+
+- **A matchday from before the league existed** answers the standings with no
+  `sp` for anybody. It is skipped: no teamcenter is fetched for it and it is
+  not a day of the season.
+- **A manager before they joined** has no `sp` on that matchday's standings
+  (or `pa: false`), so their teamcenter is not fetched and the day is an
+  absence for them — never a zero, never a lost streak. A squad of nobody is
+  treated the same way.
+- The league is the membership **at the cutoff**. A manager who left before it
+  is not in the story.
+
+### What counts as this season's deal
+
+Deals up to the cutoff matchday's last kick-off, and from **sixty days before
+the first matchday** — the pre-season market is open weeks before kick-off,
+and the previous season ended about three months before it. An older purchase
+still closes a sale in the season; it is just not one of the season's deals.
+
+## Not verified against a real league
+
+- **Nothing here has been run against live data or seen in a browser.** It
+  was built from [the API notes](../api/) and the fixtures; the agent's token
+  is the usual reason, and the brief said to prefer the docs over probing.
+  `npm run check` passes.
+- **How the standings answer for a matchday before the league existed, or
+  before a manager joined**, is read off one line of the report's docs (*no
+  `sp`/`mdp` and `tv: 0`*). If a late joiner turns out to carry `sp: 0`
+  instead of none, they will be counted present with an empty squad — which
+  the squad check then still treats as an absence.
+- **The request count** is arithmetic, not a measurement, and a league above
+  five managers has never been run through the limiter. Fifteen hundred
+  breakdowns is six times anything the app has asked for at once.
+- **The leaderboard on a real phone.** The height budget is reasoned, not
+  measured; the long German titles (*Bis dass der Markt euch scheidet*) wrap
+  to two lines and are the first thing to look at on a small screen.
+- **Whether a transfer log reaches back across seasons** is unknown — hence
+  the sixty-day guard.
+- **Duel leagues** — as for the report, the account has none.
+
+## Swiping between matchdays
+
+The cards below the picker turn with a swipe, exactly as on
+[Spieltag](matchday.md) and [Duelle](duels.md): see
+[Dritte Halbzeit](dritte-halbzeit.md#swiping-between-matchdays).

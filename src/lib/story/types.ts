@@ -272,7 +272,42 @@ export interface LineupPage<
   out?: { label: string; rows: RankRow[] }
 }
 
+/** One place of a {@link LeaderboardPage}. */
+export interface LeaderboardRow {
+  id: string
+  /** The place, ties sharing one: 1, 1, 3. */
+  rank: number
+  face: Face
+  /** The figure, spelled out: `14 Einsätze`. */
+  value: string
+  /** A short line under the figure. */
+  secondary?: string
+  isViewer?: boolean
+  tone?: 'positive' | 'negative'
+}
+
+/**
+ * **A season-long ranking: the winner big, the next nine small.**
+ *
+ * The [Saison-Wrapped](../../../docs/pages/saison-wrapped.md)'s one shape.
+ * Neither `rank` nor `stat` with `runnersUp` carries it: a `rank` row is a
+ * 36 px face and two lines, so ten of them under a title scroll on a small
+ * phone, and a `stat` page's runners-up are the same rows again. Here the
+ * leader gets a face, a figure and a line, and places two to ten are one dense
+ * line each — the whole top ten on one screen without scrolling.
+ */
+export interface LeaderboardPage<
+  TGroup extends string,
+> extends StoryPageBase<TGroup> {
+  shape: 'leaderboard'
+  /** Place one, drawn as the hero. */
+  leader: LeaderboardRow & { figure: Figure }
+  /** Places two to ten, at most nine of them. */
+  rows: LeaderboardRow[]
+}
+
 export type StoryPage<TGroup extends string> =
+  | LeaderboardPage<TGroup>
   | StatPage<TGroup>
   | DuoPage<TGroup>
   | RankPage<TGroup>

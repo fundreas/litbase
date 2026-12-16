@@ -307,7 +307,21 @@ function usePointcastRanking(
   scope: RankingScope,
   matchday: number | 'current' | undefined,
 ): UseQueryResult<PointcastRanking | null> {
-  return useQuery({
+  return useQuery(pointcastRankingQueryOptions(competitionId, scope, matchday))
+}
+
+/**
+ * The options behind {@link usePointcastRanking}, for a caller that needs a
+ * whole season of files in one `useQueries` — the
+ * [Saison-Wrapped](./useSeasonWrapped.ts) reads every matchday's minutes off
+ * them. Same key, so a file the Rangliste already loaded costs nothing.
+ */
+export function pointcastRankingQueryOptions(
+  competitionId: string | undefined,
+  scope: RankingScope,
+  matchday: number | 'current' | undefined,
+) {
+  return {
     queryKey: qk.pointcastRanking(
       competitionId ?? 'none',
       scope,
@@ -370,7 +384,7 @@ function usePointcastRanking(
         },
       }
     },
-  })
+  }
 }
 
 /**

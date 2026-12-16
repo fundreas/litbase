@@ -1,20 +1,28 @@
-import { Beer, Flame, Lock, Play } from 'lucide-react'
-import { useMemo } from 'react'
+import { Beer, Flame, Lock, Play, Trophy } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 
 import { useDritteHalbzeitData } from '@/api/hooks/useDritteHalbzeit'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
-import { matchdayState, type SeasonMatchday } from '@/api/models'
+import { useSeasonWrappedData } from '@/api/hooks/useSeasonWrapped'
+import {
+  matchdayState,
+  neighbourMatchday,
+  type SeasonMatchday,
+} from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import { StoryPlayer } from '@/components/dritte/StoryPlayer'
 import { MatchdayPicker } from '@/components/MatchdayPicker'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { ErrorState } from '@/components/ui/States'
+import { SwipePager, type SwipePagerHandle } from '@/components/ui/SwipePager'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { buildReport } from '@/lib/dritteHalbzeit/report'
 import { weekdayDate } from '@/lib/format'
-import { VORGLUEHEN } from '@/lib/story/identity'
+import { SAISON_WRAPPED, VORGLUEHEN } from '@/lib/story/identity'
+import { wrappedCutoff } from '@/lib/wrapped/cutoff'
+import { buildWrapped } from '@/lib/wrapped/wrapped'
 
 /**
  * **Dritte Halbzeit** — one closed matchday of the league, retold as a story.
@@ -73,12 +81,29 @@ import { VORGLUEHEN } from '@/lib/story/identity'
  * the page's own running state, so arriving with it and tapping the button are
  * the same thing happening, and the page needs no effect to reconcile the two.
  * Closing the story takes it out again.
+ *
+ * ## The second card: the season
+ *
+ * Under the first card sits the
+ * [Saison-Wrapped](../../docs/pages/saison-wrapped.md) — every matchday up to
+ * this one, or up to the last closed one before it. Its running state is
+ * component state rather than the URL, so a refresh never refetches a
+ * season; see `wrapped` below.
+ *
+ * ## Swiping
+ *
+ * The cards turn with a swipe to the neighbouring matchday, through the same
+ * [`SwipePager`](../components/ui/SwipePager.tsx) as Spieltag. A swipe only
+ * ever selects the matchday; it never starts a story.
  */
 export function DritteHalbzeitPage() {
   const { league, leagueId, competitionId } = useActiveLeague()
   const { user } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
+  /* The picker heads the page outside the pager, so its arrows and its list
+     reach the slide through this rather than by being dragged. */
+  const pager = useRef<SwipePagerHandle>(null)
 
   const schedule = useSeasonSchedule(competitionId)
 
@@ -118,6 +143,22 @@ export function DritteHalbzeitPage() {
     )
   }
 
+  /**
+   * **The wrapped's running state is component state, not the URL** — the
+   * opposite of the report's, on purpose. Nothing links into it from
+   * elsewhere, and it is the most expensive thing in the app: a refresh
+   * that replayed it would refetch a season. So a refresh lands back on the
+   * cards with nothing fetched, and the matchday it was started on is kept
+   * beside it, so that a `?day=` that changed by any route — the picker, a
+   * swipe, the back button — stops it rather than leaving it running under a
+   * heading it is not about.
+   */
+  const [wrapped, setWrapped] = useState<{ day: number; upTo: number }>()
+  const wrappedUpTo =
+    wrapped !== undefined && wrapped.day === selectedDay
+      ? wrapped.upTo
+      : undefined
+
   const data = useDritteHalbzeitData({
     leagueId,
     competitionId,
@@ -132,12 +173,47 @@ export function DritteHalbzeitPage() {
     [data.input],
   )
 
+  const season = useSeasonWrappedData({
+    leagueId,
+    competitionId,
+    upToDay: wrappedUpTo,
+    viewerId: user?.id,
+    schedule: schedule.data,
+    enabled: wrappedUpTo !== undefined,
+  })
+
+  const seasonStory = useMemo(
+    () => (season.input === undefined ? undefined : buildWrapped(season.input)),
+    [season.input],
+  )
+
   // A different matchday is a different report, so stepping the picker drops
   // `play` with it: the picker now names a weekend the old pages are not
   // about, and a story that kept running under a changed heading would be
-  // lying about which one it was.
+  // lying about which one it was. The wrapped stops for the same reason.
   const selectDay = (day: number) => {
+    setWrapped(undefined)
     setPlaying(false, day)
+  }
+
+  /**
+   * **Go to a matchday the way a finished swipe does** — the picker's arrows
+   * and every row of its list, through the pager, so a tap and a swipe
+   * animate the same way. The same arrangement as
+   * [Spieltag](./MatchdayPage.tsx) and [Duelle](./DuelsPage.tsx).
+   */
+  const goToDay = (day: number) => {
+    if (
+      pager.current === null ||
+      selectedDay === undefined ||
+      day === selectedDay
+    ) {
+      selectDay(day)
+      return
+    }
+    pager.current.turn(day > selectedDay ? 'next' : 'previous', () => {
+      selectDay(day)
+    })
   }
 
   if (schedule.isError) {
@@ -151,8 +227,94 @@ export function DritteHalbzeitPage() {
     )
   }
 
+  const step = (direction: 'previous' | 'next') =>
+    schedule.data === undefined || selectedDay === undefined
+      ? undefined
+      : neighbourMatchday(schedule.data, selectedDay, direction)
+  const previousDay = step('previous')
+  const nextDay = step('next')
+
+  /**
+   * One matchday's cards. The peek — the neighbour coming in under a drag —
+   * is the same two cards with nothing running and nothing to tap: it never
+   * fetches, and a swipe only ever selects the matchday, it never starts a
+   * story.
+   */
+  const pane = (day: number, isPeek: boolean) => {
+    const own = schedule.data?.matchdays.find((entry) => entry.day === day)
+    const ownState = own === undefined ? undefined : matchdayState(own)
+    const upTo =
+      schedule.data === undefined
+        ? undefined
+        : wrappedCutoff(schedule.data, day)
+    const reportArea =
+      !isPeek && data.isError ? (
+        <ErrorState
+          error={data.error}
+          onRetry={() => {
+            data.refetch()
+          }}
+        />
+      ) : !isPeek && data.isPending && startedDay !== undefined ? (
+        <Progress
+          label="Der Spieltag wird ausgewertet"
+          done={data.progress.done}
+          total={data.progress.total}
+        />
+      ) : (
+        <Start
+          matchday={own}
+          isClosed={ownState === 'finished'}
+          state={ownState}
+          onStart={() => {
+            if (!isPeek) setPlaying(true)
+          }}
+          onVorgluehen={() => {
+            if (!isPeek) void navigate(`/leagues/${leagueId}/vorgluehen?play=1`)
+          }}
+        />
+      )
+    const seasonArea =
+      !isPeek && wrappedUpTo !== undefined && season.isError ? (
+        <ErrorState
+          error={season.error}
+          onRetry={() => {
+            season.refetch()
+          }}
+        />
+      ) : !isPeek && wrappedUpTo !== undefined && season.isPending ? (
+        <Progress
+          label={`Die Saison bis Spieltag ${String(wrappedUpTo)} wird ausgewertet`}
+          done={season.progress.done}
+          total={season.progress.total}
+        />
+      ) : (
+        <SeasonCard
+          upTo={upTo}
+          firstMatchday={schedule.data?.matchdays[0]}
+          isEmpty={
+            !isPeek &&
+            wrappedUpTo !== undefined &&
+            seasonStory !== undefined &&
+            seasonStory.pages.length === 0
+          }
+          onStart={() => {
+            if (!isPeek && upTo !== undefined) setWrapped({ day, upTo })
+          }}
+        />
+      )
+    return (
+      <div className="flex flex-col gap-4">
+        {reportArea}
+        {seasonArea}
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-4">
+      {/* The picker is the heading, and it sits **outside the pager**: a drag
+          turns the cards and leaves the heading standing, as on Spieltag. */}
       {schedule.data === undefined || selectedDay === undefined ? (
         <div className="-mx-3 border-b border-line px-3 pb-3">
           <div className="h-11 w-40 animate-pulse rounded-xl bg-surface-2" />
@@ -161,32 +323,25 @@ export function DritteHalbzeitPage() {
         <MatchdayPicker
           schedule={schedule.data}
           selectedDay={selectedDay}
-          onSelect={selectDay}
+          onSelect={goToDay}
           variant="heading"
         />
       )}
 
-      {data.isError ? (
-        <ErrorState
-          error={data.error}
-          onRetry={() => {
-            data.refetch()
+      {selectedDay !== undefined && (
+        <SwipePager
+          ref={pager}
+          previous={
+            previousDay === undefined ? undefined : pane(previousDay.day, true)
+          }
+          next={nextDay === undefined ? undefined : pane(nextDay.day, true)}
+          onCommit={(direction) => {
+            const target = direction === 'previous' ? previousDay : nextDay
+            if (target !== undefined) selectDay(target.day)
           }}
-        />
-      ) : data.isPending && startedDay !== undefined ? (
-        <Progress done={data.progress.done} total={data.progress.total} />
-      ) : (
-        <Start
-          matchday={matchday}
-          isClosed={isClosed}
-          state={state}
-          onStart={() => {
-            setPlaying(true)
-          }}
-          onVorgluehen={() => {
-            void navigate(`/leagues/${leagueId}/vorgluehen?play=1`)
-          }}
-        />
+        >
+          {pane(selectedDay, false)}
+        </SwipePager>
       )}
 
       {report !== undefined && startedDay !== undefined && (
@@ -201,6 +356,22 @@ export function DritteHalbzeitPage() {
           }}
         />
       )}
+
+      {seasonStory !== undefined &&
+        wrappedUpTo !== undefined &&
+        seasonStory.pages.length > 0 && (
+          <StoryPlayer
+            pages={seasonStory.pages}
+            dropped={[]}
+            day={wrappedUpTo}
+            leagueName={league.name}
+            story={SAISON_WRAPPED}
+            open
+            onOpenChange={(next) => {
+              if (!next) setWrapped(undefined)
+            }}
+          />
+        )}
     </div>
   )
 }
@@ -383,6 +554,101 @@ function Vorgluehen({
 /* -------------------------------------------------------------------------- */
 
 /**
+ * **The second card: the season so far.**
+ *
+ * Under whichever card the matchday has, in its own field — `lager`, the
+ * light one, where the report is `grass` and the Vorglühen `night` — so the
+ * three stories never look like one another. It names the matchday it is told
+ * up to, because that is not always the one in the picker: an upcoming
+ * matchday's wrapped is the season up to the last one played.
+ */
+function SeasonCard({
+  upTo,
+  firstMatchday,
+  isEmpty,
+  onStart,
+}: {
+  upTo: number | undefined
+  firstMatchday: SeasonMatchday | undefined
+  /** It ran and not one card had enough to say. */
+  isEmpty: boolean
+  onStart: () => void
+}) {
+  return (
+    <Card className="overflow-hidden">
+      <div
+        data-dh-tone="lager"
+        className="relative px-5 py-8"
+        style={{ backgroundColor: 'var(--dh-field)', color: 'var(--dh-ink)' }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(120% 90% at 15% 0%, var(--dh-glow) 0%, transparent 60%)',
+            opacity: 0.55,
+          }}
+        />
+        <div className="relative flex flex-col gap-3">
+          <Trophy
+            size={28}
+            aria-hidden="true"
+            style={{ color: 'var(--dh-accent)' }}
+          />
+          <h2 className="max-w-[16ch] text-[clamp(1.75rem,8vw,2.25rem)] leading-[0.98] font-black tracking-[-0.03em]">
+            Die Saison bis hierher
+          </h2>
+          <p
+            className="max-w-[46ch] text-sm"
+            style={{ color: 'var(--dh-dim)' }}
+          >
+            {upTo === undefined
+              ? 'Die ganze Liga über die Saison: Tabellenführer, Dauerbrenner, Börsenhaie und Holzfäller — jede Wertung mit den zehn Besten.'
+              : `Die ganze Liga bis Spieltag ${String(upTo)}: Tabellenführer, Dauerbrenner, Börsenhaie und Holzfäller — jede Wertung mit den zehn Besten.`}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 p-4">
+        <Button
+          size="lg"
+          fullWidth
+          disabled={upTo === undefined}
+          leadingIcon={
+            upTo === undefined ? (
+              <Lock size={18} aria-hidden="true" />
+            ) : (
+              <Play size={18} aria-hidden="true" />
+            )
+          }
+          onClick={onStart}
+        >
+          Saison-Wrapped starten
+        </Button>
+        {upTo === undefined ? (
+          <p className="text-center text-xs text-muted">
+            {firstMatchday === undefined
+              ? 'Kommt nach dem ersten Spieltag.'
+              : `Ab dem Abpfiff des ersten Spieltags am ${weekdayDate(firstMatchday.end)}.`}
+          </p>
+        ) : isEmpty ? (
+          <p className="text-center text-xs text-muted">
+            Bis Spieltag {upTo} gibt es noch zu wenig zu erzählen.
+          </p>
+        ) : (
+          <p className="text-center text-xs text-muted">
+            Lädt die ganze Saison — das dauert ein paar Sekunden.
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+
+/**
  * The wait, with a number on it.
  *
  * A spinner would be wrong here: this takes seconds, not milliseconds, and the
@@ -390,7 +656,15 @@ function Vorgluehen({
  * moves two hundred times is the honest shape of it — and the count is of
  * *requests answered*, not of an invented percentage.
  */
-function Progress({ done, total }: { done: number; total: number }) {
+function Progress({
+  label,
+  done,
+  total,
+}: {
+  label: string
+  done: number
+  total: number
+}) {
   const share = total === 0 ? 0 : done / total
 
   return (
@@ -401,7 +675,7 @@ function Progress({ done, total }: { done: number; total: number }) {
         style={{ backgroundColor: 'var(--dh-field)', color: 'var(--dh-ink)' }}
       >
         <p className="text-sm" style={{ color: 'var(--dh-dim)' }}>
-          Der Spieltag wird ausgewertet
+          {label}
         </p>
         <p className="nums text-[clamp(2.5rem,14vw,4rem)] leading-none font-black tracking-[-0.04em]">
           {Math.round(share * 100)}

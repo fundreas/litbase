@@ -122,7 +122,7 @@ export function BigFigure({
 }
 
 /** The picture of a face alone — on screen, or out of the export's map. */
-function FaceAvatar({ face, size }: { face: Face; size: number }) {
+export function FaceAvatar({ face, size }: { face: Face; size: number }) {
   const exportImages = useExportImages()
   return exportImages === null ? (
     <Avatar

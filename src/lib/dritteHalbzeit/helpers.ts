@@ -130,7 +130,9 @@ export function cardWeightOf(players: readonly ReportPlayer[]): number {
  * complaint. Where no breakdown came back the report cannot tell the two
  * apart, and the score alone has to do.
  */
-export function isNullnummer(player: ReportPlayer): boolean {
+export function isNullnummer(
+  player: Pick<ReportPlayer, 'points' | 'hasBreakdown' | 'didPlay'>,
+): boolean {
   return player.points <= 0 && (!player.hasBreakdown || player.didPlay)
 }
 
@@ -193,12 +195,12 @@ export function emptySlotCostOf(manager: ReportManager): number {
  * from the real one only where it scores more — which is what the
  * [league card](./perfekteElf.ts) marks as the story.
  */
-export function perfectEleven(
-  squad: readonly ReportPlayer[],
+export function perfectEleven<
+  TPlayer extends Pick<ReportPlayer, 'position' | 'points'> = ReportPlayer,
+>(
+  squad: readonly TPlayer[],
   prefer?: Formation,
-):
-  | { players: ReportPlayer[]; points: number; formation: Formation }
-  | undefined {
+): { players: TPlayer[]; points: number; formation: Formation } | undefined {
   const known = squad.filter((player) => player.position !== undefined)
   if (known.length < LINEUP_SIZE) return undefined
 
@@ -211,8 +213,7 @@ export function perfectEleven(
   if (byPosition.gk.length === 0) return undefined
 
   let best:
-    | { players: ReportPlayer[]; points: number; formation: Formation }
-    | undefined
+    { players: TPlayer[]; points: number; formation: Formation } | undefined
 
   for (const formation of FORMATIONS) {
     if (
@@ -246,7 +247,9 @@ export function perfectEleven(
   return best
 }
 
-function sortedByPoints(players: ReportPlayer[]): ReportPlayer[] {
+function sortedByPoints<TPlayer extends Pick<ReportPlayer, 'points'>>(
+  players: TPlayer[],
+): TPlayer[] {
   return [...players].sort((a, b) => b.points - a.points)
 }
 

@@ -1,6 +1,7 @@
 import {
   BigFigure,
   CAPTION,
+  FaceAvatar,
   FaceBlock,
   LineupPitch,
   StoryLine,
@@ -9,7 +10,12 @@ import {
   TRAILING,
 } from '@/components/dritte/StoryParts'
 import { cn } from '@/lib/cn'
-import type { AnyStoryPage, DuoSide } from '@/lib/story/types'
+import type {
+  AnyStoryPage,
+  DuoSide,
+  LeaderboardPage,
+  LeaderboardRow,
+} from '@/lib/story/types'
 
 /**
  * **One page of the story**, drawn from the shape its builder chose.
@@ -59,6 +65,8 @@ export function StoryPage({
   variant?: 'screen' | 'export'
 }) {
   const isExport = variant === 'export'
+  /** The one shape that has to fit ten rows under its title. */
+  const isCompact = page.shape === 'leaderboard'
 
   return (
     <article
@@ -106,11 +114,21 @@ export function StoryPage({
       />
 
       <div className="relative flex min-h-0 flex-1 flex-col px-5 pt-4">
-        <header className="shrink-0">
+        <header
+          className={cn(
+            'shrink-0',
+            // A leaderboard needs the height for its ten rows, so the tile
+            // moves beside the title rather than sitting on top of it.
+            isCompact && 'flex items-start gap-3',
+          )}
+        >
           {page.emoji !== undefined && (
             <span
               aria-hidden="true"
-              className="mb-2 flex h-11 w-11 items-center justify-center rounded-2xl text-2xl"
+              className={cn(
+                'flex shrink-0 items-center justify-center rounded-2xl',
+                isCompact ? 'mt-1 h-9 w-9 text-xl' : 'mb-2 h-11 w-11 text-2xl',
+              )}
               style={{
                 /* The glyph sits on an ink tile rather than on the field, so
                    it keeps its own contrast whichever field it lands on — and
@@ -125,32 +143,37 @@ export function StoryPage({
               {page.emoji}
             </span>
           )}
-          {page.kicker !== undefined && (
-            <p
-              className="text-sm font-medium"
-              style={{ color: 'var(--dh-dim)' }}
+          <div className="min-w-0">
+            {page.kicker !== undefined && (
+              <p
+                className="text-sm font-medium"
+                style={{ color: 'var(--dh-dim)' }}
+              >
+                {page.kicker}
+              </p>
+            )}
+            <h2
+              className="mt-1 max-w-[17ch] leading-[0.98] font-black tracking-[-0.03em]"
+              style={{
+                color: 'var(--dh-ink)',
+                fontSize: 'var(--dh-title-size)',
+              }}
             >
-              {page.kicker}
-            </p>
-          )}
-          <h2
-            className="mt-1 max-w-[17ch] leading-[0.98] font-black tracking-[-0.03em]"
-            style={{
-              color: 'var(--dh-ink)',
-              fontSize: 'var(--dh-title-size)',
-            }}
-          >
-            {page.title}
-          </h2>
-          {/* A short rule under the title, in the page's accent — the one bit
+              {page.title}
+            </h2>
+            {/* A short rule under the title, in the page's accent — the one bit
               of chrome marking where the heading ends and the figures begin.
               It is what makes the block read as a poster's masthead rather
               than as a paragraph. */}
-          <span
-            aria-hidden="true"
-            className="mt-3 block h-1 w-12 rounded-full"
-            style={{ backgroundColor: 'var(--dh-accent)' }}
-          />
+            <span
+              aria-hidden="true"
+              className={cn(
+                'block h-1 w-12 rounded-full',
+                isCompact ? 'mt-2' : 'mt-3',
+              )}
+              style={{ backgroundColor: 'var(--dh-accent)' }}
+            />
+          </div>
         </header>
 
         {/*
@@ -181,7 +204,8 @@ export function StoryPage({
         >
           <div
             className={cn(
-              'flex min-h-full flex-col py-5',
+              'flex min-h-full flex-col',
+              isCompact ? 'py-3' : 'py-5',
               // A list of links is read from the top; a figure belongs at the
               // foot of the space, where a poster puts it.
               page.shape === 'index' ? 'justify-start' : 'justify-end',
@@ -197,7 +221,10 @@ export function StoryPage({
 
         {page.note !== undefined && (
           <p
-            className="shrink-0 border-t py-3 text-sm"
+            className={cn(
+              'shrink-0 border-t text-sm',
+              isCompact ? 'py-2 leading-snug' : 'py-3',
+            )}
             style={{ borderColor: 'var(--dh-line)', color: 'var(--dh-dim)' }}
           >
             {page.note}
@@ -324,6 +351,9 @@ function Body({
           </ul>
         </div>
       )
+
+    case 'leaderboard':
+      return <Leaderboard page={page} />
 
     case 'lineup':
       return (
@@ -615,5 +645,139 @@ function Side({ side }: { side: DuoSide }) {
         )}
       </div>
     </div>
+  )
+}
+
+/**
+ * **The winner big, places two to ten small** — the
+ * [Saison-Wrapped](../../../docs/pages/saison-wrapped.md)'s one shape.
+ *
+ * The budget is a 375 × 600 viewport with the player's chrome on it: ten rows
+ * of the ordinary ranking are 520 px on their own, so the rows here are one
+ * dense line each — place, a 22 px face, the name with its manager beside it,
+ * the figure — and the line under the figure only where a row has one. The
+ * list is never cut to fit; on a phone shorter still, the body scrolls like
+ * every other page.
+ */
+function Leaderboard({ page }: { page: LeaderboardPage<string> }) {
+  const { leader } = page
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-3">
+        <span
+          className="relative shrink-0 rounded-full"
+          style={{
+            boxShadow:
+              leader.isViewer === true
+                ? '0 0 0 2px var(--dh-accent)'
+                : '0 0 0 1px var(--dh-line)',
+          }}
+        >
+          <FaceAvatar face={leader.face} size={52} />
+          <span
+            aria-hidden="true"
+            className="absolute -right-1.5 -bottom-1 text-lg leading-none"
+          >
+            🥇
+          </span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span
+            className="block truncate text-lg leading-tight font-black"
+            style={{ color: 'var(--dh-ink)' }}
+          >
+            {leader.face.name}
+          </span>
+          {leader.face.sub !== undefined && leader.face.sub !== '' && (
+            <span
+              className="line-clamp-2 block text-xs leading-snug"
+              style={{ color: 'var(--dh-dim)' }}
+            >
+              {leader.face.sub}
+            </span>
+          )}
+        </span>
+        <span className={cn('ml-auto text-right', TRAILING)}>
+          <BigFigure figure={leader.figure} size="md" />
+        </span>
+      </div>
+      {leader.secondary !== undefined && (
+        <p
+          className={cn('nums -mt-1 text-xs', CAPTION)}
+          style={{ color: 'var(--dh-dim)' }}
+        >
+          {leader.secondary}
+        </p>
+      )}
+      {page.rows.length > 0 && (
+        <ol
+          className="flex flex-col border-t"
+          style={{ borderColor: 'var(--dh-line)' }}
+        >
+          {page.rows.map((row) => (
+            <DenseRow key={row.id} row={row} />
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
+/** One place below the leader: a single line, two where it has a caption. */
+function DenseRow({ row }: { row: LeaderboardRow }) {
+  const isViewer = row.isViewer === true
+  return (
+    <li
+      className="flex items-center gap-2 py-[3px]"
+      style={
+        isViewer
+          ? {
+              boxShadow: 'inset 2px 0 0 var(--dh-accent)',
+              paddingLeft: 6,
+            }
+          : undefined
+      }
+    >
+      <span
+        className="nums w-5 shrink-0 text-right text-xs font-bold"
+        style={{ color: 'var(--dh-dim)' }}
+      >
+        {row.rank}
+      </span>
+      <span className="shrink-0">
+        <FaceAvatar face={row.face} size={22} />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[13px] leading-tight">
+        <span className="font-bold" style={{ color: 'var(--dh-ink)' }}>
+          {row.face.name}
+        </span>
+        {row.face.sub !== undefined && row.face.sub !== '' && (
+          <span style={{ color: 'var(--dh-dim)' }}> · {row.face.sub}</span>
+        )}
+      </span>
+      <span className="ml-auto max-w-[55%] shrink-0 text-right leading-tight">
+        <span
+          className="nums block text-[13px] font-bold whitespace-nowrap"
+          style={{
+            color:
+              row.tone === 'positive'
+                ? 'var(--dh-win)'
+                : row.tone === 'negative'
+                  ? 'var(--dh-loss)'
+                  : 'var(--dh-ink)',
+          }}
+        >
+          {row.value}
+        </span>
+        {row.secondary !== undefined && (
+          <span
+            className="nums block truncate text-[11px]"
+            style={{ color: 'var(--dh-dim)' }}
+          >
+            {row.secondary}
+          </span>
+        )}
+      </span>
+    </li>
   )
 }

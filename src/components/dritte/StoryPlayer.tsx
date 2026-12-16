@@ -5,7 +5,11 @@ import { useEffect, useRef, useState } from 'react'
 import { ShareButton } from '@/components/dritte/ShareButton'
 import { StoryPage } from '@/components/dritte/StoryPage'
 import { cn } from '@/lib/cn'
-import { DRITTE_HALBZEIT, type StoryIdentity } from '@/lib/story/identity'
+import {
+  dayLabel,
+  DRITTE_HALBZEIT,
+  type StoryIdentity,
+} from '@/lib/story/identity'
 import { alleKarten } from '@/lib/story/order'
 import type { AnyStoryPage } from '@/lib/story/types'
 
@@ -126,7 +130,7 @@ export function StoryPlayer({
           className="fixed inset-0 z-50 flex flex-col bg-black data-[state=open]:animate-fade-in"
         >
           <Dialog.Title className="sr-only">
-            {story.name} — {day}. Spieltag
+            {story.name} — {dayLabel(story, day)}
           </Dialog.Title>
           <Story
             pages={pages}

@@ -54,10 +54,16 @@ export function shareFileName({
   leagueName,
   pageTitle,
   story = 'dritte-halbzeit',
+  dayPart,
 }: {
   day: number
   leagueName?: string
   pageTitle: string
+  /**
+   * The matchday as the file name spells it. Defaults to `11-spieltag`; the
+   * [Saison-Wrapped](../story/identity.ts) hands in `bis-spieltag-11`.
+   */
+  dayPart?: string
   /**
    * Which story the card came out of, as the file name's first word. Defaults
    * to the report, because it was the only story when this was written and the
@@ -68,7 +74,7 @@ export function shareFileName({
   const parts = [
     story,
     leagueName === undefined ? '' : slug(leagueName),
-    `${String(day)}-spieltag`,
+    dayPart ?? `${String(day)}-spieltag`,
     slug(pageTitle),
   ].filter((part) => part !== '')
   return `${parts.join('-')}.png`
@@ -123,6 +129,8 @@ function facesOf(page: AnyStoryPage): Face[] {
       return [page.left.face, page.right.face]
     case 'rank':
       return page.rows.map((row) => row.face)
+    case 'leaderboard':
+      return [page.leader.face, ...page.rows.map((row) => row.face)]
     case 'tally':
       return page.worst === undefined ? [] : [page.worst.face]
     case 'finale':
@@ -176,6 +184,13 @@ export function freezePage<TPage extends AnyStoryPage>(page: TPage): TPage {
     case 'lineup': {
       const figure = freezeFigure(page.figure)
       return figure === page.figure ? page : { ...page, figure }
+    }
+    // Ten rows at most, so it never needs the cap a ranking does.
+    case 'leaderboard': {
+      const figure = freezeFigure(page.leader.figure)
+      return figure === page.leader.figure
+        ? page
+        : { ...page, leader: { ...page.leader, figure } }
     }
     case 'rank': {
       const capped = capRows(page)

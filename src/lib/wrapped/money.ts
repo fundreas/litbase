@@ -1,0 +1,481 @@
+import { money } from '@/lib/format'
+import {
+  byScore,
+  counted,
+  leaderboard,
+  managersById,
+  moneyDeltaLabel,
+  namesLabel,
+  playerFace,
+  pointsLabel,
+  seasonDeals,
+  type Entry,
+} from '@/lib/wrapped/helpers'
+import type {
+  WrappedBuilder,
+  WrappedDeal,
+  WrappedInput,
+} from '@/lib/wrapped/types'
+
+/**
+ * **The money cards** — what the market made and cost, out of every
+ * manager's own transfer log.
+ *
+ * All of them drop out when the logs did not answer (`hasDeals: false`): a
+ * season without the money is not a season in which nobody traded.
+ */
+
+/** A sale, closed against the same manager's last purchase of the player. */
+interface ClosedSale {
+  sale: WrappedDeal
+  purchase: WrappedDeal
+  profit: number
+}
+
+/**
+ * Every sale of the season with a known purchase price. A player dealt out
+ * when the manager joined was never bought, so his sale has nothing to stand
+ * against — it is left out, as on the report's *Transferbilanz*.
+ */
+function closedSales(input: WrappedInput): ClosedSale[] {
+  const season = new Set(seasonDeals(input))
+  const result: ClosedSale[] = []
+  input.deals.forEach((deal, index) => {
+    if (deal.direction !== 'sold' || !season.has(deal)) return
+    const purchase = input.deals
+      .slice(0, index)
+      .reverse()
+      .find(
+        (older) =>
+          older.direction === 'bought' &&
+          older.managerId === deal.managerId &&
+          older.playerId === deal.playerId,
+      )
+    if (purchase === undefined) return
+    result.push({ sale: deal, purchase, profit: deal.price - purchase.price })
+  })
+  return result
+}
+
+function saleEntry(input: WrappedInput, closed: ClosedSale): Entry | undefined {
+  const manager = managersById(input).get(closed.sale.managerId)
+  if (manager === undefined) return undefined
+  return {
+    id: `${closed.sale.managerId}-${closed.sale.playerId}-${closed.sale.at}`,
+    face: playerFace(
+      {
+        name: closed.sale.playerName,
+        ...(closed.sale.image === undefined
+          ? {}
+          : { image: closed.sale.image }),
+        ...(closed.sale.teamId === undefined
+          ? {}
+          : { teamId: closed.sale.teamId }),
+      },
+      input,
+      manager.name,
+    ),
+    score: closed.profit,
+    value: moneyDeltaLabel(closed.profit),
+    secondary: `${money(closed.purchase.price)} → ${money(closed.sale.price)}`,
+    isViewer: manager.isViewer,
+    tone: closed.profit >= 0 ? 'positive' : 'negative',
+  }
+}
+
+const moneyFigure = (caption: string) => (entry: Entry) => ({
+  value: entry.score,
+  format: 'moneyDelta' as const,
+  caption,
+})
+
+/** **Größte Transfergewinne** — realised profit, best deal first. */
+export const transfergewinne: WrappedBuilder = (input) => {
+  if (!input.hasDeals) return null
+  const entries = closedSales(input)
+    .filter((closed) => closed.profit > 0)
+    .map((closed) => saleEntry(input, closed))
+    .filter((entry): entry is Entry => entry !== undefined)
+    .sort(byScore())
+  return leaderboard(
+    {
+      id: 'transfergewinne',
+      emoji: '🤑',
+      title: 'Die Börsenhaie',
+      kicker: 'Die größten Transfergewinne der Saison',
+      tone: 'lager',
+      group: 'money',
+      note: 'Verkaufspreis minus das, was derselbe Manager bezahlt hatte.',
+    },
+    entries,
+    { figure: moneyFigure('Gewinn mit einem Spieler') },
+  )
+}
+
+/** **Größte Transferverluste** — the same, worst deal first. */
+export const transferverluste: WrappedBuilder = (input) => {
+  if (!input.hasDeals) return null
+  const entries = closedSales(input)
+    .filter((closed) => closed.profit < 0)
+    .map((closed) => saleEntry(input, closed))
+    .filter((entry): entry is Entry => entry !== undefined)
+    .map((entry) => ({ ...entry, score: -entry.score }))
+    .sort(byScore())
+  return leaderboard(
+    {
+      id: 'transferverluste',
+      emoji: '📉',
+      title: 'Teuer gekauft, billig vertickt',
+      kicker: 'Die größten Transferverluste der Saison',
+      tone: 'rust',
+      group: 'money',
+      note: 'Verkaufspreis minus das, was derselbe Manager bezahlt hatte.',
+    },
+    entries,
+    {
+      figure: (entry) => ({
+        value: -entry.score,
+        format: 'moneyDelta',
+        caption: 'Verlust mit einem Spieler',
+      }),
+    },
+  )
+}
+
+/** **Größte Überzahlungen** — fee above the market value on the day. */
+export const ueberzahlungen: WrappedBuilder = (input) => {
+  if (!input.hasDeals) return null
+  const byId = managersById(input)
+  const entries: Entry[] = []
+  for (const deal of seasonDeals(input)) {
+    if (deal.direction !== 'bought' || deal.marketValue === undefined) continue
+    const over = deal.price - deal.marketValue
+    const manager = byId.get(deal.managerId)
+    if (over <= 0 || manager === undefined || deal.marketValue <= 0) continue
+    entries.push({
+      id: `${deal.managerId}-${deal.playerId}-${deal.at}`,
+      face: playerFace(
+        {
+          name: deal.playerName,
+          ...(deal.image === undefined ? {} : { image: deal.image }),
+          ...(deal.teamId === undefined ? {} : { teamId: deal.teamId }),
+        },
+        input,
+        manager.name,
+      ),
+      score: over,
+      value: moneyDeltaLabel(over),
+      secondary: `${money(deal.price)} bei ${money(deal.marketValue)} Marktwert`,
+      isViewer: manager.isViewer,
+      tone: 'negative',
+    })
+  }
+  return leaderboard(
+    {
+      id: 'ueberzahlungen',
+      emoji: '🧾',
+      title: 'Koste es, was es wolle',
+      kicker: 'Am meisten über dem Marktwert bezahlt',
+      tone: 'lager',
+      group: 'money',
+      note: 'Ablöse minus Marktwert am Tag des Kaufs.',
+    },
+    entries.sort(byScore()),
+    { figure: moneyFigure('über dem Marktwert') },
+  )
+}
+
+/* -------------------------------------------------------------------------- */
+/* What a purchase then earned                                                */
+/* -------------------------------------------------------------------------- */
+
+/** A purchase of the season, with what the buyer got out of it. */
+interface Return {
+  deal: WrappedDeal
+  /** Points the player scored while the buyer fielded him. */
+  points: number
+  /** How often the buyer fielded him. */
+  appearances: number
+  /** Matchdays the buyer held him on, fielded or not. */
+  heldDays: number
+  /** Every manager who fielded him this season, the buyer first. */
+  users: string[]
+}
+
+/**
+ * **Every purchase, followed to the buyer's next sale of the player** — or to
+ * the cutoff — and the points he scored for the buyer in between.
+ *
+ * A matchday belongs to the purchase when it kicked off after the deal and
+ * before the sale. Where the schedule gave no kick-off the matchday is placed
+ * by whether the buyer's squad held him that day, which is the same answer
+ * for every deal not reversed within one week.
+ */
+function returns(input: WrappedInput): Return[] {
+  const byId = managersById(input)
+  const fieldedBy = new Map<string, string[]>()
+  for (const day of input.days) {
+    for (const [managerId, squad] of day.squads) {
+      for (const player of squad.fielded) {
+        const list = fieldedBy.get(player.id) ?? []
+        if (!list.includes(managerId)) list.push(managerId)
+        fieldedBy.set(player.id, list)
+      }
+    }
+  }
+
+  const result: Return[] = []
+  for (const deal of seasonDeals(input)) {
+    if (deal.direction !== 'bought') continue
+    const sale = input.deals.find(
+      (later) =>
+        later.direction === 'sold' &&
+        later.managerId === deal.managerId &&
+        later.playerId === deal.playerId &&
+        later.at > deal.at,
+    )
+    let points = 0
+    let appearances = 0
+    let heldDays = 0
+    for (const day of input.days) {
+      if (day.kickoff !== undefined) {
+        if (day.kickoff <= deal.at) continue
+        if (sale !== undefined && day.kickoff >= sale.at) continue
+      }
+      const squad = day.squads.get(deal.managerId)
+      if (squad === undefined) continue
+      const fielded = squad.fielded.find(
+        (player) => player.id === deal.playerId,
+      )
+      const held =
+        fielded !== undefined ||
+        squad.bench.some((player) => player.id === deal.playerId)
+      if (!held) continue
+      heldDays += 1
+      if (fielded !== undefined) {
+        points += fielded.points
+        appearances += 1
+      }
+    }
+    const users = [
+      deal.managerId,
+      ...(fieldedBy.get(deal.playerId) ?? []).filter(
+        (managerId) => managerId !== deal.managerId,
+      ),
+    ]
+      .map((managerId) => byId.get(managerId)?.name)
+      .filter((name): name is string => name !== undefined)
+    result.push({ deal, points, appearances, heldDays, users })
+  }
+  return result
+}
+
+/** Fees below this are too small to be anybody's flop. */
+export const FLOP_MIN_FEE = 3_000_000
+
+/** …and below this too small to divide by: a free player is not a bargain, he is a rounding error. */
+export const BARGAIN_MIN_FEE = 500_000
+
+function returnFace(input: WrappedInput, entry: Return) {
+  return playerFace(
+    {
+      name: entry.deal.playerName,
+      ...(entry.deal.image === undefined ? {} : { image: entry.deal.image }),
+      ...(entry.deal.teamId === undefined ? {} : { teamId: entry.deal.teamId }),
+    },
+    input,
+    namesLabel(entry.users),
+  )
+}
+
+/**
+ * **Teuerste Flops** — euros paid per point the player then scored for the
+ * buyer. A purchase that returned nothing at all is the worst there is and
+ * ranks above every finite price per point, the dearer one first.
+ */
+export const teuersteFlops: WrappedBuilder = (input) => {
+  if (!input.hasDeals) return null
+  const byId = managersById(input)
+  const candidates: Array<{ entry: Entry; own: Return }> = []
+  for (const own of returns(input)) {
+    if (own.deal.price < FLOP_MIN_FEE || own.heldDays === 0) continue
+    const perPoint =
+      own.points > 0 ? own.deal.price / own.points : Number.POSITIVE_INFINITY
+    candidates.push({
+      own,
+      entry: {
+        id: `${own.deal.managerId}-${own.deal.playerId}-${own.deal.at}`,
+        face: returnFace(input, own),
+        score: perPoint,
+        value:
+          own.points > 0
+            ? `${money(perPoint)}/Pkt`
+            : pointsLabel(Math.max(0, own.points)),
+        secondary: `${money(own.deal.price)} · ${pointsLabel(own.points)} in ${counted(own.appearances, { one: 'Einsatz', many: 'Einsätzen' })}`,
+        isViewer: byId.get(own.deal.managerId)?.isViewer === true,
+        tone: 'negative',
+      },
+    })
+  }
+  // Infinity − Infinity is NaN, so the order is spelled out: per point first,
+  // and two purchases that returned nothing go dearer first.
+  candidates.sort((left, right) =>
+    left.entry.score === right.entry.score
+      ? right.own.deal.price - left.own.deal.price
+      : right.entry.score > left.entry.score
+        ? 1
+        : -1,
+  )
+  const feeOf = new Map(
+    candidates.map(({ entry, own }) => [entry.id, own.deal.price]),
+  )
+  return leaderboard(
+    {
+      id: 'teuerste-flops',
+      emoji: '💸',
+      title: 'Die teuersten Flops',
+      kicker: 'Euro pro Punkt, den der Einkauf danach brachte',
+      tone: 'rust',
+      group: 'money',
+      note: `Käufe ab ${money(FLOP_MIN_FEE)}; gezählt nur die Punkte in der Startelf des Käufers.`,
+    },
+    candidates.map(({ entry }) => entry),
+    {
+      figure: (entry) =>
+        entry.score === Number.POSITIVE_INFINITY
+          ? {
+              value: feeOf.get(entry.id) ?? 0,
+              format: 'money',
+              caption: 'für keinen einzigen Punkt',
+            }
+          : { value: entry.score, format: 'money', caption: 'pro Punkt' },
+    },
+  )
+}
+
+/** **Schnäppchen** — points per million paid, the mirror of the flops. */
+export const schnaeppchen: WrappedBuilder = (input) => {
+  if (!input.hasDeals) return null
+  const byId = managersById(input)
+  const entries: Entry[] = []
+  for (const entry of returns(input)) {
+    if (entry.deal.price < BARGAIN_MIN_FEE || entry.points <= 0) continue
+    const perMillion = entry.points / (entry.deal.price / 1_000_000)
+    entries.push({
+      id: `${entry.deal.managerId}-${entry.deal.playerId}-${entry.deal.at}`,
+      face: returnFace(input, entry),
+      score: perMillion,
+      value: `${perMillion.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Pkt/Mio.`,
+      secondary: `${money(entry.deal.price)} · ${pointsLabel(entry.points)}`,
+      isViewer: byId.get(entry.deal.managerId)?.isViewer === true,
+      tone: 'positive',
+    })
+  }
+  return leaderboard(
+    {
+      id: 'schnaeppchen',
+      emoji: '🏷️',
+      title: 'Die Schnäppchen',
+      kicker: 'Punkte pro Million Ablöse',
+      tone: 'lager',
+      group: 'money',
+      note: `Käufe ab ${money(BARGAIN_MIN_FEE)}; gezählt nur die Punkte in der Startelf des Käufers.`,
+    },
+    entries.sort(byScore()),
+    {
+      figure: (entry) => ({
+        value: Math.round(entry.score),
+        format: 'plain',
+        caption: 'Punkte pro Million',
+      }),
+    },
+  )
+}
+
+/**
+ * **Der Wanderpokal** — the players who passed through the most hands: every
+ * manager who held him on a matchday, or bought him, this season.
+ */
+export const wanderpokal: WrappedBuilder = (input) => {
+  const byId = managersById(input)
+  /** player id → owners in the order they first had him. */
+  const owners = new Map<
+    string,
+    {
+      order: Array<{ id: string; at: string }>
+      name: string
+      image?: string
+      teamId?: string
+    }
+  >()
+  const note = (
+    playerId: string,
+    managerId: string,
+    at: string,
+    player: { name: string; image?: string; teamId?: string },
+  ) => {
+    const entry = owners.get(playerId) ?? { order: [], ...player }
+    if (!entry.order.some((owner) => owner.id === managerId)) {
+      entry.order.push({ id: managerId, at })
+    }
+    owners.set(playerId, entry)
+  }
+  for (const day of input.days) {
+    // Before the first deal of the day: a held player was had by kick-off.
+    const at = day.kickoff ?? `day-${String(day.day).padStart(3, '0')}`
+    for (const [managerId, squad] of day.squads) {
+      for (const player of [...squad.fielded, ...squad.bench]) {
+        note(player.id, managerId, at, player)
+      }
+    }
+  }
+  for (const deal of seasonDeals(input)) {
+    if (deal.direction !== 'bought') continue
+    note(deal.playerId, deal.managerId, deal.at, {
+      name: deal.playerName,
+      ...(deal.image === undefined ? {} : { image: deal.image }),
+      ...(deal.teamId === undefined ? {} : { teamId: deal.teamId }),
+    })
+  }
+  const entries: Entry[] = []
+  for (const [playerId, entry] of owners) {
+    const ordered = [...entry.order]
+      .sort((left, right) => left.at.localeCompare(right.at))
+      .map((owner) => byId.get(owner.id))
+      .filter((manager) => manager !== undefined)
+    if (ordered.length < 2) continue
+    entries.push({
+      id: playerId,
+      face: playerFace(
+        entry,
+        input,
+        ordered.map((manager) => manager.name).join(' → '),
+      ),
+      score: ordered.length,
+      value: `${String(ordered.length)} Besitzer`,
+      isViewer: ordered.some((manager) => manager.isViewer),
+    })
+  }
+  entries.sort(
+    byScore((left, right) => left.face.name.localeCompare(right.face.name)),
+  )
+  return leaderboard(
+    {
+      id: 'wanderpokal',
+      emoji: '🏆',
+      title: 'Der Wanderpokal',
+      kicker: 'Durch die meisten Hände gegangen',
+      tone: 'lager',
+      group: 'money',
+      note: 'Jeder Manager, der ihn in dieser Saison im Kader hatte.',
+    },
+    entries,
+    {
+      figure: (entry) => ({
+        value: entry.score,
+        format: 'plain',
+        caption: 'Manager hatten ihn',
+      }),
+    },
+  )
+}

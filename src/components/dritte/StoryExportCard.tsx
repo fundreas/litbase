@@ -1,7 +1,11 @@
 import { ExportImagesProvider } from '@/components/dritte/ExportAvatar'
 import type { ExportImages } from '@/components/dritte/exportImages'
 import { StoryPage } from '@/components/dritte/StoryPage'
-import { DRITTE_HALBZEIT, type StoryIdentity } from '@/lib/story/identity'
+import {
+  dayLabel,
+  DRITTE_HALBZEIT,
+  type StoryIdentity,
+} from '@/lib/story/identity'
 import type { AnyStoryPage } from '@/lib/story/types'
 
 /**
@@ -112,7 +116,7 @@ function Footer({
       <span style={{ color: 'var(--dh-ink)' }}>{story.name}</span>
       <span className="nums min-w-0 truncate text-right">
         {leagueName === undefined ? '' : `${leagueName} · `}
-        {day}. Spieltag
+        {dayLabel(story, day)}
       </span>
     </div>
   )

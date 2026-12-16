@@ -8,7 +8,11 @@ import {
   shareToast,
   type ShareOutcome,
 } from '@/lib/dritteHalbzeit/share'
-import { DRITTE_HALBZEIT, type StoryIdentity } from '@/lib/story/identity'
+import {
+  dayLabel,
+  DRITTE_HALBZEIT,
+  type StoryIdentity,
+} from '@/lib/story/identity'
 import type { AnyStoryPage } from '@/lib/story/types'
 
 /**
@@ -157,7 +161,7 @@ export function ShareButton({
     setSharing(true)
     void handOver(
       file,
-      `${story.name} — ${page.title}, ${String(day)}. Spieltag`,
+      `${story.name} — ${page.title}, ${dayLabel(story, day)}`,
     )
       .then((outcome) => {
         say(shareToast(outcome))

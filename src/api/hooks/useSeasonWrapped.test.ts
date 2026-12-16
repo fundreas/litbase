@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  assembleWrapped,
+  type AssembleWrappedArgs,
+} from '@/api/hooks/useSeasonWrapped'
+import type {
+  ManagerTransfersResponse,
+  PlayerCenterResponse,
+  RankingResponse,
+  RankingUser,
+  TeamcenterResponse,
+} from '@/api/types'
+
+/**
+ * The wire → the wrapped's input. The fan-out itself is React Query; what
+ * can go wrong silently is the mapping, so that is what is pinned here.
+ */
+
+const NAMES = new Map<number, string>([
+  [1, 'Goal (Striker)'],
+  [2, 'Foul committed'],
+  [-1, 'Eingewechselt'],
+  [-3, 'Starting 11'],
+  [-2, 'Ausgewechselt'],
+])
+
+function user(id: string, extra: Partial<RankingUser> = {}): RankingUser {
+  return {
+    i: id,
+    n: id.toUpperCase(),
+    sp: 100,
+    spl: 1,
+    mdp: 50,
+    mdpl: 1,
+    tv: 1,
+    ...extra,
+  }
+}
+
+function args(
+  overrides: Partial<AssembleWrappedArgs> = {},
+): AssembleWrappedArgs {
+  const standings: Record<number, RankingResponse> = {
+    // Matchday 1: before the league existed — no `sp` for anybody.
+    1: {
+      ti: 'L',
+      cpi: '1',
+      us: [
+        { ...user('a'), sp: undefined as unknown as number },
+        { ...user('b'), sp: undefined as unknown as number },
+      ],
+    },
+    // Matchday 2: only `a` had joined.
+    2: {
+      ti: 'L',
+      cpi: '1',
+      us: [
+        user('a', { mdp: 70 }),
+        { ...user('b'), sp: undefined as unknown as number },
+      ],
+    },
+    3: { ti: 'L', cpi: '1', us: [user('a'), user('b', { mdp: 20 })] },
+  }
+  const squads: Record<string, TeamcenterResponse> = {
+    'a-2': {
+      lp: [
+        { i: 'p1', n: 'Kane', tid: '1', p: 40, pos: 4 },
+        { i: 'p2', n: 'Joker', tid: '1', p: 0 },
+      ],
+      nlp: [{ i: 'p3', n: 'Bank', tid: '2', p: 7 }],
+    },
+    'a-3': { lp: [{ i: 'p1', n: 'Kane', tid: '1', p: 10, pos: 4 }] },
+    'b-3': { lp: [{ i: 'p4', n: 'Neu', tid: '2', p: 20 }] },
+  }
+  const breakdowns: Record<string, PlayerCenterResponse> = {
+    'p1-2': {
+      i: 'p1',
+      n: 'Kane',
+      events: [
+        { eti: -3, p: 0, mt: 0 },
+        { eti: 1, p: 30, mt: 10, ei: '1' },
+        { eti: 1, p: 30, mt: 50, ei: '2' },
+        { eti: 2, p: -5, mt: 60, ei: '3' },
+        { eti: -2, p: 0, mt: 75 },
+      ],
+    } as PlayerCenterResponse,
+    'p2-2': {
+      i: 'p2',
+      n: 'Joker',
+      events: [{ eti: -1, p: 0, mt: 80 }],
+    } as PlayerCenterResponse,
+  }
+  const logs: Record<string, ManagerTransfersResponse> = {
+    a: {
+      u: 'a',
+      it: [
+        {
+          pi: 'p1',
+          pn: 'Kane',
+          tty: 1,
+          trp: 5_000_000,
+          dt: '2026-08-01T10:00:00Z',
+        },
+        {
+          pi: 'p9',
+          pn: 'Spät',
+          tty: 1,
+          trp: 1_000_000,
+          dt: '2026-12-31T10:00:00Z',
+        },
+      ],
+    },
+  }
+  return {
+    upToDay: 3,
+    leagueId: 'l',
+    viewerId: 'a',
+    isDuelMode: false,
+    days: [1, 2, 3],
+    kickoffs: new Map([[2, '2026-09-01T13:30:00Z']]),
+    managerIds: ['a', 'b'],
+    present: [
+      { day: 2, managerId: 'a' },
+      { day: 3, managerId: 'a' },
+      { day: 3, managerId: 'b' },
+    ],
+    standing: (day) => standings[day],
+    squad: (managerId, day) => squads[`${managerId}-${String(day)}`],
+    breakdown: (playerId, day) => breakdowns[`${playerId}-${String(day)}`],
+    file: () => undefined,
+    transferLog: (managerId) => logs[managerId],
+    marketValues: () => undefined,
+    currentSquad: () => undefined,
+    eventNames: NAMES,
+    teams: new Map(),
+    seasonStart: '2026-07-01T00:00:00Z',
+    cutoff: '2026-12-01T00:00:00Z',
+    ...overrides,
+  }
+}
+
+describe('assembleWrapped', () => {
+  const input = assembleWrapped(args())
+
+  it('skips a matchday before the league existed, and a manager before they joined', () => {
+    expect(input.days.map((day) => day.day)).toEqual([2, 3])
+    expect([...(input.days[0]?.squads.keys() ?? [])]).toEqual(['a'])
+    expect(input.days[0]?.table.map((line) => line.managerId)).toEqual(['a'])
+    expect([...(input.days[1]?.squads.keys() ?? [])]).toEqual(['a', 'b'])
+  })
+
+  it('counts the breakdown, and reads minutes off the substitutions', () => {
+    const kane = input.days[0]?.squads.get('a')?.fielded[0]
+    expect(kane?.counts).toEqual({ goal: 2, foul: 1 })
+    expect(kane?.minutes).toBe(75)
+    expect(kane?.didPlay).toBe(true)
+    expect(kane?.position).toBe('fwd')
+
+    const joker = input.days[0]?.squads.get('a')?.fielded[1]
+    expect(joker?.minutes).toBe(10)
+    expect(joker?.didPlay).toBe(true)
+  })
+
+  it('prefers the pointcast minutes where the file has the player', () => {
+    const timed = assembleWrapped(
+      args({
+        file: (day) =>
+          day === 2
+            ? {
+                day: 2,
+                players: [],
+                byPosition: {
+                  gk: [],
+                  def: [],
+                  mid: [
+                    {
+                      id: 'p3',
+                      lastName: 'Bank',
+                      teamId: '2',
+                      position: 'mid',
+                      points: 7,
+                      minutesPlayed: 12,
+                      goals: 0,
+                      assists: 0,
+                      isInjured: false,
+                    },
+                  ],
+                  fwd: [
+                    {
+                      id: 'p1',
+                      lastName: 'Kane',
+                      teamId: '1',
+                      position: 'fwd',
+                      points: 40,
+                      minutesPlayed: 93,
+                      goals: 0,
+                      assists: 0,
+                      isInjured: false,
+                    },
+                  ],
+                },
+              }
+            : undefined,
+      }),
+    )
+    const own = timed.days[0]?.squads.get('a')
+    expect(own?.fielded[0]?.minutes).toBe(93)
+    // A bench player gets his position from the file, but no minutes: only
+    // the eleven counts.
+    expect(own?.bench[0]?.position).toBe('mid')
+    expect(own?.bench[0]?.minutes).toBeUndefined()
+  })
+
+  it('keeps the matchday points as settled, and the deals up to the cutoff', () => {
+    expect(input.days[0]?.squads.get('a')?.points).toBe(70)
+    expect(input.deals.map((deal) => deal.playerId)).toEqual(['p1'])
+    expect(input.hasDeals).toBe(true)
+    expect(input.managers.find((manager) => manager.id === 'a')?.isViewer).toBe(
+      true,
+    )
+  })
+})
