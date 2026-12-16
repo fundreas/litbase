@@ -57,6 +57,16 @@ the button is disabled and the line under it says when it opens.
 The card wears **`lager`**, the light field — the report is `grass`, the
 Vorglühen `night` — so the three stories never look alike.
 
+### Not before 21 December 2026, 18:00 CET
+
+The card has a release date —
+[`WRAPPED_RELEASE`](../../src/lib/wrapped/release.ts), Monday 21 December 2026
+at 18:00 CET. **Before it the card is not drawn at all**: no locked button, no
+date, nothing that gives the feature away. From that moment it is simply
+there, and a page that is open when the moment comes gets it within half a
+minute. The check reads the app's [clock](../../src/lib/clock.ts), so
+`VITE_NOW=2026-12-21T18:00:00+01:00 npm run dev` shows it early.
+
 ### The running state is not in the URL
 
 The opposite of the report's `?play=1`, on purpose. Nothing links into the

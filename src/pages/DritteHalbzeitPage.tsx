@@ -21,7 +21,9 @@ import { useActiveLeague } from '@/league/useActiveLeague'
 import { buildReport } from '@/lib/dritteHalbzeit/report'
 import { weekdayDate } from '@/lib/format'
 import { SAISON_WRAPPED, VORGLUEHEN } from '@/lib/story/identity'
+import { useTick } from '@/lib/useTick'
 import { wrappedCutoff } from '@/lib/wrapped/cutoff'
+import { isWrappedReleased } from '@/lib/wrapped/release'
 import { buildWrapped } from '@/lib/wrapped/wrapped'
 
 /**
@@ -154,6 +156,16 @@ export function DritteHalbzeitPage() {
    * heading it is not about.
    */
   const [wrapped, setWrapped] = useState<{ day: number; upTo: number }>()
+
+  /**
+   * **The wrapped has a release date**, and until then its card is not drawn
+   * — see [`release.ts`](../lib/wrapped/release.ts). The tick is what opens
+   * it for a reader who has the page up when the moment comes, and it stops
+   * once it has.
+   */
+  const isWrappedOpen = isWrappedReleased(
+    useTick(isWrappedReleased() ? null : 30_000),
+  )
   const wrappedUpTo =
     wrapped !== undefined && wrapped.day === selectedDay
       ? wrapped.upTo
@@ -274,35 +286,36 @@ export function DritteHalbzeitPage() {
           }}
         />
       )
-    const seasonArea =
-      !isPeek && wrappedUpTo !== undefined && season.isError ? (
-        <ErrorState
-          error={season.error}
-          onRetry={() => {
-            season.refetch()
-          }}
-        />
-      ) : !isPeek && wrappedUpTo !== undefined && season.isPending ? (
-        <Progress
-          label={`Die Saison bis Spieltag ${String(wrappedUpTo)} wird ausgewertet`}
-          done={season.progress.done}
-          total={season.progress.total}
-        />
-      ) : (
-        <SeasonCard
-          upTo={upTo}
-          firstMatchday={schedule.data?.matchdays[0]}
-          isEmpty={
-            !isPeek &&
-            wrappedUpTo !== undefined &&
-            seasonStory !== undefined &&
-            seasonStory.pages.length === 0
-          }
-          onStart={() => {
-            if (!isPeek && upTo !== undefined) setWrapped({ day, upTo })
-          }}
-        />
-      )
+    const seasonArea = !isWrappedOpen ? null : !isPeek &&
+      wrappedUpTo !== undefined &&
+      season.isError ? (
+      <ErrorState
+        error={season.error}
+        onRetry={() => {
+          season.refetch()
+        }}
+      />
+    ) : !isPeek && wrappedUpTo !== undefined && season.isPending ? (
+      <Progress
+        label={`Die Saison bis Spieltag ${String(wrappedUpTo)} wird ausgewertet`}
+        done={season.progress.done}
+        total={season.progress.total}
+      />
+    ) : (
+      <SeasonCard
+        upTo={upTo}
+        firstMatchday={schedule.data?.matchdays[0]}
+        isEmpty={
+          !isPeek &&
+          wrappedUpTo !== undefined &&
+          seasonStory !== undefined &&
+          seasonStory.pages.length === 0
+        }
+        onStart={() => {
+          if (!isPeek && upTo !== undefined) setWrapped({ day, upTo })
+        }}
+      />
+    )
     return (
       <div className="flex flex-col gap-4">
         {reportArea}
