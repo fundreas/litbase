@@ -44,7 +44,6 @@ rule and its ranking — and the wire mapping against captured shapes in
   │ Die ganze Liga bis Spieltag 14: …          │
   ├────────────────────────────────────────────┤
   │        ▶  Saison-Wrapped starten           │
-  │ Lädt die ganze Saison — das dauert …       │
   └────────────────────────────────────────────┘
 ```
 

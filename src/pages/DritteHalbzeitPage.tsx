@@ -636,11 +636,7 @@ function SeasonCard({
           <p className="text-center text-xs text-muted">
             Bis Spieltag {upTo} gibt es noch zu wenig zu erzählen.
           </p>
-        ) : (
-          <p className="text-center text-xs text-muted">
-            Lädt die ganze Saison — das dauert ein paar Sekunden.
-          </p>
-        )}
+        ) : null}
       </div>
     </Card>
   )
