@@ -177,6 +177,35 @@ single most important thing to know about this API:
 | `429` | Rate limited |
 | `500` | Often a *permanent validation error*: `PasswordTooWeak`, `NotFound`, and all three bid refusals. Retrying will not help |
 
+### The rate limit: 1,200 requests a minute, then 60 seconds out
+
+Kickbase documents none of this; it was probed on 2026-12-16 with a test
+account against `api.kickbase.com` directly, on
+`/v4/leagues/{l}/playercenter/{p}?dayNumber=N`.
+
+| Run | Result |
+| --- | ------ |
+| six in parallel, as fast as they answer (≈ 130/s) | `429` after **1,197** answers, at 9 s |
+| 40/s, paced | `429` after **1,200** answers, at 30 s |
+| 15/s, paced, for 150 s | 2,266 answers, **no `429`** |
+
+So the budget is **1,200 requests in a rolling minute** — 20 a second,
+sustained — and how fast they are spent does not matter. The limit is
+**Cloudflare's, in front of the API**, not Kickbase's own: the `429` is
+Cloudflare's *Error 1015* as JSON (`title`, `detail`, `error_code` — **no
+`err`/`errMsg`**) with **`Retry-After: 60`**. The block is the full sixty
+seconds: a request every five seconds was refused throughout and answered
+`200` at 61 s, and asking while blocked did not extend it. No
+`RateLimit-*` header announces the budget beforehand; the first sign is the
+`429`.
+
+**Not probed: what the budget is counted per.** A Cloudflare rule of this kind
+usually counts per client IP. If so, everybody who reaches Kickbase through
+the app's [own proxy](../infrastructure.md) shares one budget, and one
+reader's [Saison-Wrapped](../pages/saison-wrapped.md) — about 1,900 requests
+in a ten-manager league — locks all of them out for a minute. It could also
+be per token; telling the two apart needs a second IP or a second account.
+
 Error names seen so far, all mapped to German copy in
 [`errors.ts`](../../src/api/errors.ts):
 
