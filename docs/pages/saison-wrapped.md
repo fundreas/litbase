@@ -81,8 +81,8 @@ matches. **Nothing is fetched before the tap.**
 
 ## The cards
 
-Every card is a ranking: **place one big, then the rest of the top ten as one
-dense line each**. Where a card ranks players, each row names the manager or
+Every card is a ranking of up to **twenty**: **place one on a stage, places two
+and three as medal tiles, everybody else one dense line each**. Where a card ranks players, each row names the manager or
 managers involved. The reader's row is marked wherever it appears.
 
 There is **no selection and no cap** — unlike the two matchday stories, every
@@ -144,23 +144,33 @@ had a squad that day, ties sharing a place. These are the report's
 **One new page shape, `leaderboard`**
 ([`LeaderboardPage`](../../src/lib/story/types.ts)), drawn in
 [`StoryPage.tsx`](../../src/components/dritte/StoryPage.tsx) and therefore in
-the shared PNG too. Neither existing shape could carry a top ten:
+the shared PNG too. Neither existing shape could carry a long ranking:
 
 - a `rank` row is a 36 px face and two lines — about 52 px — so ten of them are
   520 px on their own and scroll on any phone;
 - a `stat` page's `runnersUp` are the same rows again under a figure.
 
-So the leader gets a 52 px face with a 🥇, the name, the line under it and the
-big figure (counting up), and places two to ten are **one dense line each**:
-place, a 22 px face, the name with its manager beside it, the figure, and a
-small second line only where a row has one. The masthead goes compact on this
-shape — the emoji tile moves beside the title instead of above it — and the
-body's padding halves.
+It is three tiers, because twenty equal lines are a spreadsheet:
 
-The budget it was laid out to is a **375 × 600** viewport with the player's
-chrome (64 px): masthead ≈ 100, leader ≈ 64, nine rows ≈ 270, note ≈ 45, padding
-≈ 40. The list is never cut to fit; a shorter phone scrolls the body, as every
-other page does.
+1. **Place one, centred** — a 96 px face inside two rings and a glow in the
+   page's accent, a 🥇, the name under it, the big figure (counting up) and
+   the line under it as a pill. The stage takes **whatever height the list
+   leaves**: a card of four managers gives it most of the page, a card of
+   twenty players only what it needs.
+2. **Places two and three as tiles**, side by side. The medal is read off the
+   place, so two managers level on second both wear silver.
+3. **Places four to twenty one dense line each**: place, a 22 px face, the
+   name with its manager beside it, the figure, and a small second line only
+   where a row has one.
+
+The masthead goes compact on this shape — the emoji tile moves beside the
+title instead of above it — and the body's padding halves.
+
+Until 2026-12-16 the card was a top ten with the leader as an ordinary row at
+the foot of the page, which on a ten-manager card left a third of the screen
+empty above it. A long list scrolls together with the stage, as every other
+page's body does; it is never cut to fit. **The new layout has not been
+looked at in a browser by the agent** — only type-checked and tested.
 
 The player's heading, the share text, the exported card's footer and the file
 name say **bis Spieltag X** rather than *X. Spieltag*: `SAISON_WRAPPED` sets

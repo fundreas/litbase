@@ -23,8 +23,8 @@ import type {
  * and the one way every card is laid out.
  */
 
-/** Place one and the nine after it. */
-export const TOP = 10
+/** Place one, the two medals beside it, and seventeen lines after them. */
+export const TOP = 20
 
 /**
  * **How few rows a ranking may have and still be a card.** One manager who

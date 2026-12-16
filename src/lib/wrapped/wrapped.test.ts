@@ -67,17 +67,17 @@ describe('leaderboard', () => {
     tone: 'night' as const,
     group: 'events' as const,
   }
-  const entries = Array.from({ length: 14 }, (_, index) => ({
+  const entries = Array.from({ length: 24 }, (_, index) => ({
     id: String(index),
     face: { name: `N${String(index)}` },
-    score: index < 3 ? 10 : 20 - index,
+    score: index < 3 ? 30 : 30 - index,
     value: String(index),
   })).sort((left, right) => right.score - left.score)
 
-  it('keeps the leader and nine more — ten in all', () => {
+  it('keeps the leader and nineteen more — twenty in all', () => {
     const page = leaderboard(meta, entries, { figure: plainFigure('x') })
     expect(page).not.toBeNull()
-    expect(1 + (page?.rows.length ?? 0)).toBe(10)
+    expect(1 + (page?.rows.length ?? 0)).toBe(20)
   })
 
   it('shares a place between equal scores', () => {
@@ -877,7 +877,7 @@ describe('buildWrapped', () => {
     ).filter((id): id is string => id !== undefined)
     expect(pages.map((page) => page.id)).toEqual(catalogue)
     expect(pages[0]?.id).toBe('tabellenfuehrer')
-    for (const page of pages) expect(page.rows.length).toBeLessThanOrEqual(9)
+    for (const page of pages) expect(page.rows.length).toBeLessThanOrEqual(19)
   })
 
   it('an empty season is an empty story', () => {

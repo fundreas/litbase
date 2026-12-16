@@ -651,41 +651,72 @@ function Side({ side }: { side: DuoSide }) {
 }
 
 /**
- * **The winner big, places two to ten small** — the
- * [Saison-Wrapped](../../../docs/pages/saison-wrapped.md)'s one shape.
+ * **The winner on a stage, two medals beside each other, the rest as a
+ * table** — the [Saison-Wrapped](../../../docs/pages/saison-wrapped.md)'s one
+ * shape.
  *
- * The budget is a 375 × 600 viewport with the player's chrome on it: ten rows
- * of the ordinary ranking are 520 px on their own, so the rows here are one
- * dense line each — place, a 22 px face, the name with its manager beside it,
- * the figure — and the line under the figure only where a row has one. The
- * list is never cut to fit; on a phone shorter still, the body scrolls like
- * every other page.
+ * Three tiers, because a top twenty read as twenty equal lines is a
+ * spreadsheet:
+ *
+ *  1. **Place one, centred.** A large face inside two rings — a spotlight
+ *     rather than a row — with the name under it and the figure counting up.
+ *     It takes **whatever height the list leaves**: a card of four managers
+ *     gives it most of the page, a card of twenty players gives it just what
+ *     it needs. Before, the block sat at the foot of the page under a third of
+ *     a screen of nothing.
+ *  2. **Places two and three as tiles**, side by side with their medals.
+ *  3. **Everybody else one dense line each**, down to place twenty.
+ *
+ * A long list scrolls with the stage, like every other page's body; it is
+ * never cut to fit.
  */
 function Leaderboard({ page }: { page: LeaderboardPage<string> }) {
   const { leader } = page
+  const podium = page.rows.slice(0, 2)
+  const rest = page.rows.slice(2)
+  const isViewer = leader.isViewer === true
+
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <span
-          className="relative shrink-0 rounded-full"
-          style={{
-            boxShadow:
-              leader.isViewer === true
-                ? '0 0 0 2px var(--dh-accent)'
-                : '0 0 0 1px var(--dh-line)',
-          }}
-        >
-          <FaceAvatar face={leader.face} size={52} />
+    <div className="flex flex-1 flex-col gap-3">
+      <div className="flex flex-1 flex-col items-center justify-center gap-2 py-2 text-center">
+        <span className="relative flex items-center justify-center">
+          {/* The spotlight: two rings and a glow, in the page's accent. */}
           <span
             aria-hidden="true"
-            className="absolute -right-1.5 -bottom-1 text-lg leading-none"
+            className="absolute h-[168px] w-[168px] rounded-full"
+            style={{
+              background:
+                'radial-gradient(closest-side, var(--dh-accent) 0%, transparent 100%)',
+              opacity: 0.22,
+            }}
+          />
+          <span
+            aria-hidden="true"
+            className="absolute h-[132px] w-[132px] rounded-full border"
+            style={{ borderColor: 'var(--dh-line)' }}
+          />
+          <span
+            className="relative m-[14px] rounded-full"
+            style={{
+              boxShadow: isViewer
+                ? '0 0 0 3px var(--dh-accent), 0 10px 28px rgb(0 0 0 / 0.35)'
+                : '0 0 0 2px var(--dh-ink), 0 10px 28px rgb(0 0 0 / 0.35)',
+            }}
           >
-            🥇
+            <FaceAvatar face={leader.face} size={96} />
+            <span
+              aria-hidden="true"
+              className="absolute -right-2 -bottom-1 text-3xl leading-none"
+              style={{ rotate: '8deg' }}
+            >
+              🥇
+            </span>
           </span>
         </span>
-        <span className="min-w-0 flex-1">
+
+        <span className="max-w-full min-w-0">
           <span
-            className="block truncate text-lg leading-tight font-black"
+            className="block truncate text-2xl leading-tight font-black tracking-[-0.02em]"
             style={{ color: 'var(--dh-ink)' }}
           >
             {leader.face.name}
@@ -699,38 +730,138 @@ function Leaderboard({ page }: { page: LeaderboardPage<string> }) {
             </span>
           )}
         </span>
-        <span className={cn('ml-auto text-right', TRAILING)}>
-          <BigFigure figure={leader.figure} size="md" />
-        </span>
-      </div>
-      {leader.cards !== undefined ? (
-        <p
-          className={cn('nums -mt-1 text-xs', CAPTION)}
-          style={{ color: 'var(--dh-dim)' }}
-        >
-          <Cards split={leader.cards} size={12} />
-        </p>
-      ) : (
-        leader.secondary !== undefined && (
-          <p
-            className={cn('nums -mt-1 text-xs', CAPTION)}
-            style={{ color: 'var(--dh-dim)' }}
+
+        <BigFigure figure={leader.figure} size="md" />
+
+        {(leader.cards !== undefined || leader.secondary !== undefined) && (
+          <span
+            className={cn(
+              'nums rounded-full border px-3 py-1 text-xs font-semibold',
+              CAPTION,
+            )}
+            style={{ borderColor: 'var(--dh-line)', color: 'var(--dh-ink)' }}
           >
-            {leader.secondary}
-          </p>
-        )
+            {leader.cards !== undefined ? (
+              <Cards split={leader.cards} size={12} />
+            ) : (
+              leader.secondary
+            )}
+          </span>
+        )}
+      </div>
+
+      {podium.length > 0 && (
+        <ol
+          className={cn(
+            'grid gap-2',
+            podium.length > 1 ? 'grid-cols-2' : 'grid-cols-1',
+          )}
+        >
+          {podium.map((row) => (
+            <PodiumTile key={row.id} row={row} />
+          ))}
+        </ol>
       )}
-      {page.rows.length > 0 && (
+
+      {rest.length > 0 && (
         <ol
           className="flex flex-col border-t"
           style={{ borderColor: 'var(--dh-line)' }}
         >
-          {page.rows.map((row) => (
+          {rest.map((row) => (
             <DenseRow key={row.id} row={row} />
           ))}
         </ol>
       )}
     </div>
+  )
+}
+
+/** The figure of a row, in the colour its tone asks for. */
+function toneColor(tone: LeaderboardRow['tone']): string {
+  return tone === 'positive'
+    ? 'var(--dh-win)'
+    : tone === 'negative'
+      ? 'var(--dh-loss)'
+      : 'var(--dh-ink)'
+}
+
+/**
+ * Places two and three: a tile each, the medal read off the **place** rather
+ * than the position — two managers level on second both wear silver.
+ */
+function PodiumTile({ row }: { row: LeaderboardRow }) {
+  const medal = MEDALS[row.rank - 1]
+  return (
+    <li
+      className="flex min-w-0 flex-col gap-1.5 rounded-2xl border p-2.5"
+      style={{
+        borderColor:
+          row.isViewer === true ? 'var(--dh-accent)' : 'var(--dh-line)',
+        backgroundColor: 'rgb(0 0 0 / 0.14)',
+      }}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="relative shrink-0">
+          <FaceAvatar face={row.face} size={34} />
+          <span
+            aria-hidden="true"
+            className="absolute -right-1.5 -bottom-1 text-sm leading-none"
+          >
+            {medal ?? ''}
+          </span>
+        </span>
+        <span className="min-w-0 flex-1 leading-tight">
+          <span
+            className="block truncate text-[13px] font-bold"
+            style={{ color: 'var(--dh-ink)' }}
+          >
+            {row.face.name}
+          </span>
+          {row.face.sub !== undefined && row.face.sub !== '' && (
+            <span
+              className="block truncate text-[11px]"
+              style={{ color: 'var(--dh-dim)' }}
+            >
+              {row.face.sub}
+            </span>
+          )}
+        </span>
+        {medal === undefined && (
+          <span
+            className="nums shrink-0 text-xs font-bold"
+            style={{ color: 'var(--dh-dim)' }}
+          >
+            {row.rank}
+          </span>
+        )}
+      </span>
+      <span className="min-w-0 leading-tight">
+        <span
+          className="nums block truncate text-base font-black"
+          style={{ color: toneColor(row.tone) }}
+        >
+          {row.value}
+        </span>
+        {row.cards !== undefined ? (
+          <span
+            className="nums block text-[11px]"
+            style={{ color: 'var(--dh-dim)' }}
+          >
+            <Cards split={row.cards} size={10} />
+          </span>
+        ) : (
+          row.secondary !== undefined && (
+            <span
+              className="nums block truncate text-[11px]"
+              style={{ color: 'var(--dh-dim)' }}
+            >
+              {row.secondary}
+            </span>
+          )
+        )}
+      </span>
+    </li>
   )
 }
 
@@ -769,14 +900,7 @@ function DenseRow({ row }: { row: LeaderboardRow }) {
       <span className="ml-auto max-w-[55%] shrink-0 text-right leading-tight">
         <span
           className="nums block text-[13px] font-bold whitespace-nowrap"
-          style={{
-            color:
-              row.tone === 'positive'
-                ? 'var(--dh-win)'
-                : row.tone === 'negative'
-                  ? 'var(--dh-loss)'
-                  : 'var(--dh-ink)',
-          }}
+          style={{ color: toneColor(row.tone) }}
         >
           {row.value}
         </span>
