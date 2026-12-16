@@ -198,6 +198,8 @@ interface Return {
   appearances: number
   /** Matchdays the buyer held him on, fielded or not. */
   heldDays: number
+  /** The buyer has sold him again, so the purchase is finished business. */
+  isSold: boolean
   /** Every manager who fielded him this season, the buyer first. */
   users: string[]
 }
@@ -265,13 +267,28 @@ function returns(input: WrappedInput): Return[] {
     ]
       .map((managerId) => byId.get(managerId)?.name)
       .filter((name): name is string => name !== undefined)
-    result.push({ deal, points, appearances, heldDays, users })
+    result.push({
+      deal,
+      points,
+      appearances,
+      heldDays,
+      isSold: sale !== undefined,
+      users,
+    })
   }
   return result
 }
 
 /** Fees below this are too small to be anybody's flop. */
 export const FLOP_MIN_FEE = 3_000_000
+
+/**
+ * **How many matchdays a purchase the buyer still holds needs before it can
+ * be called a flop.** A man bought last week has sat on one bench and scored
+ * nothing, which is not a verdict; a man sold again after one matchday is,
+ * so a finished purchase is judged whatever its length.
+ */
+export const FLOP_MIN_HELD_DAYS = 3
 
 /** …and below this too small to divide by: a free player is not a bargain, he is a rounding error. */
 export const BARGAIN_MIN_FEE = 500_000
@@ -290,45 +307,39 @@ function returnFace(input: WrappedInput, entry: Return) {
 
 /**
  * **Teuerste Flops** — euros paid per point the player then scored for the
- * buyer. A purchase that returned nothing at all is the worst there is and
- * ranks above every finite price per point, the dearer one first.
+ * buyer.
+ *
+ * A purchase that returned nothing is priced **as if it had returned one
+ * point**, so its price per point is its whole fee. That keeps every score
+ * finite and distinct — the places are handed out on the score, and a shared
+ * infinity made every pointless purchase a joint first — and it puts a
+ * 20 Mio. € blank above a 5 Mio. € one without a second rule. A negative total
+ * is treated the same way.
+ *
+ * A purchase still held needs {@link FLOP_MIN_HELD_DAYS} matchdays behind it.
  */
 export const teuersteFlops: WrappedBuilder = (input) => {
   if (!input.hasDeals) return null
   const byId = managersById(input)
-  const candidates: Array<{ entry: Entry; own: Return }> = []
+  const blankIds = new Set<string>()
+  const entries: Entry[] = []
   for (const own of returns(input)) {
     if (own.deal.price < FLOP_MIN_FEE || own.heldDays === 0) continue
-    const perPoint =
-      own.points > 0 ? own.deal.price / own.points : Number.POSITIVE_INFINITY
-    candidates.push({
-      own,
-      entry: {
-        id: `${own.deal.managerId}-${own.deal.playerId}-${own.deal.at}`,
-        face: returnFace(input, own),
-        score: perPoint,
-        value:
-          own.points > 0
-            ? `${money(perPoint)}/Pkt`
-            : pointsLabel(Math.max(0, own.points)),
-        secondary: `${money(own.deal.price)} · ${pointsLabel(own.points)} in ${counted(own.appearances, { one: 'Einsatz', many: 'Einsätzen' })}`,
-        isViewer: byId.get(own.deal.managerId)?.isViewer === true,
-        tone: 'negative',
-      },
+    if (!own.isSold && own.heldDays < FLOP_MIN_HELD_DAYS) continue
+    const id = `${own.deal.managerId}-${own.deal.playerId}-${own.deal.at}`
+    const isBlank = own.points <= 0
+    if (isBlank) blankIds.add(id)
+    const perPoint = own.deal.price / Math.max(1, own.points)
+    entries.push({
+      id,
+      face: returnFace(input, own),
+      score: perPoint,
+      value: isBlank ? pointsLabel(own.points) : `${money(perPoint)}/Pkt`,
+      secondary: `${money(own.deal.price)} · ${pointsLabel(own.points)} in ${counted(own.appearances, { one: 'Einsatz', many: 'Einsätzen' })}`,
+      isViewer: byId.get(own.deal.managerId)?.isViewer === true,
+      tone: 'negative',
     })
   }
-  // Infinity − Infinity is NaN, so the order is spelled out: per point first,
-  // and two purchases that returned nothing go dearer first.
-  candidates.sort((left, right) =>
-    left.entry.score === right.entry.score
-      ? right.own.deal.price - left.own.deal.price
-      : right.entry.score > left.entry.score
-        ? 1
-        : -1,
-  )
-  const feeOf = new Map(
-    candidates.map(({ entry, own }) => [entry.id, own.deal.price]),
-  )
   return leaderboard(
     {
       id: 'teuerste-flops',
@@ -337,14 +348,14 @@ export const teuersteFlops: WrappedBuilder = (input) => {
       kicker: 'Euro pro Punkt, den der Einkauf danach brachte',
       tone: 'rust',
       group: 'money',
-      note: `Käufe ab ${money(FLOP_MIN_FEE)}; gezählt nur die Punkte in der Startelf des Käufers.`,
+      note: `Käufe ab ${money(FLOP_MIN_FEE)}; gezählt nur die Punkte in der Startelf des Käufers. Wer noch im Kader ist, zählt ab ${String(FLOP_MIN_HELD_DAYS)} Spieltagen.`,
     },
-    candidates.map(({ entry }) => entry),
+    entries.sort(byScore()),
     {
       figure: (entry) =>
-        entry.score === Number.POSITIVE_INFINITY
+        blankIds.has(entry.id)
           ? {
-              value: feeOf.get(entry.id) ?? 0,
+              value: entry.score,
               format: 'money',
               caption: 'für keinen einzigen Punkt',
             }

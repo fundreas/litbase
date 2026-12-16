@@ -667,11 +667,78 @@ describe('the money cards', () => {
   })
 
   it('Teuerste Flops: euros per point while the buyer fielded him', () => {
-    const page = teuersteFlops(league)
+    // Carla has held him for one matchday, which is too early to judge — so
+    // she sells him here, and a finished purchase counts whatever its length.
+    const page = teuersteFlops(
+      season({
+        days,
+        deals: [
+          ...deals,
+          deal({
+            managerId: 'm3',
+            playerId: 'flop',
+            playerName: 'Flop',
+            direction: 'sold',
+            price: 5_000_000,
+            at: '2026-09-07T09:00:00Z',
+          }),
+        ],
+        seasonStart: '2026-07-01T00:00:00Z',
+      }),
+    )
     // Anna's 9 Mio. bought 2 points before she sold him; Carla's 5,5 Mio. 100.
     expect(page?.leader.face.sub).toBe('Anna und Carla')
     expect(page?.leader.figure.value).toBe(4_500_000)
     expect(page?.rows[0]?.face.sub).toBe('Carla und Anna')
+  })
+
+  it('Teuerste Flops: pointless purchases rank by fee, each on its own place', () => {
+    const blank = (id: string) => player({ id, points: 0 })
+    const three = [1, 2, 3].map((number) =>
+      day(number, {
+        m1: squad([player({ points: 5 })], [blank('a'), blank('b')]),
+        m2: squad([player({ id: 'c', points: 40 })]),
+      }),
+    )
+    const buys = [
+      deal({ managerId: 'm1', playerId: 'a', playerName: 'A', price: 5e6 }),
+      deal({ managerId: 'm1', playerId: 'b', playerName: 'B', price: 20e6 }),
+      deal({ managerId: 'm2', playerId: 'c', playerName: 'C', price: 30e6 }),
+    ]
+    const page = teuersteFlops(season({ days: three, deals: buys }))
+    expect(order(page)).toEqual(['B', 'A', 'C'])
+    expect(ranks(page)).toEqual([1, 2, 3])
+    expect(page?.leader.figure).toMatchObject({
+      value: 20e6,
+      caption: 'für keinen einzigen Punkt',
+    })
+  })
+
+  it('Teuerste Flops: a purchase still held needs three matchdays', () => {
+    const blank = (id: string) => player({ id, points: 0 })
+    const two = [1, 2].map((number) =>
+      day(number, {
+        m1: squad([player({ points: 5 })], [blank('a'), blank('b')]),
+      }),
+    )
+    const buys = [
+      deal({ managerId: 'm1', playerId: 'a', playerName: 'A', price: 5e6 }),
+      deal({ managerId: 'm1', playerId: 'b', playerName: 'B', price: 20e6 }),
+    ]
+    // Two matchdays on the bench is too early to call…
+    expect(teuersteFlops(season({ days: two, deals: buys }))).toBeNull()
+    // …but sold again after them is a finished flop.
+    const sold = buys.map((buy) =>
+      deal({
+        ...buy,
+        direction: 'sold',
+        price: 1e6,
+        at: '2026-09-05T00:00:00Z',
+      }),
+    )
+    expect(
+      order(teuersteFlops(season({ days: two, deals: [...buys, ...sold] }))),
+    ).toEqual(['B', 'A'])
   })
 
   it('Schnäppchen: points per million paid', () => {
