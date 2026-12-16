@@ -282,8 +282,21 @@ export interface LeaderboardRow {
   value: string
   /** A short line under the figure. */
   secondary?: string
+  /**
+   * **Bookings, drawn as the cards they were** in place of `secondary` — a
+   * yellow rectangle is read faster than the word *Gelb*, and it is the mark
+   * the rest of the app already uses for a card.
+   */
+  cards?: CardSplit
   isViewer?: boolean
   tone?: 'positive' | 'negative'
+}
+
+/** How many of each card. A colour with none is not drawn. */
+export interface CardSplit {
+  yellow: number
+  secondYellow: number
+  red: number
 }
 
 /**

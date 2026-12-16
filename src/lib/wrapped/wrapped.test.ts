@@ -515,9 +515,10 @@ describe('the event cards', () => {
   it('Karten counts every card and spells out the split', () => {
     const page = builder('karten')(league)
     expect(order(page)).toEqual(['Carla', 'Anna', 'Bernd'])
-    expect(page?.rows.find((row) => row.face.name === 'Bernd')?.secondary).toBe(
-      '1× Rot',
-    )
+    const bernd = page?.rows.find((row) => row.face.name === 'Bernd')
+    // The split travels as counts and is drawn as cards, not spelled out.
+    expect(bernd?.cards).toEqual({ yellow: 0, secondYellow: 0, red: 1 })
+    expect(bernd?.secondary).toBeUndefined()
   })
 
   it('Pässe are shot assists plus deadly passes', () => {

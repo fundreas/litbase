@@ -100,7 +100,7 @@ the squad itself.
 | 13 | **Die Eierlieferanten** 🥚 | Nullnummern | managers | Fielded players who scored nought or fewer, or whom their club never used — [`isNullnummer`](../../src/lib/dritteHalbzeit/helpers.ts) and the *Tribünengast* rule together. The note names the single worst pick of the season | fewer than two managers |
 | 14 | **Die Lieblingsvereine der Liga** ❤️ | — | clubs | Points the club's players earned in the league's elevens; each names the manager it paid most | fewer than three clubs |
 | 15 | **Die Vereinsbrille** 👓 | — | manager + club | Per manager the one club that paid them most, and its share of their points | fewer than two managers |
-| 16–23 | **Torfabrik** ⚽️ · **Vorlagengeber** 🎯 · **Holzfäller-Saison** 🪓 · **Kartensammler** 🟨 · **Elfmetertöter** 🧤 · **Passmaschinen** 🪄 · **Aluminium-Abo** 🪵 · **Chancentod** 🙈 | one card per stat | managers | Counted over the fielded players' breakdowns; each row names its manager's top contributor (*Karten*: the split by colour) | no breakdowns came back, or fewer than two managers had any — **one** for the two rare ones, saved penalties and the woodwork |
+| 16–23 | **Torfabrik** ⚽️ · **Vorlagengeber** 🎯 · **Holzfäller-Saison** 🪓 · **Kartensammler** 🟨 · **Elfmetertöter** 🧤 · **Passmaschinen** 🪄 · **Aluminium-Abo** 🪵 · **Chancentod** 🙈 | one card per stat | managers | Counted over the fielded players' breakdowns; each row names its manager's top contributor (*Karten*: the split by colour, drawn as card marks) | no breakdowns came back, or fewer than two managers had any — **one** for the two rare ones, saved penalties and the woodwork |
 | 24 | **Die Börsenhaie** 🤑 | Größte Transfergewinne | deals | Realised profit: a sale against **that manager's** last purchase of the player | transfer logs missing, or fewer than two profitable sales |
 | 25 | **Teuer gekauft, billig vertickt** 📉 | Größte Transferverluste | deals | The same, worst first | as above, for losses |
 | 26 | **Koste es, was es wolle** 🧾 | Größte Überzahlungen | purchases | Fee minus the market value on the purchase date ([`marketValueAt`](../../src/api/models.ts), the value in force at that moment) | fewer than two purchases above value |
@@ -118,7 +118,7 @@ it:
 | ---- | ------ | --- |
 | **Pässe** | `shotAssist` + `deadlyPass` — *Schussvorlage* and *Pass des Todes* | Kickbase credits a pass only when it led to a shot or a chance. A plain completed pass is not an event in the breakdown |
 | **Fehlschüsse** | `bigChanceMissed` + `penaltyMissed` | An ordinary shot off target is not credited either; a missed big chance is the nearest thing that is |
-| **Karten** | `yellow` + `secondYellow` + `red`, one each | The report's *Kartenlese* weights them 1/2/3; here the row spells out the split instead |
+| **Karten** | `yellow` + `secondYellow` + `red`, one each | The report's *Kartenlese* weights them 1/2/3; here the row shows the split instead, as a count beside the app's yellow, yellow-red and red card marks with a dot between |
 
 *Tore* counts `goal` plus `penaltyScored`, as everywhere in the report.
 

@@ -132,16 +132,6 @@ export const EVENT_STATS: readonly EventStat[] = [
   },
 ]
 
-/** `davon 3 Gelb, 1 Rot` — only the card stat needs the split spelled out. */
-function cardSplit(yellow: number, secondYellow: number, red: number): string {
-  const parts = [
-    yellow > 0 ? `${String(yellow)}× Gelb` : '',
-    secondYellow > 0 ? `${String(secondYellow)}× Gelb-Rot` : '',
-    red > 0 ? `${String(red)}× Rot` : '',
-  ].filter((part) => part !== '')
-  return parts.join(' · ')
-}
-
 function eventCard(stat: EventStat): WrappedBuilder {
   return (input: WrappedInput) => {
     const fielded = fieldedDays(input)
@@ -180,20 +170,29 @@ function eventCard(stat: EventStat): WrappedBuilder {
         (left, right) => right[1] - left[1],
       )[0] ?? ['', 0]
       const top = players.get(topId)
-      const secondary =
-        stat.id === 'karten'
-          ? cardSplit(...own.split)
-          : top === undefined || own.byPlayer.size < 2
-            ? top === undefined
-              ? undefined
-              : `alle von ${top.name}`
-            : `davon ${String(topCount)} ${top.name}`
+      const isCards = stat.id === 'karten'
+      const secondary = isCards
+        ? undefined
+        : top === undefined || own.byPlayer.size < 2
+          ? top === undefined
+            ? undefined
+            : `alle von ${top.name}`
+          : `davon ${String(topCount)} ${top.name}`
       entries.push({
         id: manager.id,
         face: managerFace(manager),
         score: own.count,
         value: counted(own.count, stat.unit),
         ...(secondary === undefined ? {} : { secondary }),
+        ...(isCards
+          ? {
+              cards: {
+                yellow: own.split[0],
+                secondYellow: own.split[1],
+                red: own.split[2],
+              },
+            }
+          : {}),
         isViewer: manager.isViewer,
         ...(stat.tone === 'rust' ? { tone: 'negative' as const } : {}),
       })

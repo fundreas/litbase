@@ -9,9 +9,11 @@ import {
   Tally,
   TRAILING,
 } from '@/components/dritte/StoryParts'
+import { CardGlyph } from '@/components/player/statGlyphs'
 import { cn } from '@/lib/cn'
 import type {
   AnyStoryPage,
+  CardSplit,
   DuoSide,
   LeaderboardPage,
   LeaderboardRow,
@@ -701,13 +703,22 @@ function Leaderboard({ page }: { page: LeaderboardPage<string> }) {
           <BigFigure figure={leader.figure} size="md" />
         </span>
       </div>
-      {leader.secondary !== undefined && (
+      {leader.cards !== undefined ? (
         <p
           className={cn('nums -mt-1 text-xs', CAPTION)}
           style={{ color: 'var(--dh-dim)' }}
         >
-          {leader.secondary}
+          <Cards split={leader.cards} size={12} />
         </p>
+      ) : (
+        leader.secondary !== undefined && (
+          <p
+            className={cn('nums -mt-1 text-xs', CAPTION)}
+            style={{ color: 'var(--dh-dim)' }}
+          >
+            {leader.secondary}
+          </p>
+        )
       )}
       {page.rows.length > 0 && (
         <ol
@@ -769,15 +780,60 @@ function DenseRow({ row }: { row: LeaderboardRow }) {
         >
           {row.value}
         </span>
-        {row.secondary !== undefined && (
+        {row.cards !== undefined ? (
           <span
-            className="nums block truncate text-[11px]"
+            className="nums block text-[11px]"
             style={{ color: 'var(--dh-dim)' }}
           >
-            {row.secondary}
+            <Cards split={row.cards} size={10} className="justify-end" />
           </span>
+        ) : (
+          row.secondary !== undefined && (
+            <span
+              className="nums block truncate text-[11px]"
+              style={{ color: 'var(--dh-dim)' }}
+            >
+              {row.secondary}
+            </span>
+          )
         )}
       </span>
     </li>
+  )
+}
+
+/**
+ * **Bookings as the cards they were**: a count and the app's own
+ * [card mark](../player/statGlyphs.tsx) per colour, a dot between them. A
+ * colour nobody was shown is left out, so a row of three yellows is one count
+ * and one rectangle.
+ */
+function Cards({
+  split,
+  size,
+  className,
+}: {
+  split: CardSplit
+  size: number
+  className?: string
+}) {
+  const parts = [
+    { tone: 'yellow', count: split.yellow, label: 'Gelb' },
+    { tone: 'split', count: split.secondYellow, label: 'Gelb-Rot' },
+    { tone: 'red', count: split.red, label: 'Rot' },
+  ] as const
+  const shown = parts.filter((part) => part.count > 0)
+  return (
+    <span className={cn('inline-flex items-center gap-1.5', className)}>
+      {shown.map((part, index) => (
+        <span key={part.tone} className="inline-flex items-center gap-1">
+          {index > 0 && <span aria-hidden="true">·</span>}
+          <span aria-label={`${String(part.count)}× ${part.label}`}>
+            <span aria-hidden="true">{part.count}</span>
+          </span>
+          <CardGlyph tone={part.tone} size={size} />
+        </span>
+      ))}
+    </span>
   )
 }

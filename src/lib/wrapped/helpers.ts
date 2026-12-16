@@ -1,6 +1,12 @@
 import type { EventCategory } from '@/lib/dritteHalbzeit/events'
 import { money, points as formatPoints } from '@/lib/format'
-import type { Face, Figure, FigureFormat, PageTone } from '@/lib/story/types'
+import type {
+  CardSplit,
+  Face,
+  Figure,
+  FigureFormat,
+  PageTone,
+} from '@/lib/story/types'
 import type {
   LeaderboardRow,
   WrappedDeal,
@@ -199,6 +205,8 @@ export interface Entry {
   /** The figure as a row spells it. */
   value: string
   secondary?: string
+  /** Bookings by colour, drawn as cards in place of `secondary`. */
+  cards?: CardSplit
   isViewer?: boolean
   tone?: 'positive' | 'negative'
 }
@@ -250,6 +258,7 @@ export function leaderboard(
       face: entry.face,
       value: entry.value,
       ...(entry.secondary === undefined ? {} : { secondary: entry.secondary }),
+      ...(entry.cards === undefined ? {} : { cards: entry.cards }),
       ...(entry.isViewer === true ? { isViewer: true } : {}),
       ...(entry.tone === undefined ? {} : { tone: entry.tone }),
     }
