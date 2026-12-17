@@ -1,38 +1,6 @@
-import { Armchair, Check, Star, X } from 'lucide-react'
-import type { ComponentType } from 'react'
-
 import { EXPECTED_TIER, type ExpectedTier } from '@/api/models'
+import { EXPECTED_TIER_STYLE as TIER_STYLE } from '@/components/lineup/expectedLineup'
 import { cn } from '@/lib/cn'
-
-/**
- * How each tier is drawn.
- *
- * The same vocabulary as
- * [`StartProbabilityBadge`](../squad/StartProbabilityBadge.tsx) — a filled
- * circle, a glyph, a colour — because the two scales answer the same question
- * and a reader meeting both on the club page should not have to learn two
- * visual languages for it. The glyphs then differ where the claims differ:
- * `bench` gets a chair rather than Ligainsider's `!`, since "expected in the
- * squad, not in the eleven" is a *place*, not a doubt.
- *
- * Colours are literals rather than theme tokens for the reason that file gives
- * at length: this is a five-step scale, and the palette has no blue and only
- * one green.
- */
-const TIER_STYLE: Record<
-  ExpectedTier,
-  {
-    background: string
-    icon?: ComponentType<{ size?: number | string; className?: string }>
-    glyph?: string
-  }
-> = {
-  sure: { background: 'oklch(0.62 0.17 255)', icon: Star },
-  likely: { background: 'oklch(0.62 0.16 150)', icon: Check },
-  coin_flip: { background: 'oklch(0.68 0.17 62)', glyph: '?' },
-  bench: { background: 'oklch(0.58 0.20 25)', icon: Armchair },
-  out: { background: 'oklch(0.28 0.012 260)', icon: X },
-}
 
 /**
  * The run's confidence in one player, as a filled circle.

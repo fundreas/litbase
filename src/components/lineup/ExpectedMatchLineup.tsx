@@ -1,15 +1,13 @@
-import { Percent, Target } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 import { useExpectedLineups } from '@/api/hooks/useExpectedLineup'
-import type { MatchTeam } from '@/api/models'
+import type { MatchPlayerOwner, MatchTeam } from '@/api/models'
 import { ExpectedBench } from '@/components/lineup/ExpectedBench'
 import { ExpectedLineupNote } from '@/components/lineup/ExpectedLineupNote'
 import {
   ExpectedLineupPitch,
   type ExpectedSide,
 } from '@/components/lineup/ExpectedLineupPitch'
-import type { ExpectedFigure } from '@/components/lineup/expectedLineup'
 import { Pitch } from '@/components/squad/Pitch'
 import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
 import {
@@ -22,22 +20,9 @@ import {
   FullscreenButton,
   FullscreenPane,
 } from '@/components/ui/FullscreenPane'
-import { PairToggle, type PairOption } from '@/components/ui/PairToggle'
 import { Spinner } from '@/components/ui/Spinner'
 import { cn } from '@/lib/cn'
 import { useHashModal } from '@/lib/useHashModal'
-
-/**
- * The plate's two figures, in the order the switch draws them: the chance
- * first, because a predicted eleven is first of all a claim about who starts.
- */
-const FIGURE_OPTIONS: readonly [
-  PairOption<ExpectedFigure>,
-  PairOption<ExpectedFigure>,
-] = [
-  { value: 'chance', icon: Percent, label: 'Startelf-Wahrscheinlichkeit' },
-  { value: 'points', icon: Target, label: 'Erwartete Punkte' },
-]
 
 /**
  * **What the lineup tab shows while the clubs have not named their teams.**
@@ -63,13 +48,13 @@ const FIGURE_OPTIONS: readonly [
  * on its own pitch rather than against an empty half, which would read as
  * eleven players against nobody.
  *
- * **The plates switch between the start chance and expected points.** The
- * chance is what the prediction is about; the points are what a manager
- * setting his lineup actually wants to compare, and they are the same figures
- * the [ranking tab](../matchday/MatchRankingTab.tsx) ranks on before kick-off
- * — the reader's own guess where he made one, pointcast's prediction
- * elsewhere. A [pair toggle](../ui/PairToggle.tsx) above the grass, and in the
- * full-screen bar, where the grass is all there is.
+ * **Each card is the real pitch's card** — the tier and the start chance in
+ * the wing behind the portrait, the expected points on the plate (the
+ * reader's own guess green, pointcast's orange, the figures the
+ * [ranking tab](../matchday/MatchRankingTab.tsx) ranks on), and the owning
+ * manager in the corner, from the same lineup hook the real sheets go
+ * through. So the predicted pitch and the real one read the same; only the
+ * note above the grass says which one this is.
  *
  * The corner opens the pitch [full screen](../ui/FullscreenPane.tsx), and on a
  * sideways phone the two benches come with it — the same arrangement the real
@@ -82,10 +67,13 @@ export function ExpectedMatchLineup({
   day,
   competitionId,
   leagueId,
+  owners,
   summary,
 }: {
   home: MatchTeam
   away: MatchTeam
+  /** Player id → the league manager who owns him, for the corner badges. */
+  owners?: ReadonlyMap<string, MatchPlayerOwner>
   /** The matchday, which with the club addresses the file. */
   day: number
   competitionId: string
@@ -95,18 +83,7 @@ export function ExpectedMatchLineup({
 }) {
   const fullscreen = useHashModal('fullscreen')
   const orientation = usePitchOrientation({ isFullscreen: fullscreen.isOpen })
-  const [figure, setFigure] = useState<ExpectedFigure>('chance')
   const expectedPoints = useExpectedPointsView(day)
-  const expectedView = figure === 'points' ? expectedPoints : undefined
-
-  const toggle = (
-    <PairToggle
-      value={figure}
-      onChange={setFigure}
-      options={FIGURE_OPTIONS}
-      className="shrink-0"
-    />
-  )
 
   // Both clubs in one fan-out, so the pitch is drawn once both have answered
   // rather than flickering an eleven onto the grass against an empty half.
@@ -140,8 +117,8 @@ export function ExpectedMatchLineup({
       sides={sides}
       leagueId={leagueId}
       orientation={orientation}
-      figure={figure}
       expected={expectedPoints}
+      owners={owners}
       className={fullscreen.isOpen ? 'min-h-0 flex-1' : 'min-h-[34rem] flex-1'}
     >
       {/* Gone once full screen: there is nothing further to expand into, and
@@ -164,7 +141,8 @@ export function ExpectedMatchLineup({
       leagueId={leagueId}
       crest={side.image}
       teamName={side.name ?? side.symbol}
-      expected={expectedView}
+      expected={expectedPoints}
+      owners={owners}
     />
   ))
 
@@ -175,7 +153,6 @@ export function ExpectedMatchLineup({
         onOpenChange={fullscreen.setOpen}
         title="Voraussichtliche Aufstellung im Vollbild"
         summary={summary}
-        actions={toggle}
         /* The note rides in the bar's banner slot, because full screen it is
            the only thing left saying this eleven is a guess — and that is
            precisely the screen on which it looks most like a fact. */
@@ -197,7 +174,8 @@ export function ExpectedMatchLineup({
                 teamName={side.name ?? side.symbol}
                 className="w-36 shrink-0 lg:w-48"
                 isBeside
-                expected={expectedView}
+                expected={expectedPoints}
+                owners={owners}
               />
             ))}
             {/* The pitch's own `flex-1` grows it *down* the column, so it needs
@@ -216,8 +194,6 @@ export function ExpectedMatchLineup({
       {/* Above the grass, not under it. A reader who scrolls no further has
           still been told what he is looking at. */}
       <ExpectedLineupNote lineups={sides.map((side) => side.lineup)} />
-
-      {toggle}
 
       {pitch}
 

@@ -6,6 +6,7 @@ import {
   expectedSwaps,
   type ExpectedLineup,
   type ExpectedPlayer,
+  type MatchPlayerOwner,
 } from '@/api/models'
 import { usePlayerPortraits } from '@/api/hooks/usePlayerPortraits'
 import { ExpectedTierBadge } from '@/components/lineup/ExpectedTierBadge'
@@ -16,6 +17,8 @@ import {
 } from '@/components/lineup/expectedLineup'
 import { ExpectedPointsBadge } from '@/components/squad/ExpectedPointsBadge'
 import { expectedDescription } from '@/components/squad/expectedPointsLabels'
+import { OwnerBadge } from '@/components/matchday/OwnerBadge'
+import { ownerLabel } from '@/components/matchday/ownerLabel'
 import { SwapMark } from '@/components/player/statGlyphs'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
 import { Avatar } from '@/components/ui/Avatar'
@@ -60,6 +63,7 @@ export function ExpectedBench({
    */
   isBeside = false,
   expected,
+  owners,
 }: {
   lineup: ExpectedLineup
   leagueId: string
@@ -67,8 +71,10 @@ export function ExpectedBench({
   teamName?: string
   className?: string
   isBeside?: boolean
-  /** Set to show expected points in place of the start chance, as the pitch does. */
+  /** Guesses and predictions for the matchday — each row's expected points. */
   expected?: ExpectedPointsView
+  /** Player id → the league manager who owns him. */
+  owners?: ReadonlyMap<string, MatchPlayerOwner>
 }) {
   const swaps = expectedSwaps(lineup)
   const swapIds = new Set(swaps.map((swap) => swap.on.id))
@@ -122,6 +128,7 @@ export function ExpectedBench({
               leagueId={leagueId}
               image={portraits.get(swap.on.id)}
               expected={expected}
+              owner={owners?.get(swap.on.id)}
             />
           ))}
           {rest.map((player) => (
@@ -131,6 +138,7 @@ export function ExpectedBench({
               leagueId={leagueId}
               image={portraits.get(player.id)}
               expected={expected}
+              owner={owners?.get(player.id)}
             />
           ))}
         </ul>
@@ -159,6 +167,7 @@ function BenchRow({
   leagueId,
   image,
   expected,
+  owner,
 }: {
   player: ExpectedPlayer
   /** The starter he is nearest to displacing, when the file names one. */
@@ -167,12 +176,13 @@ function BenchRow({
   /** `undefined` for a player his club's squad does not list — initials. */
   image?: string
   expected: ExpectedPointsView | undefined
+  owner: MatchPlayerOwner | undefined
 }) {
   const entry = expected?.entry(player.id)
-  const label =
-    entry === undefined
-      ? expectedPlayerLabel(player)
-      : `${expectedPlayerLabel(player)} · ${expectedDescription(entry)}`
+  const parts = [expectedPlayerLabel(player)]
+  if (entry !== undefined) parts.push(expectedDescription(entry))
+  if (owner !== undefined) parts.push(ownerLabel(owner))
+  const label = parts.join(' · ')
 
   return (
     <li>
@@ -204,6 +214,14 @@ function BenchRow({
             onImage
             className="absolute -top-0.5 -left-0.5"
           />
+          {owner !== undefined && (
+            <OwnerBadge
+              owner={owner}
+              size={13}
+              onImage
+              className="absolute -right-1 -bottom-1"
+            />
+          )}
         </span>
 
         <span className="min-w-0 flex-1">
@@ -224,22 +242,24 @@ function BenchRow({
 
         <ExpectedTierBadge tier={player.tier} size={13} />
 
-        {expected === undefined ? (
-          <span className="nums shrink-0 text-[0.6875rem] font-semibold text-muted">
+        {/* The chance under the expected points, as on the pitch's wing —
+            two figures about one question, *will he matter*. */}
+        <span className="flex shrink-0 flex-col items-end gap-0.5">
+          {entry === undefined ? (
+            <span className="nums text-[0.6875rem] font-semibold text-faint">
+              –
+            </span>
+          ) : (
+            <ExpectedPointsBadge
+              value={entry.value}
+              isForecast={!entry.isOwn}
+              decorative
+            />
+          )}
+          <span className="nums text-[0.625rem] font-semibold text-muted">
             {chance(player.startChance)}
           </span>
-        ) : entry === undefined ? (
-          <span className="nums shrink-0 text-[0.6875rem] font-semibold text-faint">
-            –
-          </span>
-        ) : (
-          <ExpectedPointsBadge
-            value={entry.value}
-            isForecast={!entry.isOwn}
-            decorative
-            className="shrink-0"
-          />
-        )}
+        </span>
       </Link>
     </li>
   )

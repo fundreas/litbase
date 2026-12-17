@@ -627,26 +627,21 @@ itself:
 - an orange dashed note **above** the grass, the app's one notation for
   *predicted*, which is also what the [expected-points](squad.md#erwartete-punkte)
   chip wears;
-- the **tier** in each portrait's top-right corner — how sure the run is that
-  this man starts — and the app's own availability cross or red card top-left;
-- a **start probability** on the plate where the real pitch puts points. `78 %`
-  is the honest version of a name on a team sheet;
-- the **formation** in each corner plate, where a real match shows the club's
-  points — a predicted sheet has no points, and a shape is what it does have.
+- **the same card as the real pitch**: the run's **tier** (in the colour and
+  glyph of its badge) and the **start chance** (`78 %`) in the wing behind the
+  portrait, where the squad and duel pitches put *will he start*;
+- the **expected points** on the plate, where the real pitch puts points —
+  your own guess green, pointcast's prediction orange, behind the target glyph
+  so it never reads as a score — and each corner plate adds its eleven up next
+  to the **formation**;
+- the **owning manager** top-left, exactly as on the real pitch: the predicted
+  sheets go through the same `useMatchLineup`, so before the lock the slash
+  follows each manager's current eleven; the availability cross or red card
+  top-right.
 
 Under it the two benches are drawn as the **substitutions they would produce**,
-each row a sentence: *Díaz → für Saibari*, with his own chance of starting
-beside it.
-
-**A [pair toggle](../../src/components/ui/PairToggle.tsx) switches the plates to
-expected points** — `%` and the target glyph, above the grass and in the
-full-screen bar. The chance is what the prediction is about; the points are
-what a manager setting his lineup wants to compare. They are the figures the
-[ranking tab](#before-kick-off-it-ranks-the-predictions) ranks on before
-kick-off — the reader's own guess where he made one (green), pointcast's
-prediction elsewhere (orange) — drawn with the target glyph so neither reads
-as a result. The corner plates then add each eleven up, and the benches show
-the same chip in place of the chance. It starts on the chance every time.
+each row a sentence: *Díaz → für Saibari*, with his expected points and his
+own chance of starting beside it, and his owner on the portrait.
 
 **Either real sheet wins the moment it exists.** The branch is on the sheets
 themselves, so a fixture with one club's eleven published falls straight back to

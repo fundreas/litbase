@@ -18,6 +18,7 @@ import {
   type MatchDetail,
   type MatchdayMatch,
   type MatchLineup,
+  type MatchPlayerOwner,
 } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import { ExpectedMatchLineup } from '@/components/lineup/ExpectedMatchLineup'
@@ -405,6 +406,10 @@ function SquadsView({
         key={matchId}
         home={detail.home}
         away={detail.away}
+        /* The predicted sheets went through the lineup hook above, so the
+           owners are the same badges the real pitch wears — the current
+           elevens before the lock included. */
+        owners={ownersOf(lineup.home, lineup.away)}
         day={day}
         competitionId={competitionId}
         leagueId={leagueId}
@@ -554,4 +559,15 @@ function predictedSheet(
     starters: predicted.starters.map(toPlayer),
     substitutes: predicted.bench.map(toPlayer),
   }
+}
+
+/** Player id → his owning manager, across both sheets. */
+function ownersOf(...lineups: MatchLineup[]): Map<string, MatchPlayerOwner> {
+  const owners = new Map<string, MatchPlayerOwner>()
+  for (const lineup of lineups) {
+    for (const player of [...lineup.starters, ...lineup.substitutes]) {
+      if (player.owner !== undefined) owners.set(player.id, player.owner)
+    }
+  }
+  return owners
 }

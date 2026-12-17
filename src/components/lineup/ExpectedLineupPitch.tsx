@@ -5,17 +5,21 @@ import {
   EXPECTED_STATUS_LABEL,
   type ExpectedLineup,
   type ExpectedPlayer,
+  type MatchPlayerOwner,
   type PositionKey,
 } from '@/api/models'
 import { usePlayerPortraits } from '@/api/hooks/usePlayerPortraits'
-import { ExpectedTierBadge } from '@/components/lineup/ExpectedTierBadge'
 import {
-  chance,
   expectedPlayerLabel,
   expectedStatusCode,
+  expectedTierMark,
+  startChanceMark,
   TIER_RING_CLASS,
-  type ExpectedFigure,
 } from '@/components/lineup/expectedLineup'
+import { OwnerBadge } from '@/components/matchday/OwnerBadge'
+import { ownerLabel } from '@/components/matchday/ownerLabel'
+import { MatchupAvatar } from '@/components/player/MatchupAvatar'
+import { PitchPlate } from '@/components/squad/PitchSubtitle'
 import {
   ExpectedPointsFigure,
   ProjectedPointsFigure,
@@ -61,21 +65,19 @@ export interface ExpectedSide {
  * The same pitch, the same sizing search and the same bands as every other
  * lineup in the app ([`pitchMetrics`](../squad/pitchMetrics.ts)), because a
  * prediction is only useful if it can be read against the real thing. What
- * changes is what a portrait carries, and it is exactly what a guess has to
- * say for itself:
+ * changes is what a portrait carries, and the card is the real pitch's card —
+ * see {@link PitchPlayer}:
  *
- *  - the **tier** as a badge in the top-right corner — how sure the run is
- *    that this man starts, see [`ExpectedTierBadge`](./ExpectedTierBadge.tsx);
- *  - the **availability mark** top-left, the app's own red cross and red card,
- *    because "he is injured" is why a regular is missing from an eleven and
- *    the one thing a reader would otherwise have to go and check;
- *  - the **start probability** on the plate, where a real sheet puts points.
- *    `78 %` is the honest version of a name on a team sheet, and it is also
- *    the figure that separates two men the badge puts in the same tier.
+ *  - the **tier** and the **start chance** in the wing behind the portrait,
+ *    the tab the squad, duel and match pitches use for *will he start*;
+ *  - the **expected points** on the plate, where a real sheet puts points;
+ *  - the **owning manager** top-left, when the caller knows the owners, and
+ *    the app's own availability cross or red card top-right.
  *
  * **The ring is the tier again, quietly**, so the eleven separates at a glance
  * into the players the run is sure of and the ones it is guessing at, without
- * anyone reading a single glyph.
+ * anyone reading a single glyph. Each corner plate adds its eleven's expected
+ * points up, the way the squad pitch adds up a lineup.
  *
  * **No portraits in the file.** It names players and does not picture them, so
  * the faces come from the **club's own squad** — one `teamprofile` response
@@ -89,12 +91,6 @@ export interface ExpectedSide {
  * club's squad does not list falls back to initials, which is the honest
  * answer.
  *
- * **Or the expected points instead**, when `figure` says so — the
- * [match page](./ExpectedMatchLineup.tsx) offers the switch. The plate then
- * carries the target glyph and the figure in the app's two expected-points
- * colours (the reader's own guess green, the model's orange), and each corner
- * plate adds up its eleven, the way the squad pitch adds up a lineup.
- *
  * A portrait is a **link to the player**, not a dialog: there is no
  * performance behind a predicted figure to break down, and the question a
  * predicted eleven raises about a name you do not recognise is who he is.
@@ -103,8 +99,8 @@ export function ExpectedLineupPitch({
   sides,
   leagueId,
   orientation,
-  figure = 'chance',
   expected,
+  owners,
   className,
   children,
 }: {
@@ -112,10 +108,10 @@ export function ExpectedLineupPitch({
   sides: ExpectedSide[]
   leagueId: string
   orientation: PitchOrientation
-  /** What the plates carry. Points need {@link expected}. */
-  figure?: ExpectedFigure
-  /** Guesses and predictions for the matchday, read when `figure` is points. */
+  /** Guesses and predictions for the matchday — the plates' figure. */
   expected?: ExpectedPointsView
+  /** Player id → the league manager who owns him, for the corner badge. */
+  owners?: ReadonlyMap<string, MatchPlayerOwner>
   className?: string
   /** Drawn over the grass: the full-screen corner button, a banner. */
   children?: ReactNode
@@ -132,7 +128,7 @@ export function ExpectedLineupPitch({
     sides.map((side) => side.lineup.teamId).filter((teamId) => teamId !== ''),
   )
 
-  const points = figure === 'points' ? expected : undefined
+  const points = expected
 
   const isHeadToHead = sides.length > 1
   const rows = isHeadToHead ? ROW_ORDER.length * 2 : ROW_ORDER.length
@@ -209,6 +205,7 @@ export function ExpectedLineupPitch({
               orientation={orientation}
               portraits={portraits}
               expected={points}
+              owners={owners}
             />
           )),
         )}
@@ -229,6 +226,7 @@ function PitchBand({
   orientation,
   portraits,
   expected,
+  owners,
 }: {
   players: ExpectedPlayer[]
   metrics: PlayerMetrics
@@ -236,8 +234,8 @@ function PitchBand({
   orientation: PitchOrientation
   /** Player id → current portrait, from the club's squad. */
   portraits: Map<string, string>
-  /** Set when the plates carry expected points rather than the chance. */
   expected: ExpectedPointsView | undefined
+  owners: ReadonlyMap<string, MatchPlayerOwner> | undefined
 }) {
   return (
     <div className={PITCH_BAND_CLASS[orientation]}>
@@ -249,33 +247,48 @@ function PitchBand({
           leagueId={leagueId}
           image={portraits.get(player.id)}
           expected={expected}
+          owner={owners?.get(player.id)}
         />
       ))}
     </div>
   )
 }
 
-/** A portrait, its name-and-probability plate, and the two corner marks. */
+/**
+ * **The same card as the real match pitch**, with a prediction's figures in it.
+ *
+ * The [wing](../player/MatchupAvatar.tsx) behind the portrait carries *will he
+ * start*: the run's tier on top, in the colour and glyph of
+ * [`ExpectedTierBadge`](./ExpectedTierBadge.tsx), and the start chance beneath
+ * it, `78` with a quiet `%`. No opponent wedge — on a match page every player's
+ * opponent is the other half of the pitch.
+ *
+ * The plate's second line is the **expected points**, always: the reader's own
+ * guess in green, the model's in orange, behind the target glyph, so it never
+ * reads as a score. The owner sits top-left as on the real pitch, the
+ * availability mark top-right.
+ */
 function PitchPlayer({
   player,
   metrics,
   leagueId,
   image,
   expected,
+  owner,
 }: {
   player: ExpectedPlayer
   metrics: PlayerMetrics
   leagueId: string
   /** `undefined` for a player his club's squad does not list — initials. */
   image?: string
-  /** Set when the plate carries expected points rather than the chance. */
   expected: ExpectedPointsView | undefined
+  owner: MatchPlayerOwner | undefined
 }) {
   const entry = expected?.entry(player.id)
-  const label =
-    entry === undefined
-      ? expectedPlayerLabel(player)
-      : `${expectedPlayerLabel(player)} · ${expectedDescription(entry)}`
+  const parts = [expectedPlayerLabel(player)]
+  if (entry !== undefined) parts.push(expectedDescription(entry))
+  if (owner !== undefined) parts.push(ownerLabel(owner))
+  const label = parts.join(' · ')
   const status = expectedStatusCode(player.status)
   const badge = cornerBadgeSize(metrics.avatar)
 
@@ -291,15 +304,27 @@ function PitchPlayer({
       )}
     >
       <span className="relative">
-        <Avatar
+        <MatchupAvatar
           src={image}
           name={player.name}
           size={metrics.avatar}
+          fixture={undefined}
+          mark={expectedTierMark(player.tier)}
+          lowerMark={startChanceMark(player.startChance)}
           className={cn('ring-2', TIER_RING_CLASS[player.tier])}
         />
 
-        {/* Top-left, the corner the squad's own pitch gives availability, and
-            the one the eye sweeps first down a band. */}
+        {owner !== undefined && (
+          <OwnerBadge
+            owner={owner}
+            size={badge}
+            onImage
+            className="absolute -top-0.5 -left-0.5"
+          />
+        )}
+
+        {/* Top-right: the corner the tier left when it moved into the wing.
+            Nothing at all for a fit player. */}
         <PlayerStatusBadge
           status={status}
           reason={
@@ -309,52 +334,28 @@ function PitchPlayer({
           }
           size={badge}
           onImage
-          className="absolute -top-0.5 -left-0.5"
-        />
-
-        <ExpectedTierBadge
-          tier={player.tier}
-          size={badge}
-          onImage
           className="absolute -top-0.5 -right-0.5"
         />
       </span>
 
-      <span
-        aria-hidden="true"
-        style={{
-          width: metrics.plateWidth,
-          marginTop: -metrics.plateOverlap,
-          fontSize: metrics.nameFontSize,
-        }}
-        className="relative flex flex-col items-center rounded bg-black/70 px-0.5 py-0.5 leading-tight"
-      >
-        <span className="max-w-full truncate font-semibold text-white">
-          {player.name}
-        </span>
-        {/* Where a real sheet puts points. The chance is dimmed, because it is
-            a probability and not a score; expected points take their own two
-            colours and the target glyph, so neither reads as a result. */}
-        {expected === undefined ? (
-          <span className="nums max-w-full truncate font-bold text-white/70">
-            {chance(player.startChance)}
-          </span>
-        ) : entry === undefined ? (
-          <span className="nums font-bold text-white/50">–</span>
-        ) : (
-          <span
-            className={cn(
-              'nums flex max-w-full items-center gap-0.5 font-bold',
-              expectedTextClass(entry),
-            )}
-          >
+      <PitchPlate name={player.name} metrics={metrics} isDecorative>
+        <span
+          style={{ fontSize: metrics.nameFontSize }}
+          className={cn(
+            'nums flex max-w-full items-center justify-center gap-0.5 font-bold',
+            entry === undefined ? 'text-white/50' : expectedTextClass(entry),
+          )}
+        >
+          {entry === undefined ? (
+            '–'
+          ) : (
             <ExpectedPointsFigure
               value={entry.value}
               fontSize={metrics.nameFontSize}
             />
-          </span>
-        )}
-      </span>
+          )}
+        </span>
+      </PitchPlate>
     </Link>
   )
 }

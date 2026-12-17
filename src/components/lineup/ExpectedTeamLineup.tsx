@@ -2,6 +2,7 @@ import type { ExpectedLineup } from '@/api/models'
 import { ExpectedBench } from '@/components/lineup/ExpectedBench'
 import { ExpectedLineupNote } from '@/components/lineup/ExpectedLineupNote'
 import { ExpectedLineupPitch } from '@/components/lineup/ExpectedLineupPitch'
+import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
 import { cn } from '@/lib/cn'
 
 /**
@@ -33,6 +34,8 @@ export function ExpectedTeamLineup({
   crest?: string
   className?: string
 }) {
+  const expected = useExpectedPointsView(lineup.matchday)
+
   return (
     <div className={cn('flex flex-col gap-3', className)}>
       <ExpectedLineupNote lineups={[lineup]} showFixture />
@@ -47,6 +50,7 @@ export function ExpectedTeamLineup({
           },
         ]}
         leagueId={leagueId}
+        expected={expected}
         orientation="portrait"
         /* Taller than the pitch's own floor: this one sits in a scrolling
            column rather than claiming a page's leftover height, so nothing
@@ -54,7 +58,7 @@ export function ExpectedTeamLineup({
         className="min-h-[26rem] shrink-0"
       />
 
-      <ExpectedBench lineup={lineup} leagueId={leagueId} />
+      <ExpectedBench lineup={lineup} leagueId={leagueId} expected={expected} />
     </div>
   )
 }
