@@ -628,6 +628,16 @@ Under it the two benches are drawn as the **substitutions they would produce**,
 each row a sentence: *Díaz → für Saibari*, with his own chance of starting
 beside it.
 
+**A [pair toggle](../../src/components/ui/PairToggle.tsx) switches the plates to
+expected points** — `%` and the target glyph, above the grass and in the
+full-screen bar. The chance is what the prediction is about; the points are
+what a manager setting his lineup wants to compare. They are the figures the
+[ranking tab](#before-kick-off-it-ranks-the-predictions) ranks on before
+kick-off — the reader's own guess where he made one (green), pointcast's
+prediction elsewhere (orange) — drawn with the target glyph so neither reads
+as a result. The corner plates then add each eleven up, and the benches show
+the same chip in place of the chance. It starts on the chance every time.
+
 **Either real sheet wins the moment it exists.** The branch is on the sheets
 themselves, so a fixture with one club's eleven published falls straight back to
 the official pitch — a fact beats a prediction even next to an empty half.

@@ -14,10 +14,13 @@ import {
   expectedPlayerLabel,
   expectedStatusCode,
 } from '@/components/lineup/expectedLineup'
+import { ExpectedPointsBadge } from '@/components/squad/ExpectedPointsBadge'
+import { expectedDescription } from '@/components/squad/expectedPointsLabels'
 import { SwapMark } from '@/components/player/statGlyphs'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
+import type { ExpectedPointsView } from '@/lib/expectedPoints'
 
 /**
  * **The bench, read as the substitutions it would produce.**
@@ -56,6 +59,7 @@ export function ExpectedBench({
    * rows scroll inside it so a long bench cannot squeeze the grass.
    */
   isBeside = false,
+  expected,
 }: {
   lineup: ExpectedLineup
   leagueId: string
@@ -63,6 +67,8 @@ export function ExpectedBench({
   teamName?: string
   className?: string
   isBeside?: boolean
+  /** Set to show expected points in place of the start chance, as the pitch does. */
+  expected?: ExpectedPointsView
 }) {
   const swaps = expectedSwaps(lineup)
   const swapIds = new Set(swaps.map((swap) => swap.on.id))
@@ -115,6 +121,7 @@ export function ExpectedBench({
               forName={swap.off.name}
               leagueId={leagueId}
               image={portraits.get(swap.on.id)}
+              expected={expected}
             />
           ))}
           {rest.map((player) => (
@@ -123,6 +130,7 @@ export function ExpectedBench({
               player={player}
               leagueId={leagueId}
               image={portraits.get(player.id)}
+              expected={expected}
             />
           ))}
         </ul>
@@ -150,6 +158,7 @@ function BenchRow({
   forName,
   leagueId,
   image,
+  expected,
 }: {
   player: ExpectedPlayer
   /** The starter he is nearest to displacing, when the file names one. */
@@ -157,8 +166,13 @@ function BenchRow({
   leagueId: string
   /** `undefined` for a player his club's squad does not list — initials. */
   image?: string
+  expected: ExpectedPointsView | undefined
 }) {
-  const label = expectedPlayerLabel(player)
+  const entry = expected?.entry(player.id)
+  const label =
+    entry === undefined
+      ? expectedPlayerLabel(player)
+      : `${expectedPlayerLabel(player)} · ${expectedDescription(entry)}`
 
   return (
     <li>
@@ -210,9 +224,22 @@ function BenchRow({
 
         <ExpectedTierBadge tier={player.tier} size={13} />
 
-        <span className="nums shrink-0 text-[0.6875rem] font-semibold text-muted">
-          {chance(player.startChance)}
-        </span>
+        {expected === undefined ? (
+          <span className="nums shrink-0 text-[0.6875rem] font-semibold text-muted">
+            {chance(player.startChance)}
+          </span>
+        ) : entry === undefined ? (
+          <span className="nums shrink-0 text-[0.6875rem] font-semibold text-faint">
+            –
+          </span>
+        ) : (
+          <ExpectedPointsBadge
+            value={entry.value}
+            isForecast={!entry.isOwn}
+            decorative
+            className="shrink-0"
+          />
+        )}
       </Link>
     </li>
   )

@@ -14,7 +14,16 @@ import {
   expectedPlayerLabel,
   expectedStatusCode,
   TIER_RING_CLASS,
+  type ExpectedFigure,
 } from '@/components/lineup/expectedLineup'
+import {
+  ExpectedPointsFigure,
+  ProjectedPointsFigure,
+} from '@/components/squad/ExpectedPointsBadge'
+import {
+  expectedDescription,
+  expectedTextClass,
+} from '@/components/squad/expectedPointsLabels'
 import { Pitch } from '@/components/squad/Pitch'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
 import {
@@ -32,6 +41,10 @@ import {
 } from '@/components/squad/pitchMetrics'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
+import {
+  projectedPointsTotal,
+  type ExpectedPointsView,
+} from '@/lib/expectedPoints'
 
 /** One club on a predicted pitch: the eleven, and who to put in the corner. */
 export interface ExpectedSide {
@@ -76,6 +89,12 @@ export interface ExpectedSide {
  * club's squad does not list falls back to initials, which is the honest
  * answer.
  *
+ * **Or the expected points instead**, when `figure` says so — the
+ * [match page](./ExpectedMatchLineup.tsx) offers the switch. The plate then
+ * carries the target glyph and the figure in the app's two expected-points
+ * colours (the reader's own guess green, the model's orange), and each corner
+ * plate adds up its eleven, the way the squad pitch adds up a lineup.
+ *
  * A portrait is a **link to the player**, not a dialog: there is no
  * performance behind a predicted figure to break down, and the question a
  * predicted eleven raises about a name you do not recognise is who he is.
@@ -84,6 +103,8 @@ export function ExpectedLineupPitch({
   sides,
   leagueId,
   orientation,
+  figure = 'chance',
+  expected,
   className,
   children,
 }: {
@@ -91,6 +112,10 @@ export function ExpectedLineupPitch({
   sides: ExpectedSide[]
   leagueId: string
   orientation: PitchOrientation
+  /** What the plates carry. Points need {@link expected}. */
+  figure?: ExpectedFigure
+  /** Guesses and predictions for the matchday, read when `figure` is points. */
+  expected?: ExpectedPointsView
   className?: string
   /** Drawn over the grass: the full-screen corner button, a banner. */
   children?: ReactNode
@@ -106,6 +131,8 @@ export function ExpectedLineupPitch({
     leagueId,
     sides.map((side) => side.lineup.teamId).filter((teamId) => teamId !== ''),
   )
+
+  const points = figure === 'points' ? expected : undefined
 
   const isHeadToHead = sides.length > 1
   const rows = isHeadToHead ? ROW_ORDER.length * 2 : ROW_ORDER.length
@@ -154,6 +181,7 @@ export function ExpectedLineupPitch({
         <SideLabel
           key={side.lineup.teamId}
           side={side}
+          expected={points}
           /* A lone eleven keeps the first corner; two share the pair the
              orientation lays out. */
           className={SIDE_LABEL_CLASS[orientation][index === 0 ? 0 : 1]}
@@ -180,6 +208,7 @@ export function ExpectedLineupPitch({
               leagueId={leagueId}
               orientation={orientation}
               portraits={portraits}
+              expected={points}
             />
           )),
         )}
@@ -199,6 +228,7 @@ function PitchBand({
   leagueId,
   orientation,
   portraits,
+  expected,
 }: {
   players: ExpectedPlayer[]
   metrics: PlayerMetrics
@@ -206,6 +236,8 @@ function PitchBand({
   orientation: PitchOrientation
   /** Player id → current portrait, from the club's squad. */
   portraits: Map<string, string>
+  /** Set when the plates carry expected points rather than the chance. */
+  expected: ExpectedPointsView | undefined
 }) {
   return (
     <div className={PITCH_BAND_CLASS[orientation]}>
@@ -216,6 +248,7 @@ function PitchBand({
           metrics={metrics}
           leagueId={leagueId}
           image={portraits.get(player.id)}
+          expected={expected}
         />
       ))}
     </div>
@@ -228,14 +261,21 @@ function PitchPlayer({
   metrics,
   leagueId,
   image,
+  expected,
 }: {
   player: ExpectedPlayer
   metrics: PlayerMetrics
   leagueId: string
   /** `undefined` for a player his club's squad does not list — initials. */
   image?: string
+  /** Set when the plate carries expected points rather than the chance. */
+  expected: ExpectedPointsView | undefined
 }) {
-  const label = expectedPlayerLabel(player)
+  const entry = expected?.entry(player.id)
+  const label =
+    entry === undefined
+      ? expectedPlayerLabel(player)
+      : `${expectedPlayerLabel(player)} · ${expectedDescription(entry)}`
   const status = expectedStatusCode(player.status)
   const badge = cornerBadgeSize(metrics.avatar)
 
@@ -292,11 +332,28 @@ function PitchPlayer({
         <span className="max-w-full truncate font-semibold text-white">
           {player.name}
         </span>
-        {/* Where a real sheet puts points. Dimmed, because it is a probability
-            and not a score — and `nums` so a band of them lines up. */}
-        <span className="nums max-w-full truncate font-bold text-white/70">
-          {chance(player.startChance)}
-        </span>
+        {/* Where a real sheet puts points. The chance is dimmed, because it is
+            a probability and not a score; expected points take their own two
+            colours and the target glyph, so neither reads as a result. */}
+        {expected === undefined ? (
+          <span className="nums max-w-full truncate font-bold text-white/70">
+            {chance(player.startChance)}
+          </span>
+        ) : entry === undefined ? (
+          <span className="nums font-bold text-white/50">–</span>
+        ) : (
+          <span
+            className={cn(
+              'nums flex max-w-full items-center gap-0.5 font-bold',
+              expectedTextClass(entry),
+            )}
+          >
+            <ExpectedPointsFigure
+              value={entry.value}
+              fontSize={metrics.nameFontSize}
+            />
+          </span>
+        )}
       </span>
     </Link>
   )
@@ -314,11 +371,18 @@ function PitchPlayer({
  */
 function SideLabel({
   side,
+  expected,
   className,
 }: {
   side: ExpectedSide
+  /** Set when the pitch shows expected points: the eleven's sum joins in. */
+  expected: ExpectedPointsView | undefined
   className: string
 }) {
+  const projected =
+    expected === undefined
+      ? undefined
+      : projectedPointsTotal(side.lineup.starters, expected)
   const name = side.name ?? side.lineup.teamName ?? side.symbol ?? '—'
   const short = side.symbol ?? side.lineup.teamName ?? name
   const label =
@@ -355,6 +419,13 @@ function SideLabel({
           {side.lineup.formation}
         </span>
       )}
+      {projected !== undefined &&
+        projected.missing < side.lineup.starters.length && (
+          <ProjectedPointsFigure
+            projected={projected}
+            className="text-[0.6875rem]"
+          />
+        )}
       <span className="sr-only">{label}</span>
     </span>
   )

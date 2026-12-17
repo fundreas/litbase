@@ -37,6 +37,13 @@ export function expectedStatusCode(status: ExpectedStatus | undefined): number {
   }
 }
 
+/**
+ * **What a predicted portrait's plate carries**: how likely he is to start, or
+ * what he is expected to score. The match page's predicted pitch switches
+ * between the two; everywhere else draws the chance.
+ */
+export type ExpectedFigure = 'chance' | 'points'
+
 /** `78 %` — German spacing, as everywhere else in the app a share is printed. */
 export function chance(value: number | undefined): string {
   return value === undefined ? '–' : `${String(Math.round(value * 100))} %`
