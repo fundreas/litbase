@@ -71,6 +71,7 @@ import {
   points,
   relativeTime,
 } from '@/lib/format'
+import { START_ON_ARRIVAL } from '@/lib/story/useStartOnArrival'
 import { useHashModal } from '@/lib/useHashModal'
 
 /**
@@ -826,9 +827,12 @@ function MatchdayRow({
  * its button — so the row cannot offer a report the page would then refuse to
  * play. The schedule it asks is the one every page of the app already holds.
  *
- * `&play=1` is the point of the row: somebody tapping *Der Report zu Spieltag
- * 11* has already pressed the button, and making them press it again on
- * arrival would be a door that opens onto another door.
+ * Starting the report on arrival is the point of the row: somebody tapping
+ * *Der Report zu Spieltag 11* has already pressed the button, and making them
+ * press it again would be a door that opens onto another door. It goes as
+ * one-shot navigation state rather than `&play=1`, so a refresh of the report
+ * page lands on its button instead of refetching — see
+ * [`useStartOnArrival`](../../lib/story/useStartOnArrival.ts).
  */
 function DritteHalbzeitRow({
   leagueId,
@@ -847,7 +851,8 @@ function DritteHalbzeitRow({
   return (
     <li>
       <Link
-        to={`/leagues/${leagueId}/dritte-halbzeit?day=${String(day)}&play=1`}
+        to={`/leagues/${leagueId}/dritte-halbzeit?day=${String(day)}`}
+        state={START_ON_ARRIVAL}
         className={cn(
           'flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors',
           // Tinted rather than bordered: the row belongs to the entry above

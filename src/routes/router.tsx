@@ -250,8 +250,8 @@ export const router = createBrowserRouter(
                   element: <MatchDetailPage />,
                 },
                 // The matchday's report, as a swipeable story. `?day=N`
-                // chooses the matchday and `&play=1` starts it at once, which
-                // is what the companion row in the activity feed links to.
+                // chooses the matchday; starting it is never in the URL, so a
+                // refresh lands on the button (see useStartOnArrival).
                 // No sub-routes: the story is a layer over this page rather
                 // than a view of its own, so there is nothing else to address.
                 { path: 'dritte-halbzeit', element: <DritteHalbzeitPage /> },

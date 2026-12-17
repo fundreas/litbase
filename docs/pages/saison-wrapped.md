@@ -69,8 +69,8 @@ minute. The check reads the app's [clock](../../src/lib/clock.ts), so
 
 ### The running state is not in the URL
 
-The opposite of the report's `?play=1`, on purpose. Nothing links into the
-wrapped from elsewhere, and it is the most expensive thing the app does: a
+The same rule as the [report](dritte-halbzeit.md#the-running-state-is-not-in-the-url)
+and the Vorglühen. Nothing links into the wrapped from elsewhere, and it is the most expensive thing the app does: a
 refresh that replayed it would refetch a season. So the tap sets component
 state — `{ day, upTo }` — which enables the fetch, swaps the card for the
 progress bar and then opens the story. A refresh lands on the cards with

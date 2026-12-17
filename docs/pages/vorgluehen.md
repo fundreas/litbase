@@ -1,7 +1,7 @@
 # Vorglühen
 
 [← Back to index](../README.md) ·
-Route `/leagues/:leagueId/vorgluehen[?play=1]` ·
+Route `/leagues/:leagueId/vorgluehen` ·
 [`src/pages/VorgluehenPage.tsx`](../../src/pages/VorgluehenPage.tsx)
 
 The matchday about to be played, told as a swipeable story of about sixteen

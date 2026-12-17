@@ -21,6 +21,10 @@ import { useActiveLeague } from '@/league/useActiveLeague'
 import { buildReport } from '@/lib/dritteHalbzeit/report'
 import { weekdayDate } from '@/lib/format'
 import { SAISON_WRAPPED, VORGLUEHEN } from '@/lib/story/identity'
+import {
+  START_ON_ARRIVAL,
+  useStartOnArrival,
+} from '@/lib/story/useStartOnArrival'
 import { useTick } from '@/lib/useTick'
 import { wrappedCutoff } from '@/lib/wrapped/cutoff'
 import { isWrappedReleased } from '@/lib/wrapped/release'
@@ -30,7 +34,6 @@ import { buildWrapped } from '@/lib/wrapped/wrapped'
  * **Dritte Halbzeit** — one closed matchday of the league, retold as a story.
  *
  *     /leagues/:leagueId/dritte-halbzeit?day=N
- *     /leagues/:leagueId/dritte-halbzeit?day=N&play=1   starts at once
  *
  * The page itself is almost nothing: the
  * [matchday picker](../components/MatchdayPicker.tsx) as its heading, a line
@@ -75,22 +78,24 @@ import { buildWrapped } from '@/lib/wrapped/wrapped'
  * decision on this page still worth a second opinion; see the open question
  * in [the docs](../../docs/pages/dritte-halbzeit.md#offen).
  *
- * ## `&play=1`
+ * ## Running is not in the URL
  *
- * The [companion row in the activity feed](../components/events/ActivityFeed.tsx)
- * links here with `play=1`, because somebody tapping *Der Report zu Spieltag
- * 11* has already pressed the button. The flag is not a special case: it **is**
- * the page's own running state, so arriving with it and tapping the button are
- * the same thing happening, and the page needs no effect to reconcile the two.
- * Closing the story takes it out again.
+ * Whether the report is running is component state, so a refresh always lands
+ * back on the picker with nothing fetched, and the reader has to press the
+ * button again — the report costs two hundred requests, and a reload is not a
+ * request for them. The
+ * [companion row in the activity feed](../components/events/ActivityFeed.tsx)
+ * still opens it at once, because tapping *Der Report zu Spieltag 11* already
+ * is the button: it passes a one-shot navigation state, see
+ * [`useStartOnArrival`](../lib/story/useStartOnArrival.ts).
  *
  * ## The second card: the season
  *
  * Under the first card sits the
  * [Saison-Wrapped](../../docs/pages/saison-wrapped.md) — every matchday up to
  * this one, or up to the last closed one before it. Its running state is
- * component state rather than the URL, so a refresh never refetches a
- * season; see `wrapped` below.
+ * component state too, so a refresh never refetches a season; see `wrapped`
+ * below.
  *
  * ## Swiping
  *
@@ -124,25 +129,24 @@ export function DritteHalbzeitPage() {
   const isClosed = state === 'finished'
 
   /**
-   * **Whether the report is running lives in the URL**, as `&play=1`, and
-   * nothing else records it.
+   * **Which matchday's report is running — component state, never the URL.**
    *
-   * That is what makes the feed's companion row and the page's own button the
-   * same gesture: both end up at `?day=N&play=1`, and there is no state to
-   * synchronise an arriving URL with. Written with `replace`, so the back
-   * gesture leaves the page rather than stepping back through every matchday
-   * that was looked at — and closing the story takes `play` out again, so a
-   * refresh lands on the page rather than replaying it.
+   * A refresh lands on the picker with nothing fetched, and the reader taps
+   * the button again; see the page's own comment. Kept beside the matchday it
+   * was started on, like the wrapped below, so a `?day=` changed by any route
+   * stops it rather than leaving it under a heading it is not about. Arriving
+   * from the feed's companion row starts it, once.
    */
-  const isPlaying = searchParams.get('play') === '1' && isClosed
+  const startOnArrival = useStartOnArrival()
+  const [playingDay, setPlayingDay] = useState<number | undefined>(() =>
+    startOnArrival && requestedDay > 0 ? requestedDay : undefined,
+  )
+  const isPlaying = playingDay === selectedDay && isClosed
   const startedDay = isPlaying ? selectedDay : undefined
 
-  const setPlaying = (playing: boolean, day = selectedDay) => {
-    if (day === undefined) return
-    setSearchParams(
-      playing ? { day: String(day), play: '1' } : { day: String(day) },
-      { replace: true },
-    )
+  /** The matchday goes in the URL with `replace`, so back leaves the page. */
+  const setDay = (day: number) => {
+    setSearchParams({ day: String(day) }, { replace: true })
   }
 
   /**
@@ -199,13 +203,14 @@ export function DritteHalbzeitPage() {
     [season.input],
   )
 
-  // A different matchday is a different report, so stepping the picker drops
-  // `play` with it: the picker now names a weekend the old pages are not
+  // A different matchday is a different report, so stepping the picker stops
+  // the running one: the picker now names a weekend the old pages are not
   // about, and a story that kept running under a changed heading would be
   // lying about which one it was. The wrapped stops for the same reason.
   const selectDay = (day: number) => {
     setWrapped(undefined)
-    setPlaying(false, day)
+    setPlayingDay(undefined)
+    setDay(day)
   }
 
   /**
@@ -279,10 +284,13 @@ export function DritteHalbzeitPage() {
           isClosed={ownState === 'finished'}
           state={ownState}
           onStart={() => {
-            if (!isPeek) setPlaying(true)
+            if (!isPeek) setPlayingDay(selectedDay)
           }}
           onVorgluehen={() => {
-            if (!isPeek) void navigate(`/leagues/${leagueId}/vorgluehen?play=1`)
+            if (!isPeek)
+              void navigate(`/leagues/${leagueId}/vorgluehen`, {
+                state: START_ON_ARRIVAL,
+              })
           }}
         />
       )
@@ -365,7 +373,7 @@ export function DritteHalbzeitPage() {
           leagueName={league.name}
           open
           onOpenChange={(next) => {
-            if (!next) setPlaying(false)
+            if (!next) setPlayingDay(undefined)
           }}
         />
       )}

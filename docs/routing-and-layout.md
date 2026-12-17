@@ -29,9 +29,9 @@ Defined in [`routes/router.tsx`](../src/routes/router.tsx) using
          ├─ ranking   ┐ same component, view from the segment
          │  └─ battles┘ ?battle=<type> — one side competition's standings
          ├─ dritte-halbzeit  ?day=N — the matchday's report, as a story
-         │                    &play=1 starts it at once
+         │                    started by the button only, never the URL
          ├─ vorgluehen  the coming matchday, forecast as a story
-         │               &play=1 starts it; no ?day=, and a closed
+         │               button only, no ?day=, and a closed
          │               matchday redirects to its dritte-halbzeit
          ├─ duels      ?day=N — duel leagues only, else → events
          │  └─ :duelId          both manager ids joined with "-"

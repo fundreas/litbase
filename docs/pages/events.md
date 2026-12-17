@@ -480,8 +480,9 @@ sits a second, tinted row:
 ```
 
 It links to
-`/leagues/:leagueId/dritte-halbzeit?day=11&play=1` — the
-[report](dritte-halbzeit.md), already started, because somebody tapping *Der
+`/leagues/:leagueId/dritte-halbzeit?day=11` with one-shot navigation state
+that starts the [report](dritte-halbzeit.md) on arrival — not `&play=1`, so a
+refresh there lands on the button instead of refetching — because somebody tapping *Der
 Report zu Spieltag 11* has pressed the button already and a door that opens
 onto another door is not a shortcut.
 

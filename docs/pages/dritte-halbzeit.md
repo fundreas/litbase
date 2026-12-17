@@ -1,7 +1,7 @@
 # Dritte Halbzeit
 
 [← Back to index](../README.md) ·
-Route `/leagues/:leagueId/dritte-halbzeit?day=N[&play=1]` ·
+Route `/leagues/:leagueId/dritte-halbzeit?day=N` ·
 [`src/pages/DritteHalbzeitPage.tsx`](../../src/pages/DritteHalbzeitPage.tsx)
 
 One closed matchday of the league, retold as a swipeable story of about sixteen
@@ -865,23 +865,29 @@ swipe animate the same way. The neighbour that comes in under the thumb is the
 same two cards for that matchday, drawn without anything running.
 
 **A swipe selects the matchday and nothing else.** It goes through the same
-`selectDay` as the picker, which drops `&play=1` and stops a running wrapped —
+`selectDay` as the picker, which stops a running report or wrapped —
 it never starts a story. The swipe belongs to the page; inside a story the
 player's own swipe turns its pages, and the story is a full-screen dialog over
 the pager, so the two never compete.
 
-## `&play=1`
+## The running state is not in the URL
 
-`play=1` in the query string **is** the report's running state — there is no
-component state recording it. (The [Saison-Wrapped](saison-wrapped.md)'s is
-the other way round, deliberately: component state, so a refresh never
-refetches a season.) That is what makes the
-[feed's companion row](events.md#the-dritte-halbzeit-row) and the page's own
-button the same gesture: both end at `?day=N&play=1`, and the page needs no
-effect to reconcile an arriving URL with what it was already doing. Closing the
-story takes the flag out again, so a refresh lands on the page rather than
-replaying it. Stepping the picker drops it too — a different matchday is a
-different report.
+Whether the report is running is **component state** — the matchday it was
+started on — exactly like the [Saison-Wrapped](saison-wrapped.md)'s. A refresh
+lands on the picker with nothing fetched, and the reader presses the button
+again: the report costs about two hundred requests, and a reload is not a
+request for them. (It used to be `&play=1` in the query string, which replayed
+the whole fan-out on every refresh.) Closing the story clears it, and so does
+stepping the picker — a different matchday is a different report.
+
+The [feed's companion row](events.md#the-dritte-halbzeit-row) still opens the
+report at once, because tapping it already is the button. It passes one-shot
+navigation state,
+[`START_ON_ARRIVAL`](../../src/lib/story/useStartOnArrival.ts), which the page
+reads on mount and then wipes from the history entry — browsers keep
+`history.state` across a reload, so leaving it there would be `?play=1` again.
+The report's Vorglühen card opens the [Vorglühen](vorgluehen.md) the same
+way.
 
 ## States
 

@@ -1,6 +1,6 @@
 import { Flame, Play } from 'lucide-react'
-import { useMemo } from 'react'
-import { Navigate, useSearchParams } from 'react-router'
+import { useMemo, useState } from 'react'
+import { Navigate } from 'react-router'
 
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
 import { useVorgluehenData } from '@/api/hooks/useVorgluehen'
@@ -13,13 +13,13 @@ import { ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { kickoff as formatKickoff } from '@/lib/format'
 import { VORGLUEHEN } from '@/lib/story/identity'
+import { useStartOnArrival } from '@/lib/story/useStartOnArrival'
 import { buildPreview, isReady } from '@/lib/vorgluehen/preview'
 
 /**
  * **Vorglühen** — the matchday about to be played, as a story.
  *
  *     /leagues/:leagueId/vorgluehen
- *     /leagues/:leagueId/vorgluehen?play=1   starts at once
  *
  * The pre-matchday twin of
  * [Dritte Halbzeit](../../docs/pages/dritte-halbzeit.md), and built the same
@@ -40,17 +40,17 @@ import { buildPreview, isReady } from '@/lib/vorgluehen/preview'
  * is sent to that matchday's Dritte Halbzeit, which is the page that *can*
  * answer for it.
  *
- * ## `&play=1`
+ * ## Running is not in the URL
  *
- * The same arrangement as the report: `play=1` **is** the running state, so
- * arriving with it and tapping the button are the same thing happening and the
- * page needs no effect to reconcile the two. Closing the story takes it out
- * again, so a refresh lands on the page rather than replaying it.
+ * The same arrangement as the report: whether the story is running is
+ * component state, so a refresh lands on the button with nothing fetched. The
+ * report page's Vorglühen card starts it at once through a one-shot
+ * navigation state — see [`useStartOnArrival`](../lib/story/useStartOnArrival.ts).
  */
 export function VorgluehenPage() {
   const { league, leagueId, competitionId } = useActiveLeague()
   const { user } = useAuth()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [isStarted, setStarted] = useState(useStartOnArrival())
 
   const schedule = useSeasonSchedule(competitionId)
   const day = schedule.data?.currentDay
@@ -58,12 +58,7 @@ export function VorgluehenPage() {
   const state = matchday === undefined ? undefined : matchdayState(matchday)
   const isOpen = state === 'upcoming' || state === 'live'
 
-  const isPlaying = searchParams.get('play') === '1' && isOpen
-  const startedDay = isPlaying ? day : undefined
-
-  const setPlaying = (playing: boolean) => {
-    setSearchParams(playing ? { play: '1' } : {}, { replace: true })
-  }
+  const startedDay = isStarted && isOpen ? day : undefined
 
   const data = useVorgluehenData({
     leagueId,
@@ -133,7 +128,7 @@ export function VorgluehenPage() {
           isOpen={isOpen}
           isLive={state === 'live'}
           onStart={() => {
-            setPlaying(true)
+            setStarted(true)
           }}
         />
       )}
@@ -149,7 +144,7 @@ export function VorgluehenPage() {
             story={VORGLUEHEN}
             open
             onOpenChange={(next) => {
-              if (!next) setPlaying(false)
+              if (!next) setStarted(false)
             }}
           />
         )}
