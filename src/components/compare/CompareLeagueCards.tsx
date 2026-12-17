@@ -348,7 +348,9 @@ function OwnerColumn({
         <span className={cn(text, 'nums text-[0.625rem] text-faint')}>
           {/* A squad dealt out at league start has a booked basis, not a
               price somebody paid — see `PlayerOwnership.wasGranted`. */}
-          {ownership.wasGranted ? 'zugeteilt' : moneyShort(ownership.purchasePrice)}
+          {ownership.wasGranted
+            ? 'zugeteilt'
+            : moneyShort(ownership.purchasePrice)}
           {ownership.since !== undefined && ` · ${formatDate(ownership.since)}`}
         </span>
       )}

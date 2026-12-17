@@ -191,7 +191,9 @@ export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
         {active === undefined ? (
           <>
             <Label className="top-1.5 right-2">{moneyShort(shape.max)}</Label>
-            <Label className="right-2 bottom-1.5">{moneyShort(shape.min)}</Label>
+            <Label className="right-2 bottom-1.5">
+              {moneyShort(shape.min)}
+            </Label>
           </>
         ) : (
           <div

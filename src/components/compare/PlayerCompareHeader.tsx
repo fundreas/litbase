@@ -166,7 +166,9 @@ function Side({
           <span title={POSITION_NAME[player.position]}>
             {POSITION_LABEL[player.position]}
           </span>
-          <span className="nums truncate">{moneyShort(player.marketValue)}</span>
+          <span className="nums truncate">
+            {moneyShort(player.marketValue)}
+          </span>
         </span>
 
         {/* Whose he is, in this league. "frei" is drawn rather than left out:
