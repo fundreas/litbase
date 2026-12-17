@@ -904,11 +904,10 @@ export interface PlayerDetailResponse {
    * Points per matchday, **newest first** — `ph[0]` is {@link day}, the
    * matchday this response is current for.
    *
-   * **Dense**: one entry per matchday from the first up to {@link day}, so the
-   * array is `day` long. A player who missed a matchday gets `{ hp: false }`
-   * with no `p` rather than being skipped, and so does one whose club has not
-   * kicked off yet — an entry exists for the current matchday from the moment
-   * it becomes current.
+   * **A window of the last five matchdays**, not the season (probed at
+   * matchday 13: five entries, 13 back to 9), and dense within it: a player
+   * who missed a matchday gets `{ hp: false }` with no `p` rather than being
+   * skipped, and so does one whose club has not kicked off yet.
    *
    * The order was documented as oldest-first until 2026-09-05 and is not: see
    * [`matchdayEntry`](./hooks/useMatchdayPoints.ts) for the measurement and for

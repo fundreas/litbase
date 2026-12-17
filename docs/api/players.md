@@ -133,11 +133,13 @@ out one request per player.
 | `p` | number | Points scored. Absent, **not zero**, when there are none |
 
 **Newest first.** `ph[0]` is `day`, the matchday this response is current for,
-and the index counts back from there. It is also **dense**: one entry per
-matchday from the first up to `day`, so the array is `day` long. A player who
-missed a matchday gets `{ hp: false }` rather than being skipped, and so does
-one whose club has not kicked off yet — an entry exists for the current
-matchday from the moment it becomes current.
+and the index counts back from there. It is **dense** — a player who missed a
+matchday gets `{ hp: false }` rather than being skipped, and so does one whose
+club has not kicked off yet — but it is **a window of the last five
+matchdays**, not the season: probed 2026-12-17 at matchday 13, every player
+carried exactly five entries, 13 back to 9. Anchor on `day`, never on the
+array's length. For a whole season use `/performance`, or pointcast's
+[event files](../pointcast.md#match-events) for every player at once.
 
 > This was documented as oldest-first until 2026-09-05 and is not. See
 > [`matchdayEntry`](../../src/api/hooks/useMatchdayPoints.ts) for the

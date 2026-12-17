@@ -11,6 +11,10 @@ import {
   type LeagueOwnership,
 } from '@/api/hooks/useLeagueOwnership'
 import { matchdayEntry } from '@/api/hooks/useMatchdayPoints'
+import {
+  pointcastEventsQueryOptions,
+  type PointcastMatchdayEvents,
+} from '@/api/hooks/usePointcastEvents'
 import { useRanking } from '@/api/hooks/useRanking'
 import {
   toPosition,
@@ -268,40 +272,58 @@ export interface TeamPoints {
   isPending: boolean
 }
 
+/** Which club, and which of its matchdays, {@link useTeamPoints} adds up. */
+export interface TeamPointsDays {
+  competitionId: string | undefined
+  teamId: string | undefined
+  /** The matchdays the club has kicked off on — the only ones with a total. */
+  days: readonly number[]
+  /** Whether the per-matchday totals are wanted at all (the Spiele tab). */
+  enabled: boolean
+}
+
 /**
  * **What the club's players have scored** — per matchday across the season, and
  * per player in total.
  *
- * The one thing on the club page that still costs a request per player, and the
- * only way to get either figure: `ph` on `/v4/leagues/{id}/players/{pid}` is the
- * sole source of a per-player, per-matchday score, and there is no bulk spelling
- * of it — see [`useMatchdayPoints`](./useMatchdayPoints.ts), which pays the same
- * toll for a single matchday. The season total (`tp`) rides along on the very
- * same response, which is why the two live in one hook rather than two.
+ * ## Per matchday: pointcast's event files, Kickbase's `ph` for the gap
  *
- * What makes it worth paying *once* is that each response is a whole season:
- * twenty-six requests yield the club's total for all 34 matchdays **and** every
- * player's season figure. Two tabs read it — the
- * [Spiele](../../components/team/TeamMatchesTab.tsx) column and the Übersicht's
- * scorer card — and they share the cache entries, so between them it is one
- * fan-out. `enabled` keeps the Kader and the Live tab off it entirely.
+ * Kickbase has no per-club, per-matchday figure, and its per-player one — `ph`
+ * on `/v4/leagues/{id}/players/{pid}` — is **a five-matchday window**, not the
+ * season: probed live on 2026-12-17 at matchday 13, every player carried
+ * exactly five entries, 13 back to 9. Reading it as the whole season is what
+ * left the Spiele column with figures on matchdays 1–5 (which were really
+ * 9–13) and nothing after.
  *
- * **`teamprofile` cannot answer this.** It carries `ap`, the average per
- * appearance, and no total and no appearance count — so there is no arithmetic
- * that recovers one from the other, and a scorer card ranked by season output
- * has to pay for the fan-out or rank on something else.
+ * The season comes from pointcast instead: `/v1/events/matchday/{md}.json`
+ * lists **every player who was on the pitch** that matchday with his club and
+ * his points ([pointcast.md](../../../docs/pointcast.md#match-events)), so a
+ * club's total is one filter-and-sum over a file — one file per matchday,
+ * shared by every club page and by the Saison-Wrapped. It also counts the club
+ * as it *was*: a player sold in January still counts for the autumn he played
+ * here, which a sum over today's squad cannot do. Checked against `ph` for
+ * matchday 12: Ulreich 312, Kane 131 in both.
+ *
+ * The nightly run leaves a gap — the matchday just finished has no file until
+ * that night, and a league outside the Bundesliga has none at all. Those days
+ * are filled from the squad's `ph`, which always covers the latest five.
+ *
+ * ## Per player: `tp`
+ *
+ * The season total rides on the same player response, and `teamprofile`
+ * carries only `ap`, the average per appearance, with no appearance count to
+ * recover a total from — so the Übersicht's scorer card pays the fan-out.
+ * Both tabs share the cache entries, so between them it is one fan-out;
+ * `enabled` keeps the Kader and the Live tab off it.
  *
  * Nothing polls. A settled matchday's points cannot change, and the running
- * one belongs to the [Live tab](../../components/team/TeamLiveTab.tsx), which
- * goes through the match lineup like every other live view in the app.
- *
- * The cache entries are the usual `qk.playerDetail` ones, so a club whose
- * players have been opened this session is already part-fetched.
+ * one belongs to the [Live tab](../../components/team/TeamLiveTab.tsx).
  */
 export function useTeamPoints(
   leagueId: string | undefined,
   players: readonly TeamSquadPlayer[] | undefined,
   enabled: boolean,
+  season: TeamPointsDays,
 ): TeamPoints {
   const roster = players ?? []
 
@@ -317,6 +339,13 @@ export function useTeamPoints(
     })),
   })
 
+  const eventFiles = useQueries({
+    queries: season.days.map((day) => ({
+      ...pointcastEventsQueryOptions(season.competitionId, day),
+      enabled: season.enabled && season.competitionId !== undefined,
+    })),
+  })
+
   /*
    * Rebuilt per render rather than memoised: `useQueries` hands back a fresh
    * array every time, so a memo would need a surrogate key harder to trust than
@@ -324,11 +353,20 @@ export function useTeamPoints(
    * is used in this codebase.
    */
   const byDay = new Map<number, number>()
+  const covered = new Set<number>()
+  for (const query of eventFiles) {
+    const file = query.data
+    if (file === undefined || file === null) continue
+    covered.add(file.day)
+    const total = clubTotal(file, season.teamId)
+    if (total !== undefined) byDay.set(file.day, total)
+  }
+
   const totalByPlayerId = new Map<string, number>()
   for (const query of queries) {
     const detail = query.data
     if (detail === undefined) continue
-    addSeasonPoints(byDay, detail)
+    addRecentPoints(byDay, covered, season.days, detail)
     // Omitted rather than `0` for a player who has not featured, so the map
     // stays honest about the difference between "none" and "not yet".
     if (detail.tp !== undefined) totalByPlayerId.set(detail.i, detail.tp)
@@ -337,31 +375,48 @@ export function useTeamPoints(
   return {
     byDay,
     totalByPlayerId,
-    isPending: enabled && queries.some((query) => query.isPending),
+    isPending:
+      (enabled && queries.some((query) => query.isPending)) ||
+      (season.enabled &&
+        eventFiles.some((query) => query.isEnabled && query.isPending)),
   }
 }
 
 /**
- * Fold one player's whole season into the club's per-matchday totals.
- *
- * `ph` is **newest first** and indexed off the array's own length, which is the
- * trap [`matchdayEntry`](./useMatchdayPoints.ts) exists to hold in one place —
- * so the days are walked through that function rather than by reading the array
- * directly. Getting it off by one here would be invisible: every matchday would
- * still have a plausible total, just the wrong one.
- *
- * A matchday a player missed carries no `p` and contributes nothing rather than
- * a zero. `hp` is deliberately not consulted, for the reason the points hook
- * gives: the presence of the score is the better test of whether there is one.
+ * One club's points in one matchday's event file — `undefined` if none of its
+ * players is listed, which on a finished matchday cannot happen and so means
+ * the club did not play.
  */
-function addSeasonPoints(
+function clubTotal(
+  file: PointcastMatchdayEvents,
+  teamId: string | undefined,
+): number | undefined {
+  if (teamId === undefined) return undefined
+  let total: number | undefined
+  for (const player of file.players.values()) {
+    if (player.teamId !== teamId) continue
+    total = (total ?? 0) + player.points
+  }
+  return total
+}
+
+/**
+ * Fold one player's `ph` window into the matchdays pointcast has no file for.
+ *
+ * `ph` is **newest first** and anchored on `day` — the trap
+ * [`matchdayEntry`](./useMatchdayPoints.ts) exists to hold in one place — so
+ * the days are read through that function rather than off the array. A day
+ * outside the window comes back `undefined` and contributes nothing, as does
+ * one the player missed: there is no `p` to add.
+ */
+function addRecentPoints(
   totals: Map<number, number>,
+  covered: ReadonlySet<number>,
+  days: readonly number[],
   detail: PlayerDetailResponse,
 ): void {
-  const latest = detail.ph?.length ?? detail.day
-  if (latest === undefined) return
-
-  for (let day = 1; day <= latest; day += 1) {
+  for (const day of days) {
+    if (covered.has(day)) continue
     const points = matchdayEntry(detail, day)?.p
     if (points === undefined) continue
     totals.set(day, (totals.get(day) ?? 0) + points)

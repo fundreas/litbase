@@ -35,7 +35,7 @@ against.
 | [Rankings](#rankings) | `/v1/rankings/matchday/{md}.json` | [Spieltag — Rangliste](pages/matchday.md#rangliste) |
 | [Rankings](#rankings) | `/v1/rankings/season/{md\|current}.json` | [Saison — Rangliste](pages/season.md#rangliste) |
 | [Rankings](#rankings) | `/v1/rankings/index.json` | The Saison picker — which matchdays it may offer |
-| [Match events](#match-events) | `/v1/events/matchday/{md}.json` | [Saison-Wrapped](pages/saison-wrapped.md#the-fan-out) — the event counts |
+| [Match events](#match-events) | `/v1/events/matchday/{md}.json` | [Saison-Wrapped](pages/saison-wrapped.md#the-fan-out) — the event counts; [Verein — Spiele](pages/team.md#spiele) — each club's points per matchday |
 | [Lineups](#expected-lineups) | `/v1/lineups/{md}/{teamId}.json` | [Spiel — Aufstellung](pages/match-detail.md#when-there-is-no-lineup-yet) before the sheets are out, and the [club](pages/team.md#tapping-the-strip-the-projected-eleven-or-the-match) page's second projected XI |
 
 The spec also publishes `/v1/index.json`, `/v1/players/index.json`,

@@ -22,10 +22,10 @@ import type {
 /**
  * One matchday's entry out of a player's points history.
  *
- * **`ph` is newest first**, and it is **dense**: one entry per matchday from
- * the first up to the one the response is current for, so a player who missed
- * a matchday — or whose club has not kicked off — still has an entry. The
- * index therefore counts *back* from the front.
+ * **`ph` is newest first**: `ph[0]` is `detail.day`, the matchday the response
+ * is current for, and the index counts *back* from the front. It is **dense**
+ * — a player who missed a matchday, or whose club has not kicked off, still
+ * has an entry — but it is **a window of five matchdays, not the season**.
  *
  * This was `ph[day - 1]` until 2026-09-05, on a documented but wrong reading of
  * the array as oldest-first. It agreed with the truth for exactly one matchday
@@ -38,32 +38,22 @@ import type {
  * | Heskey, played MD2 only | `[{hp:true,p:-14},{hp:false}]` | MD1 –, MD2 -14 |
  * | Vermeeren, MD2 not kicked off | `[{hp:false},{hp:true,p:25}]` | MD1 25 |
  *
- * Vermeeren is the one that settles it: his club had not played matchday 2 and
- * he still has an entry for it, at the **front**.
+ * ## The anchor is `day`, not the array's length
  *
- * ## The anchor is the array's own length, not `day`
+ * From then until 2026-12-17 the anchor was `ph.length`, on the reading that a
+ * dense array from matchday 1 is as long as the current matchday. It is only
+ * that long for the first five: probed at matchday 13, every player carried
+ * exactly five entries. Anchored on the length, matchday 13's points read as
+ * matchday 5's, and so on back to matchday 1 — which is how the club page's
+ * Spiele column came to show figures on 1–5 and none on 6–13.
  *
- * Given density, `ph.length` **is** the matchday the array is current for, so
- * the entry for matchday `d` sits at `length - d` and no other field is needed.
- * The first version of this fix anchored on `detail.day` instead and fell back
- * to the length — which is the same arithmetic whenever the two agree, and
- * every payload probed had them agree.
- *
- * They are not the same when they *dis*agree, and that is the whole reason
- * this changed. `detail.day` is one endpoint's notion of "current matchday"
- * being compared against the **competition's** notion, which is where `day`
- * comes from on every page that calls this. Two endpoints, two clocks: if the
- * player payload's is even one behind — which is exactly what a matchday that
- * has started but not finished invites — the index goes negative and *every
- * player on the page reads `–`*, which is a far worse failure than being one
- * matchday stale. Anchoring on the array removes the cross-endpoint dependency
- * altogether; `detail.day` stays only as the fallback for a payload whose
- * length lands out of range.
+ * So `detail.day` is the anchor, and a matchday outside the window is
+ * `undefined`. The length is only a fallback for a payload without `day`, where
+ * it is right as long as the season is no older than the window.
  *
  * Exported so that nothing has to re-derive it. The
- * [team roster](./useTeam.ts) reads the same `ph` across a whole season to add
- * a club's points up per matchday, and a second copy of this index — off by
- * one in the same quiet way — is exactly the bug that was shipped once already.
+ * [club page](./useTeam.ts) reads the same window to fill in the matchdays
+ * pointcast has not published yet.
  */
 export function matchdayEntry(
   detail: PlayerDetailResponse,
@@ -72,16 +62,8 @@ export function matchdayEntry(
   const history = detail.ph
   if (history === undefined) return undefined
 
-  // Both readings of "which matchday is the front of this array", best first.
-  // Whichever lands inside it wins; identical whenever the payload is
-  // self-consistent, which is every payload observed.
-  for (const anchor of [history.length, detail.day]) {
-    if (anchor === undefined) continue
-    const index = anchor - day
-    if (index >= 0 && index < history.length) return history[index]
-  }
-
-  return undefined
+  const index = (detail.day ?? history.length) - day
+  return index >= 0 && index < history.length ? history[index] : undefined
 }
 
 /** The little a caller has to know about a player to ask for their points. */

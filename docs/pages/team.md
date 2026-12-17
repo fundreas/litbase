@@ -9,7 +9,7 @@ One Bundesliga club, in four views — five with [LigaInsider's news](#news):
 | ----- | ---- | ----- |
 | `/leagues/:leagueId/teams/:teamId` | Übersicht | one request per player (~25–30) |
 | `…/squad` | Kader | — |
-| `…/matches` | Spiele | the same fan-out, shared with Übersicht |
+| `…/matches` | Spiele | pointcast's event files, plus the fan-out shared with Übersicht for the newest matchday |
 | `…/live` | Live | the match lineup's ~36 players, polling |
 | `…/news` | News | one LigaInsider page per tap on *Ältere News laden* — not Kickbase |
 
@@ -491,20 +491,24 @@ club's players scored on each matchday**. A 0:0 that yielded 480 points and a
 4:1 that yielded 260 are the sort of thing only this column says out loud, and
 they are the weeks a manager wants to know about.
 
-Nothing else in the API answers "where were this club's points" — there is no
-bulk per-matchday source, per
-[`useMatchdayPoints`](../../src/api/hooks/useMatchdayPoints.ts). It is worth
-paying once because `ph` on each response is that player's whole season:
-twenty-six requests yield the club's total for all 34 matchdays rather than for
-one, **and** every player's season figure for the
-[scorer card](#punktesammler). The two tabs share the cache entries, so between
-them it is one fan-out; `enabled` keeps the Kader and the Live tab off it.
+Kickbase has no answer to "where were this club's points" — no per-club
+figure, and no bulk per-player one, per
+[`useMatchdayPoints`](../../src/api/hooks/useMatchdayPoints.ts). The column is
+therefore **pointcast's**: `/v1/events/matchday/{md}.json` lists every player
+who was on the pitch that matchday with his club and points
+([pointcast.md](../pointcast.md#match-events)), so a club's total is a
+filter-and-sum over one file per played matchday — files every club page and
+the Saison-Wrapped share. It counts the club as it *was*: a player sold since
+still counts for the matchdays he played here. Checked against Kickbase's `ph`
+on matchday 12 (Ulreich 312, Kane 131 in both).
 
-The days are read through the **exported** `matchdayEntry()` rather than by
-indexing `ph` directly. That array is newest-first and indexed off the
-payload's own `day`, and a second copy of that arithmetic — off by one in the
-same quiet way — is a bug that has already shipped once: every matchday would
-still have a plausible total, just the wrong one.
+**`ph` is a five-matchday window, not the season.** It was read as the whole
+season until 2026-12-17, and anchored on its own length: at matchday 13 that put
+matchdays 9–13's points on rows 1–5 and left 6–13 empty. It now only fills the
+matchdays pointcast has no file for yet — the one just finished, until the
+nightly run — out of the fan-out the [scorer card](#punktesammler) pays for
+`tp` anyway, read through the exported `matchdayEntry()`, which anchors on the
+payload's `day`.
 
 A matchday with no total is `–`, never `0`.
 
@@ -656,7 +660,7 @@ Held five minutes. The markup it reads, and how it is parsed, is
 | [`useTeamSeason`](../../src/api/hooks/useMatchday.ts) | `/competitions/{id}/matchdays` | competition, 1 h | everything derived about the club |
 | [`useTeamProfile`](../../src/api/hooks/useTeam.ts) | `/leagues/{id}/teams/{tid}/teamprofile` | league, 30 min | Kader, Punktesammler, the club's name |
 | [`useLeagueOwnership`](../../src/api/hooks/useLeagueOwnership.ts) | `/leagues/{id}/managers/{uid}/squad` ×N | league, 5 min | the Kader's **Besitzer** column |
-| [`useTeamPoints`](../../src/api/hooks/useTeam.ts) | `/leagues/{id}/players/{pid}` ×N | league, 30 min | Übersicht's scorer card, Spiele |
+| [`useTeamPoints`](../../src/api/hooks/useTeam.ts) | `/leagues/{id}/players/{pid}` ×N, pointcast `/v1/events/matchday/{md}.json` per played matchday | league, 30 min; files 1 h, final ones forever | Übersicht's scorer card, Spiele |
 | [`useMatchLineup`](../../src/api/hooks/useMatchLineup.ts) | several | league | Live |
 | [`useLiveMatches`](../../src/api/hooks/useLiveMatches.ts) | `/matches/{id}/details` | competition | the header's live score |
 | [`useExpectedLineup`](../../src/api/hooks/useExpectedLineup.ts) | pointcast `/v1/lineups/{md}/{tid}.json` | competition, 10 min | the predicted eleven beside the poster |
@@ -683,8 +687,8 @@ the first.
 ## Not built
 
 - **Per-match event history across the season** — 34 match requests to draw
-  minute-of-goal charts. The `ph` matrix already gives the per-matchday shape
-  for a fan-out that is being paid anyway.
+  minute-of-goal charts. The pointcast event files already give the
+  per-matchday shape.
 - **Anything from `pes`** — meaning still unresolved, flagged as a guess in
   [`types.ts`](../../src/api/types.ts).
 - **A composite club rating.** Every figure on this page is either the API's or

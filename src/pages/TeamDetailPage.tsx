@@ -61,10 +61,10 @@ import { useHashModal } from '@/lib/useHashModal'
  *    request that carries the entire squad. Übersicht and Kader are both
  *    arithmetic over those, apart from the scorer card's totals.
  *  - **Übersicht and Spiele — one request per player**, twenty-five to thirty,
- *    and **one fan-out between them**: the Spiele column reads `ph`, the
- *    Übersicht's scorer card reads `tp`, and both ride the same response. `ph`
- *    is the one source of a per-matchday score and `teamprofile` carries no
- *    season total, so neither has a cheaper answer. See
+ *    and **one fan-out between them**: the Übersicht's scorer card reads `tp`,
+ *    the Spiele column the last five matchdays of `ph` on the same response.
+ *    The rest of the Spiele column is one pointcast events file per played
+ *    matchday, shared by every club. See
  *    [`useTeamPoints`](../api/hooks/useTeam.ts).
  *  - **Live — the match lineup's fan-out**, ~36 players polling at the live
  *    rate, and the same cache entries the match page fills.
@@ -161,10 +161,23 @@ export function TeamDetailPage() {
    * and the Übersicht's scorer card. They share the cache entries, so between
    * them it is one fan-out; the Kader and the Live tab stay off it.
    */
+  const playedDays = useMemo(
+    () =>
+      fixtures
+        .filter((fixture) => fixtureState(fixture) !== 'upcoming')
+        .map((fixture) => fixture.day),
+    [fixtures],
+  )
   const teamPoints = useTeamPoints(
     leagueId,
     players,
     tab === TEAM_TABS.matches || tab === TEAM_TABS.overview,
+    {
+      competitionId,
+      teamId,
+      days: playedDays,
+      enabled: tab === TEAM_TABS.matches,
+    },
   )
 
   /**
