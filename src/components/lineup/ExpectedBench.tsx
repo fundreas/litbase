@@ -2,14 +2,17 @@ import { Link } from 'react-router'
 
 import {
   EXPECTED_STATUS_LABEL,
-  EXPECTED_TIER,
   expectedSwaps,
+  START_PROBABILITY,
   type ExpectedLineup,
   type ExpectedPlayer,
   type MatchPlayerOwner,
+  type StartProbability,
 } from '@/api/models'
-import { usePlayerPortraits } from '@/api/hooks/usePlayerPortraits'
-import { ExpectedTierBadge } from '@/components/lineup/ExpectedTierBadge'
+import {
+  useClubStartProbabilities,
+  usePlayerPortraits,
+} from '@/api/hooks/usePlayerPortraits'
 import {
   chance,
   expectedPlayerLabel,
@@ -21,6 +24,7 @@ import { OwnerBadge } from '@/components/matchday/OwnerBadge'
 import { ownerLabel } from '@/components/matchday/ownerLabel'
 import { SwapMark } from '@/components/player/statGlyphs'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
+import { StartProbabilityBadge } from '@/components/squad/StartProbabilityBadge'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
 import type { ExpectedPointsView } from '@/lib/expectedPoints'
@@ -87,10 +91,11 @@ export function ExpectedBench({
    * [`usePlayerPortraits`](../../api/hooks/usePlayerPortraits.ts) for why the
    * CDN's id-keyed pool is no longer asked: it stopped being written in 2024.
    */
-  const portraits = usePlayerPortraits(
-    leagueId,
-    lineup.teamId === '' ? [] : [lineup.teamId],
-  )
+  const teamIds = lineup.teamId === '' ? [] : [lineup.teamId]
+  const portraits = usePlayerPortraits(leagueId, teamIds)
+  /* Kickbase's `prob` tier, off the same club squad — the indicator every
+     other list in the app draws, rather than the model's own tier. */
+  const startProbabilities = useClubStartProbabilities(leagueId, teamIds)
 
   return (
     <section className={cn('flex min-w-0 flex-col gap-1.5', className)}>
@@ -127,6 +132,7 @@ export function ExpectedBench({
               forName={swap.off.name}
               leagueId={leagueId}
               image={portraits.get(swap.on.id)}
+              startProbability={startProbabilities.get(swap.on.id)}
               expected={expected}
               owner={owners?.get(swap.on.id)}
             />
@@ -137,6 +143,7 @@ export function ExpectedBench({
               player={player}
               leagueId={leagueId}
               image={portraits.get(player.id)}
+              startProbability={startProbabilities.get(player.id)}
               expected={expected}
               owner={owners?.get(player.id)}
             />
@@ -166,6 +173,7 @@ function BenchRow({
   forName,
   leagueId,
   image,
+  startProbability,
   expected,
   owner,
 }: {
@@ -175,6 +183,8 @@ function BenchRow({
   leagueId: string
   /** `undefined` for a player his club's squad does not list — initials. */
   image?: string
+  /** Kickbase's `prob` tier; `undefined` draws no badge. */
+  startProbability: StartProbability | undefined
   expected: ExpectedPointsView | undefined
   owner: MatchPlayerOwner | undefined
 }) {
@@ -229,9 +239,11 @@ function BenchRow({
             {player.name}
           </span>
           {forName === undefined ? (
-            <span className="block truncate text-[0.625rem] text-faint">
-              {EXPECTED_TIER[player.tier].label}
-            </span>
+            startProbability !== undefined && (
+              <span className="block truncate text-[0.625rem] text-faint">
+                {START_PROBABILITY[startProbability].label}
+              </span>
+            )
           ) : (
             <span className="flex items-center gap-1 text-[0.625rem] text-muted">
               <SwapMark direction="in" size={10} />
@@ -240,7 +252,9 @@ function BenchRow({
           )}
         </span>
 
-        <ExpectedTierBadge tier={player.tier} size={13} />
+        {startProbability !== undefined && (
+          <StartProbabilityBadge tier={startProbability} size={13} />
+        )}
 
         {/* The chance under the expected points, as on the pitch's wing —
             two figures about one question, *will he matter*. */}

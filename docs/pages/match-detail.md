@@ -627,21 +627,27 @@ itself:
 - an orange dashed note **above** the grass, the app's one notation for
   *predicted*, which is also what the [expected-points](squad.md#erwartete-punkte)
   chip wears;
-- **the same card as the real pitch**: the run's **tier** (in the colour and
-  glyph of its badge) and the **start chance** (`78 %`) in the wing behind the
-  portrait, where the squad and duel pitches put *will he start*;
-- the **expected points** on the plate, where the real pitch puts points —
+- **the same card as the real pitch**: **Kickbase's** `prob` tier in the wing
+  behind the portrait, where the squad and duel pitches put *will he start* —
+  read off the club squads the portraits already come from, so it costs no
+  request. The run's own tier is not drawn: one notation for one question.
+  (The wing used to carry pointcast's start chance under it as well, which the
+  sliver the portrait leaves cut to `7%`.)
+- a **toggle above the grass** (and in the full-screen bar) for the plate's
+  second line: the **expected points**, where the real pitch puts points —
   your own guess green, pointcast's prediction orange, behind the target glyph
-  so it never reads as a score — and each corner plate adds its eleven up next
-  to the **formation**;
+  so it never reads as a score — or pointcast's **start chance** as a full
+  `78 %`. Each corner plate adds its eleven's points up next to the
+  **formation**;
 - the **owning manager** top-left, exactly as on the real pitch: the predicted
   sheets go through the same `useMatchLineup`, so before the lock the slash
   follows each manager's current eleven; the availability cross or red card
   top-right.
 
 Under it the two benches are drawn as the **substitutions they would produce**,
-each row a sentence: *Díaz → für Saibari*, with his expected points and his
-own chance of starting beside it, and his owner on the portrait.
+each row a sentence: *Díaz → für Saibari*, with Kickbase's tier badge, his
+expected points and pointcast's start chance beside it, and his owner on the
+portrait.
 
 **Either real sheet wins the moment it exists.** The branch is on the sheets
 themselves, so a fixture with one club's eleven published falls straight back to

@@ -7,15 +7,19 @@ import {
   type ExpectedPlayer,
   type MatchPlayerOwner,
   type PositionKey,
+  type StartProbability,
 } from '@/api/models'
-import { usePlayerPortraits } from '@/api/hooks/usePlayerPortraits'
 import {
+  useClubStartProbabilities,
+  usePlayerPortraits,
+} from '@/api/hooks/usePlayerPortraits'
+import {
+  chance,
   expectedPlayerLabel,
   expectedStatusCode,
-  expectedTierMark,
-  startChanceMark,
-  TIER_RING_CLASS,
+  type ExpectedFigure,
 } from '@/components/lineup/expectedLineup'
+import { startProbabilityMark } from '@/components/player/cornerMarks'
 import { OwnerBadge } from '@/components/matchday/OwnerBadge'
 import { ownerLabel } from '@/components/matchday/ownerLabel'
 import { MatchupAvatar } from '@/components/player/MatchupAvatar'
@@ -104,12 +108,15 @@ export function ExpectedLineupPitch({
   owners,
   className,
   isGrown = false,
+  figure = 'points',
   children,
 }: {
   /** One club, or two — the second is drawn facing the first. */
   sides: ExpectedSide[]
   leagueId: string
   orientation: PitchOrientation
+  /** What the plate's second line carries — see {@link ExpectedFigure}. */
+  figure?: ExpectedFigure
   /** Guesses and predictions for the matchday — the plates' figure. */
   expected?: ExpectedPointsView
   /** Player id → the league manager who owns him, for the corner badge. */
@@ -134,10 +141,15 @@ export function ExpectedLineupPitch({
    * `useQueries` input in this app — the fan-out compares by key, so a memo
    * would buy nothing.
    */
-  const portraits = usePlayerPortraits(
-    leagueId,
-    sides.map((side) => side.lineup.teamId).filter((teamId) => teamId !== ''),
-  )
+  const teamIds = sides
+    .map((side) => side.lineup.teamId)
+    .filter((teamId) => teamId !== '')
+  const portraits = usePlayerPortraits(leagueId, teamIds)
+  /* Kickbase's own `prob` tier for the wing, off the same club squads — no
+     extra request. The model's tier is *not* drawn: the indicator on every
+     pitch in the app is Kickbase's, and two notations for one question on
+     one screen is one too many. */
+  const startProbabilities = useClubStartProbabilities(leagueId, teamIds)
 
   const points = expected
 
@@ -230,7 +242,9 @@ export function ExpectedLineupPitch({
               leagueId={leagueId}
               orientation={orientation}
               portraits={portraits}
+              startProbabilities={startProbabilities}
               expected={points}
+              figure={figure}
               owners={owners}
             />
           )),
@@ -251,7 +265,9 @@ function PitchBand({
   leagueId,
   orientation,
   portraits,
+  startProbabilities,
   expected,
+  figure,
   owners,
 }: {
   players: ExpectedPlayer[]
@@ -260,7 +276,10 @@ function PitchBand({
   orientation: PitchOrientation
   /** Player id → current portrait, from the club's squad. */
   portraits: Map<string, string>
+  /** Player id → Kickbase's `prob` tier, from the club's squad. */
+  startProbabilities: Map<string, StartProbability>
   expected: ExpectedPointsView | undefined
+  figure: ExpectedFigure
   owners: ReadonlyMap<string, MatchPlayerOwner> | undefined
 }) {
   return (
@@ -272,7 +291,9 @@ function PitchBand({
           metrics={metrics}
           leagueId={leagueId}
           image={portraits.get(player.id)}
+          startProbability={startProbabilities.get(player.id)}
           expected={expected}
+          figure={figure}
           owner={owners?.get(player.id)}
         />
       ))}
@@ -284,22 +305,25 @@ function PitchBand({
  * **The same card as the real match pitch**, with a prediction's figures in it.
  *
  * The [wing](../player/MatchupAvatar.tsx) behind the portrait carries *will he
- * start*: the run's tier on top, in the colour and glyph of
- * [`ExpectedTierBadge`](./ExpectedTierBadge.tsx), and the start chance beneath
- * it, `78` with a quiet `%`. No opponent wedge — on a match page every player's
- * opponent is the other half of the pitch.
+ * start* as **Kickbase's** `prob` tier — the same glyph as on every other
+ * pitch in the app — and nothing else: a start chance squeezed in under it was
+ * cut to `7%` in the sliver the portrait leaves. No opponent wedge — on a
+ * match page every player's opponent is the other half of the pitch.
  *
- * The plate's second line is the **expected points**, always: the reader's own
- * guess in green, the model's in orange, behind the target glyph, so it never
- * reads as a score. The owner sits top-left as on the real pitch, the
- * availability mark top-right.
+ * The plate's second line is what the {@link ExpectedFigure} switch says: the
+ * **expected points** (the reader's own guess in green, the model's in orange,
+ * behind the target glyph, so it never reads as a score) or the **start
+ * chance** as a full `78 %`, where the plate has the width for it. The owner
+ * sits top-left as on the real pitch, the availability mark top-right.
  */
 function PitchPlayer({
   player,
   metrics,
   leagueId,
   image,
+  startProbability,
   expected,
+  figure,
   owner,
 }: {
   player: ExpectedPlayer
@@ -307,7 +331,10 @@ function PitchPlayer({
   leagueId: string
   /** `undefined` for a player his club's squad does not list — initials. */
   image?: string
+  /** Kickbase's tier; `undefined` draws no wing. */
+  startProbability: StartProbability | undefined
   expected: ExpectedPointsView | undefined
+  figure: ExpectedFigure
   owner: MatchPlayerOwner | undefined
 }) {
   const entry = expected?.entry(player.id)
@@ -335,9 +362,12 @@ function PitchPlayer({
           name={player.name}
           size={metrics.avatar}
           fixture={undefined}
-          mark={expectedTierMark(player.tier)}
-          lowerMark={startChanceMark(player.startChance)}
-          className={cn('ring-2', TIER_RING_CLASS[player.tier])}
+          mark={
+            startProbability === undefined
+              ? undefined
+              : startProbabilityMark(startProbability)
+          }
+          className="ring-2 ring-white/75"
         />
 
         {owner !== undefined && (
@@ -369,10 +399,18 @@ function PitchPlayer({
           style={{ fontSize: metrics.nameFontSize }}
           className={cn(
             'nums flex max-w-full items-center justify-center gap-0.5 font-bold',
-            entry === undefined ? 'text-white/50' : expectedTextClass(entry),
+            figure === 'chance'
+              ? player.startChance === undefined
+                ? 'text-white/50'
+                : 'text-white'
+              : entry === undefined
+                ? 'text-white/50'
+                : expectedTextClass(entry),
           )}
         >
-          {entry === undefined ? (
+          {figure === 'chance' ? (
+            chance(player.startChance)
+          ) : entry === undefined ? (
             '–'
           ) : (
             <ExpectedPointsFigure
