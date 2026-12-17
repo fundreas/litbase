@@ -147,13 +147,33 @@ export function selectStory<TGroup extends string>({
     length - (opening === null ? 0 : 1) - (closing === null ? 0 : 1),
   )
 
-  const ranked = [...candidates].sort((left, right) => {
-    const spotlight =
-      Number(right.spotlight === true) - Number(left.spotlight === true)
-    if (spotlight !== 0) return spotlight
-    if (right.priority !== left.priority) return right.priority - left.priority
-    return shuffleKey(left.id, seed) - shuffleKey(right.id, seed)
-  })
+  /* **Followers ride with their lead** — see `follows`. They are taken out of
+     the competition and put back behind whatever page they follow, in the
+     story and in the dropped list alike. */
+  const ids = new Set(candidates.map((page) => page.id))
+  const isFollower = (page: StoryPage<TGroup>): boolean =>
+    page.follows !== undefined && ids.has(page.follows)
+  const followersOf = new Map<string, Array<StoryPage<TGroup>>>()
+  for (const page of candidates) {
+    if (!isFollower(page)) continue
+    const lead = page.follows as string
+    followersOf.set(lead, [...(followersOf.get(lead) ?? []), page])
+  }
+  const withFollowers = (
+    pages: ReadonlyArray<StoryPage<TGroup>>,
+  ): Array<StoryPage<TGroup>> =>
+    pages.flatMap((page) => [page, ...(followersOf.get(page.id) ?? [])])
+
+  const ranked = candidates
+    .filter((page) => !isFollower(page))
+    .sort((left, right) => {
+      const spotlight =
+        Number(right.spotlight === true) - Number(left.spotlight === true)
+      if (spotlight !== 0) return spotlight
+      if (right.priority !== left.priority)
+        return right.priority - left.priority
+      return shuffleKey(left.id, seed) - shuffleKey(right.id, seed)
+    })
 
   const chosen = new Set<string>()
   const perGroup = new Map<TGroup, number>()
@@ -188,8 +208,9 @@ export function selectStory<TGroup extends string>({
     take(page)
   }
 
-  const middle = candidates.filter((page) => chosen.has(page.id))
-  const dropped = candidates.filter((page) => !chosen.has(page.id))
+  const leads = candidates.filter((page) => !isFollower(page))
+  const middle = withFollowers(leads.filter((page) => chosen.has(page.id)))
+  const dropped = withFollowers(leads.filter((page) => !chosen.has(page.id)))
 
   return {
     pages: [

@@ -408,6 +408,8 @@ export const siegVerschenkt: PageBuilder = (input) => {
 
   return {
     id: 'sieg-verschenkt',
+    // Played straight after the perfect elevens, never on its own.
+    follows: 'haette-haette',
     shape: 'rank',
     scope: 'league',
     group: 'lineup',

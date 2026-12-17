@@ -108,6 +108,14 @@ export interface StoryPageBase<TGroup extends string> {
    * [`selectStory`](./order.ts).
    */
   priority: number
+  /**
+   * **The id of the page this one belongs straight after.** A follower does
+   * not compete for a slot of its own: it is played right behind its lead
+   * whenever the lead is, outside the length and the group cap, and listed
+   * right behind it in *Alle Karten* when the lead is dropped. A lead that
+   * was never built takes its follower with it into *Alle Karten*.
+   */
+  follows?: string
 }
 
 /** One big figure, a face beside it, and up to a handful of lines. */

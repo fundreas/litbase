@@ -129,6 +129,13 @@ builders for about sixteen slots. Five rules settle the running order:
 What survives is then replayed in **catalogue order**, so the story always runs
 from the reader outwards to the league.
 
+**A page can follow another** (`follows`, since 2026-12-17): it does not
+compete at all, and is played straight behind its lead whenever the lead makes
+the story — outside the sixteen and the group cap, so the story is one page
+longer that week. A dropped lead takes it along into *Alle Karten*, right
+behind it. Only *Sieg verschenkt* uses it, behind *Hätte, hätte,
+Fahrradkette*, because Andreas wants the two read together.
+
 **Two matchdays do not look the same** for three reasons: the drop rules (a
 weekend with no red card has no card page), the priorities (computed from that
 weekend's numbers), and a tie-break seeded by the matchday. The last one
@@ -161,7 +168,7 @@ answers:
 | **Bankdrama** | League | KB-Punkte | Points left on the bench, and the worst single benching — measured against the weakest starter at a position the benched man could legally have taken | nobody benched a scorer |
 | **Was wäre wenn** | Me | KB-Punkte | The best eleven the viewer's squad could have fielded, over all ten formations, and where it would have placed | positions unresolved, or the real eleven already was the best one |
 | **Hätte, hätte, Fahrradkette** 🚲 | League | KB-Punkte | **The league's perfect elevens**: per manager the best eleven their squad could have fielded over all ten formations, ranked best first, with the real score and the gap beside it. The figure is the biggest gap, the note the closest to perfect. **Each row opens that manager's eleven** — see [The page behind a row](#the-page-behind-a-row) | fewer than three managers can be computed — see below |
-| **Sieg verschenkt** 🎁 | League | KB-Punkte | **Every manager the perfect eleven would have turned into a winner** — of their duel in a duel league, of the matchday in a classic one — narrowest miss first, with the real score and the margin. Each row opens the same eleven as on *Hätte, hätte, Fahrradkette* | nobody's perfect eleven would have won anything |
+| **Sieg verschenkt** 🎁 | League | KB-Punkte | **Every manager the perfect eleven would have turned into a winner** — of their duel in a duel league, of the matchday in a classic one — narrowest miss first, with the real score and the margin. Each row opens the same eleven as on *Hätte, hätte, Fahrradkette*, and the card is always **played straight after it** — see the ordering rules | nobody's perfect eleven would have won anything |
 | **Lückenbüßer** | League | KB-Punkte | Points handed back for empty slots, −100 each | every lineup was full |
 | **Protzkader und Sparfüchse** | League | Euro | Squad value at kick-off, with points per million beside it | fewer than two managers played |
 | **Kursrakete und Absturz** | League | Euro | Squad value `N-1` → `N` — the whole squad, so buying and selling moves it too | no previous matchday |
