@@ -37,10 +37,10 @@ against.
 | [Rankings](#rankings) | `/v1/rankings/index.json` | The Saison picker — which matchdays it may offer |
 | [Match events](#match-events) | `/v1/events/matchday/{md}.json` | [Saison-Wrapped](pages/saison-wrapped.md#the-fan-out) — the event counts; [Verein — Spiele](pages/team.md#spiele) — each club's points per matchday |
 | [Lineups](#expected-lineups) | `/v1/lineups/{md}/{teamId}.json` | [Spiel — Aufstellung](pages/match-detail.md#when-there-is-no-lineup-yet) before the sheets are out, and the [club](pages/team.md#tapping-the-strip-the-projected-eleven-or-the-match) page's second projected XI |
+| Player index | `/v1/players/index.json` | [3. Halbzeit](pages/dritte-halbzeit.md) — the position of every player a past matchday's squads do not place, for the perfect elevens |
 
-The spec also publishes `/v1/index.json`, `/v1/players/index.json`,
-`/v1/players/{playerId}.json` and `/v1/lineups/index.json`. The app calls none
-of them: it already knows the
+The spec also publishes `/v1/index.json`, `/v1/players/{playerId}.json` and
+`/v1/lineups/index.json`. The app calls none of them: it already knows the
 matchday it wants from the season schedule, and asking an index first would be
 a round trip to learn something it can simply try.
 

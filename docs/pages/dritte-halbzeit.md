@@ -247,9 +247,14 @@ them; this page only counts what one could.
   classic one. The rival's score stays as it was; they had their own bench.
 - **Left out**: a manager whose squad has under 70 % of positions known (the
   line pages' threshold), or **any player with points and no position** — a
-  scorer the brute force cannot place might belong in the eleven. Positions
-  on a past matchday come from the pointcast file, which lists the top 100
-  per position only. Fewer than three managers left drops the page.
+  scorer the brute force cannot place might belong in the eleven. A past
+  matchday's `teamcenter` has no `pos`, and the pointcast ranking file lists
+  only the top 100 per position, so since 2026-12-17 the pointcast's
+  `v1/players/index.json` (today's position of ~475 players) fills in the
+  rest. Before that, every man who did not score was unplaced, and on
+  matchday 13 of Andreas's league two of three squads fell under the 70 %
+  rule — *Sieg verschenkt* showed nobody where it should have shown two.
+  Fewer than three managers left drops the page.
 
 **A tap on a row opens that manager's eleven** — any manager's, not only the
 reader's. The rank row carries an optional `detail` page

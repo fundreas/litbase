@@ -341,6 +341,12 @@ export const qk = {
   pointcast: (competitionId: string, matchday: number) =>
     [...qk.competition(competitionId), 'pointcast', matchday] as const,
   /**
+   * **Every predicted player's position**, from the pointcast's compact
+   * [player index](./hooks/usePointcast.ts) — one file, not per matchday.
+   */
+  pointcastPositions: (competitionId: string) =>
+    [...qk.competition(competitionId), 'pointcastPositions'] as const,
+  /**
    * **One club's expected lineup for one matchday**, from the
    * [pointcast API](./hooks/useExpectedLineup.ts).
    *

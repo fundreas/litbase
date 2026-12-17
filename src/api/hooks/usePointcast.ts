@@ -3,6 +3,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import {
   toPosition,
   type PointcastMatchday,
+  type PositionKey,
   type PointcastPrediction,
   type PointcastStatus,
 } from '@/api/models'
@@ -256,4 +257,64 @@ export function usePointcast(
       } satisfies PointcastMatchday
     },
   })
+}
+
+/**
+ * **Every predicted player's position**, from `v1/players/index.json` — the
+ * coming matchday's compact list, about 475 Bundesliga players with
+ * `position` as `GK`/`DEF`/`MID`/`FWD`.
+ *
+ * For the screens that look back: a past matchday's `teamcenter` carries no
+ * `pos`, and the pointcast's ranking files list only the top 100 per position,
+ * so a player who did not score had no position at all. Today's position is
+ * not necessarily that matchday's, but a player changing line in-season is
+ * rare enough that it is a far better guess than none. A competition the
+ * pointcast does not publish, or a missing file, resolves to an empty map.
+ */
+export function pointcastPositionsQueryOptions(
+  competitionId: string | undefined,
+  enabled = true,
+) {
+  return {
+    queryKey: qk.pointcastPositions(competitionId ?? 'none'),
+    enabled: enabled && isPointcastCompetition(competitionId),
+    staleTime: POINTCAST_STALE_MS,
+    retry: false,
+    queryFn: async (): Promise<Map<string, PositionKey>> => {
+      const positions = new Map<string, PositionKey>()
+      const response = await fetch(
+        `${env.pointcastBaseUrl}/v1/players/index.json`,
+      )
+      if (response.status === 404) return positions
+      if (!response.ok) {
+        throw new Error(`Spielerindex: HTTP ${String(response.status)}`)
+      }
+      if (
+        !(response.headers.get('content-type') ?? '').includes(
+          'application/json',
+        )
+      ) {
+        return positions
+      }
+      const file = (await response.json()) as { players?: unknown }
+      if (!Array.isArray(file?.players)) return positions
+      for (const entry of file.players as Array<{
+        playerId?: unknown
+        position?: unknown
+      }>) {
+        const code =
+          typeof entry?.position === 'string'
+            ? POSITION_CODES[entry.position]
+            : undefined
+        const id =
+          typeof entry?.playerId === 'string' ||
+          typeof entry?.playerId === 'number'
+            ? String(entry.playerId)
+            : undefined
+        if (code === undefined || id === undefined) continue
+        positions.set(id, toPosition(code))
+      }
+      return positions
+    },
+  }
 }

@@ -13,6 +13,7 @@ import {
   useEventTypeNames,
 } from '@/api/hooks/usePlayerMatchEvents'
 import { usePointcastMatchday } from '@/api/hooks/usePlayerRanking'
+import { pointcastPositionsQueryOptions } from '@/api/hooks/usePointcast'
 import { toRankedManager } from '@/api/hooks/useRanking'
 import { useSquad } from '@/api/hooks/useSquad'
 import {
@@ -338,6 +339,9 @@ export function useDritteHalbzeitData({
   const teams = useTeamDirectory(on ? competitionId : undefined)
   const fixtures = useMatchdayMatches(on ? competitionId : undefined, day)
   const scorers = usePointcastMatchday(on ? competitionId : undefined, day)
+  const indexPositions = useQuery(
+    pointcastPositionsQueryOptions(competitionId, on),
+  )
   const ownSquad = useSquad(on ? leagueId : undefined)
 
   /**
@@ -440,6 +444,7 @@ export function useDritteHalbzeitData({
     teams,
     fixtures,
     scorers,
+    indexPositions,
     ownSquad,
     transfers,
   ]
@@ -546,6 +551,7 @@ export function useDritteHalbzeitData({
       ownSquadPositions: new Map(
         (ownSquad.data ?? []).map((member) => [member.id, member.position]),
       ),
+      indexPositions: indexPositions.data,
       transfers: transfers.data,
       duelDays,
       duelData,
@@ -583,6 +589,7 @@ export function useDritteHalbzeitData({
     teams.data,
     fixtures.data,
     scorers.data,
+    indexPositions.data,
     ownSquad.data,
     transfers.data,
     seasonIds,
@@ -641,6 +648,12 @@ export interface AssembleArgs {
     | null
     | undefined
   ownSquadPositions: Map<string, PositionKey>
+  /**
+   * The pointcast's [player index](./usePointcast.ts): today's position of
+   * every Bundesliga player it predicts, for the men the matchday's ranking
+   * file does not list because they did not score.
+   */
+  indexPositions?: ReadonlyMap<string, PositionKey>
   transfers: ActivitiesFeedResponse | undefined
   duelDays: number[]
   duelData: Array<RankingResponse | undefined>
@@ -675,6 +688,7 @@ export function assemble(args: AssembleArgs): ReportInput {
     eventNames,
     scorers,
     ownSquadPositions,
+    indexPositions,
     transfers,
   } = args
 
@@ -689,6 +703,9 @@ export function assemble(args: AssembleArgs): ReportInput {
     for (const scorer of list) {
       if (!positions.has(scorer.id)) positions.set(scorer.id, scorer.position)
     }
+  }
+  for (const [playerId, position] of indexPositions ?? []) {
+    if (!positions.has(playerId)) positions.set(playerId, position)
   }
 
   /* -- breakdowns --------------------------------------------------------- */
