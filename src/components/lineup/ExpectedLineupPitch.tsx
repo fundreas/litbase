@@ -39,6 +39,7 @@ import {
   ROW_ORDER_MIRRORED,
   SIDE_LABEL_CLASS,
   singleTeamOrder,
+  useGrownPitchHeight,
   usePitchBox,
   type PitchOrientation,
   type PlayerMetrics,
@@ -102,6 +103,7 @@ export function ExpectedLineupPitch({
   expected,
   owners,
   className,
+  isGrown = false,
   children,
 }: {
   /** One club, or two — the second is drawn facing the first. */
@@ -113,6 +115,15 @@ export function ExpectedLineupPitch({
   /** Player id → the league manager who owns him, for the corner badge. */
   owners?: ReadonlyMap<string, MatchPlayerOwner>
   className?: string
+  /**
+   * Let a portrait pitch grow **down** to what its width can carry, as the
+   * live [match pitch](../matchday/MatchLineupTab.tsx) and the
+   * [duel's](../duels/DuelLineupTab.tsx) do. Without it eight bands are
+   * squeezed into the `min-h` floor and every card shrinks to the band's
+   * height — unreadable on a phone. Off full screen only, where the pitch
+   * takes the viewport exactly.
+   */
+  isGrown?: boolean
   /** Drawn over the grass: the full-screen corner button, a banner. */
   children?: ReactNode
 }) {
@@ -137,16 +148,30 @@ export function ExpectedLineupPitch({
    * The busiest band across **both** halves — five defenders on either side
    * constrains the whole pitch, since every card is drawn at one size.
    */
-  const metrics = useMemo(() => {
-    const bandSizes = sides.flatMap((side) =>
-      ROW_ORDER.map((position) => countAt(side.lineup.starters, position)),
-    )
-    return fitPitchMetrics(box, Math.max(1, ...bandSizes), {
-      rows,
-      plate: 'named',
-      orientation,
-    })
-  }, [box, sides, rows, orientation])
+  const busiestBand = useMemo(
+    () =>
+      Math.max(
+        1,
+        ...sides.flatMap((side) =>
+          ROW_ORDER.map((position) => countAt(side.lineup.starters, position)),
+        ),
+      ),
+    [sides],
+  )
+  const metrics = useMemo(
+    () =>
+      fitPitchMetrics(box, busiestBand, {
+        rows,
+        plate: 'named',
+        orientation,
+      }),
+    [box, busiestBand, rows, orientation],
+  )
+  const grownHeight = useGrownPitchHeight(box.width, busiestBand, {
+    rows,
+    plate: 'named',
+    isEnabled: isGrown && orientation === 'portrait',
+  })
 
   /*
    * Head to head, the two halves face each other: the first club runs keeper →
@@ -188,6 +213,7 @@ export function ExpectedLineupPitch({
 
       <div
         ref={ref}
+        style={{ minHeight: grownHeight }}
         className={cn(
           'grid min-h-0 min-w-0 flex-1 px-2 py-3',
           pitchGridClass(rows, orientation),

@@ -120,6 +120,7 @@ export function ExpectedMatchLineup({
       expected={expectedPoints}
       owners={owners}
       className={fullscreen.isOpen ? 'min-h-0 flex-1' : 'min-h-[34rem] flex-1'}
+      isGrown={!fullscreen.isOpen}
     >
       {/* Gone once full screen: there is nothing further to expand into, and
           the bar's ✗ is the way back. */}
