@@ -507,9 +507,19 @@ played for me", and it is **struck through**: a diagonal slash across the
 manager's avatar, the one mark a reader already reads as "does not count". It
 used to be drawn faded instead; at this size the fade cost the face its
 legibility, which is the badge's whole job, so the face is now at full strength
-and the distinction is drawn *over* it. Before kick-off `lp` is
-empty and `nlp` holds the whole squad, so an upcoming matchday still answers
-ownership correctly.
+and the distinction is drawn *over* it.
+
+**Before the matchday kicks off, the slash reads the current lineup.** The
+snapshot then has `lp` empty and the whole squad in `nlp` — ownership is right,
+but every owned player read as *left out*, and every badge on an upcoming match
+was struck through. Kickbase keeps one current lineup per manager until the
+matchday's first kick-off locks it, and
+[`/ranking?dayNumber=`](../api/leagues.md#and-for-an-unplayed-matchday-lp-is-the-lineup-as-it-stands-now)
+serves it for the whole league in one request (the same cache entry the duels
+page reads). So while every fixture of the matchday is still upcoming, *fielded*
+means *in his eleven right now*; once the first match starts, the snapshot has
+the locked elevens and takes over. While that request is in flight nobody is
+struck through — the slash is a claim, and "not known yet" is not one.
 
 `oui` survives as the **last resort**, for a matchday the snapshot has nothing at
 all for (out of range, or before the league existed). `needsOwner` on the points

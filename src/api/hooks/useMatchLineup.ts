@@ -1,17 +1,21 @@
+import { useQuery } from '@tanstack/react-query'
+
+import { rankingDayQueryOptions } from '@/api/hooks/useDuels'
 import { useMatchdayPoints } from '@/api/hooks/useMatchdayPoints'
 import { useMatchdayLineups } from '@/api/hooks/useMatchdaySquad'
 import { useRanking } from '@/api/hooks/useRanking'
-import type {
-  MatchInvolvement,
-  FixtureState,
-  MatchDetail,
-  MatchdayFixture,
-  MatchLineup,
-  MatchPlayer,
-  MatchPlayerOwner,
-  OwnerSource,
+import {
+  fixtureState,
+  type MatchInvolvement,
+  type FixtureState,
+  type MatchDetail,
+  type MatchdayFixture,
+  type MatchLineup,
+  type MatchPlayer,
+  type MatchPlayerOwner,
+  type OwnerSource,
 } from '@/api/models'
-import type { PlayerCenterEvent } from '@/api/types'
+import type { PlayerCenterEvent, RankingResponse } from '@/api/types'
 
 /** Both team sheets, with everything the league knows layered on. */
 export interface MatchLineupData {
@@ -123,6 +127,32 @@ export function useMatchLineup(
   const lineups = useMatchdayLineups(leagueId, day, managerIds)
 
   /*
+   * **Before the matchday kicks off, the snapshot knows the squads but not the
+   * elevens**: `teamcenter` answers an unplayed matchday with `lp` empty and
+   * the whole squad in `nlp`, so every owned player read as *not fielded* and
+   * every badge on the page wore the slash. The lineups are locked at the
+   * matchday's first kick-off; until then the answer is each manager's
+   * **current** eleven, which `/ranking?dayNumber=` serves for the whole league
+   * in one request — see
+   * [leagues.md](../../../docs/api/leagues.md#and-for-an-unplayed-matchday-lp-is-the-lineup-as-it-stands-now).
+   * The same cache entry the duels page and the Vorglühen read.
+   *
+   * "Kicked off" is the **matchday's**, not this match's: once the first match
+   * of the day has started the lineups are locked and the snapshot has them.
+   */
+  const isBeforeLock =
+    fixtureByTeamId !== undefined &&
+    fixtureByTeamId.size > 0 &&
+    [...fixtureByTeamId.values()].every(
+      (fixture) => fixtureState(fixture) === 'upcoming',
+    )
+  const currentLineups = useQuery({
+    ...rankingDayQueryOptions(leagueId, day, false),
+    enabled: isBeforeLock && leagueId !== undefined && day !== undefined,
+    select: fieldedByManager,
+  })
+
+  /*
    * Every player of the fixture as one fan-out, so the whole match is a single
    * `useQueries` rather than four. Not memoised: `useQueries` hands back a
    * fresh array each render anyway and compares by key, so rebuilding the
@@ -178,7 +208,19 @@ export function useMatchLineup(
       boolean,
     ] = lineups.isEmpty
       ? [points.ownerIdByPlayerId.get(playerId), 'currentOwner', false]
-      : [onTheDay?.managerId, 'matchdayLineup', onTheDay?.wasFielded ?? false]
+      : [
+          onTheDay?.managerId,
+          'matchdayLineup',
+          isBeforeLock
+            ? // Before the lock: his manager's eleven as it stands now. While
+              // that is still arriving, nobody is struck through — a slash is
+              // an accusation, and "not known yet" is not one.
+              onTheDay === undefined ||
+              currentLineups.data === undefined ||
+              (currentLineups.data.get(onTheDay.managerId)?.has(playerId) ??
+                true)
+            : (onTheDay?.wasFielded ?? false),
+        ]
 
     if (managerId === undefined) return undefined
 
@@ -233,7 +275,10 @@ export function useMatchLineup(
     // Both fan-outs, because both fill things the rows show: the points and
     // the ownership badges. A pitch that has drawn its portraits but is still
     // collecting badges should say so.
-    isPending: points.isPending || lineups.isPending,
+    isPending:
+      points.isPending ||
+      lineups.isPending ||
+      (isBeforeLock && currentLineups.isPending),
   }
 }
 
@@ -493,4 +538,27 @@ export function resolveParts(
   }
 
   return parts
+}
+
+/**
+ * Manager id → the player ids in his eleven, from `/ranking`'s `lp` — which
+ * for a matchday not yet kicked off is the lineup as it stands now.
+ *
+ * Ids arrive as numbers here and as strings everywhere else; an empty slot is
+ * `null`. A manager the response does not list is absent, and the caller reads
+ * that as "unknown" rather than "fielded nobody".
+ */
+function fieldedByManager(data: RankingResponse): Map<string, Set<string>> {
+  const byManager = new Map<string, Set<string>>()
+  for (const user of data.us ?? []) {
+    byManager.set(
+      user.i,
+      new Set(
+        (user.lp ?? [])
+          .filter((id): id is number => id !== null)
+          .map((id) => String(id)),
+      ),
+    )
+  }
+  return byManager
 }
