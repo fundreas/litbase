@@ -41,7 +41,7 @@ import type {
   TallyGroup,
 } from '@/lib/dritteHalbzeit/types'
 import { haetteHaette } from '@/lib/dritteHalbzeit/perfekteElf'
-import { delta, money, placement, points as fmtPoints } from '@/lib/format'
+import { delta, moneyShort, placement, points as fmtPoints } from '@/lib/format'
 import { PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
 
 /**
@@ -517,7 +517,7 @@ export const protzkader: PageBuilder = (input) => {
     rows: played.map((manager) => ({
       id: manager.id,
       face: managerFace(manager),
-      value: money(manager.teamValue),
+      value: moneyShort(manager.teamValue),
       secondary: perMillionLabel(
         pointsPerMillion(manager.points, manager.teamValue),
       ),
@@ -576,8 +576,8 @@ export const kursrakete: PageBuilder = (input) => {
     title: 'Kursrakete und Absturz',
     rows: moved.map(({ manager, change }) => ({
       id: manager.id,
-      face: managerFace(manager, money(manager.teamValue)),
-      value: `${change >= 0 ? '+' : '−'}${money(Math.abs(change))}`,
+      face: managerFace(manager, moneyShort(manager.teamValue)),
+      value: `${change >= 0 ? '+' : '−'}${moneyShort(Math.abs(change))}`,
       bar: barOf(Math.abs(change), max),
       isViewer: manager.isViewer,
       tone: change >= 0 ? ('positive' as const) : ('negative' as const),
@@ -643,7 +643,7 @@ export const kursraketeElf: PageBuilder = (input) => {
   const crash = [...everyone].sort((a, b) => a.change - b.change)[0]
 
   const signed = (value: number) =>
-    `${value >= 0 ? '+' : '−'}${money(Math.abs(value))}`
+    `${value >= 0 ? '+' : '−'}${moneyShort(Math.abs(value))}`
 
   return {
     id: 'kursrakete-elf',
@@ -667,7 +667,7 @@ export const kursraketeElf: PageBuilder = (input) => {
           `${mover.name} ${signed(entry.changeOf(mover))}`,
         ),
         value: signed(entry.change),
-        secondary: `Elf: ${money(entry.value)}`,
+        secondary: `Elf: ${moneyShort(entry.value)}`,
         bar: barOf(Math.abs(entry.change), max),
         isViewer: entry.manager.isViewer,
         tone: entry.change >= 0 ? ('positive' as const) : ('negative' as const),
@@ -900,7 +900,7 @@ export const joker: PageBuilder = (input) => {
       label: moneyLabel(dearest.marketValue),
       verdict: 'loss',
     },
-    middle: `${money((dearest.marketValue ?? 0) - (cheapest.marketValue ?? 0))} Unterschied`,
+    middle: `${moneyShort((dearest.marketValue ?? 0) - (cheapest.marketValue ?? 0))} Unterschied`,
     lines:
       bestRate === undefined
         ? []

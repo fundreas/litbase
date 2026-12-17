@@ -34,7 +34,7 @@ import type {
   ReportManager,
   ReportPlayer,
 } from '@/lib/dritteHalbzeit/types'
-import { money, points as fmtPoints } from '@/lib/format'
+import { moneyShort, points as fmtPoints } from '@/lib/format'
 
 /**
  * **The closing page: one honour each — and only for those who earned one.**
@@ -528,7 +528,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     give(
       rocket,
       'Kursrakete',
-      `Kaderwert +${money(rocket.value)} seit dem letzten Spieltag`,
+      `Kaderwert +${moneyShort(rocket.value)} seit dem letzten Spieltag`,
     )
   }
   const crash = soleLast(played, valueMove)
@@ -536,7 +536,7 @@ export function honoursOf(input: ReportInput): Honour[] {
     give(
       crash,
       'Kurssturz',
-      `Kaderwert −${money(Math.abs(crash.value))} seit dem letzten Spieltag`,
+      `Kaderwert −${moneyShort(Math.abs(crash.value))} seit dem letzten Spieltag`,
     )
   }
 
@@ -556,7 +556,7 @@ export function honoursOf(input: ReportInput): Honour[] {
       give(
         guru,
         'Börsenguru',
-        `+${money(guru.value)} Transfergewinn seit dem letzten Spieltag`,
+        `+${moneyShort(guru.value)} Transfergewinn seit dem letzten Spieltag`,
       )
     }
     const gambler = [...played]
@@ -571,7 +571,7 @@ export function honoursOf(input: ReportInput): Honour[] {
       give(
         gambler,
         'Verzocker',
-        `−${money(Math.abs(gambler.value))} Transferverlust seit dem letzten Spieltag`,
+        `−${moneyShort(Math.abs(gambler.value))} Transferverlust seit dem letzten Spieltag`,
       )
     }
   }

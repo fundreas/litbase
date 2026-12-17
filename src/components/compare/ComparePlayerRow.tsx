@@ -3,7 +3,7 @@ import { POSITION_LABEL, POSITION_NAME } from '@/api/models'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
 import { Avatar } from '@/components/ui/Avatar'
 import type { CompareOption } from '@/lib/playerCompare/picker'
-import { money, points as formatPoints } from '@/lib/format'
+import { moneyShort, points as formatPoints } from '@/lib/format'
 
 /**
  * **One candidate in the [picker](./PlayerComparePicker.tsx)**: portrait,
@@ -85,7 +85,7 @@ export function ComparePlayerRow({
       <span className="w-[5.5rem] shrink-0 text-right">
         {option.marketValue !== undefined && (
           <span className="nums block text-sm font-semibold text-ink">
-            {money(option.marketValue)}
+            {moneyShort(option.marketValue)}
           </span>
         )}
         {option.averagePoints !== undefined && (

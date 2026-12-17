@@ -1,4 +1,4 @@
-import { money } from '@/lib/format'
+import { moneyShort } from '@/lib/format'
 import {
   byScore,
   counted,
@@ -78,7 +78,7 @@ function saleEntry(input: WrappedInput, closed: ClosedSale): Entry | undefined {
     ),
     score: closed.profit,
     value: moneyDeltaLabel(closed.profit),
-    secondary: `${closed.purchase.isGranted === true ? 'Startkader · ' : ''}${money(closed.purchase.price)} → ${money(closed.sale.price)}`,
+    secondary: `${closed.purchase.isGranted === true ? 'Startkader · ' : ''}${moneyShort(closed.purchase.price)} → ${moneyShort(closed.sale.price)}`,
     isViewer: manager.isViewer,
     tone: closed.profit >= 0 ? 'positive' : 'negative',
   }
@@ -166,7 +166,7 @@ export const ueberzahlungen: WrappedBuilder = (input) => {
       ),
       score: over,
       value: moneyDeltaLabel(over),
-      secondary: `${money(deal.price)} bei ${money(deal.marketValue)} Marktwert`,
+      secondary: `${moneyShort(deal.price)} bei ${moneyShort(deal.marketValue)} Marktwert`,
       isViewer: manager.isViewer,
       tone: 'negative',
     })
@@ -335,8 +335,8 @@ export const teuersteFlops: WrappedBuilder = (input) => {
       id,
       face: returnFace(input, own),
       score: perPoint,
-      value: isBlank ? pointsLabel(own.points) : `${money(perPoint)}/Pkt`,
-      secondary: `${money(own.deal.price)} · ${pointsLabel(own.points)} in ${counted(own.appearances, { one: 'Einsatz', many: 'Einsätzen' })}`,
+      value: isBlank ? pointsLabel(own.points) : `${moneyShort(perPoint)}/Pkt`,
+      secondary: `${moneyShort(own.deal.price)} · ${pointsLabel(own.points)} in ${counted(own.appearances, { one: 'Einsatz', many: 'Einsätzen' })}`,
       isViewer: byId.get(own.deal.managerId)?.isViewer === true,
       tone: 'negative',
     })
@@ -349,7 +349,7 @@ export const teuersteFlops: WrappedBuilder = (input) => {
       kicker: 'Euro pro Punkt, den der Einkauf danach brachte',
       tone: 'rust',
       group: 'money',
-      note: `Käufe ab ${money(FLOP_MIN_FEE)}; gezählt nur die Punkte in der Startelf des Käufers. Wer noch im Kader ist, zählt ab ${String(FLOP_MIN_HELD_DAYS)} Spieltagen.`,
+      note: `Käufe ab ${moneyShort(FLOP_MIN_FEE)}; gezählt nur die Punkte in der Startelf des Käufers. Wer noch im Kader ist, zählt ab ${String(FLOP_MIN_HELD_DAYS)} Spieltagen.`,
     },
     entries.sort(byScore()),
     {
@@ -378,7 +378,7 @@ export const schnaeppchen: WrappedBuilder = (input) => {
       face: returnFace(input, entry),
       score: perMillion,
       value: `${perMillion.toLocaleString('de-DE', { maximumFractionDigits: 1 })} Pkt/Mio.`,
-      secondary: `${money(entry.deal.price)} · ${pointsLabel(entry.points)}`,
+      secondary: `${moneyShort(entry.deal.price)} · ${pointsLabel(entry.points)}`,
       isViewer: byId.get(entry.deal.managerId)?.isViewer === true,
       tone: 'positive',
     })
@@ -391,7 +391,7 @@ export const schnaeppchen: WrappedBuilder = (input) => {
       kicker: 'Punkte pro Million Ablöse',
       tone: 'lager',
       group: 'money',
-      note: `Käufe ab ${money(BARGAIN_MIN_FEE)}; gezählt nur die Punkte in der Startelf des Käufers.`,
+      note: `Käufe ab ${moneyShort(BARGAIN_MIN_FEE)}; gezählt nur die Punkte in der Startelf des Käufers.`,
     },
     entries.sort(byScore()),
     {

@@ -1,5 +1,5 @@
 import type { EventCategory } from '@/lib/dritteHalbzeit/events'
-import { money, points as formatPoints } from '@/lib/format'
+import { moneyShort, points as formatPoints } from '@/lib/format'
 import type {
   CardSplit,
   Face,
@@ -170,7 +170,7 @@ export function pointsLabel(value: number): string {
 
 /** `+3,2 Mio. €`, `−1,1 Mio. €`. */
 export function moneyDeltaLabel(value: number): string {
-  return `${value >= 0 ? '+' : '−'}${money(Math.abs(value))}`
+  return `${value >= 0 ? '+' : '−'}${moneyShort(Math.abs(value))}`
 }
 
 /**

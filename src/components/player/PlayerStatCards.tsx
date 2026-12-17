@@ -2,7 +2,7 @@ import { TrendingDown, TrendingUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
-import { money, moneyDelta, points as formatPoints } from '@/lib/format'
+import { moneyShort, moneyDeltaShort, points as formatPoints } from '@/lib/format'
 
 /**
  * A headline figure with its companion underneath.
@@ -58,7 +58,7 @@ export function MarketValueCard({
   return (
     <PairCard
       label="Marktwert"
-      value={money(marketValue)}
+      value={moneyShort(marketValue)}
       className={className}
       foot={
         <span
@@ -70,7 +70,7 @@ export function MarketValueCard({
           )}
         >
           <Icon size={12} aria-hidden="true" className="shrink-0" />
-          <span className="truncate">{moneyDelta(changeDay)} · 24 Std.</span>
+          <span className="truncate">{moneyDeltaShort(changeDay)} · 24 Std.</span>
         </span>
       }
     />

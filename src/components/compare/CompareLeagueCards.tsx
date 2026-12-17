@@ -14,7 +14,7 @@ import { cn } from '@/lib/cn'
 import {
   date as formatDate,
   duration,
-  money,
+  moneyShort,
   points as formatPoints,
 } from '@/lib/format'
 import { nowMs } from '@/lib/clock'
@@ -348,7 +348,7 @@ function OwnerColumn({
         <span className={cn(text, 'nums text-[0.625rem] text-faint')}>
           {/* A squad dealt out at league start has a booked basis, not a
               price somebody paid — see `PlayerOwnership.wasGranted`. */}
-          {ownership.wasGranted ? 'zugeteilt' : money(ownership.purchasePrice)}
+          {ownership.wasGranted ? 'zugeteilt' : moneyShort(ownership.purchasePrice)}
           {ownership.since !== undefined && ` · ${formatDate(ownership.since)}`}
         </span>
       )}
@@ -359,7 +359,7 @@ function OwnerColumn({
         </span>
       ) : (
         <span className={cn(text, 'nums text-[0.625rem] text-accent')}>
-          {money(listing.price)}
+          {moneyShort(listing.price)}
           {listing.expiresAt !== undefined &&
             ` · noch ${duration((listing.expiresAt - nowMs()) / 1000)}`}
         </span>

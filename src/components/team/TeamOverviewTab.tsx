@@ -28,7 +28,7 @@ import { cn } from '@/lib/cn'
 import { useHashModal } from '@/lib/useHashModal'
 import {
   delta,
-  money,
+  moneyShort,
   placement,
   points,
   time,
@@ -727,7 +727,7 @@ function ScorersCard({
                   </p>
                   <p className="nums truncate text-[0.6875rem] text-faint">
                     {POSITION_LABEL[player.position]} ·{' '}
-                    {money(player.marketValue)}
+                    {moneyShort(player.marketValue)}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">

@@ -7,7 +7,7 @@ import { Card, CardHeader, StatTile } from '@/components/ui/Card'
 import { SkeletonList } from '@/components/ui/Skeleton'
 import { ErrorState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
-import { money, placement, points } from '@/lib/format'
+import { moneyShort, placement, points } from '@/lib/format'
 
 /**
  * **The manager in numbers** — the standings row, unpacked, plus every matchday
@@ -90,7 +90,7 @@ export function ManagerDetailsTab({
             hint={`${placement(manager.duelPlacement)} Platz`}
           />
         )}
-        <StatTile label="Teamwert" value={money(manager.teamValue)} />
+        <StatTile label="Teamwert" value={moneyShort(manager.teamValue)} />
         {/* The season figures wait for the history rather than being faked
             from the standings: the standings know the total, not the count
             of matchdays it took. */}

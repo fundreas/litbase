@@ -18,7 +18,7 @@ import { ForecastChip } from '@/components/ui/ForecastChip'
 import { EmptyState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
-import { money, moneyDelta, weekdayDate } from '@/lib/format'
+import { moneyShort, moneyDeltaShort, weekdayDate } from '@/lib/format'
 
 /**
  * The market value: where it is and where it has been.
@@ -203,7 +203,7 @@ function Extreme({
         {label}
       </div>
       <div className="nums mt-0.5 truncate text-base font-semibold text-ink">
-        {money(day.value)}
+        {moneyShort(day.value)}
       </div>
       <div className="nums mt-0.5 truncate text-xs text-muted">
         {weekdayDate(day.date)}
@@ -241,7 +241,7 @@ function DayRow({ day }: { day: MarketValueDay }) {
           isForecast ? 'text-muted' : 'text-ink',
         )}
       >
-        {money(day.value)}
+        {moneyShort(day.value)}
       </span>
       <span
         className={cn(
@@ -252,7 +252,7 @@ function DayRow({ day }: { day: MarketValueDay }) {
           day.change === 0 && 'text-faint',
         )}
       >
-        {day.change === undefined ? '–' : moneyDelta(day.change)}
+        {day.change === undefined ? '–' : moneyDeltaShort(day.change)}
       </span>
     </div>
   )

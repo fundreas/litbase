@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 
 import type { MarketValueDay } from '@/api/models'
 import { cn } from '@/lib/cn'
-import { money, moneyDelta, weekdayDate } from '@/lib/format'
+import { moneyShort, moneyDeltaShort, weekdayDate } from '@/lib/format'
 
 /** Drawing space. Arbitrary — the SVG is stretched to whatever box it gets. */
 const VIEW = { width: 100, height: 100 } as const
@@ -115,7 +115,7 @@ export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
       <div
         className="relative h-44 w-full touch-pan-y overflow-hidden rounded-card border border-line bg-surface"
         role="img"
-        aria-label={`Marktwertverlauf von ${weekdayDate(first.date)} bis ${weekdayDate(last.date)}, ${money(first.value)} auf ${money(last.value)}`}
+        aria-label={`Marktwertverlauf von ${weekdayDate(first.date)} bis ${weekdayDate(last.date)}, ${moneyShort(first.value)} auf ${moneyShort(last.value)}`}
         onPointerMove={pick}
         onPointerDown={pick}
         onPointerLeave={() => {
@@ -190,8 +190,8 @@ export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
 
         {active === undefined ? (
           <>
-            <Label className="top-1.5 right-2">{money(shape.max)}</Label>
-            <Label className="right-2 bottom-1.5">{money(shape.min)}</Label>
+            <Label className="top-1.5 right-2">{moneyShort(shape.max)}</Label>
+            <Label className="right-2 bottom-1.5">{moneyShort(shape.min)}</Label>
           </>
         ) : (
           <div
@@ -201,7 +201,7 @@ export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
             )}
           >
             <div className="nums text-sm font-semibold text-ink">
-              {money(active.value)}
+              {moneyShort(active.value)}
             </div>
             <div className="nums text-[0.625rem] text-muted">
               {weekdayDate(active.date)}
@@ -213,7 +213,7 @@ export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
                     active.change < 0 && 'text-negative',
                   )}
                 >
-                  {moneyDelta(active.change)}
+                  {moneyDeltaShort(active.change)}
                 </span>
               )}
             </div>

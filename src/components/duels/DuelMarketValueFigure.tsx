@@ -2,7 +2,7 @@ import { Coins } from 'lucide-react'
 
 import type { RosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import { cn } from '@/lib/cn'
-import { money, weekdayDate } from '@/lib/format'
+import { moneyShort, weekdayDate } from '@/lib/format'
 
 /** Which of a roster's two totals a figure is showing. */
 export type DuelMarketValueKind = 'lineup' | 'squad'
@@ -63,16 +63,16 @@ export function DuelMarketValueFigure({
 
   return (
     <span
-      title={`${noun} am ${weekdayDate(value.day)}: ${money(total)}${shortfall}`}
+      title={`${noun} am ${weekdayDate(value.day)}: ${moneyShort(total)}${shortfall}`}
       className={cn('nums flex shrink-0 items-center gap-0.5', className)}
     >
       <Coins size={iconSize} aria-hidden="true" className="shrink-0" />
       <span aria-hidden="true">
         {value.missing > 0 && '≈'}
-        {money(total)}
+        {moneyShort(total)}
       </span>
       <span className="sr-only">
-        {label} am {weekdayDate(value.day)}: {money(total)}
+        {label} am {weekdayDate(value.day)}: {moneyShort(total)}
         {shortfall}
       </span>
     </span>

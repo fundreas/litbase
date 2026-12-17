@@ -111,6 +111,31 @@ const platePrecise = new Intl.NumberFormat(LOCALE, {
 })
 
 /**
+ * `12,3 M €`, `987.654 €` — **money in statistics**: story cards, comparisons,
+ * duels, player and team pages.
+ *
+ * {@link money}'s three decimals are for the places a figure is traded on —
+ * the Kader, the Transfermarkt, the activity log — where a thousand euros
+ * decides a bid. A statistic is read for its size, not its last digits, so
+ * here the millions drop to one decimal. Below a million every euro is still
+ * printed, exactly as {@link money} does.
+ */
+export function moneyShort(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '–'
+  if (Math.abs(value) >= MILLION)
+    return `${platePrecise.format(value / MILLION)} M €`
+  return fullEuro.format(value)
+}
+
+/** {@link moneyShort} with an explicit sign, as {@link moneyDelta} is to {@link money}. */
+export function moneyDeltaShort(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '–'
+  const formatted = moneyShort(Math.abs(value))
+  if (value === 0) return formatted
+  return `${value > 0 ? '+' : '−'}${formatted}`
+}
+
+/**
  * **Money as a pitch plate can hold it** — `12,3 M`, `870 T`.
  *
  * {@link money}'s own form is the right one everywhere there is a line to put

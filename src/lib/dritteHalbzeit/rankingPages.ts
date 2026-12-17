@@ -19,7 +19,7 @@ import type {
   ReportInput,
   ReportManager,
 } from '@/lib/dritteHalbzeit/types'
-import { money } from '@/lib/format'
+import { moneyShort } from '@/lib/format'
 
 /**
  * **Rankings of the whole league, not just its winner.**
@@ -180,7 +180,7 @@ export const sparfuchs = leagueRanking({
   label: (value) => perMillionLabel(value),
   secondary: (_value, manager, input) => {
     const spent = marketValueOf(fieldedOf(input, manager.id))
-    return spent === undefined ? undefined : money(spent)
+    return spent === undefined ? undefined : moneyShort(spent)
   },
   note: (rows) =>
     rows[0] === undefined
@@ -204,7 +204,7 @@ export const teuersteElf = leagueRanking({
   group: 'money',
   priority: 46,
   value: (input, manager) => marketValueOf(fieldedOf(input, manager.id)),
-  label: (value) => money(value),
+  label: (value) => moneyShort(value),
   secondary: (value, manager) =>
     perMillionLabel(pointsPerMillion(manager.points, value)),
   note: (rows) => {
@@ -213,7 +213,7 @@ export const teuersteElf = leagueRanking({
     if (top === undefined || bottom === undefined || top === bottom) {
       return undefined
     }
-    return `${top.manager.name} stellt ${money(top.value - bottom.value)} mehr auf als ${bottom.manager.name}.`
+    return `${top.manager.name} stellt ${moneyShort(top.value - bottom.value)} mehr auf als ${bottom.manager.name}.`
   },
 })
 

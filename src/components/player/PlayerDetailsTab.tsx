@@ -24,8 +24,8 @@ import { SkeletonList } from '@/components/ui/Skeleton'
 import { cn } from '@/lib/cn'
 import {
   kickoff as formatKickoff,
-  money,
-  moneyDelta,
+  moneyShort,
+  moneyDeltaShort,
   points as formatPoints,
   weekdayDate,
 } from '@/lib/format'
@@ -349,7 +349,7 @@ function OwnerCard({
           <span className="nums block text-sm font-semibold text-ink">
             {ownership.wasGranted
               ? 'Startkader'
-              : money(ownership.purchasePrice)}
+              : moneyShort(ownership.purchasePrice)}
           </span>
           <span
             className={cn(
@@ -359,7 +359,7 @@ function OwnerCard({
               ownership.profitLoss === 0 && 'text-faint',
             )}
           >
-            {moneyDelta(ownership.profitLoss)}
+            {moneyDeltaShort(ownership.profitLoss)}
           </span>
         </span>
       </div>

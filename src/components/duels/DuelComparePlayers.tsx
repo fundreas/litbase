@@ -42,7 +42,7 @@ import { formationLabel } from '@/lib/lineup'
  * [`bench.ts`](../../lib/duelCompare/bench.ts) for what each figure means.
  */
 
-/** One decimal, for ratios — `points()` rounds whole and `money()` is money. */
+/** One decimal, for ratios — `points()` rounds whole and `moneyShort()` is money. */
 const ratioFormat = new Intl.NumberFormat('de-DE', {
   maximumFractionDigits: 1,
 })

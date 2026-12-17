@@ -1,4 +1,4 @@
-import { money } from '@/lib/format'
+import { moneyShort } from '@/lib/format'
 import type { RankRow, StatLine } from '@/lib/story/types'
 import {
   LINE_NOUN,
@@ -157,7 +157,7 @@ function articleOf(line: Exclude<PositionKey, 'gk'>): string {
 
 /** `+2,1 Mio. €` / `−400.000 €`. */
 function signed(value: number): string {
-  return `${value >= 0 ? '+' : '−'}${money(Math.abs(value))}`
+  return `${value >= 0 ? '+' : '−'}${moneyShort(Math.abs(value))}`
 }
 
 /**
@@ -207,13 +207,13 @@ export const kriegskasse: PreviewBuilder = (input) => {
     const deal = entry.biggest
     if (deal === undefined) return undefined
     if (deal.kind === 'buy') {
-      return `kaufte ${deal.playerName} für ${money(deal.price)}`
+      return `kaufte ${deal.playerName} für ${moneyShort(deal.price)}`
     }
     const profit =
       'boughtFor' in deal && deal.boughtFor !== undefined
         ? ` (${signed(deal.price - deal.boughtFor)})`
         : ''
-    return `verkaufte ${deal.playerName} für ${money(deal.price)}${profit}`
+    return `verkaufte ${deal.playerName} für ${moneyShort(deal.price)}${profit}`
   }
 
   const rows: RankRow[] = scored.map((entry) => ({
@@ -236,7 +236,7 @@ export const kriegskasse: PreviewBuilder = (input) => {
   const parts = [
     splash === undefined
       ? undefined
-      : `Größter Einkauf: ${nameOf(splash.managerId)} holt ${splash.playerName} für ${money(splash.price)}.`,
+      : `Größter Einkauf: ${nameOf(splash.managerId)} holt ${splash.playerName} für ${moneyShort(splash.price)}.`,
     bottom.net < 0 && bottom !== top && bottom.manager.id !== splash?.managerId
       ? `${bottom.manager.name} hat die Kasse am weitesten geleert.`
       : undefined,

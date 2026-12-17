@@ -18,7 +18,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
 import type { ExpectedPointsEntry } from '@/lib/expectedPoints'
-import { money, moneyDelta } from '@/lib/format'
+import { moneyShort, moneyDeltaShort } from '@/lib/format'
 
 /**
  * Sort weight per position — the order a team sheet is always written in.
@@ -141,7 +141,7 @@ export function TeamSquadTab({
           <p className="flex items-baseline justify-between gap-3 px-0.5 text-[0.6875rem]">
             <span className="nums truncate text-muted">
               <span className="font-semibold text-ink">
-                {money(profile.teamValue)}
+                {moneyShort(profile.teamValue)}
               </span>{' '}
               Kaderwert · {players.length} Spieler
             </span>
@@ -311,7 +311,7 @@ function PlayerRow({
 
           <div className="w-24 shrink-0 text-right">
             <span className="nums block text-sm font-semibold text-ink">
-              {money(player.marketValue)}
+              {moneyShort(player.marketValue)}
             </span>
 
             {/* The **last seven days** — `sdmvt`, which is what this payload
@@ -338,7 +338,7 @@ function PlayerRow({
               {/* A dash for a player Kickbase only started pricing this week: his
               `sdmvt` is his whole value, and printing it would read as the
               biggest riser at the club. */}
-              {change === undefined ? '–' : moneyDelta(change)}
+              {change === undefined ? '–' : moneyDeltaShort(change)}
               <span className="sr-only"> in den letzten 7 Tagen</span>
             </span>
           </div>

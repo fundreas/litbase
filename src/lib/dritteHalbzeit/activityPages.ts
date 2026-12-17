@@ -14,7 +14,7 @@ import type {
   ReportInput,
   ReportManager,
 } from '@/lib/dritteHalbzeit/types'
-import { money, points as fmtPoints } from '@/lib/format'
+import { moneyShort, points as fmtPoints } from '@/lib/format'
 
 /**
  * **What everybody did between the two matchdays** — as rankings, per manager.
@@ -156,7 +156,7 @@ function dealPage({
       id: manager.id,
       face: managerFace(manager),
       value: `${String(count)} ${count === 1 ? 'Spieler' : 'Spieler'}`,
-      ...(amount > 0 ? { secondary: money(amount) } : {}),
+      ...(amount > 0 ? { secondary: moneyShort(amount) } : {}),
       bar: barOf(count, max),
       isViewer: manager.isViewer,
       tone:
@@ -190,7 +190,7 @@ export const einkaufswagen = dealPage({
   note: (name, count, amount) =>
     count === 0
       ? 'Die Liga hat diese Woche nichts gekauft.'
-      : `${name} holte ${String(count)} Spieler für ${money(amount)}.`,
+      : `${name} holte ${String(count)} Spieler für ${moneyShort(amount)}.`,
 })
 
 /** **Der Abverkauf** — who sold the most, and what it brought in. */
@@ -203,7 +203,7 @@ export const abverkauf = dealPage({
   note: (name, count, amount) =>
     count === 0
       ? 'Niemand hat sich von jemandem getrennt.'
-      : `${name} trennte sich von ${String(count)} Spielern und nahm ${money(amount)} ein.`,
+      : `${name} trennte sich von ${String(count)} Spielern und nahm ${moneyShort(amount)} ein.`,
 })
 
 /* -------------------------------------------------------------------------- */
@@ -244,7 +244,7 @@ export const direkteinsteiger: PageBuilder = (input) => {
       id: player.id,
       face: playerFace(player, input, manager.name),
       value: pointsLabel(player.points),
-      ...(fee === undefined ? {} : { secondary: money(fee) }),
+      ...(fee === undefined ? {} : { secondary: moneyShort(fee) }),
       bar: barOf(Math.abs(player.points), max),
       isViewer: manager.isViewer,
       tone: player.points >= 0 ? ('positive' as const) : ('negative' as const),
@@ -307,7 +307,7 @@ export const transferbilanz: PageBuilder = (input) => {
   if (sales === undefined || sales.length === 0) return null
 
   const signed = (value: number) =>
-    `${value >= 0 ? '+' : '−'}${money(Math.abs(value))}`
+    `${value >= 0 ? '+' : '−'}${moneyShort(Math.abs(value))}`
 
   const scored = activeManagers(input)
     .map((manager) => {

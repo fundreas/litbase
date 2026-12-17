@@ -15,7 +15,7 @@ import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
-import { date, money } from '@/lib/format'
+import { date, moneyShort } from '@/lib/format'
 
 /**
  * **The league itself** — what it is called, when it started, the rules it
@@ -252,7 +252,7 @@ function Rules({ details }: { details: LeagueDetails }) {
       />
       <StatTile
         label="Startbudget"
-        value={money(details.startingBudget)}
+        value={moneyShort(details.startingBudget)}
         hint="pro Manager"
       />
       <StatTile

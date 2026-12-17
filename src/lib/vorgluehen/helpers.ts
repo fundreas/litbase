@@ -1,6 +1,6 @@
 import type { PositionKey } from '@/api/models'
 import { PLAYER_AVAILABILITY } from '@/api/types'
-import { money, points as formatPoints } from '@/lib/format'
+import { moneyShort, points as formatPoints } from '@/lib/format'
 import { FORMATIONS, LINEUP_SIZE, PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
 import {
   compareTable,
@@ -451,7 +451,7 @@ export function pointsLabel(value: number): string {
 
 /** `4,2 Mio. €`, via the app's own formatter. */
 export function moneyLabel(value: number | undefined): string {
-  return value === undefined ? '—' : money(value)
+  return value === undefined ? '—' : moneyShort(value)
 }
 
 /** Points per million euros of market value. */

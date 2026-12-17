@@ -6,7 +6,7 @@ import { SIDE_DOT } from '@/components/compare/sides'
 import { Avatar } from '@/components/ui/Avatar'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { cn } from '@/lib/cn'
-import { money } from '@/lib/format'
+import { moneyShort } from '@/lib/format'
 import type { Pair } from '@/lib/pair'
 
 /**
@@ -166,7 +166,7 @@ function Side({
           <span title={POSITION_NAME[player.position]}>
             {POSITION_LABEL[player.position]}
           </span>
-          <span className="nums truncate">{money(player.marketValue)}</span>
+          <span className="nums truncate">{moneyShort(player.marketValue)}</span>
         </span>
 
         {/* Whose he is, in this league. "frei" is drawn rather than left out:

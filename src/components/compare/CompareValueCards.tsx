@@ -15,7 +15,7 @@ import { SIDE_COLOR } from '@/components/compare/sides'
 import { CHIP_ROW_START, FilterChip } from '@/components/ui/FilterChip'
 import { PairToggle } from '@/components/ui/PairToggle'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { money, moneyDelta } from '@/lib/format'
+import { moneyShort, moneyDeltaShort } from '@/lib/format'
 import { alignSeries, indexSeries } from '@/lib/playerCompare/series'
 import type { Pair, ValueSummary } from '@/lib/playerCompare/types'
 
@@ -64,39 +64,39 @@ export function PriceCard({ values }: { values: Pair<ValueSummary> }) {
         <MirrorRow
           label="Marktwert"
           values={[values[0].marketValue, values[1].marketValue]}
-          format={money}
+          format={moneyShort}
           tone={SIDE_COLOR}
         />
         <MirrorRow
           label="€ je Punkt"
           values={[values[0].perPoint, values[1].perPoint]}
-          format={money}
+          format={moneyShort}
           lowerIsBetter
           tone={SIDE_COLOR}
         />
         <MirrorRow
           label="€ je Punkt, letzte 5"
           values={[values[0].perPointRecent, values[1].perPointRecent]}
-          format={money}
+          format={moneyShort}
           lowerIsBetter
           tone={SIDE_COLOR}
         />
         <MirrorRow
           label="24 Std."
           values={[values[0].changeDay, values[1].changeDay]}
-          format={moneyDelta}
+          format={moneyDeltaShort}
           tone={SIDE_COLOR}
         />
         <MirrorRow
           label="7 Tage"
           values={[values[0].changeWeek, values[1].changeWeek]}
-          format={moneyDelta}
+          format={moneyDeltaShort}
           tone={SIDE_COLOR}
         />
         <MirrorRow
           label="30 Tage"
           values={[values[0].changeMonth, values[1].changeMonth]}
-          format={moneyDelta}
+          format={moneyDeltaShort}
           tone={SIDE_COLOR}
         />
         <MirrorRow
@@ -116,7 +116,7 @@ export function PriceCard({ values }: { values: Pair<ValueSummary> }) {
 /** `4,0 M € – 9,2 M €`, the span the share above is measured in. */
 function rangeNote(value: ValueSummary): string | undefined {
   if (value.low === undefined || value.high === undefined) return undefined
-  return `${money(value.low.value)} – ${money(value.high.value)}`
+  return `${moneyShort(value.low.value)} – ${moneyShort(value.high.value)}`
 }
 
 /* -------------------------------------------------------------------------- */
@@ -268,7 +268,7 @@ function ForecastLine({
         .map((side) => {
           const move = moves[side]
           if (move === undefined) return undefined
-          return `${names[side]} ${moneyDelta(move.move)} in ${String(move.days)} Tagen`
+          return `${names[side]} ${moneyDeltaShort(move.move)} in ${String(move.days)} Tagen`
         })
         .filter((line) => line !== undefined)
         .join(' · ')}

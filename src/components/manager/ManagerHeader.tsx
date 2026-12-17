@@ -6,7 +6,7 @@ import { DuelOutcomeLine } from '@/components/ranking/DuelOutcomeLine'
 import { Avatar } from '@/components/ui/Avatar'
 import { PlacementChange } from '@/components/ui/PlacementChange'
 import { cn } from '@/lib/cn'
-import { money, placement, points } from '@/lib/format'
+import { moneyShort, placement, points } from '@/lib/format'
 
 /**
  * Who this manager is and where they stand — above all four tabs.
@@ -95,7 +95,7 @@ export function ManagerHeader({
           </p>
 
           <p className="nums mt-0.5 truncate text-xs text-faint">
-            {money(manager.teamValue)} Teamwert
+            {moneyShort(manager.teamValue)} Teamwert
             {isDuelMode && ` · ${points(manager.seasonPoints)} Pkt`}
           </p>
         </div>

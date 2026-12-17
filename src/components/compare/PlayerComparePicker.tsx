@@ -24,7 +24,7 @@ import { SkeletonList } from '@/components/ui/Skeleton'
 import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
-import { money } from '@/lib/format'
+import { moneyShort } from '@/lib/format'
 import { arrangeOptions, type CompareOption } from '@/lib/playerCompare/picker'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 
@@ -311,7 +311,7 @@ function SubjectCard({
             {POSITION_LABEL[player.position]}
           </span>
           <span className="nums truncate text-faint">
-            {money(player.marketValue)}
+            {moneyShort(player.marketValue)}
           </span>
         </p>
       </div>
@@ -521,7 +521,7 @@ function MarketSource({
           image: listing.image,
           marketValue: listing.marketValue,
           status: listing.status,
-          note: `für ${money(listing.price)}`,
+          note: `für ${moneyShort(listing.price)}`,
         })),
         isPending: market.isPending,
         isError: market.isError,
@@ -597,7 +597,7 @@ function ManagerSource({
               <StepRow
                 image={manager.image}
                 name={manager.name}
-                detail={money(manager.teamValue)}
+                detail={moneyShort(manager.teamValue)}
                 onClick={() => {
                   onStep(manager.id)
                 }}

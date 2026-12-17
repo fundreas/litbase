@@ -15,7 +15,7 @@ import type {
   ReportManager,
   ReportPlayer,
 } from '@/lib/dritteHalbzeit/types'
-import { money, points as formatPoints } from '@/lib/format'
+import { moneyShort, points as formatPoints } from '@/lib/format'
 import {
   compareTable,
   tablePlacements,
@@ -304,7 +304,7 @@ export function pointsLabel(value: number): string {
 
 /** `4,2 Mio. €`, via the app's own formatter. */
 export function moneyLabel(value: number | undefined): string {
-  return value === undefined ? '—' : money(value)
+  return value === undefined ? '—' : moneyShort(value)
 }
 
 /** The bar fraction for a row, against the biggest value in the list. */

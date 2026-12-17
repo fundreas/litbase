@@ -24,7 +24,7 @@ import type {
   ReportPlayer,
   StatLine,
 } from '@/lib/dritteHalbzeit/types'
-import { delta, money, placement, points as fmtPoints } from '@/lib/format'
+import { delta, moneyShort, placement, points as fmtPoints } from '@/lib/format'
 
 /**
  * **The second wave of [Dritte Halbzeit](../../../docs/pages/dritte-halbzeit.md)
@@ -981,7 +981,7 @@ export const teuersterFlop: PageBuilder = (input) => {
                 face: playerFace(player, input, holder?.name),
                 value:
                   player.points > 0
-                    ? `${money(Math.round(costOf(player)))} je Pkt`
+                    ? `${moneyShort(Math.round(costOf(player)))} je Pkt`
                     : moneyLabel(player.marketValue),
                 secondary:
                   player.points > 0
@@ -1552,7 +1552,7 @@ export const transferfieber: PageBuilder = (input) => {
       face: { name: entry.name, isViewer: entry.isViewer },
       value: `${String(entry.count)} Transfers`,
       ...(entry.spent > 0
-        ? { secondary: `${money(entry.spent)} ausgegeben` }
+        ? { secondary: `${moneyShort(entry.spent)} ausgegeben` }
         : {}),
       bar: barOf(entry.count, max),
       isViewer: entry.isViewer,
@@ -1560,7 +1560,7 @@ export const transferfieber: PageBuilder = (input) => {
     note:
       flip === undefined || flip.margin <= 0
         ? undefined
-        : `Bester schneller Weiterverkauf: ${flip.manager} machte ${money(
+        : `Bester schneller Weiterverkauf: ${flip.manager} machte ${moneyShort(
             flip.margin,
           )} an ${flip.name}.`,
   }
@@ -1614,7 +1614,7 @@ export const kurssprung: PageBuilder = (input) => {
       return {
         id: player.id,
         face: playerFace(player, input, holder?.name),
-        value: `${change >= 0 ? '+' : '−'}${money(Math.abs(change))}`,
+        value: `${change >= 0 ? '+' : '−'}${moneyShort(Math.abs(change))}`,
         secondary: pointsLabel(player.points),
         bar: barOf(Math.abs(change), max),
         isViewer: holder?.isViewer,
@@ -1624,7 +1624,7 @@ export const kurssprung: PageBuilder = (input) => {
     note:
       bottom === undefined || (bottom.valueAfter?.change ?? 0) >= 0
         ? undefined
-        : `${bottom.name} verlor am meisten: ${money(
+        : `${bottom.name} verlor am meisten: ${moneyShort(
             Math.abs(bottom.valueAfter?.change ?? 0),
           )}.`,
   }

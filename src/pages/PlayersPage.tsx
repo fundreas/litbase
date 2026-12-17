@@ -28,7 +28,7 @@ import { Spinner } from '@/components/ui/Spinner'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
-import { money, moneyDelta } from '@/lib/format'
+import { moneyShort, moneyDeltaShort } from '@/lib/format'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 
 /**
@@ -430,7 +430,7 @@ function ResultRow({
 
       <span className="w-[5.5rem] shrink-0 text-right">
         <span className="nums block text-sm font-semibold text-ink">
-          {money(player.marketValue)}
+          {moneyShort(player.marketValue)}
         </span>
 
         {/* The overnight move, drawn as the market draws it: the arrow says
@@ -452,7 +452,7 @@ function ResultRow({
             {change !== 0 && (
               <ChangeIcon size={11} aria-hidden="true" className="shrink-0" />
             )}
-            {moneyDelta(change)}
+            {moneyDeltaShort(change)}
             <span className="sr-only"> in den letzten 24 Stunden</span>
           </span>
         )}

@@ -5,7 +5,7 @@ import { Pitch } from '@/components/squad/Pitch'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
 import type { Face, Figure, LineupRow, LineupSlot } from '@/lib/story/types'
-import { delta, money, placement, points as fmtPoints } from '@/lib/format'
+import { delta, moneyShort, placement, points as fmtPoints } from '@/lib/format'
 
 /**
  * The pieces every page of the
@@ -59,9 +59,9 @@ function figureText(figure: Figure, value: number): string {
     case 'points':
       return fmtPoints(value)
     case 'money':
-      return money(value)
+      return moneyShort(value)
     case 'moneyDelta':
-      return `${value >= 0 ? '+' : '−'}${money(Math.abs(value))}`
+      return `${value >= 0 ? '+' : '−'}${moneyShort(Math.abs(value))}`
     case 'placement':
       return placement(value)
     case 'signed':

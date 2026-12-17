@@ -4,7 +4,7 @@ import { Card, CardHeader } from '@/components/ui/Card'
 import { KickbaseMark } from '@/components/ui/KickbaseMark'
 import { EmptyState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
-import { money, moneyDelta, time, weekdayDate } from '@/lib/format'
+import { moneyShort, moneyDeltaShort, time, weekdayDate } from '@/lib/format'
 
 /**
  * Every hand the player has passed through in this league **this season**,
@@ -146,7 +146,7 @@ function TransferRow({
             transfer.fee > 0 ? 'text-ink' : 'text-faint',
           )}
         >
-          {transfer.fee > 0 ? money(transfer.fee) : '–'}
+          {transfer.fee > 0 ? moneyShort(transfer.fee) : '–'}
         </span>
         {transfer.premium !== undefined && (
           <span
@@ -155,7 +155,7 @@ function TransferRow({
               premiumTone(transfer.kind, transfer.premium),
             )}
           >
-            {moneyDelta(transfer.premium)}
+            {moneyDeltaShort(transfer.premium)}
           </span>
         )}
       </span>

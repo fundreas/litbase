@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 
 import { SIDE_COLOR } from '@/components/compare/sides'
 import { cn } from '@/lib/cn'
-import { money, weekdayDate } from '@/lib/format'
+import { moneyShort, weekdayDate } from '@/lib/format'
 import type { ComparePoint, Pair } from '@/lib/playerCompare/types'
 
 /** Drawing space. Arbitrary — the SVG is stretched to whatever box it gets. */
@@ -72,7 +72,7 @@ export function CompareMarketValueChart({
       ? '–'
       : isIndexed
         ? `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(value)}`
-        : money(value)
+        : moneyShort(value)
 
   return (
     <div className="flex flex-col gap-1">
