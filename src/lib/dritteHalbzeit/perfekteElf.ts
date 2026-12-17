@@ -36,8 +36,9 @@ import type { Formation } from '@/lib/lineup'
  * that manager's eleven on a pitch.
  *
  * Measured in **Kickbase points** in either kind of league, because it is a
- * question about scoring. A duel league gets one extra clause per row: a duel
- * lost by less than that manager left lying around.
+ * question about scoring. Who the perfect eleven would have turned into a
+ * winner is a card of its own, [*Sieg verschenkt*](#siegVerschenkt), rather
+ * than a clause on these rows.
  */
 
 /**
@@ -80,8 +81,20 @@ export interface PerfectElevenEntry {
   madeWay: ReportPlayer[]
   /** The formation actually played, where every starter's position is known. */
   played?: Formation
-  /** Duel leagues: the duel this eleven would have turned round. */
-  duelFlip?: { opponent: ReportManager; margin: number }
+  /** The win this eleven would have turned a draw or a defeat into. */
+  winFlip?: WinFlip
+}
+
+/**
+ * **A win the perfect eleven would have brought.** In a duel league the duel,
+ * against its opponent; in a classic one the matchday, against whoever topped
+ * it. `margin` is what the manager was behind by — nought for a draw or a
+ * shared top — and always below the gap, so the perfect eleven wins outright.
+ */
+export interface WinFlip {
+  kind: 'duel' | 'matchday'
+  opponent: ReportManager
+  margin: number
 }
 
 /**
@@ -144,8 +157,8 @@ export function perfectElevenOf(
     madeWay,
   }
   if (played !== undefined) entry.played = played
-  const flip = duelFlipOf(input, manager, gap)
-  if (flip !== undefined) entry.duelFlip = flip
+  const flip = winFlipOf(input, manager, gap)
+  if (flip !== undefined) entry.winFlip = flip
   return entry
 }
 
@@ -192,23 +205,52 @@ function sameFormation(a: Formation, b: Formation): boolean {
 }
 
 /**
- * **The duel the perfect eleven would have won.** Only with a known pairing
- * and an opponent in the standings; a lost duel whose margin is smaller than
- * the gap. The opponent's score stays as it was — they had their own bench.
+ * **The win the perfect eleven would have brought**, if any. In a duel league
+ * only with a known pairing and an opponent in the standings; in a classic
+ * league against the best score of everyone else who played. A duel or a
+ * matchday not won outright — lost, drawn or shared — whose margin is smaller
+ * than the gap. The other side's score stays as it was: they had their own
+ * bench.
  */
-function duelFlipOf(
+function winFlipOf(
   input: ReportInput,
   manager: ReportManager,
   gap: number,
-): PerfectElevenEntry['duelFlip'] {
-  if (!input.isDuelMode) return undefined
+): WinFlip | undefined {
+  const rival = input.isDuelMode
+    ? duelOpponentOf(input, manager)
+    : matchdayTopOf(input, manager)
+  if (rival === undefined) return undefined
+  const margin = rival.points - manager.points
+  if (margin < 0 || margin >= gap) return undefined
+  return {
+    kind: input.isDuelMode ? 'duel' : 'matchday',
+    opponent: rival,
+    margin,
+  }
+}
+
+function duelOpponentOf(
+  input: ReportInput,
+  manager: ReportManager,
+): ReportManager | undefined {
   const opponentId = manager.duel?.opponentId
   if (opponentId === undefined) return undefined
-  const opponent = input.managers.find((other) => other.id === opponentId)
-  if (opponent === undefined) return undefined
-  const margin = opponent.points - manager.points
-  if (margin <= 0 || margin >= gap) return undefined
-  return { opponent, margin }
+  return input.managers.find((other) => other.id === opponentId)
+}
+
+/** The best score of the matchday among everyone else who played. */
+function matchdayTopOf(
+  input: ReportInput,
+  manager: ReportManager,
+): ReportManager | undefined {
+  return activeManagers(input)
+    .filter((other) => other.id !== manager.id)
+    .reduce<ReportManager | undefined>(
+      (top, other) =>
+        top === undefined || other.points > top.points ? other : top,
+      undefined,
+    )
 }
 
 /* -------------------------------------------------------------------------- */
@@ -229,7 +271,6 @@ export const haetteHaette: PageBuilder = (input) => {
   )
   const least = Math.min(...entries.map((entry) => entry.gap))
   const closest = entries.filter((entry) => entry.gap === least)
-  const flips = entries.filter((entry) => entry.duelFlip !== undefined)
   const max = entries[0]?.best ?? 0
 
   const rows: RankRow[] = entries.map((entry) => ({
@@ -275,7 +316,7 @@ export const haetteHaette: PageBuilder = (input) => {
             caption: 'liegen gelassen — die ganze Liga stellte perfekt auf',
           },
     rows,
-    ...optional('note', noteOf(closest, flips, most)),
+    ...optional('note', noteOf(closest, most)),
   }
 }
 
@@ -300,16 +341,11 @@ function secondaryOf(entry: PerfectElevenEntry): string {
     entry.gap === 0
       ? 'nichts liegen gelassen'
       : `${fmtPoints(entry.gap)} liegen gelassen`
-  const duel =
-    entry.duelFlip === undefined
-      ? ''
-      : ` · Duell um ${fmtPoints(entry.duelFlip.margin)} verloren`
-  return `${played} · ${left}${duel}`
+  return `${played} · ${left}`
 }
 
 function noteOf(
   closest: readonly PerfectElevenEntry[],
-  flips: readonly PerfectElevenEntry[],
   most: PerfectElevenEntry,
 ): string | undefined {
   const parts: string[] = []
@@ -328,20 +364,93 @@ function noteOf(
       `Am nächsten dran: ${first.manager.name}, ${fmtPoints(first.gap)} Pkt daneben.`,
     )
   }
-  if (flips.length === 1) {
-    const flip = flips[0] as PerfectElevenEntry
-    parts.push(
-      `${flip.manager.name} hätte mit der perfekten Elf das Duell gegen ${flip.duelFlip?.opponent.name ?? ''} gewonnen.`,
-    )
-  } else if (flips.length > 1) {
-    parts.push(`${String(flips.length)} Duelle hätte die perfekte Elf gedreht.`)
-  }
   return parts.length === 0 ? undefined : parts.join(' ')
 }
 
 function joinNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? ''
   return `${names.slice(0, -1).join(', ')} und ${names.at(-1) ?? ''}`
+}
+
+/* -------------------------------------------------------------------------- */
+/* Sieg verschenkt                                                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * **Sieg verschenkt** — every manager the perfect eleven would have turned
+ * into a winner: of their duel in a duel league, of the matchday in a classic
+ * one. The narrowest miss first, since that is the one that stings; each row
+ * opens the eleven that would have done it. No such manager, no card.
+ */
+export const siegVerschenkt: PageBuilder = (input) => {
+  const entries = activeManagers(input)
+    .map((manager) => perfectElevenOf(input, manager))
+    .filter(
+      (entry): entry is PerfectElevenEntry & { winFlip: WinFlip } =>
+        entry?.winFlip !== undefined,
+    )
+  if (entries.length === 0) return null
+
+  entries.sort((a, b) => a.winFlip.margin - b.winFlip.margin || b.gap - a.gap)
+
+  const rows: RankRow[] = entries.map((entry) => ({
+    id: entry.manager.id,
+    face: managerFace(entry.manager, rivalLabel(entry.winFlip)),
+    value: pointsLabel(entry.best),
+    secondary: `${fmtPoints(entry.actual)} gespielt · ${missedLabel(entry.winFlip)}`,
+    isViewer: entry.manager.isViewer,
+    detail: lineupPage(input, entry),
+  }))
+
+  const isDuel = input.isDuelMode
+  const viewer = entries.some((entry) => entry.manager.isViewer)
+  const count = entries.length
+
+  return {
+    id: 'sieg-verschenkt',
+    shape: 'rank',
+    scope: 'league',
+    group: 'lineup',
+    emoji: '🎁',
+    tone: 'night',
+    hero: false,
+    spotlight: viewer,
+    priority: 58 + Math.min(12, count * 3) + (viewer ? 10 : 0),
+    kicker: 'Mit der perfekten Elf hätten gewonnen',
+    title: 'Sieg verschenkt',
+    figure: {
+      value: count,
+      format: 'plain',
+      caption: isDuel
+        ? count === 1
+          ? 'Duell hätte die perfekte Elf gedreht'
+          : 'Duelle hätte die perfekte Elf gedreht'
+        : count === 1
+          ? 'Manager hätte mit der perfekten Elf den Spieltag gewonnen'
+          : 'Manager hätten mit der perfekten Elf den Spieltag gewonnen',
+      animate: true,
+    },
+    rows,
+  }
+}
+
+/** Under the name: who the win would have come against. */
+function rivalLabel(flip: WinFlip): string {
+  return flip.kind === 'duel'
+    ? `gegen ${flip.opponent.name}`
+    : `vor ${flip.opponent.name}`
+}
+
+/** `Duell um 12 verloren`, `Unentschieden`, `Spieltagssieg um 8 verpasst`. */
+function missedLabel(flip: WinFlip): string {
+  if (flip.kind === 'duel') {
+    return flip.margin === 0
+      ? `Unentschieden gegen ${flip.opponent.name}`
+      : `Duell gegen ${flip.opponent.name} um ${fmtPoints(flip.margin)} verloren`
+  }
+  return flip.margin === 0
+    ? `Spieltagssieg mit ${flip.opponent.name} geteilt`
+    : `Spieltagssieg um ${fmtPoints(flip.margin)} verpasst`
 }
 
 /* -------------------------------------------------------------------------- */
@@ -442,9 +551,9 @@ function positionName(position: PositionKey | undefined): string | undefined {
 }
 
 function detailNote(entry: PerfectElevenEntry): { note?: string } {
-  if (entry.duelFlip !== undefined) {
+  if (entry.winFlip !== undefined) {
     return {
-      note: `Das Duell gegen ${entry.duelFlip.opponent.name} ging um ${fmtPoints(entry.duelFlip.margin)} Pkt verloren. Mit dieser Elf wäre es gewonnen gewesen.`,
+      note: `${missedLabel(entry.winFlip)}. Mit dieser Elf wäre es gewonnen gewesen.`,
     }
   }
   if (entry.gap === 0) {

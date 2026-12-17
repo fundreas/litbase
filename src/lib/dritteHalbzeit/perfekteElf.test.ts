@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest'
 import type { PositionKey } from '@/api/models'
 import { league, manager, player } from '@/lib/dritteHalbzeit/fixture'
 import { perfectEleven } from '@/lib/dritteHalbzeit/helpers'
-import { haetteHaette, perfectElevenOf } from '@/lib/dritteHalbzeit/perfekteElf'
+import {
+  haetteHaette,
+  perfectElevenOf,
+  siegVerschenkt,
+} from '@/lib/dritteHalbzeit/perfekteElf'
 import type {
   LineupPage,
   RankPage,
@@ -309,30 +313,55 @@ describe('Hätte, hätte, Fahrradkette', () => {
       }
     }
 
-    it('says so when a duel was lost by less than the gap', () => {
+    function siegOf(input: Parameters<typeof siegVerschenkt>[0]): RankPage {
+      const page = siegVerschenkt(input)
+      if (page === null || page.shape !== 'rank') throw new Error('no card')
+      return page
+    }
+
+    it('keeps the lost duel off the perfect-eleven rows', () => {
       const { a, input } = duelLeague(12)
       const page = rankOf(input)
       const row = page.rows.find((one) => one.id === a.id)
+      expect(row?.secondary).toBe('110 gespielt · 50 liegen gelassen')
+      expect(page.note ?? '').not.toContain('Duell')
+    })
+
+    it('lists the duel the perfect eleven would have won on its own card', () => {
+      const { a, input } = duelLeague(12)
+      const page = siegOf(input)
+      expect(page.rows.map((row) => row.id)).toEqual([a.id])
+      const row = page.rows[0]
+      expect(row?.face.sub).toBe('gegen Bernd')
+      expect(row?.value).toBe('160 Pkt')
       expect(row?.secondary).toBe(
-        '110 gespielt · 50 liegen gelassen · Duell um 12 verloren',
+        '110 gespielt · Duell gegen Bernd um 12 verloren',
       )
-      expect(page.note).toContain(
-        'Anna hätte mit der perfekten Elf das Duell gegen Bernd gewonnen.',
-      )
+      expect(page.figure?.value).toBe(1)
+      expect(page.figure?.caption).toContain('Duell')
       const detail = row?.detail as LineupPage | undefined
-      expect(detail?.note).toContain('um 12 Pkt verloren')
+      expect(detail?.note).toContain('um 12 verloren')
     })
 
-    it('stays quiet when the gap would not have been enough', () => {
-      const { a, input } = duelLeague(70)
-      const row = rankOf(input).rows.find((one) => one.id === a.id)
-      expect(row?.secondary).not.toContain('Duell')
+    it('counts a drawn duel as one the perfect eleven would have won', () => {
+      const { input } = duelLeague(0)
+      expect(siegOf(input).rows[0]?.secondary).toContain(
+        'Unentschieden gegen Bernd',
+      )
     })
 
-    it('stays quiet in a classic league', () => {
+    it('has no card when the gap would not have been enough', () => {
+      const { input } = duelLeague(70)
+      expect(siegVerschenkt(input)).toBeNull()
+    })
+
+    it('asks about the matchday win in a classic league', () => {
       const { a, input } = duelLeague(12, false)
-      const row = rankOf(input).rows.find((one) => one.id === a.id)
-      expect(row?.secondary).not.toContain('Duell')
+      const page = siegOf(input)
+      const row = page.rows.find((one) => one.id === a.id)
+      expect(row?.face.sub).toBe('vor Bernd')
+      expect(row?.secondary).toBe('110 gespielt · Spieltagssieg um 12 verpasst')
+      expect(page.figure?.caption).toContain('Spieltag')
     })
   })
 

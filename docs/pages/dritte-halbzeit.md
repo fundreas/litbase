@@ -161,6 +161,7 @@ answers:
 | **Bankdrama** | League | KB-Punkte | Points left on the bench, and the worst single benching — measured against the weakest starter at a position the benched man could legally have taken | nobody benched a scorer |
 | **Was wäre wenn** | Me | KB-Punkte | The best eleven the viewer's squad could have fielded, over all ten formations, and where it would have placed | positions unresolved, or the real eleven already was the best one |
 | **Hätte, hätte, Fahrradkette** 🚲 | League | KB-Punkte | **The league's perfect elevens**: per manager the best eleven their squad could have fielded over all ten formations, ranked best first, with the real score and the gap beside it. The figure is the biggest gap, the note the closest to perfect. **Each row opens that manager's eleven** — see [The page behind a row](#the-page-behind-a-row) | fewer than three managers can be computed — see below |
+| **Sieg verschenkt** 🎁 | League | KB-Punkte | **Every manager the perfect eleven would have turned into a winner** — of their duel in a duel league, of the matchday in a classic one — narrowest miss first, with the real score and the margin. Each row opens the same eleven as on *Hätte, hätte, Fahrradkette* | nobody's perfect eleven would have won anything |
 | **Lückenbüßer** | League | KB-Punkte | Points handed back for empty slots, −100 each | every lineup was full |
 | **Protzkader und Sparfüchse** | League | Euro | Squad value at kick-off, with points per million beside it | fewer than two managers played |
 | **Kursrakete und Absturz** | League | Euro | Squad value `N-1` → `N` — the whole squad, so buying and selling moves it too | no previous matchday |
@@ -238,8 +239,12 @@ them; this page only counts what one could.
   stays benched, and a formation level with the one played does not replace
   it. So the perfect eleven differs from the real one only where it scores
   more.
-- **Duel leagues** stay on Kickbase points, and a row adds *Duell um 12
-  verloren* when the gap was bigger than the margin of a lost duel.
+- **Duel leagues** stay on Kickbase points. The rows no longer say which
+  duel was lost by less than the gap: since 2026-12-17 that is its own card,
+  **Sieg verschenkt**, at Andreas's request. It lists every manager whose
+  perfect eleven would have won outright what they lost, drew or shared — the
+  duel in a duel league, the matchday (against the best other score) in a
+  classic one. The rival's score stays as it was; they had their own bench.
 - **Left out**: a manager whose squad has under 70 % of positions known (the
   line pages' threshold), or **any player with points and no position** — a
   scorer the brute force cannot place might belong in the eleven. Positions
