@@ -1,7 +1,8 @@
 import { Activity, ListOrdered, Shirt, Trophy } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 
+import { useExpectedLineups } from '@/api/hooks/useExpectedLineup'
 import { useMatchDetails } from '@/api/hooks/useMatchDetails'
 import {
   useMatchdayFixtures,
@@ -9,11 +10,14 @@ import {
   useSeasonMatch,
 } from '@/api/hooks/useMatchday'
 import { useMatchLineup } from '@/api/hooks/useMatchLineup'
+import { usePlayerPortraits } from '@/api/hooks/usePlayerPortraits'
 import {
   fixtureState,
+  type ExpectedLineup,
   type FixtureState,
   type MatchDetail,
   type MatchdayMatch,
+  type MatchLineup,
 } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import { ExpectedMatchLineup } from '@/components/lineup/ExpectedMatchLineup'
@@ -296,10 +300,55 @@ function SquadsView({
   // player's match can have produced points yet. Same cache entry as the
   // fixture list this page resolved its own match from.
   const fixtures = useMatchdayFixtures(competitionId, day)
+
+  /*
+   * Either sheet is enough to prefer the real thing — see the lineup branch
+   * below, which draws the prediction on the pitch for the same window.
+   */
+  const hasOfficial =
+    detail.home11.starters.length > 0 || detail.away11.starters.length > 0
+
+  /*
+   * **Before the sheets are out, the ranking ranks the predicted squads.**
+   *
+   * Without them the list had nobody to rank and said so — for the whole week
+   * in which the ranking's expected points are most worth reading. pointcast's
+   * [expected lineups](../api/hooks/useExpectedLineup.ts) name each club's
+   * eleven and bench, the same files the lineup tab draws; they stand in for
+   * the sheets here and go through the very same lineup hook, so owners and
+   * positions come out exactly as they would for the real thing. The same
+   * cache entries as the lineup tab, so switching between the two is free.
+   */
+  const isPredicting = state === 'upcoming' && !hasOfficial
+  const predicted = useExpectedLineups(
+    competitionId,
+    [detail.home.id, detail.away.id],
+    day,
+    isPredicting,
+  )
+  const portraits = usePlayerPortraits(
+    leagueId,
+    isPredicting ? [detail.home.id, detail.away.id] : [],
+  )
+  const predictedHome = predicted.byTeamId.get(detail.home.id)
+  const predictedAway = predicted.byTeamId.get(detail.away.id)
+  const sheets = useMemo(
+    () =>
+      isPredicting &&
+      (predictedHome !== undefined || predictedAway !== undefined)
+        ? {
+            ...detail,
+            home11: predictedSheet(detail.home11, predictedHome, portraits),
+            away11: predictedSheet(detail.away11, predictedAway, portraits),
+          }
+        : detail,
+    [detail, isPredicting, predictedHome, predictedAway, portraits],
+  )
+
   const lineup = useMatchLineup(
     leagueId,
     day,
-    detail,
+    sheets,
     state,
     fixtures.data,
     viewerId,
@@ -308,6 +357,9 @@ function SquadsView({
   if (lineup === undefined) return <SkeletonList rows={8} />
 
   if (view === VIEWS.ranking) {
+    if (isPredicting && predicted.isPending) {
+      return <SkeletonList rows={8} />
+    }
     return (
       /* `day` and `state` are what let the list rank the **predictions**
          before kick-off instead of twenty-two dashes in alphabetical order —
@@ -320,6 +372,13 @@ function SquadsView({
         leagueId={leagueId}
         day={day}
         state={state}
+        predicted={
+          sheets === detail
+            ? undefined
+            : [predictedHome, predictedAway].filter(
+                (side): side is ExpectedLineup => side !== undefined,
+              )
+        }
       />
     )
   }
@@ -340,9 +399,6 @@ function SquadsView({
    * one club has named a team, that is a fact, and a fact beats a prediction
    * even next to an empty half.
    */
-  const hasOfficial =
-    detail.home11.starters.length > 0 || detail.away11.starters.length > 0
-
   if (!hasOfficial) {
     return (
       <ExpectedMatchLineup
@@ -469,4 +525,33 @@ function MatchSummary({
       </p>
     </div>
   )
+}
+
+/**
+ * A club's **predicted** squad as a team sheet: the expected eleven as the
+ * starters, the expected bench as the substitutes. Players pointcast expects
+ * to miss the squad are left out, as a real sheet leaves them out.
+ *
+ * The file names players without picturing them, so the faces come from the
+ * club's own squad, as on the predicted pitch. A club without a file keeps the
+ * empty sheet it had.
+ */
+function predictedSheet(
+  sheet: MatchLineup,
+  predicted: ExpectedLineup | undefined,
+  portraits: Map<string, string>,
+): MatchLineup {
+  if (predicted === undefined) return sheet
+  const toPlayer = (player: ExpectedLineup['starters'][number]) => ({
+    id: player.id,
+    name: player.name,
+    teamId: sheet.team.id,
+    position: player.position,
+    image: portraits.get(player.id),
+  })
+  return {
+    team: sheet.team,
+    starters: predicted.starters.map(toPlayer),
+    substitutes: predicted.bench.map(toPlayer),
+  }
 }

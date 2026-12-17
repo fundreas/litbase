@@ -1007,16 +1007,17 @@ the Kader, the market, a club's roster and both duel views read — so a player
 you have overruled on your own squad is overruled here too, and the figure is
 the one cached file per matchday rather than a request of this page's own.
 
-The chip **replaces** the dash rather than sitting beside it. On a
-[duel row](duel-detail.md#the-ranking-tab) the two coexist because the figure
-there is a kick-off time, which says something the chip does not; here the
-whole page is one match whose kick-off the header already gives, so a column of
-dashes beside a column of chips would be the same emptiness printed twice.
+**It is drawn the way a real score is drawn** — in the score's place, at its
+size and weight, so the list before kick-off is the same list as after it with
+predictions in it. Only the target glyph and the two colours (your guess green,
+the model's orange) say it has not happened yet. It **replaces** the dash
+rather than sitting beside it: a column of dashes beside a column of
+predictions would be the same emptiness printed twice.
 
 **Only while the fixture is `upcoming`.** Once a match is running its figures
 are facts, and a list mixing one club's real scores with the other's
 predictions would rank the two against each other as though they were the same
-kind of number. The chips go at kick-off, which is also the moment the first
+kind of number. The predictions go at kick-off, which is also the moment the first
 real figure arrives to take their place. The state comes from the fixture, like
 everything else on this page — so `npm run dev:live` exercises both sides of
 the switch.
@@ -1031,11 +1032,18 @@ and the two do not contradict each other: one says *no points yet*, the other
 *expected to bring*, and only the second is a claim this tab is in a position
 to make, because only this tab is ordering by it.
 
-The window has a floor: with **no team sheets at all** the ranking is still an
-`EmptyState`, because there are no rows to rank. The predictions reach this tab
-through the players Kickbase has named, not through
-[pointcast's own expected eleven](../pointcast.md#expected-lineups) — that one
-is the [Aufstellung](#aufstellung--both-team-sheets) tab's fallback.
+**Before the team sheets, it ranks the predicted squads.** Without sheets the
+list used to be an `EmptyState`, for the whole week in which its expected points
+are most worth reading. Now
+[pointcast's expected lineups](../pointcast.md#expected-lineups) — the files the
+[Aufstellung](#when-there-is-no-lineup-yet) tab draws in that window — stand in
+for the sheets: each club's expected eleven as its starters and its expected
+bench as its substitutes, with the players expected to miss the squad left out.
+They go through the same `useMatchLineup` as real sheets, so owners and
+positions come out exactly as they would for the real thing, and the list wears
+the same orange note as the predicted pitch. The moment either club names a
+team, the real sheets take over. A club with no prediction file has no rows;
+with neither, the `EmptyState` remains.
 
 **It shares the pitch's queries.** Both tabs are rendered by one `SquadsView`
 inside the page, so flicking between them costs nothing — they are two readings

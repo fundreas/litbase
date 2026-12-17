@@ -1,14 +1,16 @@
-import { ListOrdered, SquareSplitVertical } from 'lucide-react'
+import { ListOrdered, SquareSplitVertical, Target } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
 import {
   POSITION_LABEL,
+  type ExpectedLineup,
   type FixtureState,
   type MatchLineup,
   type MatchPlayer,
   type MatchTeam,
 } from '@/api/models'
+import { ExpectedLineupNote } from '@/components/lineup/ExpectedLineupNote'
 import { matchPlayerFigure } from '@/components/matchday/matchPlayerFigure'
 import { OwnerBadge } from '@/components/matchday/OwnerBadge'
 import { teamPoints } from '@/components/matchday/teamPoints'
@@ -20,11 +22,12 @@ import {
   isScore,
 } from '@/components/player/playerFigure'
 import { MatchRoleMark } from '@/components/player/statGlyphs'
+import { ProjectedPointsFigure } from '@/components/squad/ExpectedPointsBadge'
 import {
-  ExpectedPointsBadge,
-  ProjectedPointsFigure,
-} from '@/components/squad/ExpectedPointsBadge'
-import { projectedDescription } from '@/components/squad/expectedPointsLabels'
+  expectedDescription,
+  expectedTextClass,
+  projectedDescription,
+} from '@/components/squad/expectedPointsLabels'
 import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
 import { Avatar } from '@/components/ui/Avatar'
 import { PairToggle } from '@/components/ui/PairToggle'
@@ -95,6 +98,19 @@ type RankingView = 'combined' | 'perTeam'
  * market and both duel views already read, so a player a reader has overruled
  * is overruled here too.
  *
+ * **Drawn the way a real score is drawn** — the figure in the score's own
+ * place, size and weight, and the club totals over the split lists — so the
+ * list before kick-off is the same list as after it, only with predictions in
+ * it. What keeps a prediction from reading as a result is the target glyph and
+ * the feature's two colours: the reader's own guess green, the model's orange.
+ *
+ * **And before the team sheets, on the predicted squads.** Kickbase names the
+ * elevens about an hour before kick-off; for the days before that the page
+ * hands in pointcast's [expected lineups](../lineup/ExpectedMatchLineup.tsx)
+ * as `predicted`, eleven and bench per club, and the list ranks those —
+ * under the same orange note the predicted pitch wears, because a list of
+ * names is a claim about who plays.
+ *
  * **Only while `state` is `upcoming`.** The moment a match is running its
  * figures are facts, and a list that mixed one club's real scores with the
  * other's predictions would rank them against each other as if they were the
@@ -107,6 +123,7 @@ export function MatchRankingTab({
   leagueId,
   day,
   state,
+  predicted,
 }: {
   home: MatchLineup
   away: MatchLineup
@@ -115,6 +132,11 @@ export function MatchRankingTab({
   day: number
   /** From the fixture, not from the match payload — see the page. */
   state: FixtureState
+  /**
+   * The expected lineups `home` and `away` were built from, when there are no
+   * team sheets yet — drawn as the note above the list.
+   */
+  predicted?: ExpectedLineup[]
 }) {
   const [view, setView] = useRankingView()
   // Hooked unconditionally and *used* only before kick-off: the file is one
@@ -135,6 +157,10 @@ export function MatchRankingTab({
 
   return (
     <div className="flex flex-col gap-3">
+      {predicted !== undefined && predicted.length > 0 && (
+        <ExpectedLineupNote lineups={predicted} />
+      )}
+
       <PairToggle
         value={view}
         onChange={setView}
@@ -419,7 +445,7 @@ function PlayerRow({
   expected?: ExpectedPointsView
 }) {
   const figure = matchPlayerFigure(player)
-  /* The chip **replaces** the dash rather than joining it. On the duel row the
+  /* The figure **replaces** the dash rather than joining it. On the duel row the
      two sit side by side because the figure there is a kick-off time, which
      says something the chip does not; here the whole page is one match and the
      figure before it starts is `–`, so a column of dashes beside a column of
@@ -494,7 +520,20 @@ function PlayerRow({
             {figureLabel(figure)}
           </span>
         ) : (
-          <ExpectedPointsBadge value={entry.value} isForecast={!entry.isOwn} />
+          /* The score's own place, size and weight, so the list reads the same
+             before kick-off as after it; the glyph and the colour are what say
+             it has not happened yet. */
+          <span
+            title={expectedDescription(entry)}
+            className={cn(
+              'nums flex shrink-0 items-center gap-0.5 text-sm font-semibold',
+              expectedTextClass(entry),
+            )}
+          >
+            <Target size={12} aria-hidden="true" className="shrink-0" />
+            <span aria-hidden="true">{points(entry.value)}</span>
+            <span className="sr-only">{expectedDescription(entry)}</span>
+          </span>
         )}
       </div>
     </div>
