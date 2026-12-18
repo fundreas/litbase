@@ -169,6 +169,7 @@ answers:
 | **Was wäre wenn** | Me | KB-Punkte | The best eleven the viewer's squad could have fielded, over all ten formations, and where it would have placed | positions unresolved, or the real eleven already was the best one |
 | **Hätte, hätte, Fahrradkette** 🚲 | League | KB-Punkte | **The league's perfect elevens**: per manager the best eleven their squad could have fielded over all ten formations, ranked best first, with the real score and the gap beside it. The figure is the biggest gap, the note the closest to perfect. **Each row opens that manager's eleven** — see [The page behind a row](#the-page-behind-a-row) | fewer than three managers can be computed — see below |
 | **Sieg verschenkt** 🎁 | League | KB-Punkte | **Every manager the perfect eleven would have turned into a winner** — of their duel in a duel league, of the matchday in a classic one — narrowest miss first, with the real score and the margin. Each row opens the same eleven as on *Hätte, hätte, Fahrradkette*, and the card is always **played straight after it** — see the ordering rules | nobody's perfect eleven would have won anything |
+| **Plansoll** 📐 | League | KB-Punkte | **Every manager's eleven against pointcast's frozen forecast**: Soll (sum of `xP` over the eleven), Ist (`mdp`) and the signed difference, furthest above the forecast first. Under each name the player who pulled hardest that way. The figure is the *Überflieger* (or, if nobody beat the forecast, the *Bruchlandung*); the note names the *Bruchlandung* and the *Punktlandung* — see [Plansoll](#plansoll) | no frozen forecast for the matchday, a competition pointcast does not cover, or fewer than three managers covered |
 | **Lückenbüßer** | League | KB-Punkte | Points handed back for empty slots, −100 each | every lineup was full |
 | **Protzkader und Sparfüchse** | League | Euro | Squad value at kick-off, with points per million beside it | fewer than two managers played |
 | **Kursrakete und Absturz** | League | Euro | Squad value `N-1` → `N` — the whole squad, so buying and selling moves it too | no previous matchday |
@@ -283,6 +284,41 @@ own PNG shows plain rows: no chevrons, no buttons.
 It is not the squad page's sized pitch, which measures its box with a
 `ResizeObserver` — the exported copy is rendered off-screen for one frame and
 has nothing to measure.
+
+### Plansoll
+
+[`plansoll.ts`](../../src/lib/dritteHalbzeit/plansoll.ts) holds every
+manager's eleven to the forecast pointcast
+[froze at the matchday's first kick-off](../pointcast.md#frozen-forecasts-and-the-archive).
+
+- **The model's figures only**, never the reader's own guesses — the guesses
+  live on one device, and this page has to read the same for every manager in
+  the league and in a shared image. `useDritteHalbzeit` reads the matchday's
+  `/v1/matchday/N.json` and hands it in as `ReportInput.forecast` (player id
+  → `xP`) **only when the file says `frozen`**: a file still being rewritten
+  might already know the result it is meant to be measured against.
+- **Soll** is the sum of `xP` over the eleven the manager fielded, the bench
+  left out; **Ist** is `mdp`, empty-slot penalties included, since an empty
+  slot is a planning failure too. A fielded player the model skipped counts as
+  nought expected.
+- **Coverage** is the perfect elevens' rule: a manager is left out when under
+  70 % of his eleven have a forecast (`POSITIONS_KNOWN_SHARE`). Fewer than
+  three managers left drops the page.
+- **The rows** run from the largest positive difference to the largest
+  negative, each with Soll, Ist and the signed difference. The line under the
+  name is the player with the largest own `points − xP` in the row's direction
+  — the biggest overshoot for a manager above his Soll, the biggest miss for
+  one below it — among the players the forecast covers.
+- **Three titles**, each held by at most one manager. *Punktlandung* is
+  settled first — the smallest absolute difference — so a manager five under
+  his Soll is a Punktlandung rather than a crash. *Überflieger* is then the
+  largest positive difference among the rest, *Bruchlandung* the largest
+  negative. The titles prefix the holders' second lines; the Überflieger
+  carries the figure, the other two the note. If nobody beat the forecast, the
+  Bruchlandung takes the figure.
+- **Backfilled**: matchdays 1–13 of 2026/27 have a forecast recreated after
+  the fact. The kicker then reads *Die Elf gegen die nachträglich berechnete
+  Prognose* instead of *… die Prognose vom Anpfiff*.
 
 ### Something for everyone
 
@@ -437,7 +473,7 @@ For matchday `N` in a league of `M` managers, all `GET`, all read-only:
 | 4 | `/v4/leagues/{l}/playercenter/{p}?dayNumber=N` | ≈ 11·M | every scoring action of every **fielded** player, plus the departed ones |
 | 5 | `/v4/leagues/{l}/players/{p}/marketvalue/365` | ≈ 11·M | each starter's value at kick-off |
 | 6 | `/v4/leagues/{l}/activitiesFeed?filter=15&max=1000` | 1 | transfer fees |
-| 7 | pointcast `/v1/rankings/matchday/N.json` | 1 | every Bundesliga scorer, with positions |
+| 7 | pointcast `/v1/rankings/matchday/N.json`, `/v1/matchday/N.json` | 2 | every Bundesliga scorer, with positions; the frozen forecast for *Plansoll* |
 | 8 | `/v4/live/eventtypes` | cached | the event catalogue |
 | 9 | `/v4/competitions/1/table`, `/v4/leagues/{l}/squad` | 2 | club names and crests, the viewer's positions |
 | 10 | `/v4/leagues/{l}/managers/{u}/performance` — **one per manager** | M | every manager's points per matchday: the season pages |

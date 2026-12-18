@@ -1010,6 +1010,35 @@ scored, it just did not count, and omitting them would make this tab disagree
 with the lineup tab about who exists. Players with no points yet sort **last**
 rather than as zero — not knowing is not the same as nothing.
 
+### Expected points beside the real ones
+
+A player whose match is still to come carries the pre-match
+[expected-points chip](squad.md#erwartete-punkte), as on the lineup tab. Once
+his match has kicked off — he has a figure, or his fixture's clock has passed
+kick-off — the list still ranks him by **real points** and keeps them as the
+row's figure, and his expectation stays beside them as a **secondary figure**:
+11 px, the target glyph, orange for pointcast's prediction and accent green
+for your own guess, resolved by the same
+[`expectedPointsView`](../../src/lib/expectedPoints.ts). A player whose
+points have not landed yet keeps his expectation; one with neither a guess nor
+a prediction has none. Both readings carry it. The live view of your own squad
+does not — the row takes it only when the ranking asks
+(`expectedAfterKickoff`).
+
+In *Nach Manager* each heading gets the same beside `totalPoints`: the
+eleven's **expected total**, small and coloured by `projectedTextClass` (green
+as soon as any part is your guess). It is summed by
+[`rosterExpectedPoints`](../../src/components/duels/duelExpectedPoints.ts)
+over the **starting eleven and nothing else** — the players Kickbase's total
+counts — and appears once one of the eleven has kicked off.
+
+Every figure's accessible description names both numbers — *Erwartet: 80
+(Prognose) · erzielt: 45*. Display only: a guess for a started matchday is not
+edited here. A matchday whose pointcast file is missing shows no secondary
+figures; one whose forecast was
+[backfilled](../pointcast.md#frozen-forecasts-and-the-archive) gets one line
+under the list saying the forecast was calculated afterwards.
+
 ## Vergleich
 
 [`DuelCompareTab`](../../src/components/duels/DuelCompareTab.tsx) —

@@ -13,7 +13,10 @@ import {
 import { ExpectedLineupNote } from '@/components/lineup/ExpectedLineupNote'
 import { matchPlayerFigure } from '@/components/matchday/matchPlayerFigure'
 import { OwnerBadge } from '@/components/matchday/OwnerBadge'
-import { teamPoints } from '@/components/matchday/teamPoints'
+import {
+  teamExpectedPoints,
+  teamPoints,
+} from '@/components/matchday/teamPoints'
 import { ClubWatermark } from '@/components/player/ClubWatermark'
 import { MatchEventBadge } from '@/components/player/MatchEventBadge'
 import {
@@ -22,13 +25,23 @@ import {
   isScore,
 } from '@/components/player/playerFigure'
 import { MatchRoleMark } from '@/components/player/statGlyphs'
-import { ProjectedPointsFigure } from '@/components/squad/ExpectedPointsBadge'
 import {
+  ExpectedAsideFigure,
+  ProjectedPointsFigure,
+} from '@/components/squad/ExpectedPointsBadge'
+import {
+  BACKFILLED_FORECAST_NOTE,
+  expectedAgainstScored,
   expectedDescription,
   expectedTextClass,
+  expectedTotalAgainstScored,
   projectedDescription,
+  projectedTextClass,
 } from '@/components/squad/expectedPointsLabels'
-import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
+import {
+  useExpectedPointsView,
+  useForecastBackfilled,
+} from '@/components/squad/useExpectedPointsView'
 import { Avatar } from '@/components/ui/Avatar'
 import { PairToggle } from '@/components/ui/PairToggle'
 import { EmptyState } from '@/components/ui/States'
@@ -116,6 +129,21 @@ type RankingView = 'combined' | 'perTeam'
  * other's predictions would rank them against each other as if they were the
  * same kind of number. The chips disappear at kick-off, which is also when the
  * first real figure arrives to take their place.
+ *
+ * ## After kick-off the expectation stays, as the yardstick
+ *
+ * Once the match is running or over, the list ranks by **real points** and
+ * the real points are the figure. The expectation moves beside them as a
+ * small secondary figure — the same glyph and the same two colours, so *80*
+ * in orange next to *45* reads as "the model said 80, he got 45". A player
+ * whose points have not landed yet keeps his, beside the `–`; one with no
+ * guess and no forecast has none. The club totals get the same treatment —
+ * see {@link TeamRanking}. Display only: a guess for a matchday that has
+ * started is not edited from here.
+ *
+ * When pointcast's forecast for the matchday was **backfilled** — recomputed
+ * after the fact rather than published before it — one line under the list
+ * says so.
  */
 export function MatchRankingTab({
   home,
@@ -139,11 +167,13 @@ export function MatchRankingTab({
   predicted?: ExpectedLineup[]
 }) {
   const [view, setView] = useRankingView()
-  // Hooked unconditionally and *used* only before kick-off: the file is one
-  // cached request shared with every other screen on this matchday, so asking
-  // for it during a live match costs nothing and keeps the hook order honest.
+  // One cached file shared with every other screen on this matchday. Before
+  // kick-off it ranks the list (`expected`); after it, it is drawn beside the
+  // real points and ranks nothing (`aside`).
   const expectedPoints = useExpectedPointsView(day)
+  const backfilled = useForecastBackfilled(day)
   const expected = state === 'upcoming' ? expectedPoints : undefined
+  const aside = state === 'upcoming' ? undefined : expectedPoints
   const combined = rankMatchPlayers(expected, home, away)
 
   if (combined.length === 0) {
@@ -169,14 +199,33 @@ export function MatchRankingTab({
       />
 
       {view === 'combined' ? (
-        <RankedList rows={combined} leagueId={leagueId} expected={expected} />
+        <RankedList
+          rows={combined}
+          leagueId={leagueId}
+          expected={expected}
+          aside={aside}
+        />
       ) : (
         /* Home above away, the order the header's scoreline establishes and
            the one the pitch stacks them in. */
         <div className="flex flex-col gap-4">
-          <TeamRanking lineup={home} leagueId={leagueId} expected={expected} />
-          <TeamRanking lineup={away} leagueId={leagueId} expected={expected} />
+          <TeamRanking
+            lineup={home}
+            leagueId={leagueId}
+            expected={expected}
+            aside={aside}
+          />
+          <TeamRanking
+            lineup={away}
+            leagueId={leagueId}
+            expected={expected}
+            aside={aside}
+          />
         </div>
+      )}
+
+      {aside !== undefined && backfilled && (
+        <p className="px-0.5 text-xs text-faint">{BACKFILLED_FORECAST_NOTE}</p>
       )}
     </div>
   )
@@ -241,19 +290,29 @@ function useRankingView(): [RankingView, (view: RankingView) => void] {
  * `–` in that window and the two do not contradict each other — one is "no
  * points yet", the other "expected to bring", and only the second is a claim
  * this tab is in a position to make, because only this tab is ranking by it.
+ *
+ * **After kick-off the expectation sits beside the real total**, small and in
+ * the projection's colour — summed by
+ * [`teamExpectedPoints`](./teamPoints.ts) over exactly the players the real
+ * total counts, so the two can be compared.
  */
 function TeamRanking({
   lineup,
   leagueId,
   expected,
+  aside,
 }: {
   lineup: MatchLineup
   leagueId: string
   /** Set only before kick-off — see {@link MatchRankingTab}. */
   expected?: ExpectedPointsView
+  /** Set only after kick-off — see {@link MatchRankingTab}. */
+  aside?: ExpectedPointsView
 }) {
   const rows = rankMatchPlayers(expected, lineup)
   const total = teamPoints(lineup)
+  const expectedTotal =
+    aside === undefined ? undefined : teamExpectedPoints(lineup, aside)
   const name = lineup.team.name ?? lineup.team.symbol
   /* Substitutes included, exactly as the real total includes them: a bench
      player's prediction is already weighted by how likely he is to play, so
@@ -293,10 +352,19 @@ function TeamRanking({
           />
         ) : (
           <>
+            {expectedTotal !== undefined && (
+              <ExpectedAsideFigure
+                value={expectedTotal.total}
+                colorClass={projectedTextClass(expectedTotal)}
+                label={`${name} — ${expectedTotalAgainstScored(expectedTotal, total)}`}
+                className="ml-auto"
+              />
+            )}
             <span
               aria-hidden="true"
               className={cn(
-                'nums ml-auto shrink-0 text-sm font-bold',
+                'nums shrink-0 text-sm font-bold',
+                expectedTotal === undefined && 'ml-auto',
                 total === undefined ? 'text-faint' : 'text-ink',
               )}
             >
@@ -312,7 +380,12 @@ function TeamRanking({
           Keine Aufstellung veröffentlicht
         </p>
       ) : (
-        <RankedList rows={rows} leagueId={leagueId} expected={expected} />
+        <RankedList
+          rows={rows}
+          leagueId={leagueId}
+          expected={expected}
+          aside={aside}
+        />
       )}
     </section>
   )
@@ -323,11 +396,14 @@ function RankedList({
   rows,
   leagueId,
   expected,
+  aside,
 }: {
   rows: RankedPlayer[]
   leagueId: string
   /** Set only before kick-off — see {@link MatchRankingTab}. */
   expected?: ExpectedPointsView
+  /** Set only after kick-off — see {@link MatchRankingTab}. */
+  aside?: ExpectedPointsView
 }) {
   return (
     <ol className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
@@ -353,7 +429,12 @@ function RankedList({
             title={`${player.name} · ${team.name ?? team.symbol}`}
             className="flex min-w-0 flex-1 items-stretch transition-colors hover:bg-surface-2/60"
           >
-            <PlayerRow player={player} team={team} expected={expected} />
+            <PlayerRow
+              player={player}
+              team={team}
+              expected={expected}
+              aside={aside}
+            />
           </Link>
         </li>
       ))}
@@ -438,11 +519,14 @@ function PlayerRow({
   player,
   team,
   expected,
+  aside,
 }: {
   player: MatchPlayer
   team: MatchTeam
   /** Set only before kick-off — see {@link MatchRankingTab}. */
   expected?: ExpectedPointsView
+  /** Set only after kick-off — see {@link MatchRankingTab}. */
+  aside?: ExpectedPointsView
 }) {
   const figure = matchPlayerFigure(player)
   /* The figure **replaces** the dash rather than joining it. On the duel row the
@@ -452,6 +536,9 @@ function PlayerRow({
      chips would be the same emptiness printed twice. */
   const entry =
     player.points === undefined ? expected?.entry(player.id) : undefined
+  /* After kick-off: the expectation beside the real figure, never instead of
+     it — including beside the `–` of a player whose points are not in yet. */
+  const asideEntry = aside?.entry(player.id)
 
   return (
     <div className="flex min-w-0 flex-1 items-stretch">
@@ -507,6 +594,14 @@ function PlayerRow({
 
         {player.owner !== undefined && (
           <OwnerBadge owner={player.owner} size={20} />
+        )}
+
+        {asideEntry !== undefined && (
+          <ExpectedAsideFigure
+            value={asideEntry.value}
+            colorClass={expectedTextClass(asideEntry)}
+            label={expectedAgainstScored(asideEntry, player.points)}
+          />
         )}
 
         {entry === undefined ? (

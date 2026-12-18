@@ -41,6 +41,7 @@ import type {
   TallyGroup,
 } from '@/lib/dritteHalbzeit/types'
 import { haetteHaette, siegVerschenkt } from '@/lib/dritteHalbzeit/perfekteElf'
+import { plansoll } from '@/lib/dritteHalbzeit/plansoll'
 import { delta, moneyShort, placement, points as fmtPoints } from '@/lib/format'
 import { PENALTY_PER_EMPTY_SLOT } from '@/lib/lineup'
 
@@ -1725,6 +1726,7 @@ export const PAGE_BUILDERS: readonly PageBuilder[] = [
   wasWaereWenn,
   haetteHaette,
   siegVerschenkt,
+  plansoll,
   nullnummern,
   lueckenbuesser,
   protzkader,

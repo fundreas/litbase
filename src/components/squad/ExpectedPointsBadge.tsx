@@ -57,6 +57,44 @@ export function ProjectedPointsFigure({
 }
 
 /**
+ * **What was expected, beside what happened** — the secondary figure on the
+ * ranking rows and headings of a match that has kicked off.
+ *
+ * Deliberately small: the real points are the row's figure and what it is
+ * ranked by, and this is the yardstick next to them, not a rival to them. The
+ * glyph and the colour are the feature's own — `colorClass` is
+ * [`expectedTextClass`](./expectedPointsLabels.ts) for one player and
+ * `projectedTextClass` for a total — so the reader meets the same vocabulary
+ * he meets before kick-off. `label` says out loud which number is which.
+ */
+export function ExpectedAsideFigure({
+  value,
+  colorClass,
+  label,
+  className,
+}: {
+  value: number
+  colorClass: string
+  label: string
+  className?: string
+}) {
+  return (
+    <span
+      title={label}
+      className={cn(
+        'nums flex shrink-0 items-center gap-0.5 text-[0.6875rem] leading-none font-semibold',
+        colorClass,
+        className,
+      )}
+    >
+      <Target size={9} aria-hidden="true" className="shrink-0" />
+      <span aria-hidden="true">{points(value)}</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  )
+}
+
+/**
  * **The expected figure as a pitch plate reads it** — the target glyph, then
  * the number.
  *

@@ -105,3 +105,58 @@ export function projectedDescription(projected: ProjectedPoints): string {
   const made = parts.length === 0 ? '' : ` — ${parts.join(', ')}`
   return `Voraussichtliche Punkte: ${points(projected.total)}${made}`
 }
+
+/** Whose figure an expectation is, in the words the descriptions use. */
+function whose(entry: ExpectedPointsEntry): string {
+  return entry.isOwn ? 'deine Schätzung' : 'Prognose'
+}
+
+/**
+ * **One player's expectation beside what he scored**, for the ranking rows of
+ * a match that has kicked off: *Erwartet: 80 (Prognose) · erzielt: 45*.
+ *
+ * The secondary figure on those rows is a small orange or green number next
+ * to the real one, and two numbers side by side say nothing about which is
+ * which to a screen reader — so the label names both. A player whose match is
+ * running and who has no figure yet still has his expectation, and the label
+ * says the other half is not in.
+ */
+export function expectedAgainstScored(
+  entry: ExpectedPointsEntry,
+  scored: number | undefined,
+): string {
+  const expected = `Erwartet: ${points(entry.value)} (${whose(entry)})`
+  return scored === undefined
+    ? `${expected} · noch keine Punkte`
+    : `${expected} · erzielt: ${points(scored)}`
+}
+
+/**
+ * **A total's expectation beside the total**, for the club and manager
+ * headings of the same lists: *Erwartet: 1.020 (Prognose) · erzielt: 980*.
+ *
+ * The parts follow {@link projectedTextClass}'s rule in words: the model's
+ * alone, the reader's alone, or both.
+ */
+export function expectedTotalAgainstScored(
+  projected: ProjectedPoints,
+  scored: number | undefined,
+): string {
+  const source =
+    projected.own === 0
+      ? 'Prognose'
+      : projected.forecast === 0
+        ? 'deine Schätzungen'
+        : 'Prognose und deine Schätzungen'
+  const expected = `Erwartet: ${points(projected.total)} (${source})`
+  return scored === undefined
+    ? `${expected} · noch keine Punkte`
+    : `${expected} · erzielt: ${points(scored)}`
+}
+
+/**
+ * The line under a ranking whose expectations are pointcast's **backfilled**
+ * forecast — recomputed after the matchday rather than published before it.
+ */
+export const BACKFILLED_FORECAST_NOTE =
+  'Die Prognose für diesen Spieltag wurde erst nachträglich berechnet.'

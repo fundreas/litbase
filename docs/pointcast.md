@@ -2,8 +2,8 @@
 
 Everything on screen that Kickbase cannot answer comes from
 [litbase-pointcast](https://github.com/fundreas/litbase-pointcast): a static
-JSON tree on GitHub Pages, rebuilt nightly around **22:30 UTC**, read-only and
-unauthenticated. Every operation is a plain `GET` of a file.
+JSON tree on GitHub Pages, rebuilt **four times a day** (nightly at 22:30 UTC
+until December 2026), read-only and unauthenticated. Every operation is a plain `GET` of a file.
 
 ```
 https://fundreas.github.io/litbase-pointcast/v1/…
@@ -15,7 +15,7 @@ https://fundreas.github.io/litbase-pointcast/v1/…
 | Auth | **None.** No token, no league, CORS open to anyone |
 | Spec | [`/v1/openapi.json`](https://fundreas.github.io/litbase-pointcast/v1/openapi.json) |
 | Competition | **Bundesliga only** (`competitionId` `1`) |
-| Cache | Ten minutes at Pages, an hour in the app |
+| Cache | Ten minutes at Pages; an hour in the app, and a **frozen** matchday forecast for the whole session |
 
 **The axios instance is deliberately not used.** Every interceptor on it —
 bearer token, 401 re-auth, Kickbase error mapping — is wrong for a foreign
@@ -31,7 +31,7 @@ against.
 
 | Group | File | Used by |
 | ----- | ---- | ------- |
-| Predictions | `/v1/matchday/{md}.json` | [Erwartete Punkte](pages/squad.md#erwartete-punkte) before kick-off and [the prediction marked](pages/squad.md#die-prognose-nachgerechnet) after the whistle — [`usePointcast`](../src/api/hooks/usePointcast.ts) |
+| Predictions | `/v1/matchday/{md}.json` | [Erwartete Punkte](pages/squad.md#erwartete-punkte) before kick-off and [the prediction marked](pages/squad.md#die-prognose-nachgerechnet) after the whistle; the expectation beside the real points in the [match](pages/match-detail.md#after-kick-off-the-expectation-stays-beside-the-points) and [duel](pages/duel-detail.md#expected-points-beside-the-real-ones) rankings; [3. Halbzeit — Plansoll](pages/dritte-halbzeit.md#plansoll) — [`usePointcast`](../src/api/hooks/usePointcast.ts) |
 | [Rankings](#rankings) | `/v1/rankings/matchday/{md}.json` | [Spieltag — Rangliste](pages/matchday.md#rangliste) |
 | [Rankings](#rankings) | `/v1/rankings/season/{md\|current}.json` | [Saison — Rangliste](pages/season.md#rangliste) |
 | [Rankings](#rankings) | `/v1/rankings/index.json` | The Saison picker — which matchdays it may offer |
@@ -47,29 +47,59 @@ a round trip to learn something it can simply try.
 `rankings/index.json` is the exception, and only on Saison. There the matchday
 is a **stopping point** for a cumulative total, so the picker has to know which
 matchdays have a file *before* it offers them — the fixture list cannot say,
-because the run is nightly and a matchday played on Sunday has no file until
-that night.
+because a matchday played on Sunday has no file until the next run after its
+last whistle.
 
-### The file is the coming matchday, and only that one
+### Frozen forecasts and the archive
 
-`/v1/matchday/{md}.json` exists for the matchday the run is currently
-predicting; every matchday behind it is a plain 404 once the nightly rebuild
-moves on. That is fine for the feature the file was added for — a prediction is
-only a prediction before kick-off — and it is the whole reason the
-[marked pair](pages/squad.md#die-prognose-nachgerechnet) on a settled plate can
-be missing: the window in which the app can hold the model to a result runs
-from the final whistle to the next night's run. Nothing is cached locally to
-widen it; the pitch simply goes back to drawing plain scores, which is what it
-drew before the model existed.
+**Since December 2026 the run freezes each matchday's forecast at its first
+kick-off and keeps publishing it** — `/v1/matchday/{md}.json` exists for every
+matchday of the season, not only the one being predicted. Three top-level
+fields say what a file is:
 
-**Re-probed 2026-12-04**, with matchday 11 played and 12 being predicted:
-`matchday/9`, `10` and `11` all answer `404` and only `12` resolves, under both
-its number and `current`. So the window closes with the night's run and there
-is no archive behind it — which settles the question
-[Vorglühen](pages/vorgluehen.md#phase-2-is-not-buildable) asked of it. A page
-that wants to **mark the forecast against the result** can only be built inside
-that one window or from something the client stored; it cannot be recomputed
-later, because the input is gone.
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `frozen` | bool | **Final.** Set from the matchday's first kick-off; the file is never rewritten after it. `false` for the matchday still being predicted, which the four daily runs keep refreshing |
+| `firstKickoff` | string \| null | That kick-off, ISO 8601 UTC — the moment the forecast froze |
+| `backfilled` | bool | **Recreated afterwards** rather than what was served at the time. True for matchdays 1–13 of 2026/27, rebuilt once the run started keeping its forecasts; a fair yardstick, but not a forecast anyone could have read before kick-off |
+
+[`usePointcast`](../src/api/hooks/usePointcast.ts) maps all three onto
+[`PointcastMatchday`](../src/api/models.ts) beside `byPlayerId` — a file
+without them reads as `frozen: false`, `backfilled: false`, which is what such
+a file was. **A frozen file is fetched once per session**: its stale time is
+`Infinity` and its cache entry is never collected. An unfrozen one keeps the
+one-hour stale time.
+
+What reads the archive:
+
+- The [match](pages/match-detail.md#after-kick-off-the-expectation-stays-beside-the-points)
+  and [duel](pages/duel-detail.md#expected-points-beside-the-real-ones)
+  rankings draw each player's expectation beside his real points once his
+  match has kicked off, and the expected total beside the real one. A
+  backfilled forecast gets one line under the list.
+- [3. Halbzeit — Plansoll](pages/dritte-halbzeit.md#plansoll) holds every
+  manager's eleven to the frozen forecast — only when `frozen` is true, since
+  a file still being rewritten may already know the result.
+
+**Not deployed everywhere yet, and built to degrade.** Re-probed 2026-12-18
+with matchday 14 being predicted: `matchday/10` and `15` still answered `404`,
+`14` resolved without the three fields. So the old behaviour is still what is
+served, and every reader treats a past matchday's 404 as "no expected points
+shown" — never an error. The app was built against the published schema and
+the test fixtures, not against a live archive.
+
+#### Before the archive: the file was the coming matchday, and only that one
+
+Until the change, `/v1/matchday/{md}.json` existed only for the matchday the
+run was currently predicting; every matchday behind it was a plain 404 once
+the next rebuild moved on. That is why the
+[marked pair](pages/squad.md#die-prognose-nachgerechnet) on a settled plate
+can be missing: the window in which the app could hold the model to a result
+ran from the final whistle to the next run. **Probed 2026-12-04**, with
+matchday 11 played and 12 being predicted: `matchday/9`, `10` and `11` all
+answered `404` and only `12` resolved, under both its number and `current` —
+which settled the question [Vorglühen](pages/vorgluehen.md#phase-2-is-not-buildable)
+asked of it at the time. The frozen archive is what lifts that limit.
 
 ### The matchday file carries far more than the app reads
 
@@ -237,7 +267,7 @@ at all.
 **`current.json` is not the same as the newest matchday by number.** It is the
 only file of its scope guaranteed to exist, which is why it is what the app
 asks for when nobody has picked a matchday: between a matchday's last whistle
-and that night's run, the newest matchday the fixture list knows about has no
+and the next run, the newest matchday the fixture list knows about has no
 file, and a page defaulting to its number would greet the reader with "not
 published yet" on the one view that always has an answer.
 
@@ -340,8 +370,9 @@ and it is resolved separately — see
 
 ### Freshness, and where the live list still wins
 
-The run rebuilds once a night. So from the moment a matchday kicks off until
-the following night, the newest ranking file is **behind**: `current.json`
+The run rebuilds four times a day (once a night until December 2026). So from
+the moment a matchday kicks off until the next run, the newest ranking file is
+**behind**: `current.json`
 either stops at the previous matchday or holds a partial one with
 `complete: false`.
 
@@ -363,7 +394,7 @@ implied.
 **A settled matchday's points still move**, which is why nothing here is cached
 forever. Kimmich's matchday 2 read `253` on 2026-09-07 and `254` a day later,
 his season total moving `556` → `557` to match — Kickbase revising a score. The
-nightly run rebuilds the whole season for exactly that reason, and the app's
+run rebuilds the whole season for exactly that reason, and the app's
 one-hour `staleTime` is what lets a revision reach the screen.
 
 ## Match events
@@ -381,7 +412,7 @@ mapper.
 | `GET /v1/events/matchday/{matchday}.json` | One finished matchday |
 
 A matchday still being played, or finished today and not yet through the
-night's run, is a **404** — the app's cue to fall back to `playercenter` for
+next run, is a **404** — the app's cue to fall back to `playercenter` for
 that matchday. The app does not read the index: it asks for the matchdays it
 needs and takes the 404.
 
@@ -421,7 +452,7 @@ needs and takes the 404.
 | `leftAt` | The minute he was substituted off or sent off; `null` if on at the whistle |
 | `events` | `{ "<eti>": [count, points] }` on the **big** scale of `/v4/live/eventtypes` — raw ids, no names, classified by the app's own [catalogue rules](../src/lib/dritteHalbzeit/events.ts) |
 | `eventFields` | What the positions of that tuple mean. The app finds `count` by name, since `/v1/` only ever adds fields |
-| `final` | `false` while Kickbase may still correct points — the file is rebuilt nightly; `true` from three days after the matchday's last kick-off, and then it never changes |
+| `final` | `false` while Kickbase may still correct points — the file is rebuilt with every run; `true` from three days after the matchday's last kick-off, and then it never changes |
 
 Read 2026-12-16: matchdays 1–13, all final, 275–285 players and ≈ 93 KB each
 (≈ 10 KB over the wire).

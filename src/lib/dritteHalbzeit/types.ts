@@ -195,6 +195,17 @@ export interface ReportScorer {
   points: number
 }
 
+/** One matchday's frozen forecast — see {@link ReportInput.forecast}. */
+export interface ReportForecast {
+  /** Player id → expected points. A player the model skipped is absent. */
+  byPlayerId: ReadonlyMap<string, number>
+  /**
+   * Recomputed after the matchday rather than published before it, as for
+   * matchdays 1–13 of the 2026/27 season. Pages that use it say so.
+   */
+  backfilled: boolean
+}
+
 /** One earlier matchday's duels, for streaks and the duel table's movement. */
 export interface DuelHistoryDay {
   day: number
@@ -233,6 +244,16 @@ export interface ReportInput {
   fixtures: ReportFixture[]
   /** Every Bundesliga scorer of the matchday. Absent when the file is not up. */
   scorers?: ReportScorer[]
+  /**
+   * **pointcast's frozen forecast for this matchday** — player id → expected
+   * points (`xP`), as published at the first kick-off.
+   *
+   * The model's figures only, never the viewer's own guesses: a page built on
+   * this has to read the same for every manager of the league and in a shared
+   * image. Absent when the file is missing, not yet frozen, or the competition
+   * is not one pointcast covers.
+   */
+  forecast?: ReportForecast
   /**
    * The viewer's played matchdays this season, oldest first — the one thing
    * the standings cannot answer, since `sp` is cumulative and carries no

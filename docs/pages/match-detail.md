@@ -1028,10 +1028,11 @@ predictions would be the same emptiness printed twice.
 **Only while the fixture is `upcoming`.** Once a match is running its figures
 are facts, and a list mixing one club's real scores with the other's
 predictions would rank the two against each other as though they were the same
-kind of number. The predictions go at kick-off, which is also the moment the first
-real figure arrives to take their place. The state comes from the fixture, like
-everything else on this page — so `npm run dev:live` exercises both sides of
-the switch.
+kind of number. The predictions stop ranking at kick-off, which is also the
+moment the first real figure arrives to take their place — they stay on the row
+as the yardstick, [below](#after-kick-off-the-expectation-stays-beside-the-points).
+The state comes from the fixture, like everything else on this page — so
+`npm run dev:live` exercises both sides of the switch.
 
 In *Nach Verein* the club heading follows the rows: its total becomes the
 **projection**, the sum of the same figures, drawn as the target glyph and the
@@ -1055,6 +1056,43 @@ positions come out exactly as they would for the real thing, and the list wears
 the same orange note as the predicted pitch. The moment either club names a
 team, the real sheets take over. A club with no prediction file has no rows;
 with neither, the `EmptyState` remains.
+
+### After kick-off the expectation stays beside the points
+
+Once the fixture is running or finished the list ranks by **real points**, and
+the real points stay the row's figure. The expectation moves beside them as a
+**secondary figure**: smaller (11 px against the score's 14), with the same
+target glyph and the same two colours — your guess green, pointcast's
+prediction orange, through the same
+[`expectedPointsView`](../../src/lib/expectedPoints.ts) the pre-match list
+reads. So *80* in orange next to *45* reads as "the model said 80, he got 45".
+
+| Player | Secondary figure |
+| --- | --- |
+| Scored | His expectation, beside his points |
+| Match running, points not in yet | His expectation, beside the `–` |
+| No guess and no prediction | None |
+
+In *Nach Verein* the club heading gets the same: beside the real total, the
+**expected total**, small, coloured by `projectedTextClass` — green as soon as
+any part is your own guess. It is summed by
+[`teamExpectedPoints`](../../src/components/matchday/teamPoints.ts) over
+**exactly the players the real total counts** — everyone with a figure,
+starters and substitutes alike — so a substitute who never came on is in
+neither number and a starter whose points are still in flight joins both
+together. The two can therefore be compared at any moment of the match.
+
+Every secondary figure carries an accessible description that names both
+numbers — *Erwartet: 80 (Prognose) · erzielt: 45*, or *· noch keine Punkte*.
+It is display only: a guess for a match that has started is not edited from
+here.
+
+Past matchdays have their forecast because pointcast now
+[freezes and keeps it](../pointcast.md#frozen-forecasts-and-the-archive); a
+matchday whose file is missing simply shows no secondary figures. When the
+file is **backfilled** — recomputed after the fact, as for matchdays 1–13 of
+2026/27 — one line under the list says so: *Die Prognose für diesen Spieltag
+wurde erst nachträglich berechnet.*
 
 **It shares the pitch's queries.** Both tabs are rendered by one `SquadsView`
 inside the page, so flicking between them costs nothing — they are two readings
@@ -1116,6 +1154,8 @@ fetched is not fetched again, and opening a row's breakdown costs nothing.
 | No team sheets yet, Ranking tab | `EmptyState` — the pitch has its own sentence on the grass |
 | Sheets out, not kicked off | Rows ranked by [expected points](#before-kick-off-it-ranks-the-predictions); club headings show the projection |
 | Sheets out, no prediction and no guess | `–` as before, and those players sort last |
+| Running or finished | Ranked by real points; the [expectation beside them](#after-kick-off-the-expectation-stays-beside-the-points), and beside each club total |
+| Running or finished, forecast backfilled | The same, and one line under the list saying so |
 
 ## Possible extensions
 

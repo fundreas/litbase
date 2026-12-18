@@ -377,3 +377,29 @@ export function expectedPointsTotal(
 
   return { total, count, ownCount }
 }
+
+/**
+ * **What a set of players was expected to score**, as a {@link ProjectedPoints}
+ * — every figure an expectation, none of them a score, whatever has happened
+ * since.
+ *
+ * For the places that put the expectation *beside* the result rather than in
+ * place of it: the ranking headings of a match or a duel under way, where the
+ * real total is the main figure and this is the yardstick. Shaped as a
+ * projection so the colour rule and the wording are
+ * [the ones every projected total uses](../components/squad/expectedPointsLabels.ts).
+ * `scored` is always `0`.
+ */
+export function expectedOnlyTotal(
+  players: readonly { id: string }[],
+  expected: ExpectedPointsView,
+): ProjectedPoints {
+  const sum = expectedPointsTotal(players, expected)
+  return {
+    total: sum.total,
+    scored: 0,
+    own: sum.ownCount,
+    forecast: sum.count - sum.ownCount,
+    missing: players.length - sum.count,
+  }
+}

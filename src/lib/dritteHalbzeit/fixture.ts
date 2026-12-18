@@ -141,6 +141,7 @@ export function league({
   transfers = [],
   transferWindow,
   sales,
+  forecast,
 }: {
   day?: number
   viewerId?: string
@@ -161,6 +162,8 @@ export function league({
   transfers?: ReportInput['transfers']
   transferWindow?: ReportInput['transferWindow']
   sales?: ReportInput['sales']
+  /** Player id → `xP`, the way the frozen pointcast file would have it. */
+  forecast?: { byPlayerId: Record<string, number>; backfilled?: boolean }
 } = {}): ReportInput {
   const bySquad = new Map<
     string,
@@ -207,6 +210,12 @@ export function league({
   if (scorers !== undefined) input.scorers = scorers
   if (duelHistory !== undefined) input.duelHistory = duelHistory
   if (viewerMatchdays !== undefined) input.viewerMatchdays = viewerMatchdays
+  if (forecast !== undefined) {
+    input.forecast = {
+      byPlayerId: new Map(Object.entries(forecast.byPlayerId)),
+      backfilled: forecast.backfilled ?? false,
+    }
+  }
   return input
 }
 

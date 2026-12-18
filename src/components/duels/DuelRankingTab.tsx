@@ -8,10 +8,24 @@ import {
   type DuelPlayer,
   type DuelRoster,
 } from '@/api/models'
+import {
+  hasKickedOff,
+  rosterExpectedPoints,
+} from '@/components/duels/duelExpectedPoints'
 import { DuelPlayerRow } from '@/components/duels/DuelPlayerRow'
-import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
+import { ExpectedAsideFigure } from '@/components/squad/ExpectedPointsBadge'
+import {
+  BACKFILLED_FORECAST_NOTE,
+  expectedTotalAgainstScored,
+  projectedTextClass,
+} from '@/components/squad/expectedPointsLabels'
+import {
+  useExpectedPointsView,
+  useForecastBackfilled,
+} from '@/components/squad/useExpectedPointsView'
 import { Avatar } from '@/components/ui/Avatar'
 import { PairToggle } from '@/components/ui/PairToggle'
+import { cn } from '@/lib/cn'
 import type { ExpectedPointsView } from '@/lib/expectedPoints'
 import { placement, points } from '@/lib/format'
 import { readString, writeString } from '@/lib/storage'
@@ -46,6 +60,15 @@ type RankingView = 'combined' | 'perManager'
  * not count, and a bench outscoring the eleven is the most interesting thing a
  * duel can tell you — their rows say *Bank*, so nothing is misread as having
  * counted.
+ *
+ * **Expected points, before and after kick-off.** A player whose match is
+ * still to come carries the pre-match chip, as everywhere. Once his match has
+ * begun the list still ranks by real points, and the expectation stays on his
+ * row as a small secondary figure beside them — the model's orange, the
+ * reader's own guess green — and each manager's heading carries the eleven's
+ * expected total beside Kickbase's. Display only; a guess for a matchday that
+ * has started is not edited here. A **backfilled** forecast gets one line
+ * under the list.
  */
 export function DuelRankingTab({
   rosters,
@@ -69,6 +92,8 @@ export function DuelRankingTab({
      cached file: this list is the other reading of one duel, and the two must
      not disagree about what a player is expected to bring. */
   const expected = useExpectedPointsView(day)
+  const backfilled = useForecastBackfilled(day)
+  const started = ranked.some(hasKickedOff)
 
   return (
     <div className="flex flex-col gap-3">
@@ -119,6 +144,10 @@ export function DuelRankingTab({
             expected={expected}
           />
         </div>
+      )}
+
+      {started && backfilled && (
+        <p className="px-0.5 text-xs text-faint">{BACKFILLED_FORECAST_NOTE}</p>
       )}
     </div>
   )
@@ -175,6 +204,10 @@ function useRankingView(): [RankingView, (view: RankingView) => void] {
  * **No manager avatar on the rows here.** In the combined list it is the only
  * thing telling two rows apart; under a heading that already names the manager
  * it is the same fact repeated down the whole column.
+ *
+ * **Beside the total, once the eleven has kicked off, what it was expected
+ * to score** — over the starting eleven only, the players `totalPoints`
+ * counts; see [`rosterExpectedPoints`](./duelExpectedPoints.ts).
  */
 function ManagerRanking({
   roster,
@@ -193,6 +226,7 @@ function ManagerRanking({
     [roster],
   )
   const label = `${roster.manager.name}: ${points(roster.totalPoints)} Punkte am Spieltag`
+  const expectedTotal = rosterExpectedPoints(roster, expected)
 
   return (
     <section className="flex flex-col gap-1.5">
@@ -215,9 +249,23 @@ function ManagerRanking({
           <span className="truncate text-xs font-semibold tracking-wide text-muted uppercase">
             {roster.manager.name}
           </span>
+          {expectedTotal !== undefined && (
+            <ExpectedAsideFigure
+              value={expectedTotal.total}
+              colorClass={projectedTextClass(expectedTotal)}
+              label={`${roster.manager.name} — ${expectedTotalAgainstScored(
+                expectedTotal,
+                roster.totalPoints,
+              )}`}
+              className="ml-auto"
+            />
+          )}
           <span
             aria-hidden="true"
-            className="nums ml-auto shrink-0 text-sm font-bold text-ink"
+            className={cn(
+              'nums shrink-0 text-sm font-bold text-ink',
+              expectedTotal === undefined && 'ml-auto',
+            )}
           >
             {points(roster.totalPoints)}
           </span>
@@ -271,6 +319,7 @@ function RankedList({
               showStatus={player.status === 'bench'}
               trailing={trailing?.(player)}
               expected={expected}
+              expectedAfterKickoff
             />
           </div>
         </li>

@@ -65,3 +65,16 @@ export function usePointcastPrediction(
     isPending: pointcast.isLoading,
   }
 }
+
+/**
+ * **Was this matchday's forecast recreated afterwards?** — pointcast's
+ * `backfilled`, for the lists that mark a forecast against a result and owe
+ * the reader one line saying the forecast was not on the table before
+ * kick-off. `false` while the file loads, when it is missing, and for a
+ * competition the run does not cover.
+ */
+export function useForecastBackfilled(matchday: number | undefined): boolean {
+  const { competitionId } = useActiveLeague()
+  const pointcast = usePointcast(competitionId, matchday)
+  return pointcast.data?.backfilled === true
+}

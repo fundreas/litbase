@@ -1,4 +1,10 @@
 import type { MatchLineup } from '@/api/models'
+import {
+  expectedOnlyTotal,
+  isProjection,
+  type ExpectedPointsView,
+  type ProjectedPoints,
+} from '@/lib/expectedPoints'
 
 /**
  * What a club's players scored in this match, or `undefined` when not one of
@@ -28,4 +34,29 @@ export function teamPoints(lineup: MatchLineup): number | undefined {
   }
 
   return total
+}
+
+/**
+ * **What the same players were expected to score** — the yardstick the
+ * [ranking](./MatchRankingTab.tsx) draws beside {@link teamPoints} once the
+ * match has kicked off.
+ *
+ * Summed over **exactly the players {@link teamPoints} counts**: those with a
+ * figure, starters and substitutes alike. A substitute who never came on has
+ * none and adds nothing to either side, and a starter whose points are still
+ * in flight joins both sums together when they land — so the two numbers
+ * always describe the same men and can be compared.
+ *
+ * `undefined` when there is nothing to compare: no figure yet, or not one of
+ * those players with an expectation.
+ */
+export function teamExpectedPoints(
+  lineup: MatchLineup,
+  expected: ExpectedPointsView,
+): ProjectedPoints | undefined {
+  const counted = [...lineup.starters, ...lineup.substitutes].filter(
+    (player) => player.points !== undefined,
+  )
+  const projected = expectedOnlyTotal(counted, expected)
+  return isProjection(projected) ? projected : undefined
 }

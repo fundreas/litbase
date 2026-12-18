@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { isBeforeKickoff, playerFigure, type DuelPlayer } from '@/api/models'
+import { hasKickedOff } from '@/components/duels/duelExpectedPoints'
 import { BenchMark } from '@/components/player/BenchMark'
 import { MatchEventBadge } from '@/components/player/MatchEventBadge'
 import { MatchStateBadge } from '@/components/player/MatchStateBadge'
@@ -10,7 +11,14 @@ import {
   isScore,
 } from '@/components/player/playerFigure'
 import { TeamSheetMark } from '@/components/player/TeamSheetMark'
-import { ExpectedPointsBadge } from '@/components/squad/ExpectedPointsBadge'
+import {
+  ExpectedAsideFigure,
+  ExpectedPointsBadge,
+} from '@/components/squad/ExpectedPointsBadge'
+import {
+  expectedAgainstScored,
+  expectedTextClass,
+} from '@/components/squad/expectedPointsLabels'
 import { FixtureBadge } from '@/components/squad/FixtureBadge'
 import { Avatar } from '@/components/ui/Avatar'
 import { cn } from '@/lib/cn'
@@ -55,12 +63,19 @@ import type { ExpectedPointsView } from '@/lib/expectedPoints'
  * while there is still time to change the lineup. Accent green when the reader
  * entered the figure himself, orange when it is the model's, exactly as on his
  * Kader. It is gone the moment real points exist.
+ *
+ * **In the ranking it comes back after kick-off** (`expectedAfterKickoff`),
+ * smaller and plainer, as the yardstick beside the real figure — see
+ * [`ExpectedAsideFigure`](../squad/ExpectedPointsBadge.tsx). The live view of
+ * one's own squad leaves it off: that screen is about what is happening, and
+ * already marks the model at the whistle on its pitch.
  */
 export function DuelPlayerRow({
   player,
   showStatus = true,
   trailing,
   expected,
+  expectedAfterKickoff = false,
 }: {
   player: DuelPlayer
   /** Off in the ranking tab, where the "Bank" tag carries the same load. */
@@ -69,10 +84,16 @@ export function DuelPlayerRow({
   trailing?: ReactNode
   /** This matchday's expected points, for the matches still to come. */
   expected?: ExpectedPointsView
+  /** Keep the expectation beside the real figure once his match has begun. */
+  expectedAfterKickoff?: boolean
 }) {
   const figure = playerFigure(player)
   const entry =
     expected === undefined || !isBeforeKickoff(player)
+      ? undefined
+      : expected.entry(player.id)
+  const asideEntry =
+    expected === undefined || !expectedAfterKickoff || !hasKickedOff(player)
       ? undefined
       : expected.entry(player.id)
   /*
@@ -169,6 +190,13 @@ export function DuelPlayerRow({
             however many rows carry a chip. */}
         {entry !== undefined && (
           <ExpectedPointsBadge value={entry.value} isForecast={!entry.isOwn} />
+        )}
+        {asideEntry !== undefined && (
+          <ExpectedAsideFigure
+            value={asideEntry.value}
+            colorClass={expectedTextClass(asideEntry)}
+            label={expectedAgainstScored(asideEntry, player.points)}
+          />
         )}
 
         {/* The armchair takes the place of the number for a benched player who

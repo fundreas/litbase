@@ -32,11 +32,12 @@ export function isPointcastCompetition(
 }
 
 /**
- * How long a file is trusted before it is worth asking again.
+ * How long an **unfrozen** file is trusted before it is worth asking again.
  *
- * The run is nightly and Pages puts a ten-minute cache in front of it, so an
- * hour is well inside "no point asking" — and short enough that a session left
- * open overnight picks the new matchday up by itself.
+ * The run goes four times a day and Pages puts a ten-minute cache in front of
+ * it, so an hour misses at most one run by a little — and is short enough
+ * that a session left open picks the next run's figures up by itself. A
+ * frozen matchday file is never asked for twice; see {@link usePointcast}.
  */
 const POINTCAST_STALE_MS = 60 * 60_000
 
@@ -89,6 +90,12 @@ const POSITION_CODES: Record<string, number> = {
 interface PointcastWireMatchday {
   matchday?: unknown
   generatedAt?: unknown
+  /** Final since the matchday's first kick-off; never rewritten after. */
+  frozen?: unknown
+  /** That kick-off, ISO 8601 UTC, or `null`. */
+  firstKickoff?: unknown
+  /** Recreated after the fact rather than served before kick-off. */
+  backfilled?: unknown
   players?: unknown
 }
 
@@ -194,11 +201,16 @@ function toPrediction(
  * per matchday serves the Kader, a rival's Kader, a club's roster and the
  * sheet on top of any of them.
  *
- * **A missing file resolves to `null`, not an error.** The run publishes the
- * *coming* matchday, so asking for the one after it — or for any matchday
- * before the model existed — is a plain 404, and the reader loses a default he
- * never typed. Nothing here surfaces an error: the expected-points feature is
- * an extra on screens that are complete without it.
+ * **A missing file resolves to `null`, not an error.** Asking for a matchday
+ * the run has not reached — or, until the frozen archive is deployed, for one
+ * it has moved past — is a plain 404, and the reader loses a default he never
+ * typed. Nothing here surfaces an error: the expected-points feature is an
+ * extra on screens that are complete without it.
+ *
+ * **A frozen file is fetched once a session.** The run freezes each
+ * matchday's forecast at its first kick-off and never rewrites it, so once a
+ * file says `frozen` it is stale never and collected never; an unfrozen one
+ * keeps the hour of {@link POINTCAST_STALE_MS}.
  */
 export function usePointcast(
   competitionId: string | undefined,
@@ -209,7 +221,11 @@ export function usePointcast(
   return useQuery({
     queryKey: qk.pointcast(competitionId ?? 'none', matchday ?? 0),
     enabled: isCovered && matchday !== undefined,
-    staleTime: POINTCAST_STALE_MS,
+    staleTime: (query: { state: { data?: PointcastMatchday | null } }) =>
+      query.state.data?.frozen === true ? Infinity : POINTCAST_STALE_MS,
+    // Kept for the session: a frozen file would otherwise be fetched again
+    // the next time a screen asks after five minutes without one.
+    gcTime: Infinity,
     // A file that is not there is not there; three retries only delay the
     // empty answer.
     retry: false,
@@ -253,6 +269,13 @@ export function usePointcast(
         ...(typeof file.generatedAt === 'string'
           ? { generatedAt: file.generatedAt }
           : {}),
+        // Absent on a file from before the run published them, which reads
+        // as what such a file was: the live forecast, served at the time.
+        frozen: file.frozen === true,
+        ...(typeof file.firstKickoff === 'string' && file.firstKickoff !== ''
+          ? { firstKickoff: file.firstKickoff }
+          : {}),
+        backfilled: file.backfilled === true,
         byPlayerId,
       } satisfies PointcastMatchday
     },

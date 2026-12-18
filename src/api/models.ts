@@ -4255,15 +4255,31 @@ export type PointcastStatus =
  * The file is fetched whole — every player in the competition, ~460 of them —
  * because that is how it is published and because every screen that wants a
  * prediction wants a squad's worth at once. {@link matchday} is carried along
- * so a caller can tell that what it got answers the question it asked: the
- * nightly run publishes the *coming* matchday, and asking for one it has not
- * reached yet is a 404, never last week's numbers under this week's name.
+ * so a caller can tell that what it got answers the question it asked: asking
+ * for a matchday the run has not reached yet is a 404, never last week's
+ * numbers under this week's name. Past matchdays stay published, frozen at
+ * their first kick-off — see {@link PointcastMatchday.frozen}.
  */
 export interface PointcastMatchday {
   /** The matchday the file is about, as the file itself declares it. */
   matchday: number
   /** When the run that wrote it happened, ISO 8601, when the file says. */
   generatedAt?: string
+  /**
+   * **The forecast is final** — frozen at the matchday's first kick-off and
+   * never rewritten. `false` for the matchday still being predicted, and for
+   * a file written before the run published the flag.
+   */
+  frozen: boolean
+  /** The matchday's first kick-off, ISO 8601 UTC, where the file names one. */
+  firstKickoff?: string
+  /**
+   * **Recreated afterwards** rather than what was served before kick-off —
+   * matchdays 1–13 of the 2026/27 season, rebuilt once the run started
+   * keeping its forecasts. Fair to compare against, but not a forecast anyone
+   * could have read at the time, and every screen that marks it says so.
+   */
+  backfilled: boolean
   byPlayerId: ReadonlyMap<string, PointcastPrediction>
 }
 

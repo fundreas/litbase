@@ -13,7 +13,10 @@ import {
   useEventTypeNames,
 } from '@/api/hooks/usePlayerMatchEvents'
 import { usePointcastMatchday } from '@/api/hooks/usePlayerRanking'
-import { pointcastPositionsQueryOptions } from '@/api/hooks/usePointcast'
+import {
+  pointcastPositionsQueryOptions,
+  usePointcast,
+} from '@/api/hooks/usePointcast'
 import { toRankedManager } from '@/api/hooks/useRanking'
 import { useSquad } from '@/api/hooks/useSquad'
 import {
@@ -21,6 +24,7 @@ import {
   matchdayState,
   toPosition,
   type MatchdayMatch,
+  type PointcastMatchday,
   type PositionKey,
   type SeasonSchedule,
 } from '@/api/models'
@@ -339,6 +343,9 @@ export function useDritteHalbzeitData({
   const teams = useTeamDirectory(on ? competitionId : undefined)
   const fixtures = useMatchdayMatches(on ? competitionId : undefined, day)
   const scorers = usePointcastMatchday(on ? competitionId : undefined, day)
+  /* The matchday's frozen forecast, for *Plansoll*. Disabled — and so not
+     waited for — in a competition pointcast does not cover; a 404 is `null`. */
+  const forecast = usePointcast(on ? competitionId : undefined, day)
   const indexPositions = useQuery(
     pointcastPositionsQueryOptions(competitionId, on),
   )
@@ -444,6 +451,7 @@ export function useDritteHalbzeitData({
     teams,
     fixtures,
     scorers,
+    forecast,
     indexPositions,
     ownSquad,
     transfers,
@@ -548,6 +556,7 @@ export function useDritteHalbzeitData({
       teams: teams.data,
       fixtures: fixtures.data,
       scorers: scorers.data,
+      forecast: forecast.data,
       ownSquadPositions: new Map(
         (ownSquad.data ?? []).map((member) => [member.id, member.position]),
       ),
@@ -589,6 +598,7 @@ export function useDritteHalbzeitData({
     teams.data,
     fixtures.data,
     scorers.data,
+    forecast.data,
     indexPositions.data,
     ownSquad.data,
     transfers.data,
@@ -647,6 +657,12 @@ export interface AssembleArgs {
       }
     | null
     | undefined
+  /**
+   * pointcast's forecast file for the matchday — used only once it is
+   * **frozen**, since a file still being rewritten may already know the
+   * result it is meant to be measured against.
+   */
+  forecast?: PointcastMatchday | null
   ownSquadPositions: Map<string, PositionKey>
   /**
    * The pointcast's [player index](./usePointcast.ts): today's position of
@@ -1124,6 +1140,17 @@ export function assemble(args: AssembleArgs): ReportInput {
       }))
   }
   if (duelHistory !== undefined) input.duelHistory = duelHistory
+  if (args.forecast?.frozen === true) {
+    input.forecast = {
+      byPlayerId: new Map(
+        [...args.forecast.byPlayerId].map(([playerId, prediction]) => [
+          playerId,
+          prediction.expected,
+        ]),
+      ),
+      backfilled: args.forecast.backfilled,
+    }
+  }
   return input
 }
 
