@@ -32,6 +32,7 @@ import {
   type ProjectedPoints,
 } from '@/lib/expectedPoints'
 import { points } from '@/lib/format'
+import { lineupProgressLabel } from '@/lib/lineupProgress'
 import { useHashModal } from '@/lib/useHashModal'
 
 /**
@@ -350,7 +351,10 @@ function TotalPlate({
 
       {pending > 0 && (
         <span className="nums mt-0.5 text-[0.625rem] text-white/70">
-          {roster.activeMatches} laufend · {roster.openMatches} offen
+          {lineupProgressLabel({
+            playing: roster.activeMatches,
+            open: roster.openMatches,
+          })}
         </span>
       )}
     </span>

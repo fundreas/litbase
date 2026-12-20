@@ -3,9 +3,11 @@ import { useQueries } from '@tanstack/react-query'
 import { get } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
 import { useMatchdayFixtures } from '@/api/hooks/useMatchday'
-import { fixtureState } from '@/api/models'
+import { fetchTeamcenter, mapMatchdaySquad } from '@/api/hooks/useMatchdaySquad'
+import { canUseMatchdaySquad } from '@/api/models'
 import { qk } from '@/api/queryKeys'
 import type { ManagerSquadResponse } from '@/api/types'
+import { countLineupProgress, type LineupProgress } from '@/lib/lineupProgress'
 
 /**
  * A squad payload does not change while a matchday runs — Kickbase locks the
@@ -15,12 +17,10 @@ import type { ManagerSquadResponse } from '@/api/types'
 const STALE_MS = 5 * 60_000
 
 /** Where a manager's fielded eleven stands in a matchday being played. */
-export interface MatchdayPlayerCount {
-  /** On the pitch right now. */
-  playing: number
-  /** Still to kick off — the points that have not had their chance yet. */
-  open: number
-}
+export type MatchdayPlayerCount = LineupProgress
+
+/** No positions are needed to count — the snapshot's back-fill stays empty. */
+const NO_POSITIONS = new Map<string, never>()
 
 /**
  * **Where each manager's fielded eleven stands in a matchday being played** —
@@ -38,9 +38,9 @@ export interface MatchdayPlayerCount {
  *
  * ## What it costs, and when
  *
- * One request per manager — `managers/{userId}/squad`, there being no bulk
- * source of who is fielded — and **only while the matchday is live**, which
- * the caller decides and passes in.
+ * Two requests per manager — `managers/{userId}/squad` and that matchday's
+ * `teamcenter` snapshot, see below — and **only while the matchday is live**,
+ * which the caller decides and passes in.
  *
  * That gate used to be narrower: *any fixture actually running*, on the
  * reasoning that between the Saturday blocks nobody is on a pitch and the
@@ -53,17 +53,26 @@ export interface MatchdayPlayerCount {
  * which is eleven for everybody and not news — the card shows the standings
  * instead. After the last one it is off too, there being nothing left to say.
  *
- * The requests are the *same query key* `useManagerSquad` uses, so opening a
- * duel from this list finds both its managers' squads already in cache, and
- * the counts here cost nothing on the way back.
+ * The requests are the *same query keys* `useManagerSquad` and
+ * `useMatchdaySquad` use, so opening a duel from this list finds both its
+ * managers' squads already in cache, and the counts here cost nothing on the
+ * way back.
  *
- * ## Which players count
+ * ## Which players count — the same eleven the duel page draws
  *
- * The **fielded** ones (`lo !== undefined`), looked up by their club's fixture
- * on this matchday. A player on the manager's bench is in the stadium too, but
- * he cannot move the duel — and these numbers exist to qualify a score. `lo`
- * is 0-based with `0` the goalkeeper, so membership is tested against
- * `undefined`; `lo > 0` would quietly drop every keeper.
+ * This used to read `lo` off today's squad and nothing else, while the
+ * [duel page](./useManagerRoster.ts) reads the matchday snapshot's `lp` and
+ * only falls back to `lo`. Two sources for one eleven is two answers the
+ * moment they drift — a fielded player sold since kick-off is gone from the
+ * squad and still in `lp` — and the card then disagreed with the page behind
+ * it. So the choice is now the page's own, by the page's own rule
+ * ({@link canUseMatchdaySquad}), and the count is the page's own function
+ * ([`countLineupProgress`](../../lib/lineupProgress.ts)).
+ *
+ * A player on the manager's bench is in the stadium too, but he cannot move
+ * the duel — and these numbers exist to qualify a score. `lo` is 0-based with
+ * `0` the goalkeeper, so membership is tested against `undefined`; `lo > 0`
+ * would quietly drop every keeper.
  *
  * A fielded player whose club has no fixture at all — a bye, a rescheduled
  * game — counts in neither: he is not playing and he is not going to.
@@ -82,15 +91,6 @@ export function useMatchdayPlayerCounts(
 ): Map<string, MatchdayPlayerCount> {
   const fixtures = useMatchdayFixtures(competitionId, day)
 
-  // Fixtures arrive keyed by team, which is the lookup this needs: a player
-  // carries his club, not his match.
-  const stateByTeamId = new Map<string, 'playing' | 'open'>()
-  for (const [teamId, fixture] of fixtures.data ?? []) {
-    const state = fixtureState(fixture)
-    if (state === 'running') stateByTeamId.set(teamId, 'playing')
-    else if (state === 'upcoming') stateByTeamId.set(teamId, 'open')
-  }
-
   const squads = useQueries({
     queries: userIds.map((userId) => ({
       queryKey: qk.managerSquad(leagueId ?? 'none', userId),
@@ -103,20 +103,46 @@ export function useMatchdayPlayerCounts(
     })),
   })
 
+  // The matchday's own snapshot — the cache entry the duel page polls, read
+  // here without a poll of its own: who is fielded does not move by the tick.
+  const snapshots = useQueries({
+    queries: userIds.map((userId) => ({
+      queryKey: qk.matchdaySquad(leagueId ?? 'none', userId, day ?? 0),
+      enabled: leagueId !== undefined && day !== undefined && isLive,
+      staleTime: STALE_MS,
+      queryFn: () => fetchTeamcenter(leagueId as string, userId, day),
+    })),
+  })
+
   const byManagerId = new Map<string, MatchdayPlayerCount>()
-  if (!isLive) return byManagerId
+  if (!isLive || fixtures.data === undefined || day === undefined) {
+    return byManagerId
+  }
 
   userIds.forEach((userId, index) => {
     const squad = squads[index]?.data
-    if (squad === undefined) return
+    const snapshotQuery = snapshots[index]
+    // Wait for both, so a card never shows one source's number and then the
+    // other's. A snapshot that failed is not waited for — today's squad is the
+    // fallback the duel page uses too.
+    if (squad === undefined || snapshotQuery === undefined) return
+    if (snapshotQuery.data === undefined && !snapshotQuery.isError) return
 
-    const count: MatchdayPlayerCount = { playing: 0, open: 0 }
-    for (const player of squad.it ?? []) {
-      if (player.lo === undefined) continue
-      const state = stateByTeamId.get(player.tid)
-      if (state !== undefined) count[state] += 1
-    }
-    byManagerId.set(userId, count)
+    const today = (squad.it ?? [])
+      .filter((player) => player.lo !== undefined)
+      .map((player) => player.tid)
+
+    const snapshot =
+      snapshotQuery.data === undefined
+        ? undefined
+        : mapMatchdaySquad(snapshotQuery.data, day, NO_POSITIONS)
+
+    // `false` for "settled": this hook only runs while the matchday is live.
+    const fielded = canUseMatchdaySquad(snapshot, today.length, false)
+      ? (snapshot?.fielded ?? []).map((player) => player.teamId)
+      : today
+
+    byManagerId.set(userId, countLineupProgress(fielded, fixtures.data))
   })
 
   return byManagerId

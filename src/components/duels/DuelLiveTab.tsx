@@ -10,6 +10,7 @@ import { ProjectedPointsFigure } from '@/components/squad/ExpectedPointsBadge'
 import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
 import type { LiveSide } from '@/lib/duelLive/types'
 import { isProjection, projectedPointsTotal } from '@/lib/expectedPoints'
+import { lineupProgressLabel } from '@/lib/lineupProgress'
 import { useHashModal } from '@/lib/useHashModal'
 
 /**
@@ -77,7 +78,10 @@ export function DuelLiveTab({
         <ProjectedPointsFigure projected={projected[side]} iconSize={10} />
       )}
       <span className="truncate">
-        {roster.activeMatches} laufend · {roster.openMatches} offen
+        {lineupProgressLabel({
+          playing: roster.activeMatches,
+          open: roster.openMatches,
+        })}
       </span>
     </Fragment>
   )) as [ReactNode, ReactNode]

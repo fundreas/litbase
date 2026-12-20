@@ -27,6 +27,7 @@ import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
 import { points } from '@/lib/format'
+import { lineupProgressLabel } from '@/lib/lineupProgress'
 
 /**
  * Tab value ⇄ route segment, following the squad page's convention.
@@ -261,6 +262,7 @@ export function DuelDetailPage() {
             side={duel.sides[0]}
             align="left"
             hasStarted={hasStarted}
+            isFinished={state === 'finished'}
             isLeader={leader?.id === duel.sides[0].id}
             isViewer={duel.sides[0].id === user?.id}
             roster={rosters.data?.[0]}
@@ -274,6 +276,7 @@ export function DuelDetailPage() {
             side={duel.sides[1]}
             align="right"
             hasStarted={hasStarted}
+            isFinished={state === 'finished'}
             isLeader={leader?.id === duel.sides[1].id}
             isViewer={duel.sides[1].id === user?.id}
             roster={rosters.data?.[1]}
@@ -439,12 +442,16 @@ function DuelSummary({
  * qualifies rather than further down the page.
  *
  * The counts are `undefined` until the rosters land; the line is simply absent
- * until then, rather than claiming `0 laufend · 0 offen`.
+ * until then. It goes once the matchday is over, a zero is
+ * dropped rather than printed (`3 offen`, not `0 laufend · 3 offen`), and a
+ * manager with nothing left reads `Alle durch` — see
+ * [`lineupProgressLabel`](../lib/lineupProgress.ts).
  */
 function Scoreline({
   side,
   align,
   hasStarted,
+  isFinished,
   isLeader,
   isViewer,
   roster,
@@ -454,6 +461,8 @@ function Scoreline({
   side: DuelSide
   align: 'left' | 'right'
   hasStarted: boolean
+  /** Every match is over — the count line has nothing left to say. */
+  isFinished: boolean
   isLeader: boolean
   isViewer: boolean
   /** Absent while the rosters are still loading. */
@@ -494,9 +503,12 @@ function Scoreline({
         >
           {hasStarted ? points(side.matchdayPoints) : '–'}
         </p>
-        {roster !== undefined && (
+        {roster !== undefined && !isFinished && (
           <p className="nums truncate text-[0.6875rem] text-muted">
-            {roster.activeMatches} laufend · {roster.openMatches} offen
+            {lineupProgressLabel({
+              playing: roster.activeMatches,
+              open: roster.openMatches,
+            })}
           </p>
         )}
       </div>

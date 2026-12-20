@@ -151,7 +151,7 @@ line and can afford them:
 | Some playing, some to come | `● 3 · 4 offen` |
 | Some playing, nothing left | `● 3 im Einsatz` |
 | Nothing playing, some to come | `4 offen` |
-| Neither | nothing at all |
+| Neither | `Alle durch` — his score is final while the other's may not be |
 
 The dot **pulses only while somebody is actually on a pitch** — between the
 Saturday blocks the line is a quiet `4 offen`. Colour carries nothing on its
@@ -162,9 +162,9 @@ noch nicht angepfiffen* — because two numbers and a dot are not one.
 ### What it costs
 
 [`useMatchdayPlayerCounts(leagueId, competitionId, day, userIds, isLive)`](../../src/api/hooks/useMatchdayPlayerCounts.ts)
-→ one `managers/{userId}/squad` per manager. There is no bulk source of who is
-fielded, so a page of five duels is ten requests — and the gate is what makes
-that acceptable:
+→ one `managers/{userId}/squad` and one `teamcenter?dayNumber=` snapshot per
+manager, so a page of five duels is twenty requests — and the gate is what
+makes that acceptable:
 
 - **Nothing is fetched unless the matchday is live.** Before the first whistle
   every fielded player is open, which is eleven for everybody and not news —
@@ -175,14 +175,20 @@ that acceptable:
   playing count and wrong about the open one — the gap between the 15:30 block
   and the 18:30 kick-off is exactly when *who has somebody left* is the whole
   question, and the old gate answered it with silence.
-- **The squads are held, not polled.** Kickbase locks a lineup at the first
-  kick-off, so `lo` cannot change while the matchday runs. Five minutes, the
-  same as [`useManagerSquad`](../../src/api/hooks/useDuelRosters.ts) — and the
-  *same query key*, so opening a duel from this list finds both managers'
-  squads in cache already.
+- **The squads are held, not polled.** Five minutes, under the *same query
+  keys* the [duel page](duel-detail.md) uses, so opening a duel from this list
+  finds both managers' squads and snapshots in cache already.
 
-A player counts when he is **fielded** (`lo !== undefined`, tested against
-`undefined` because `0` is the goalkeeper) and his club has a fixture on this
+**The eleven is the one the duel page draws** (fixed 2026-12-20). The card used
+to read `lo` off today's squad alone, while the detail page reads the matchday
+snapshot's `lp` and only falls back to `lo` — two sources, and so two answers
+whenever they drift (a fielded player sold since kick-off is gone from the
+squad and still in `lp`). Andreas saw the card and the page behind it disagree.
+Both now pick the source by the same rule (`canUseMatchdaySquad`) and count
+with the same function,
+[`countLineupProgress`](../../src/lib/lineupProgress.ts).
+
+A player counts when he is **fielded** and his club has a fixture on this
 matchday — running for the first number, not yet kicked off for the second.
 Bench players are in the stadium too but cannot move the duel, and a fielded
 player whose club has no fixture at all (a bye, a rescheduled game) counts in

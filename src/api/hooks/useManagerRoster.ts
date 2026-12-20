@@ -25,6 +25,7 @@ import {
 } from '@/api/models'
 import { qk } from '@/api/queryKeys'
 import type { ManagerSquadResponse } from '@/api/types'
+import { countLineupProgress } from '@/lib/lineupProgress'
 
 /** One manager's players, fielded or not. Works for *any* manager. */
 export function useManagerSquad(
@@ -287,12 +288,12 @@ export function useManagerRoster(
     const lineup = roster.fielded.map(toPlayer)
     const bench = roster.bench.map(toPlayer)
 
-    const countState = (state: 'running' | 'upcoming') =>
-      lineup.filter(
-        (player) =>
-          player.fixture !== undefined &&
-          fixtureState(player.fixture) === state,
-      ).length
+    // The same count the duel overview's cards make — one function, so the
+    // two screens cannot disagree about the same eleven.
+    const progress = countLineupProgress(
+      lineup.map((player) => player.teamId),
+      fixtureByTeamId,
+    )
 
     return {
       manager: side,
@@ -301,8 +302,8 @@ export function useManagerRoster(
       // Kickbase's own figure, not the sum of the rows above: the rows may
       // still be loading, and the standings are the authority either way.
       totalPoints: side.matchdayPoints,
-      activeMatches: countState('running'),
-      openMatches: countState('upcoming'),
+      activeMatches: progress.playing,
+      openMatches: progress.open,
     }
   })()
 

@@ -6,6 +6,7 @@ import { duelLeader, type Duel, type DuelSide } from '@/api/models'
 import { ManagerAvatar } from '@/components/manager/ManagerAvatar'
 import { cn } from '@/lib/cn'
 import { placement, points } from '@/lib/format'
+import { LINEUP_DONE_LABEL } from '@/lib/lineupProgress'
 
 /**
  * One head-to-head, as two mirrored halves around a divider.
@@ -102,12 +103,12 @@ export function DuelCard({
  * One manager's half of the card.
  *
  * **The player count is the third line**, and only ever appears while the
- * matchday is being played and this manager has somebody left in it. It
+ * matchday is being played. It
  * answers the question a live duel list raises and the score alone cannot: 40
  * points behind with eight players on the pitch is not the same position as 40
  * behind with none, and 40 behind with four clubs still to kick off is a third
- * thing again. Managers with nothing of either get nothing rather than a pair
- * of zeroes — the line is news, and a row of noughts is noise.
+ * thing again. A manager with nothing of either reads `Alle durch` rather than
+ * a pair of zeroes — his score is final, and that is the news.
  *
  * It sits *under* the points rather than beside them: at 360px a card leaves
  * roughly 86px per side after the 44px avatar, and "978 Pkt · 8 im Einsatz"
@@ -172,7 +173,7 @@ function Side({
  * | Some playing, some to come | `● 3 · 4 offen` |
  * | Some playing, nothing left | `● 3 im Einsatz` |
  * | Nothing playing, some to come | `4 offen` |
- * | Neither | nothing at all |
+ * | Neither | `Alle durch` — his score is final |
  *
  * **Finished players are not counted.** They are already in the score above,
  * and a third number for them would be the one figure on the card that says
@@ -196,7 +197,16 @@ function PlayerCountLine({
 }) {
   if (count === undefined) return null
   const { playing, open } = count
-  if (playing === 0 && open === 0) return null
+  // Nobody playing, nobody to come: this manager's score is final while the
+  // other's may not be, which on a live card is news — so it gets words
+  // rather than silence.
+  if (playing === 0 && open === 0) {
+    return (
+      <p className="truncate text-[0.6875rem] text-faint">
+        {LINEUP_DONE_LABEL}
+      </p>
+    )
+  }
 
   const spoken = [
     playing > 0 ? `${String(playing)} Spieler in laufenden Spielen` : undefined,

@@ -262,8 +262,12 @@ The scoreline is otherwise unchanged except that **`n laufend · n offen` moved
 into it**, under the manager it belongs to. It used to sit inside each roster card, which
 the pitch replaced; it reads better here anyway, since it qualifies the total
 directly above it — 40 points behind with four matches to play is winning. The
-line is simply absent until the rosters land, rather than claiming
-`0 laufend · 0 offen`.
+line is simply absent until the rosters land, and gone once the matchday is
+over. A zero is dropped rather than printed — `3 offen`, not
+`0 laufend · 3 offen` — and a manager with nobody playing and nobody to come
+reads **`Alle durch`** (2026-12-20). The count is
+[`countLineupProgress`](../../src/lib/lineupProgress.ts), the same function
+the [duel overview](duels.md)'s cards use.
 
 **There is no back link.** It cost a row at the top of a page whose content
 wants to be a pitch, to duplicate what the browser's back gesture and the nav

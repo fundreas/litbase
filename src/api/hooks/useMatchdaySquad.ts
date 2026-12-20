@@ -147,7 +147,7 @@ export function useMatchdaySquad(
  * cannot drift on the path or the parameter name. `dayNumber` is **required**
  * here — omitted, the endpoint answers 200 with everything empty.
  */
-function fetchTeamcenter(
+export function fetchTeamcenter(
   leagueId: string,
   userId: string,
   day: number | undefined,
