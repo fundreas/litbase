@@ -67,6 +67,8 @@ function closedSales(input: WrappedInput): ClosedSale[] {
 function saleEntry(input: WrappedInput, closed: ClosedSale): Entry | undefined {
   const manager = managersById(input).get(closed.sale.managerId)
   if (manager === undefined) return undefined
+  // The matchday he was sold ahead of — as on *Koste es, was es wolle*.
+  const ahead = upcomingDay(input, closed.sale.at)
   return {
     id: `${closed.sale.managerId}-${closed.sale.playerId}-${closed.sale.at}`,
     face: playerFace(
@@ -80,7 +82,9 @@ function saleEntry(input: WrappedInput, closed: ClosedSale): Entry | undefined {
           : { teamId: closed.sale.teamId }),
       },
       input,
-      manager.name,
+      ahead === undefined
+        ? manager.name
+        : `${manager.name} · vor Spieltag ${String(ahead)}`,
     ),
     score: closed.profit,
     value: moneyDeltaLabel(closed.profit),
