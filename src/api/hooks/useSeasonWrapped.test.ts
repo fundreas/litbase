@@ -4,6 +4,7 @@ import {
   acquisitionOf,
   assembleWrapped,
   grantedSaleEntries,
+  mvpsOf,
   type AssembleWrappedArgs,
 } from '@/api/hooks/useSeasonWrapped'
 import type {
@@ -319,6 +320,33 @@ describe('assembleWrapped', () => {
       }),
       expect.objectContaining({ playerId: 'p7', direction: 'sold' }),
     ])
+  })
+
+  it('names the matchday MVP off the ranking file, ties together', () => {
+    const row = (id: string, points: number) => ({
+      id,
+      lastName: id,
+      teamId: '1',
+      position: 'mid' as const,
+      points,
+      minutesPlayed: 90,
+      goals: 0,
+      assists: 0,
+      isInjured: false,
+    })
+    expect(mvpsOf(undefined)).toEqual([])
+    expect(
+      mvpsOf({
+        day: 2,
+        players: [row('a', 250)],
+        byPosition: {
+          gk: [],
+          def: [row('b', 250)],
+          mid: [row('a', 250), row('c', 249)],
+          fwd: [],
+        },
+      }).map((mvp) => mvp.id),
+    ).toEqual(['a', 'b'])
   })
 
   it('walks the log as a timeline: one purchase explains one sale', () => {

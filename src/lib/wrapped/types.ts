@@ -98,6 +98,19 @@ export interface WrappedDay {
    * manager who had not joined yet has no entry rather than an empty one.
    */
   squads: ReadonlyMap<string, WrappedSquad>
+  /**
+   * **The matchday's MVP** — the highest scorer of the whole competition that
+   * day, whoever owned him or nobody; more than one where they are level.
+   * Off the pointcast ranking file, so absent where there was none.
+   */
+  mvps?: WrappedMvp[]
+}
+
+/** One of a matchday's top scorers of the competition. */
+export interface WrappedMvp {
+  id: string
+  name: string
+  points: number
 }
 
 /** One completed deal, out of a manager's own transfer log. */

@@ -54,6 +54,7 @@ import type {
   WrappedDeal,
   WrappedInput,
   WrappedManager,
+  WrappedMvp,
   WrappedPlayer,
   WrappedSquad,
   WrappedStanding,
@@ -764,6 +765,29 @@ export function acquisitionOf(
 }
 
 /**
+ * **The matchday's MVP**: the highest scorer in the pointcast ranking file,
+ * everybody level with him included. Nobody where there is no file, or
+ * where nobody scored above nought.
+ */
+export function mvpsOf(file: PointcastRanking | undefined): WrappedMvp[] {
+  if (file === undefined) return []
+  const best = new Map<string, WrappedMvp>()
+  let top = 0
+  for (const row of [
+    ...file.players,
+    ...Object.values(file.byPosition).flat(),
+  ]) {
+    if (row.points < top || row.points <= 0) continue
+    if (row.points > top) {
+      top = row.points
+      best.clear()
+    }
+    best.set(row.id, { id: row.id, name: row.lastName, points: row.points })
+  }
+  return [...best.values()]
+}
+
+/**
  * **The season, mapped** — pure apart from the lookups it is handed, which
  * read the cache. Exported so the mapping can be run against captured
  * payloads.
@@ -936,11 +960,13 @@ export function assembleWrapped(args: AssembleWrappedArgs): WrappedInput {
       })
     }
     const kickoff = args.kickoffs.get(day)
+    const mvps = mvpsOf(args.file(day))
     days.push({
       day,
       table,
       squads,
       ...(kickoff === undefined ? {} : { kickoff }),
+      ...(mvps.length === 0 ? {} : { mvps }),
     })
   }
 

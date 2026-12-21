@@ -4,6 +4,7 @@ import type {
   WrappedDeal,
   WrappedInput,
   WrappedManager,
+  WrappedMvp,
   WrappedPlayer,
   WrappedSquad,
   WrappedStanding,
@@ -95,7 +96,11 @@ export function fullSquad(
 export function day(
   number: number,
   squads: Record<string, WrappedSquad>,
-  extra: { table?: WrappedStanding[]; kickoff?: string } = {},
+  extra: {
+    table?: WrappedStanding[]
+    kickoff?: string
+    mvps?: WrappedMvp[]
+  } = {},
 ): WrappedDay {
   return {
     day: number,
@@ -104,6 +109,7 @@ export function day(
     kickoff:
       extra.kickoff ??
       `2026-09-${String(number * 2).padStart(2, '0')}T13:30:00Z`,
+    ...(extra.mvps === undefined ? {} : { mvps: extra.mvps }),
   }
 }
 

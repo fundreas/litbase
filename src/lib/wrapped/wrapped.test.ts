@@ -20,6 +20,7 @@ import {
   lieblingsspielerEinsaetze,
   lieblingsspielerPunkte,
   lieblingsvereine,
+  mvpSammler,
   nullnummern,
   punkteAufDerBank,
   punkteProMinute,
@@ -400,6 +401,43 @@ describe('the lineup cards', () => {
     expect(byPoints?.leader.face.sub).toBe('Anna')
     expect(byPoints?.leader.figure.value).toBe(150)
     expect(byPoints?.leader.isViewer).toBe(true)
+  })
+
+  it('Der richtige Riecher counts the matchdays with the MVP in the eleven', () => {
+    expect(mvpSammler(league)).toBeNull()
+    const kane = { id: 'kane', name: 'Kane', points: 300 }
+    const wirtz = { id: 'wirtz', name: 'Wirtz', points: 280 }
+    const crowned = season({
+      days: [
+        day(
+          1,
+          { m1: squad([player(kane)]), m2: squad([player(wirtz)]) },
+          { mvps: [kane] },
+        ),
+        day(
+          2,
+          {
+            m1: squad([player(kane)]),
+            // Had him, and left him out.
+            m2: squad([player()], [player(wirtz)]),
+          },
+          { mvps: [kane, wirtz] },
+        ),
+        day(
+          3,
+          { m1: squad([player(wirtz)]), m2: squad([player(wirtz)]) },
+          { mvps: [wirtz] },
+        ),
+        // No ranking file: nobody is the MVP.
+        day(4, { m3: squad([player(kane)]) }),
+      ],
+    })
+    const page = mvpSammler(crowned)
+    expect(order(page)).toEqual(['Anna', 'Bernd'])
+    expect(page?.leader.value).toBe('3× MVP')
+    expect(page?.leader.secondary).toBe('Kane (2×) und Wirtz')
+    expect(page?.rows[0]?.value).toBe('1× MVP')
+    expect(page?.rows[0]?.secondary).toBe('Wirtz · 1× auf der Bank')
   })
 
   it('Am längsten gehalten counts the bench too, and a sale breaks the run', () => {

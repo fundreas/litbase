@@ -179,6 +179,84 @@ export const lieblingsspielerPunkte: WrappedBuilder = (input) =>
   )
 
 /**
+ * **Der richtige Riecher** — how often a manager had the matchday's MVP in
+ * the eleven: the highest scorer of the whole competition that day, off the
+ * pointcast ranking file.
+ *
+ * Only the eleven counts, as everywhere; an MVP left on the bench is named
+ * in the line under the count, because that is the story the other way
+ * round. Where two players were level on a matchday, either is the MVP.
+ */
+export const mvpSammler: WrappedBuilder = (input) => {
+  const totals = new Map<
+    string,
+    { count: number; benched: number; names: Map<string, number> }
+  >()
+  let days = 0
+  for (const day of input.days) {
+    if (day.mvps === undefined || day.mvps.length === 0) continue
+    days += 1
+    const names = new Map(day.mvps.map((mvp) => [mvp.id, mvp.name]))
+    for (const [managerId, squad] of day.squads) {
+      const fielded = squad.fielded.find((player) => names.has(player.id))
+      const benched =
+        fielded === undefined &&
+        squad.bench.some((player) => names.has(player.id))
+      if (fielded === undefined && !benched) continue
+      const own = totals.get(managerId) ?? {
+        count: 0,
+        benched: 0,
+        names: new Map<string, number>(),
+      }
+      if (fielded === undefined) own.benched += 1
+      else {
+        own.count += 1
+        const name = names.get(fielded.id) ?? fielded.name
+        own.names.set(name, (own.names.get(name) ?? 0) + 1)
+      }
+      totals.set(managerId, own)
+    }
+  }
+  if (days === 0) return null
+  const entries: Entry[] = []
+  for (const manager of input.managers) {
+    const own = totals.get(manager.id)
+    if (own === undefined || own.count === 0) continue
+    const names = [...own.names.entries()]
+      .sort((left, right) => right[1] - left[1])
+      .map(([name, count]) =>
+        count === 1 ? name : `${name} (${String(count)}×)`,
+      )
+    entries.push({
+      id: manager.id,
+      face: managerFace(manager),
+      score: own.count,
+      value: `${String(own.count)}× MVP`,
+      secondary: `${namesLabel(names)}${
+        own.benched === 0 ? '' : ` · ${String(own.benched)}× auf der Bank`
+      }`,
+      isViewer: manager.isViewer,
+    })
+  }
+  return leaderboard(
+    {
+      id: 'mvp-sammler',
+      emoji: '👑',
+      title: 'Der richtige Riecher',
+      kicker: 'Wie oft der beste Spieler des Spieltags in der Startelf stand',
+      tone: 'grass',
+      group: 'lineup',
+      note: 'MVP ist der punktbeste Spieler der Bundesliga an einem Spieltag.',
+    },
+    entries.sort(byScore()),
+    {
+      figure: plainFigure('Spieltage mit dem MVP in der Startelf'),
+      minRows: 1,
+    },
+  )
+}
+
+/**
  * **Am längsten gehalten** — per manager, the longest unbroken stay of one
  * player in the squad, fielded or not, in matchdays.
  *
