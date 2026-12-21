@@ -656,32 +656,53 @@ export interface AssembleWrappedArgs {
   cutoff: string | undefined
 }
 
+/** A sale the manager's log has no purchase for. */
+export interface UnexplainedSale {
+  sale: ManagerTransferEntry
+  /** The manager's previous sale of the same player, where there was one. */
+  previousSaleAt?: string
+}
+
 /**
- * **The sales a manager's log cannot explain** — a player sold without a
- * purchase before it: the starting squad, as far as it was sold this season.
- * The first such sale per player, oldest first.
+ * **The sales a manager's log cannot explain** — a player sold while the log
+ * does not have the manager holding him. Oldest first.
  *
- * The log is walked oldest first, so a player bought back and sold again
- * later is a real purchase from then on.
+ * **The log is walked as a timeline**: a purchase puts the player in the
+ * squad and the next sale takes him out again, so one purchase explains one
+ * sale and no more. The starting squad is the plain case — sold without ever
+ * being bought — but so is a player sold a *second* time whose re-purchase
+ * the log does not carry. Until 2026-12-21 only the first was looked for,
+ * and the second sale was then priced against whatever purchase came before
+ * it, however many owners ago: Andreas found a starting-squad player, sold,
+ * traded round the league, bought back and sold again, booked as a
+ * twelve-million loss against the value of the day he was dealt out.
  */
 export function grantedSaleEntries(
   log: ManagerTransfersResponse | undefined,
   seasonStart: string | undefined,
   cutoff: string | undefined,
-): ManagerTransferEntry[] {
+): UnexplainedSale[] {
   const entries = [...(log?.it ?? [])].sort((left, right) =>
     left.dt.localeCompare(right.dt),
   )
-  const bought = new Set<string>()
-  const sales = new Map<string, ManagerTransferEntry>()
+  const held = new Set<string>()
+  const lastSale = new Map<string, string>()
+  const sales: UnexplainedSale[] = []
   for (const entry of entries) {
     if (cutoff !== undefined && entry.dt > cutoff) continue
-    if (entry.tty === 1) bought.add(entry.pi)
-    if (entry.tty !== 2 || bought.has(entry.pi)) continue
+    if (entry.tty === 1) held.add(entry.pi)
+    if (entry.tty !== 2) continue
+    const explained = held.delete(entry.pi)
+    const previousSaleAt = lastSale.get(entry.pi)
+    lastSale.set(entry.pi, entry.dt)
+    if (explained) continue
     if (seasonStart !== undefined && entry.dt < seasonStart) continue
-    if (!sales.has(entry.pi)) sales.set(entry.pi, entry)
+    sales.push({
+      sale: entry,
+      ...(previousSaleAt === undefined ? {} : { previousSaleAt }),
+    })
   }
-  return [...sales.values()]
+  return sales
 }
 
 /** The same, as player ids. Exported for the test. */
@@ -690,7 +711,11 @@ export function grantedSaleIds(
   seasonStart: string | undefined,
   cutoff: string | undefined,
 ): string[] {
-  return grantedSaleEntries(log, seasonStart, cutoff).map((entry) => entry.pi)
+  return [
+    ...new Set(
+      grantedSaleEntries(log, seasonStart, cutoff).map(({ sale }) => sale.pi),
+    ),
+  ]
 }
 
 /** How a player reached a manager's squad, off his own ownership history. */
@@ -710,14 +735,23 @@ export type Acquisition =
  * player's date is not another's. `undefined` where the history does not
  * name the manager at all — the sale is then left out rather than priced
  * against a guess.
+ *
+ * `after` is the manager's previous sale of him: what was received before
+ * that was sold with it, and cannot stand against this sale as well.
  */
 export function acquisitionOf(
   history: PlayerTransferHistoryResponse | undefined,
   managerId: string,
   soldAt: string,
+  after?: string,
 ): Acquisition | undefined {
   const received = (history?.it ?? [])
-    .filter((entry) => entry.u === managerId && entry.dt <= soldAt)
+    .filter(
+      (entry) =>
+        entry.u === managerId &&
+        entry.dt <= soldAt &&
+        (after === undefined || entry.dt > after),
+    )
     .sort((left, right) => left.dt.localeCompare(right.dt))
     .at(-1)
   if (received === undefined) return undefined
@@ -922,8 +956,17 @@ export function assembleWrapped(args: AssembleWrappedArgs): WrappedInput {
     /* The sales the log cannot explain: one stand-in purchase each, off the
        player's own history — the market value of the day he was dealt out
        for a starting-squad player, the fee for a purchase the log missed. */
-    for (const sale of grantedSaleEntries(log, args.seasonStart, args.cutoff)) {
-      const origin = acquisitionOf(args.ownership(sale.pi), managerId, sale.dt)
+    for (const { sale, previousSaleAt } of grantedSaleEntries(
+      log,
+      args.seasonStart,
+      args.cutoff,
+    )) {
+      const origin = acquisitionOf(
+        args.ownership(sale.pi),
+        managerId,
+        sale.dt,
+        previousSaleAt,
+      )
       if (origin === undefined) continue
       const value = marketValueAt(args.marketValues(sale.pi), origin.at)
       const shared = {

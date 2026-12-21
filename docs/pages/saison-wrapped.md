@@ -310,6 +310,29 @@ Andreas saw values on *Teuer gekauft, billig vertickt* that matched nothing.
 It costs one history per sold starting-squad player instead of one per
 manager.
 
+### One purchase closes one sale
+
+The deals are a **timeline**, and both places that pair a sale with a
+purchase read them as one since 2026-12-21:
+
+- [`grantedSaleEntries`](../../src/api/hooks/useSeasonWrapped.ts) walks a
+  manager's log oldest first: a purchase puts the player in the squad, the
+  next sale takes him out. Every sale made while the log does not have him
+  held is *unexplained* and is looked up in the player's own history — not
+  just the first one per player. `acquisitionOf` then only accepts a receipt
+  **after the manager's previous sale** of him.
+- [`closedSales`](../../src/lib/wrapped/money.ts) stands a sale against what
+  the manager did with the player immediately before it. If that was a
+  purchase, that is the one; if it was another sale, nothing is known of how
+  he came back and the sale is left out.
+
+Before that a sale was closed against *the last purchase before it*, however
+long ago. Andreas found the case: a player dealt out to manager A, sold,
+traded round the league, bought back by A and sold again — and, the
+re-purchase not being in A's log, the second sale was booked against the
+starting-squad value: a twelve-million loss on a player who was never sold
+below what was paid for him.
+
 Checked on 2026-12-21 against league `13145405`: all twenty unexplained sales
 there are `GRANTED` players, and the value in force on the grant day is the
 figure Kickbase paid for a same-day sale, to the euro (Karaman, 9.224.644 €).

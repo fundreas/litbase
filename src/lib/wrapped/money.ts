@@ -34,9 +34,16 @@ interface ClosedSale {
 
 /**
  * Every sale of the season with something to stand against: the manager's
- * last purchase of the player, or — for one dealt out when the manager joined
- * — his market value on that day, which the fan-out puts into the deals as an
- * `isGranted` entry. A sale with neither is left out.
+ * purchase of the player **since his previous sale of him**, or — for one
+ * dealt out when the manager joined — his market value on that day, which the
+ * fan-out puts into the deals as an `isGranted` entry. A sale with neither is
+ * left out.
+ *
+ * **One purchase closes one sale.** The deals are a timeline: what a manager
+ * did with a player immediately before selling him is either a purchase,
+ * which is the one this sale stands against, or another sale — and then
+ * nothing is known of how he came back, so the sale is left out rather than
+ * booked against a purchase from before he was last sold.
  */
 function closedSales(input: WrappedInput): ClosedSale[] {
   const season = new Set(seasonDeals(input))
@@ -48,11 +55,10 @@ function closedSales(input: WrappedInput): ClosedSale[] {
       .reverse()
       .find(
         (older) =>
-          older.direction === 'bought' &&
           older.managerId === deal.managerId &&
           older.playerId === deal.playerId,
       )
-    if (purchase === undefined) return
+    if (purchase === undefined || purchase.direction !== 'bought') return
     result.push({ sale: deal, purchase, profit: deal.price - purchase.price })
   })
   return result

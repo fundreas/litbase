@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   acquisitionOf,
   assembleWrapped,
+  grantedSaleEntries,
   type AssembleWrappedArgs,
 } from '@/api/hooks/useSeasonWrapped'
 import type {
@@ -320,6 +321,38 @@ describe('assembleWrapped', () => {
     ])
   })
 
+  it('walks the log as a timeline: one purchase explains one sale', () => {
+    const entry = (tty: number, dt: string, pi = 'p7') => ({
+      pi,
+      pn: pi,
+      tty,
+      trp: 1,
+      dt,
+    })
+    const unexplained = grantedSaleEntries(
+      {
+        it: [
+          // Dealt out, sold; bought back and sold; sold a third time with no
+          // purchase in the log; and an ordinary buy and sale beside it.
+          entry(2, '2026-08-20T10:00:00Z'),
+          entry(1, '2026-09-01T10:00:00Z'),
+          entry(2, '2026-09-09T10:00:00Z'),
+          entry(2, '2026-10-09T10:00:00Z'),
+          entry(1, '2026-09-02T10:00:00Z', 'p8'),
+          entry(2, '2026-09-03T10:00:00Z', 'p8'),
+        ],
+      },
+      undefined,
+      undefined,
+    )
+    expect(
+      unexplained.map(({ sale, previousSaleAt }) => [sale.dt, previousSaleAt]),
+    ).toEqual([
+      ['2026-08-20T10:00:00Z', undefined],
+      ['2026-10-09T10:00:00Z', '2026-09-09T10:00:00Z'],
+    ])
+  })
+
   it('reads how a sold player was come by off his own history', () => {
     const history = {
       it: [
@@ -342,6 +375,15 @@ describe('assembleWrapped', () => {
       at: '2026-09-01T10:00:00Z',
       price: 5_000_000,
     })
+    // What he received before his previous sale went with that sale.
+    expect(
+      acquisitionOf(
+        history,
+        'b',
+        '2026-10-09T10:00:00Z',
+        '2026-09-09T10:00:00Z',
+      ),
+    ).toBeUndefined()
     // A manager the history never names is not priced against a guess.
     expect(acquisitionOf(history, 'c', '2026-09-09T10:00:00Z')).toBeUndefined()
   })

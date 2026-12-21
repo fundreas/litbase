@@ -735,6 +735,49 @@ describe('the money cards', () => {
   ]
   const league = season({ days, deals, seasonStart: '2026-07-01T00:00:00Z' })
 
+  it('one purchase closes one sale: a later sale is not booked against it', () => {
+    const own = (
+      direction: 'bought' | 'sold',
+      price: number,
+      at: string,
+      playerId = 'ryerson',
+      extra: { isGranted?: boolean } = {},
+    ) =>
+      deal({
+        managerId: 'm1',
+        playerId,
+        playerName: playerId,
+        direction,
+        price,
+        at,
+        ...extra,
+      })
+    const traded = season({
+      days: [scores(1, [1, 1, 1, 1])],
+      deals: [
+        // Dealt out at 20, sold at 19; years of other owners; then sold again
+        // at 8 with the purchase in between unknown.
+        own('bought', 20_000_000, '2026-08-01T00:00:00Z', 'ryerson', {
+          isGranted: true,
+        }),
+        own('sold', 19_000_000, '2026-08-10T00:00:00Z'),
+        own('sold', 8_000_000, '2026-11-10T00:00:00Z'),
+        // Two ordinary losses, so the card has its two rows.
+        own('bought', 5_000_000, '2026-08-01T00:00:00Z', 'a'),
+        own('sold', 4_000_000, '2026-08-02T00:00:00Z', 'a'),
+        own('bought', 5_000_000, '2026-08-01T00:00:00Z', 'b'),
+        own('sold', 3_000_000, '2026-08-02T00:00:00Z', 'b'),
+        // Bought back and sold: against the new fee, not the old one.
+        own('bought', 2_000_000, '2026-09-01T00:00:00Z', 'a'),
+        own('sold', 2_500_000, '2026-09-02T00:00:00Z', 'a'),
+      ],
+    })
+    // No twelve-million loss on Ryerson: the second sale stands against
+    // nothing, and the first is a starting-squad sale.
+    expect(order(transferverluste(traded))).toEqual(['b', 'a'])
+    expect(transferverluste(traded)?.leader.figure.value).toBe(-2_000_000)
+  })
+
   it('a starting-squad sale can be a gain and is never a loss', () => {
     const sale = (playerId: string, price: number, isGranted: boolean) => [
       deal({
