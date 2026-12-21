@@ -73,6 +73,8 @@ interface LeagueRanking {
   requiresNonZero?: boolean
   /** The page needs breakdowns to have come back at all. */
   needsBreakdowns?: boolean
+  /** Always in the story — see `pinned` on the page. */
+  pinned?: boolean
   note?: (
     rows: ReadonlyArray<{ manager: ReportManager; value: number }>,
   ) => string | undefined
@@ -134,6 +136,7 @@ function leagueRanking(spec: LeagueRanking): PageBuilder {
       tone: spec.tone,
       priority: spec.priority + viewerEdge(rows),
       spotlight: rows[0]?.isViewer === true || rows.at(-1)?.isViewer === true,
+      ...(spec.pinned === true ? { pinned: true } : {}),
       kicker: spec.kicker,
       title: spec.title,
       rows,
@@ -293,6 +296,7 @@ export const punkteProMinute = leagueRanking({
   tone: 'night',
   group: 'anatomy',
   priority: 47,
+  pinned: true,
   value: (input, manager) => {
     const { points, minutes } = timedOf(input, manager)
     // Ranked on what the row shows: level to the second place is level.

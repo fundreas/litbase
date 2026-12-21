@@ -72,3 +72,24 @@ describe('selectStory: a page that follows another', () => {
     expect(pages.map((one) => one.id)).toEqual(['follower'])
   })
 })
+
+describe('selectStory: a pinned page', () => {
+  it('is always played, at its catalogue place, and costs nobody a slot', () => {
+    const { pages, dropped } = selectStory<Group>({
+      opening: null,
+      closing: null,
+      candidates: [
+        page('first', 90),
+        page('pinned', 1, { pinned: true }),
+        page('second', 80),
+        page('third', 70, { group: 'b' }),
+      ],
+      seed: 1,
+      length: 2,
+      groupLimit: 1,
+      reserved: [],
+    })
+    expect(pages.map((one) => one.id)).toEqual(['first', 'pinned', 'third'])
+    expect(dropped.map((one) => one.id)).toEqual(['second'])
+  })
+})

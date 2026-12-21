@@ -164,8 +164,12 @@ export function selectStory<TGroup extends string>({
   ): Array<StoryPage<TGroup>> =>
     pages.flatMap((page) => [page, ...(followersOf.get(page.id) ?? [])])
 
+  /* **Pinned pages do not compete either** — see `pinned`. */
+  const isPinned = (page: StoryPage<TGroup>): boolean =>
+    page.pinned === true && !isFollower(page)
+
   const ranked = candidates
-    .filter((page) => !isFollower(page))
+    .filter((page) => !isFollower(page) && !isPinned(page))
     .sort((left, right) => {
       const spotlight =
         Number(right.spotlight === true) - Number(left.spotlight === true)
@@ -209,8 +213,10 @@ export function selectStory<TGroup extends string>({
   }
 
   const leads = candidates.filter((page) => !isFollower(page))
-  const middle = withFollowers(leads.filter((page) => chosen.has(page.id)))
-  const dropped = withFollowers(leads.filter((page) => !chosen.has(page.id)))
+  const inStory = (page: StoryPage<TGroup>): boolean =>
+    chosen.has(page.id) || isPinned(page)
+  const middle = withFollowers(leads.filter(inStory))
+  const dropped = withFollowers(leads.filter((page) => !inStory(page)))
 
   return {
     pages: [

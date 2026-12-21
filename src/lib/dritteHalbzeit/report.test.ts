@@ -182,6 +182,8 @@ describe('buildReport', () => {
     const counts = new Map<string, number>()
     for (const page of report.pages) {
       if (page.group === 'opening' || page.group === 'finale') continue
+      // A pinned page is played outside the cap.
+      if (page.pinned === true) continue
       counts.set(page.group, (counts.get(page.group) ?? 0) + 1)
     }
     for (const [group, count] of counts) {

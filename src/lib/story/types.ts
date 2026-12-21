@@ -123,6 +123,13 @@ export interface StoryPageBase<TGroup extends string> {
    * was never built takes its follower with it into *Alle Karten*.
    */
   follows?: string
+  /**
+   * **Always in the story when it builds.** A pinned page does not compete:
+   * it is played at its place in the catalogue, outside the length and the
+   * group cap, so it costs no other page its slot. For the card Andreas wants
+   * to see every week whatever the priorities say.
+   */
+  pinned?: boolean
 }
 
 /** One big figure, a face beside it, and up to a handful of lines. */

@@ -136,6 +136,11 @@ longer that week. A dropped lead takes it along into *Alle Karten*, right
 behind it. Only *Sieg verschenkt* uses it, behind *Hätte, hätte,
 Fahrradkette*, because Andreas wants the two read together.
 
+**A page can be pinned** (`pinned`, since 2026-12-21): it does not compete
+either, and is played at its place in the catalogue whenever it builds —
+again outside the sixteen and the group cap. Only *Die Effizienzmaschine* uses
+it, because Andreas wants that card in the story every week.
+
 **Two matchdays do not look the same** for three reasons: the drop rules (a
 weekend with no red card has no card page), the priorities (computed from that
 weekend's numbers), and a tie-break seeded by the matchday. The last one
