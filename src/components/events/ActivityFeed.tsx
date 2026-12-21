@@ -25,6 +25,7 @@ import { useMatchdayStandings } from '@/api/hooks/useDuels'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
 import { usePlayerTransfers } from '@/api/hooks/usePlayer'
 import { useRanking } from '@/api/hooks/useRanking'
+import { isPointcastCompetition } from '@/api/hooks/usePointcast'
 import { hasLigainsider, useSquadNews } from '@/api/hooks/useSquadNews'
 import {
   matchdayState,
@@ -35,6 +36,7 @@ import {
   type ActivityFlip,
   type FeedNews,
   type FeedRow,
+  type FeedWrapped,
   type LeagueActivity,
   type RankedManager,
 } from '@/api/models'
@@ -70,9 +72,19 @@ import {
   placement,
   points,
   relativeTime,
+  weekdayDate,
 } from '@/lib/format'
-import { START_ON_ARRIVAL } from '@/lib/story/useStartOnArrival'
+import {
+  START_ON_ARRIVAL,
+  START_WRAPPED_ON_ARRIVAL,
+} from '@/lib/story/useStartOnArrival'
 import { useHashModal } from '@/lib/useHashModal'
+import { wrappedCutoff } from '@/lib/wrapped/cutoff'
+import {
+  isWrappedOpen,
+  WRAPPED_RELEASE,
+  wrappedClosesAt,
+} from '@/lib/wrapped/release'
 
 /**
  * **The league's event log** — Kickbase's *Aktivitäten* tab, and the whole
@@ -244,11 +256,55 @@ export function ActivityFeed({
    */
   const newsRows = useMemo(() => toFeedNews(news.items), [news.items])
 
+  /**
+   * **The Saison-Wrapped's release, as an entry** — dated at the moment it
+   * opened, there for as long as it is on offer and gone when the season
+   * resumes: the same window as the banner on
+   * [Dritte Halbzeit](../../pages/DritteHalbzeitPage.tsx), read off the same
+   * [rule](../../lib/wrapped/release.ts). Like the news it is the app's own
+   * row, so it is merged in time order and never fetched for.
+   */
+  const { competitionId } = useActiveLeague()
+  const schedule = useSeasonSchedule(competitionId)
+  const wrappedUpTo =
+    schedule.data === undefined ||
+    !isPointcastCompetition(competitionId) ||
+    !isWrappedOpen(schedule.data, now)
+      ? undefined
+      : wrappedCutoff(schedule.data)
+  const wrappedClose = wrappedClosesAt(schedule.data)
+  const wrappedRow = useMemo<FeedWrapped | undefined>(
+    () =>
+      wrappedUpTo === undefined
+        ? undefined
+        : {
+            kind: 'wrapped',
+            id: 'wrapped',
+            at: new Date(WRAPPED_RELEASE).toISOString(),
+            commentCount: 0,
+            upToDay: wrappedUpTo,
+            closesAt: new Date(wrappedClose).toISOString(),
+          },
+    [wrappedUpTo, wrappedClose],
+  )
+
   const rows = useMemo(() => {
     if (isNewsOnly) return newsRows
     if (isNarrowed || filter === 'transfers') return entries
-    return mergeNews(entries, newsRows, query.hasNextPage !== true)
-  }, [entries, newsRows, isNewsOnly, isNarrowed, filter, query.hasNextPage])
+    return mergeNews(
+      entries,
+      wrappedRow === undefined ? newsRows : [...newsRows, wrappedRow],
+      query.hasNextPage !== true,
+    )
+  }, [
+    entries,
+    newsRows,
+    wrappedRow,
+    isNewsOnly,
+    isNarrowed,
+    filter,
+    query.hasNextPage,
+  ])
 
   /* `#activity:<id>` still resolves when the entry it names has been merged
      away: a link to the purchase opens the flip it became. */
@@ -583,6 +639,8 @@ function ActivityRow({
   switch (activity.kind) {
     case 'news':
       return <NewsRow news={activity} leagueId={leagueId} when={when} />
+    case 'wrapped':
+      return <WrappedRow wrapped={activity} leagueId={leagueId} when={when} />
     case 'flip':
       return (
         <FlipRow
@@ -869,6 +927,48 @@ function DritteHalbzeitRow({
             Der Report zu Spieltag {day}
           </span>
         </span>
+        <ChevronRight size={16} className="shrink-0 text-faint" />
+      </Link>
+    </li>
+  )
+}
+
+/**
+ * **The Saison-Wrapped is out** — the app's own event, dated at its release.
+ *
+ * A link that **starts the story on arrival**, for the reason the report's
+ * companion row does: tapping *Saison-Wrapped* already is the button. It goes
+ * as one-shot navigation state, so a refresh of the page lands on the banner
+ * instead of refetching a season. Tinted like the companion row, because it
+ * is the other row in this feed that leaves the page.
+ */
+function WrappedRow({
+  wrapped,
+  leagueId,
+  when,
+}: {
+  wrapped: FeedWrapped
+  leagueId: string
+  when: ReactNode
+}) {
+  return (
+    <li>
+      <Link
+        to={`/leagues/${leagueId}/dritte-halbzeit`}
+        state={START_WRAPPED_ON_ARRIVAL}
+        className="flex w-full items-center gap-3 bg-accent/8 px-4 py-3 text-left transition-colors hover:bg-accent/15"
+      >
+        <IconDisc icon={Trophy} accent />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm leading-snug text-ink">
+            <span className="font-semibold">Saison-Wrapped</span> ist da
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-muted">
+            Die Liga bis Spieltag {wrapped.upToDay} · nur bis{' '}
+            {weekdayDate(wrapped.closesAt)}
+          </span>
+        </span>
+        {when}
         <ChevronRight size={16} className="shrink-0 text-faint" />
       </Link>
     </li>

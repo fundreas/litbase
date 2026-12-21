@@ -690,7 +690,27 @@ export interface ActivityFlip {
  * {@link ActivityFlip}, or a {@link FeedNews} item that never was an entry at
  * all.
  */
-export type FeedRow = LeagueActivity | ActivityFlip | FeedNews
+export type FeedRow = LeagueActivity | ActivityFlip | FeedNews | FeedWrapped
+
+/**
+ * **The Saison-Wrapped, as a row of the feed** — an event the app announces
+ * itself: *the wrapped is out*, dated at its release. Like {@link FeedNews}
+ * it never was a Kickbase entry; unlike the report's companion row it has a
+ * time of its own, because it has a release date and that is when it
+ * happened. Tapping it starts the story — see
+ * [the feed](../components/events/ActivityFeed.tsx).
+ */
+export interface FeedWrapped {
+  kind: 'wrapped'
+  id: 'wrapped'
+  /** The release, ISO 8601. */
+  at: string
+  commentCount: 0
+  /** The last matchday it tells. */
+  upToDay: number
+  /** When it is taken down again, ISO 8601. */
+  closesAt: string
+}
 
 /**
  * How long after the purchase a sale still counts as a flip — **24 hours**.
@@ -953,7 +973,8 @@ export function toFeedNews(items: readonly SquadNewsItem[]): FeedNews[] {
  */
 export function mergeNews(
   rows: readonly FeedRow[],
-  news: readonly FeedNews[],
+  /** The app's own dated rows — articles, and the wrapped's release. */
+  news: readonly (FeedNews | FeedWrapped)[],
   /** Has the Kickbase feed run out of pages? */
   isFeedComplete: boolean,
 ): FeedRow[] {
@@ -978,8 +999,8 @@ export function mergeNews(
   const merged: FeedRow[] = []
   let next = 0
   for (const row of rows) {
-    while (next < shown.length && at(shown[next] as FeedNews) > at(row)) {
-      merged.push(shown[next] as FeedNews)
+    while (next < shown.length && at(shown[next] as FeedRow) > at(row)) {
+      merged.push(shown[next] as FeedRow)
       next += 1
     }
     merged.push(row)

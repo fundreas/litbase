@@ -498,6 +498,32 @@ page runs before enabling its own button — so the row cannot offer a report th
 page would then refuse to play. The schedule it asks for is the one every page
 of the app already holds, so the row costs nothing.
 
+### The Saison-Wrapped row
+
+```
+  ┌────────────────────────────────────────────┐
+  │ 🏆  Saison-Wrapped ist da        vor 2 T › │  ← tinted, dated at release
+  │     Die Liga bis Spieltag 14 · nur bis …   │
+  └────────────────────────────────────────────┘
+```
+
+The second row of the app's own, and unlike the companion row **it is an
+event with a time**: the [Saison-Wrapped](saison-wrapped.md) has a release
+date, so the row is a `FeedWrapped` dated at `WRAPPED_RELEASE` and merged into
+the feed in time order by the same
+[`mergeNews`](../../src/api/models.ts) walk that places the articles. It
+therefore sinks down the feed as the league carries on.
+
+It is there for exactly as long as the banner on Dritte Halbzeit is —
+[`isWrappedOpen`](../../src/lib/wrapped/release.ts): from the release until
+matchday 15 kicks off, in a Bundesliga league. Only under *Alle*; not under
+*Transfers* or *News*, and not on a manager's Verlauf.
+
+Tapping it links to `/leagues/:leagueId/dritte-halbzeit` with
+`START_WRAPPED_ON_ARRIVAL` and **starts the wrapped on arrival** — one-shot
+navigation state again, so a refresh lands on the banner instead of refetching
+a season.
+
 ### Your placement comes from the standings, not the feed
 
 `pl` on a matchday entry counts **from zero**, where every other placement in

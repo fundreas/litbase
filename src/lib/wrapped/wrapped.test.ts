@@ -958,37 +958,32 @@ describe('buildWrapped', () => {
 })
 
 describe('wrappedCutoff', () => {
-  const schedule: SeasonSchedule = {
-    currentDay: 4,
-    matchdays: [1, 2, 3, 4, 5].map((number) => ({
-      day: number,
-      start: `2026-09-${String(number * 2).padStart(2, '0')}T13:30:00Z`,
-      end: `2026-09-${String(number * 2 + 1).padStart(2, '0')}T17:30:00Z`,
-      isFinished: number <= 3,
+  const schedule = (finishedUpTo: number): SeasonSchedule => ({
+    currentDay: finishedUpTo + 1,
+    matchdays: Array.from({ length: 18 }, (_, index) => ({
+      day: index + 1,
+      start: `2026-09-${String(index + 1).padStart(2, '0')}T13:30:00Z`,
+      end: `2026-09-${String(index + 1).padStart(2, '0')}T17:30:00Z`,
+      isFinished: index + 1 <= finishedUpTo,
     })),
-  }
-
-  it('is the selected matchday when it is closed', () => {
-    expect(wrappedCutoff(schedule, 2)).toBe(2)
+  })
+  const unplayed = (source: SeasonSchedule): SeasonSchedule => ({
+    ...source,
+    matchdays: source.matchdays.map((entry) =>
+      entry.isFinished ? entry : { ...entry, start: '2099-01-01T00:00:00Z' },
+    ),
   })
 
-  it('is the latest closed one before an open matchday', () => {
-    expect(wrappedCutoff(schedule, 5)).toBe(3)
+  it('is the latest closed matchday', () => {
+    expect(wrappedCutoff(unplayed(schedule(3)))).toBe(3)
+  })
+
+  it('never runs past matchday 14, whatever has been played since', () => {
+    expect(wrappedCutoff(schedule(14))).toBe(14)
+    expect(wrappedCutoff(schedule(17))).toBe(14)
   })
 
   it('is nothing before the first final whistle', () => {
-    expect(
-      wrappedCutoff(
-        {
-          currentDay: 1,
-          matchdays: schedule.matchdays.map((entry) => ({
-            ...entry,
-            isFinished: false,
-            start: '2099-01-01T00:00:00Z',
-          })),
-        },
-        3,
-      ),
-    ).toBeUndefined()
+    expect(wrappedCutoff(unplayed(schedule(0)))).toBeUndefined()
   })
 })

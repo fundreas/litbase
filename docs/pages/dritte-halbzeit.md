@@ -45,11 +45,11 @@ happens to have the right shape.
   └────────────────────────────────────────────┘
 ```
 
-Under it sits a **second card**, *Die Saison bis hierher*, in the light
-`lager` field: the [Saison-Wrapped](saison-wrapped.md), the league's season up
-to the selected matchday (or the last closed one before it), with its own
-button and its own running state. It is there on every matchday, closed or not,
-because the season so far always exists once one matchday has been played.
+**Above the picker**, during the winter break and in the Bundesliga only, sits
+a one-line banner in the light `lager` field: the
+[Saison-Wrapped](saison-wrapped.md), the league's first fourteen matchdays,
+with its own button and its own running state. It is outside the picker and
+the pager because it does not depend on the selected matchday.
 
 Once the report's button is tapped, the story takes the whole screen:
 
@@ -921,10 +921,10 @@ couple of seconds.
 pager as a sibling, so the heading names the new matchday while the cards
 slide; its arrows and its list go through the pager's `turn()`, so a tap and a
 swipe animate the same way. The neighbour that comes in under the thumb is the
-same two cards for that matchday, drawn without anything running.
+same card for that matchday, drawn without anything running.
 
 **A swipe selects the matchday and nothing else.** It goes through the same
-`selectDay` as the picker, which stops a running report or wrapped —
+`selectDay` as the picker, which stops a running report —
 it never starts a story. The swipe belongs to the page; inside a story the
 player's own swipe turns its pages, and the story is a full-screen dialog over
 the pager, so the two never compete.

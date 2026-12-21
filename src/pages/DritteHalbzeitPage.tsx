@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router'
 
 import { useDritteHalbzeitData } from '@/api/hooks/useDritteHalbzeit'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
+import { isPointcastCompetition } from '@/api/hooks/usePointcast'
 import { useSeasonWrappedData } from '@/api/hooks/useSeasonWrapped'
 import {
   matchdayState,
@@ -27,7 +28,11 @@ import {
 } from '@/lib/story/useStartOnArrival'
 import { useTick } from '@/lib/useTick'
 import { wrappedCutoff } from '@/lib/wrapped/cutoff'
-import { isWrappedReleased } from '@/lib/wrapped/release'
+import {
+  isWrappedOpen,
+  WRAPPED_LAST_DAY,
+  wrappedClosesAt,
+} from '@/lib/wrapped/release'
 import { buildWrapped } from '@/lib/wrapped/wrapped'
 
 /**
@@ -89,13 +94,14 @@ import { buildWrapped } from '@/lib/wrapped/wrapped'
  * is the button: it passes a one-shot navigation state, see
  * [`useStartOnArrival`](../lib/story/useStartOnArrival.ts).
  *
- * ## The second card: the season
+ * ## The banner on top: the season
  *
- * Under the first card sits the
- * [Saison-Wrapped](../../docs/pages/saison-wrapped.md) — every matchday up to
- * this one, or up to the last closed one before it. Its running state is
- * component state too, so a refresh never refetches a season; see `wrapped`
- * below.
+ * Above the picker, during the winter break only, sits the
+ * [Saison-Wrapped](../../docs/pages/saison-wrapped.md) — the first fourteen
+ * matchdays, whichever one the picker is on, which is why it is outside the
+ * picker and the pager rather than one of the matchday's cards. Its running
+ * state is component state too, so a refresh never refetches a season; see
+ * `isWrappedStarted` below.
  *
  * ## Swiping
  *
@@ -133,8 +139,8 @@ export function DritteHalbzeitPage() {
    *
    * A refresh lands on the picker with nothing fetched, and the reader taps
    * the button again; see the page's own comment. Kept beside the matchday it
-   * was started on, like the wrapped below, so a `?day=` changed by any route
-   * stops it rather than leaving it under a heading it is not about. Arriving
+   * was started on, so a `?day=` changed by any route stops it rather than
+   * leaving it under a heading it is not about. Arriving
    * from the feed's companion row starts it, once.
    */
   const startOnArrival = useStartOnArrival()
@@ -151,29 +157,32 @@ export function DritteHalbzeitPage() {
 
   /**
    * **The wrapped's running state is component state, not the URL** — the
-   * opposite of the report's, on purpose. Nothing links into it from
-   * elsewhere, and it is the most expensive thing in the app: a refresh
-   * that replayed it would refetch a season. So a refresh lands back on the
-   * cards with nothing fetched, and the matchday it was started on is kept
-   * beside it, so that a `?day=` that changed by any route — the picker, a
-   * swipe, the back button — stops it rather than leaving it running under a
-   * heading it is not about.
+   * most expensive thing in the app: a refresh that replayed it would refetch
+   * a season. So a refresh lands back on the banner with nothing fetched.
+   * It is not tied to the picker: the wrapped is the first half of the season
+   * whichever matchday is selected. The
+   * [feed's wrapped row](../components/events/ActivityFeed.tsx) starts it on
+   * arrival, once.
    */
-  const [wrapped, setWrapped] = useState<{ day: number; upTo: number }>()
+  const [isWrappedStarted, setWrappedStarted] = useState(
+    useStartOnArrival('wrapped'),
+  )
 
   /**
-   * **The wrapped has a release date**, and until then its card is not drawn
-   * — see [`release.ts`](../lib/wrapped/release.ts). The tick is what opens
-   * it for a reader who has the page up when the moment comes, and it stops
-   * once it has.
+   * **The wrapped has a window** — from its release date to the first
+   * kick-off after the winter break, and only where the pointcast is, the
+   * Bundesliga: see [`release.ts`](../lib/wrapped/release.ts). Outside it the
+   * banner is not drawn. The tick opens and closes it for a reader who has
+   * the page up when either moment comes.
    */
-  const isWrappedOpen = isWrappedReleased(
-    useTick(isWrappedReleased() ? null : 30_000),
-  )
-  const wrappedUpTo =
-    wrapped !== undefined && wrapped.day === selectedDay
-      ? wrapped.upTo
-      : undefined
+  const now = useTick(30_000)
+  const wrappedCutoffDay =
+    schedule.data === undefined ||
+    !isPointcastCompetition(competitionId) ||
+    !isWrappedOpen(schedule.data, now)
+      ? undefined
+      : wrappedCutoff(schedule.data)
+  const wrappedUpTo = isWrappedStarted ? wrappedCutoffDay : undefined
 
   const data = useDritteHalbzeitData({
     leagueId,
@@ -206,9 +215,8 @@ export function DritteHalbzeitPage() {
   // A different matchday is a different report, so stepping the picker stops
   // the running one: the picker now names a weekend the old pages are not
   // about, and a story that kept running under a changed heading would be
-  // lying about which one it was. The wrapped stops for the same reason.
+  // lying about which one it was.
   const selectDay = (day: number) => {
-    setWrapped(undefined)
     setPlayingDay(undefined)
     setDay(day)
   }
@@ -252,50 +260,47 @@ export function DritteHalbzeitPage() {
   const nextDay = step('next')
 
   /**
-   * One matchday's cards. The peek — the neighbour coming in under a drag —
-   * is the same two cards with nothing running and nothing to tap: it never
+   * One matchday's card. The peek — the neighbour coming in under a drag —
+   * is the same card with nothing running and nothing to tap: it never
    * fetches, and a swipe only ever selects the matchday, it never starts a
    * story.
    */
   const pane = (day: number, isPeek: boolean) => {
     const own = schedule.data?.matchdays.find((entry) => entry.day === day)
     const ownState = own === undefined ? undefined : matchdayState(own)
-    const upTo =
-      schedule.data === undefined
-        ? undefined
-        : wrappedCutoff(schedule.data, day)
-    const reportArea =
-      !isPeek && data.isError ? (
-        <ErrorState
-          error={data.error}
-          onRetry={() => {
-            data.refetch()
-          }}
-        />
-      ) : !isPeek && data.isPending && startedDay !== undefined ? (
-        <Progress
-          label="Der Spieltag wird ausgewertet"
-          done={data.progress.done}
-          total={data.progress.total}
-        />
-      ) : (
-        <Start
-          matchday={own}
-          isClosed={ownState === 'finished'}
-          state={ownState}
-          onStart={() => {
-            if (!isPeek) setPlayingDay(selectedDay)
-          }}
-          onVorgluehen={() => {
-            if (!isPeek)
-              void navigate(`/leagues/${leagueId}/vorgluehen`, {
-                state: START_ON_ARRIVAL,
-              })
-          }}
-        />
-      )
-    const seasonArea = !isWrappedOpen ? null : !isPeek &&
-      wrappedUpTo !== undefined &&
+    return !isPeek && data.isError ? (
+      <ErrorState
+        error={data.error}
+        onRetry={() => {
+          data.refetch()
+        }}
+      />
+    ) : !isPeek && data.isPending && startedDay !== undefined ? (
+      <Progress
+        label="Der Spieltag wird ausgewertet"
+        done={data.progress.done}
+        total={data.progress.total}
+      />
+    ) : (
+      <Start
+        matchday={own}
+        isClosed={ownState === 'finished'}
+        state={ownState}
+        onStart={() => {
+          if (!isPeek) setPlayingDay(selectedDay)
+        }}
+        onVorgluehen={() => {
+          if (!isPeek)
+            void navigate(`/leagues/${leagueId}/vorgluehen`, {
+              state: START_ON_ARRIVAL,
+            })
+        }}
+      />
+    )
+  }
+
+  const seasonBanner =
+    wrappedCutoffDay === undefined ? null : wrappedUpTo !== undefined &&
       season.isError ? (
       <ErrorState
         error={season.error}
@@ -303,37 +308,31 @@ export function DritteHalbzeitPage() {
           season.refetch()
         }}
       />
-    ) : !isPeek && wrappedUpTo !== undefined && season.isPending ? (
+    ) : wrappedUpTo !== undefined && season.isPending ? (
       <Progress
         label={`Die Saison bis Spieltag ${String(wrappedUpTo)} wird ausgewertet`}
         done={season.progress.done}
         total={season.progress.total}
       />
     ) : (
-      <SeasonCard
-        upTo={upTo}
-        firstMatchday={schedule.data?.matchdays[0]}
+      <SeasonBanner
+        upTo={wrappedCutoffDay}
+        closesAt={wrappedClosesAt(schedule.data)}
         isEmpty={
-          !isPeek &&
           wrappedUpTo !== undefined &&
           seasonStory !== undefined &&
           seasonStory.pages.length === 0
         }
         onStart={() => {
-          if (!isPeek && upTo !== undefined) setWrapped({ day, upTo })
+          setWrappedStarted(true)
         }}
       />
     )
-    return (
-      <div className="flex flex-col gap-4">
-        {reportArea}
-        {seasonArea}
-      </div>
-    )
-  }
 
   return (
     <div className="flex flex-col gap-4">
+      {seasonBanner}
+
       {/* The picker is the heading, and it sits **outside the pager**: a drag
           turns the cards and leaves the heading standing, as on Spieltag. */}
       {schedule.data === undefined || selectedDay === undefined ? (
@@ -389,7 +388,7 @@ export function DritteHalbzeitPage() {
             story={SAISON_WRAPPED}
             open
             onOpenChange={(next) => {
-              if (!next) setWrapped(undefined)
+              if (!next) setWrappedStarted(false)
             }}
           />
         )}
@@ -575,22 +574,23 @@ function Vorgluehen({
 /* -------------------------------------------------------------------------- */
 
 /**
- * **The second card: the season so far.**
+ * **The banner on top: the first half of the season.**
  *
- * Under whichever card the matchday has, in its own field — `lager`, the
- * light one, where the report is `grass` and the Vorglühen `night` — so the
- * three stories never look like one another. It names the matchday it is told
- * up to, because that is not always the one in the picker: an upcoming
- * matchday's wrapped is the season up to the last one played.
+ * Above the picker, in its own field — `lager`, the light one, where the
+ * report is `grass` and the Vorglühen `night` — so the three stories never
+ * look like one another. One line high rather than a card: it is the same
+ * offer on every matchday, and it must not push the matchday's own card off a
+ * phone's first screen. It says how long it stays, because it goes away.
  */
-function SeasonCard({
+function SeasonBanner({
   upTo,
-  firstMatchday,
+  closesAt,
   isEmpty,
   onStart,
 }: {
-  upTo: number | undefined
-  firstMatchday: SeasonMatchday | undefined
+  upTo: number
+  /** When the banner is taken down, in epoch milliseconds. */
+  closesAt: number
   /** It ran and not one card had enough to say. */
   isEmpty: boolean
   onStart: () => void
@@ -599,7 +599,7 @@ function SeasonCard({
     <Card className="overflow-hidden">
       <div
         data-dh-tone="lager"
-        className="relative px-5 py-8"
+        className="relative flex items-center gap-3 px-4 py-3"
         style={{ backgroundColor: 'var(--dh-field)', color: 'var(--dh-ink)' }}
       >
         <div
@@ -611,53 +611,34 @@ function SeasonCard({
             opacity: 0.55,
           }}
         />
-        <div className="relative flex flex-col gap-3">
-          <Trophy
-            size={28}
-            aria-hidden="true"
-            style={{ color: 'var(--dh-accent)' }}
-          />
-          <h2 className="max-w-[16ch] text-[clamp(1.75rem,8vw,2.25rem)] leading-[0.98] font-black tracking-[-0.03em]">
-            Die Saison bis hierher
+        <Trophy
+          size={24}
+          aria-hidden="true"
+          className="relative shrink-0"
+          style={{ color: 'var(--dh-accent)' }}
+        />
+        <div className="relative min-w-0 flex-1">
+          <h2 className="text-lg leading-tight font-black tracking-[-0.02em]">
+            Saison-Wrapped
           </h2>
-          <p
-            className="max-w-[46ch] text-sm"
-            style={{ color: 'var(--dh-dim)' }}
-          >
-            {upTo === undefined
-              ? 'Die ganze Liga über die Saison: Tabellenführer, Dauerbrenner, Börsenhaie und Holzfäller — jede Wertung mit den zehn Besten.'
-              : `Die ganze Liga bis Spieltag ${String(upTo)}: Tabellenführer, Dauerbrenner, Börsenhaie und Holzfäller — jede Wertung mit den zehn Besten.`}
+          <p className="text-xs" style={{ color: 'var(--dh-dim)' }}>
+            {isEmpty
+              ? `Bis Spieltag ${String(upTo)} gibt es noch zu wenig zu erzählen.`
+              : `${
+                  upTo === WRAPPED_LAST_DAY
+                    ? `Die Hinrunde, Spieltag 1–${String(upTo)}`
+                    : `Die Saison bis Spieltag ${String(upTo)}`
+                } · nur bis ${weekdayDate(new Date(closesAt).toISOString())}`}
           </p>
         </div>
-      </div>
-
-      <div className="flex flex-col gap-2 p-4">
         <Button
-          size="lg"
-          fullWidth
-          disabled={upTo === undefined}
-          leadingIcon={
-            upTo === undefined ? (
-              <Lock size={18} aria-hidden="true" />
-            ) : (
-              <Play size={18} aria-hidden="true" />
-            )
-          }
+          size="sm"
+          className="relative shrink-0"
+          leadingIcon={<Play size={16} aria-hidden="true" />}
           onClick={onStart}
         >
-          Saison-Wrapped starten
+          Starten
         </Button>
-        {upTo === undefined ? (
-          <p className="text-center text-xs text-muted">
-            {firstMatchday === undefined
-              ? 'Kommt nach dem ersten Spieltag.'
-              : `Ab dem Abpfiff des ersten Spieltags am ${weekdayDate(firstMatchday.end)}.`}
-          </p>
-        ) : isEmpty ? (
-          <p className="text-center text-xs text-muted">
-            Bis Spieltag {upTo} gibt es noch zu wenig zu erzählen.
-          </p>
-        ) : null}
       </div>
     </Card>
   )

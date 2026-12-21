@@ -1,11 +1,12 @@
 # Saison-Wrapped
 
 [← Back to index](../README.md) ·
-No route of its own — the second card on
-[Dritte Halbzeit](dritte-halbzeit.md), `/leagues/:leagueId/dritte-halbzeit?day=N` ·
+No route of its own — the banner on top of
+[Dritte Halbzeit](dritte-halbzeit.md), `/leagues/:leagueId/dritte-halbzeit` ·
 [`src/pages/DritteHalbzeitPage.tsx`](../../src/pages/DritteHalbzeitPage.tsx)
 
-The league's season up to a closed matchday, told as a story of rankings: who
+The league's first half of the season — matchdays 1 to 14, and only during
+the winter break — told as a story of rankings: who
 sat on top longest, whose favourite player was whose, who sold best, who
 fouled most. The third story the app tells, after the
 [report](dritte-halbzeit.md) of one matchday and the
@@ -30,54 +31,71 @@ rule and its ranking — and the wire mapping against captured shapes in
 ## Where it starts
 
 ```
+  ┌────────────────────────────────────────────┐
+  │ 🏆  Saison-Wrapped              ▶ Starten  │  ← the banner, in `lager`,
+  │     Die Hinrunde, Spieltag 1–14 · nur bis… │    above the picker
+  └────────────────────────────────────────────┘
   ‹   15. Spieltag ⌄                     ›     ← the picker, outside the pager
   ─────────────────────────────────────────
   ┌────────────────────────────────────────────┐
-  │ 🔥  Der Spieltag, vorweggenommen          │  ← card one: the report, or
-  │ …                                          │    the Vorglühen
-  ├────────────────────────────────────────────┤
-  │          ▶  Vorglühen starten              │
-  └────────────────────────────────────────────┘
-  ┌────────────────────────────────────────────┐
-  │ 🏆                                         │
-  │ Die Saison bis hierher                     │  ← card two, in `lager`
-  │ Die ganze Liga bis Spieltag 14: …          │
-  ├────────────────────────────────────────────┤
-  │        ▶  Saison-Wrapped starten           │
+  │ 🔥  Der Spieltag, vorweggenommen          │  ← the matchday's card: the
+  │ …                                          │    report, or the Vorglühen
   └────────────────────────────────────────────┘
 ```
 
-**The cutoff `X`** is the selected matchday if it is closed, otherwise the
-latest closed matchday before it —
-[`wrappedCutoff`](../../src/lib/wrapped/cutoff.ts). The card names it, because
-it is not always the one in the picker: on an upcoming matchday the wrapped is
-the season up to the last one played. Before the season's first final whistle
-the button is disabled and the line under it says when it opens.
+Until 2026-12-21 it was the second card under the matchday's own, told up to
+the selected matchday. Andreas moved it: it is **a banner above the picker**,
+because it no longer depends on the picker at all.
 
-The card wears **`lager`**, the light field — the report is `grass`, the
-Vorglühen `night` — so the three stories never look alike.
+### Always the first fourteen matchdays
 
-### Not before 21 December 2026, 18:00 CET
+**The cutoff `X`** is the latest closed matchday, **never past 14** —
+[`wrappedCutoff`](../../src/lib/wrapped/cutoff.ts) and
+[`WRAPPED_LAST_DAY`](../../src/lib/wrapped/release.ts). The wrapped is the
+story of the *Hinrunde*, whichever matchday the picker is on and whatever has
+been played since. In practice `X` is 14 for the whole time the banner is up;
+the banner says *Die Hinrunde, Spieltag 1–14*.
 
-The card has a release date —
-[`WRAPPED_RELEASE`](../../src/lib/wrapped/release.ts), Monday 21 December 2026
-at 18:00 CET. **Before it the card is not drawn at all**: no locked button, no
-date, nothing that gives the feature away. From that moment it is simply
-there, and a page that is open when the moment comes gets it within half a
-minute. The check reads the app's [clock](../../src/lib/clock.ts), so
+### Only in the winter break, only in the Bundesliga
+
+The banner has a window —
+[`isWrappedOpen`](../../src/lib/wrapped/release.ts):
+
+- **It opens** on Monday 21 December 2026 at 18:00 CET (`WRAPPED_RELEASE`).
+  Before it nothing is drawn: no locked button, no date, nothing that gives
+  the feature away.
+- **It closes** at the first kick-off of matchday 15 as the schedule has it
+  (`wrappedClosesAt`) — Friday 8 January 2027, which is also the fallback
+  where the schedule does not list that matchday. Once the second half is
+  being played the banner is taken down again; it says *nur bis Fr., 8. Jan.*
+  while it is up.
+- **Only where the pointcast is** — `isPointcastCompetition`, the Bundesliga.
+  The minutes, the positions and every event card come out of pointcast
+  files, so elsewhere the story would be half empty.
+
+A page that is open when either moment comes follows within half a minute.
+The check reads the app's [clock](../../src/lib/clock.ts), so
 `VITE_NOW=2026-12-21T18:00:00+01:00 npm run dev` shows it early.
+
+### The row in the activity feed
+
+While the window is open the [feed](events.md) carries one row of the app's
+own, **dated at the release**: *Saison-Wrapped ist da*. Tapping it goes to
+Dritte Halbzeit with one-shot navigation state (`START_WRAPPED_ON_ARRIVAL`)
+and **starts the story on arrival**. See
+[events](events.md#the-saison-wrapped-row).
 
 ### The running state is not in the URL
 
 The same rule as the [report](dritte-halbzeit.md#the-running-state-is-not-in-the-url)
-and the Vorglühen. Nothing links into the wrapped from elsewhere, and it is the most expensive thing the app does: a
-refresh that replayed it would refetch a season. So the tap sets component
-state — `{ day, upTo }` — which enables the fetch, swaps the card for the
-progress bar and then opens the story. A refresh lands on the cards with
-nothing fetched and nothing playing. Closing the story, or changing the
-matchday by any route (picker, swipe, back button), clears it: the state
-remembers the matchday it was started on and stops when `?day=` no longer
-matches. **Nothing is fetched before the tap.**
+and the Vorglühen. It is the most expensive thing the app does: a refresh
+that replayed it would refetch a season. So the tap sets component state — a
+boolean — which enables the fetch, swaps the banner for the progress bar and
+then opens the story. A refresh lands on the banner with nothing fetched and
+nothing playing; the feed row's flag is wiped from the history entry on
+arrival for the same reason. Closing the story clears it. Changing the
+matchday does **not** stop it any more — the wrapped is not about the picker.
+**Nothing is fetched before the tap.**
 
 ## The cards
 

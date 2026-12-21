@@ -12,7 +12,15 @@ import { useLocation, useNavigate } from 'react-router'
 export const START_ON_ARRIVAL = { startStory: true } as const
 
 /**
- * Whether this page was reached with {@link START_ON_ARRIVAL}.
+ * The same, for the [Saison-Wrapped](../../pages/DritteHalbzeitPage.tsx) —
+ * which shares its page with the report, so the flag has to say which of the
+ * two the tap was on. The activity feed's wrapped row passes it.
+ */
+export const START_WRAPPED_ON_ARRIVAL = { startStory: 'wrapped' } as const
+
+/**
+ * Whether this page was reached with {@link START_ON_ARRIVAL} — or, asked
+ * for `'wrapped'`, with {@link START_WRAPPED_ON_ARRIVAL}.
  *
  * **Read once and then wiped from the history entry.** A story's running state
  * is never in the URL and never survives a refresh — the same rule as the
@@ -22,15 +30,12 @@ export const START_ON_ARRIVAL = { startStory: true } as const
  * `history.state` across a reload, so leaving the flag there would be the same
  * mistake as `?play=1`; it is replaced away on mount.
  */
-export function useStartOnArrival(): boolean {
+export function useStartOnArrival(story: true | 'wrapped' = true): boolean {
   const location = useLocation()
   const navigate = useNavigate()
-  const [arrived] = useState(
-    () =>
-      (location.state as { startStory?: unknown } | null)?.startStory === true,
-  )
-  const carriesFlag =
-    (location.state as { startStory?: unknown } | null)?.startStory === true
+  const flag = (location.state as { startStory?: unknown } | null)?.startStory
+  const [arrived] = useState(() => flag === story)
+  const carriesFlag = flag === story
 
   useEffect(() => {
     if (!carriesFlag) return

@@ -46,7 +46,7 @@ or jump straight to a screen in the [Pages](#pages) table.
 | `/leagues/:leagueId/matchday/:matchId` | [Match detail](pages/match-detail.md) | Implemented |
 | `/leagues/:leagueId/matchday/:matchId/live` | [Match detail — Live](pages/match-detail.md#live--the-kickbase-log) | Implemented |
 | `/leagues/:leagueId/dritte-halbzeit` | [Dritte Halbzeit](pages/dritte-halbzeit.md) | Implemented — closed matchdays only; swipe between matchdays |
-| `/leagues/:leagueId/dritte-halbzeit` — second card | [Saison-Wrapped](pages/saison-wrapped.md) | Implemented — the season up to the last closed matchday; no route of its own |
+| `/leagues/:leagueId/dritte-halbzeit` — banner on top | [Saison-Wrapped](pages/saison-wrapped.md) | Implemented — matchdays 1–14, 21 Dec 2026 until matchday 15 kicks off, Bundesliga only; no route of its own |
 | `/leagues/:leagueId/vorgluehen` | [Vorglühen](pages/vorgluehen.md) | Implemented — the current matchday only |
 | `/leagues/:leagueId/market` | [Market](pages/market.md) | Implemented |
 | `/leagues/:leagueId/market/managers` | [Market — Manager](pages/market.md#what-the-league-is-selling--manager) | Implemented — only while the league is selling |
@@ -117,8 +117,9 @@ weekend from opposite sides, and a second drawer entry would make two features
 out of one gesture.
 
 The [Saison-Wrapped](pages/saison-wrapped.md) has no route and no entry at
-all: it is the second card on *Dritte Halbzeit*, and its running state is not
-in the URL, so there is nothing to link to.
+all: it is the banner on top of *Dritte Halbzeit*, and its running state is
+not in the URL. The activity feed's release row reaches it with one-shot
+navigation state instead.
 
 Its sale-only twin at `/squad/whatif` is unlisted for the same reason and
 lights *Mannschaft* instead — not by a special case but because it lives
