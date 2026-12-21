@@ -735,6 +735,42 @@ describe('the money cards', () => {
   ]
   const league = season({ days, deals, seasonStart: '2026-07-01T00:00:00Z' })
 
+  it('a starting-squad sale can be a gain and is never a loss', () => {
+    const sale = (playerId: string, price: number, isGranted: boolean) => [
+      deal({
+        managerId: 'm1',
+        playerId,
+        playerName: playerId,
+        price: 5_000_000,
+        at: '2026-08-01T00:00:00Z',
+        ...(isGranted ? { isGranted: true } : {}),
+      }),
+      deal({
+        managerId: 'm1',
+        playerId,
+        playerName: playerId,
+        direction: 'sold',
+        price,
+        at: '2026-09-01T00:00:00Z',
+      }),
+    ]
+    const dealt = season({
+      days: [scores(1, [1, 1, 1, 1])],
+      deals: [
+        ...sale('gekauft-1', 1_000_000, false),
+        ...sale('gekauft-2', 2_000_000, false),
+        ...sale('startkader', 500_000, true),
+        ...sale('startkader-plus', 9_000_000, true),
+        ...sale('gekauft-plus', 8_000_000, false),
+      ],
+    })
+    expect(order(transferverluste(dealt))).toEqual(['gekauft-1', 'gekauft-2'])
+    expect(order(transfergewinne(dealt))).toEqual([
+      'startkader-plus',
+      'gekauft-plus',
+    ])
+  })
+
   it('one gain and one loss are too thin for either card', () => {
     // Alt closes against a purchase from before the season (+2 Mio.), Flop
     // against Anna's (−4 Mio.); the dealt-out Startelf player has no price.

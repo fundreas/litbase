@@ -115,11 +115,18 @@ export const transfergewinne: WrappedBuilder = (input) => {
   )
 }
 
-/** **Größte Transferverluste** — the same, worst deal first. */
+/**
+ * **Größte Transferverluste** — the same, worst deal first.
+ *
+ * **Starting-squad players are left out**, at Andreas's word: their "purchase
+ * price" is the app's reading of a market value, not a fee anybody chose to
+ * pay, and the figures it produced on this card were not ones he could trace.
+ * A loss here is a loss on a real purchase.
+ */
 export const transferverluste: WrappedBuilder = (input) => {
   if (!input.hasDeals) return null
   const entries = closedSales(input)
-    .filter((closed) => closed.profit < 0)
+    .filter((closed) => closed.profit < 0 && closed.purchase.isGranted !== true)
     .map((closed) => saleEntry(input, closed))
     .filter((entry): entry is Entry => entry !== undefined)
     .map((entry) => ({ ...entry, score: -entry.score }))
