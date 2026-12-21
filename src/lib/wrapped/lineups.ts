@@ -1,4 +1,5 @@
 import { perfectEleven } from '@/lib/dritteHalbzeit/helpers'
+import { delta } from '@/lib/format'
 import {
   byScore,
   clubFace,
@@ -730,6 +731,73 @@ export const vereinsbrille: WrappedBuilder = (input) => {
         value: entry.score,
         format: 'points',
         caption: 'Punkte aus einem Club',
+      }),
+    },
+  )
+}
+
+/**
+ * **Das lange Nachspiel** — how many points Kickbase moved in a manager's
+ * eleven **after the final whistle**, over the season: the report's *Das
+ * Nachspiel*, summed over every matchday.
+ *
+ * Scored on the **absolute** correction of each player-day, not the net: a
+ * point taken from one player and a point given to another are two points
+ * moved, not none, and a manager whose corrections happened to cancel over
+ * the season was still corrected. A takeback and re-credit on the *same*
+ * player-day net to nought inside that player-day, so they move nothing and
+ * are not counted as a correction. The net, with its sign, is the line under
+ * the figure.
+ *
+ * Off the `playercenter` breakdowns, which only the eleven is asked for; a
+ * season where none came back has no corrections and drops out.
+ */
+export const langesNachspiel: WrappedBuilder = (input) => {
+  const totals = new Map<
+    string,
+    { moved: number; net: number; count: number }
+  >()
+  for (const { managerId, player } of fieldedDays(input)) {
+    const correction = player.correction ?? 0
+    if (correction === 0) continue
+    const own = totals.get(managerId) ?? { moved: 0, net: 0, count: 0 }
+    own.moved += Math.abs(correction)
+    own.net += correction
+    own.count += 1
+    totals.set(managerId, own)
+  }
+  const entries: Entry[] = []
+  for (const manager of input.managers) {
+    const own = totals.get(manager.id)
+    if (own === undefined) continue
+    entries.push({
+      id: manager.id,
+      face: managerFace(manager),
+      score: own.moved,
+      value: `${pointsLabel(own.moved)} bewegt`,
+      secondary: `netto ${delta(own.net)} · ${counted(own.count, {
+        one: 'Korrektur',
+        many: 'Korrekturen',
+      })}`,
+      isViewer: manager.isViewer,
+    })
+  }
+  return leaderboard(
+    {
+      id: 'langes-nachspiel',
+      emoji: '🧾',
+      title: 'Das lange Nachspiel',
+      kicker: 'Was Kickbase nach Abpfiff an der Startelf korrigiert hat',
+      tone: 'lager',
+      group: 'lineup',
+      note: 'Gutschriften und Abzüge zählen beide. Kickbase korrigiert noch etwa drei Tage nach einem Spieltag.',
+    },
+    entries.sort(byScore()),
+    {
+      figure: (entry) => ({
+        value: entry.score,
+        format: 'points',
+        caption: 'Punkte nach Abpfiff bewegt',
       }),
     },
   )

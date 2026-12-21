@@ -81,7 +81,7 @@ import type {
  * | one pointcast ranking file per matchday | `X` | minutes played, positions |
  * | one pointcast [events file](./usePointcastEvents.ts) per matchday | `X` | the event counts, who played |
  * | one `teamcenter` per manager per matchday they were in the league | ≤ `M·X` | squads, elevens, points per player |
- * | one `playercenter` per **fielded** player — **only on a matchday without an events file** | ≈ `11·M` per such matchday | the same counts, the slow way |
+ * | one `playercenter` per **fielded** player per matchday | ≈ `11·M·X` | what Kickbase corrected after the whistle; on a matchday without an events file, the counts as well |
  * | one transfer log per manager, paged | ≥ `2·M` | every deal with its fee |
  * | one market-value series per player **bought** this season, or sold out of a starting squad | one per player | the value on the day of a purchase, or on the day he was dealt out |
  * | one transfer history per manager who sold a starting-squad player | ≤ `M` | the day the squad was dealt out |
@@ -99,9 +99,22 @@ import type {
  *
  * The counts are the same for every league, so pointcast fetches them once a
  * night and publishes one file per finished matchday. **A matchday with a
- * file costs one request**; `playercenter` is asked only for a matchday
- * without one — played today and not yet through the nightly run, or a
- * competition pointcast does not cover.
+ * file costs one request** for its counts; `playercenter` supplies them only
+ * for a matchday without one — played today and not yet through the nightly
+ * run, or a competition pointcast does not cover.
+ *
+ * ## Why `playercenter` is asked anyway
+ *
+ * The events files carry counts per event type and no `att`, so they cannot
+ * tell what Kickbase decided **after the final whistle**. Since 2026-12-21
+ * the season has a card about exactly that (*Das lange Nachspiel*), so every
+ * fielded player-day is asked of `playercenter` after all — about
+ * `11·M·X` requests, fifteen hundred for a ten-manager league by matchday
+ * fourteen, which Andreas accepted. They are paced to fifteen a second
+ * (`BREAKDOWNS_PER_SECOND`) — under two minutes for those fifteen hundred —
+ * queue behind the shared limiter, and share the report's keys, so a matchday whose report was opened costs
+ * nothing. The counts and minutes still come off the files where there are
+ * any; off a breakdown only the correction is read.
  *
  * Minutes come off the pointcast ranking files, which carry Kickbase's own
  * figure for the top hundred of every position — everybody who played, in
@@ -125,6 +138,17 @@ export interface SeasonWrappedData {
  * two.
  */
 const PRESEASON_DAYS = 60
+
+/**
+ * **How fast the breakdown stage may ask Kickbase**, in requests a second.
+ * Cloudflare blocks for sixty seconds after 1,200 in a rolling minute, and
+ * the limiter of six alone runs at about 130 a second — so fifteen hundred
+ * breakdowns would hit the wall at twelve hundred and lose the rest. Fifteen
+ * a second was probed for two and a half minutes without a `429`
+ * ([the rate limit](../../../docs/api/README.md)), and leaves room for the
+ * other stages running beside it.
+ */
+const BREAKDOWNS_PER_SECOND = 15
 
 /** A manager on a matchday is only there once the standings scored them. */
 function isPresent(user: RankingUser | undefined): user is RankingUser {
@@ -249,8 +273,9 @@ export function useSeasonWrappedData({
     membership !== undefined && squadQueries.every((query) => !query.isPending)
 
   /**
-   * Every fielded player-day **no events file answers**, as
-   * `[playerId, day]` — the only ones still asked of Kickbase one by one.
+   * **Every fielded player-day**, as `[playerId, day]` — each one asked of
+   * Kickbase for its after-whistle correction, and for its counts where no
+   * events file has them.
    */
   const fieldedPairs = useMemo(() => {
     if (!squadsReady || !eventFilesSettled || membership === undefined) {
@@ -259,12 +284,6 @@ export function useSeasonWrappedData({
     const pairs: Array<{ playerId: string; day: number }> = []
     const seen = new Set<string>()
     for (const { day, managerId } of membership.present) {
-      if (
-        competitionId !== undefined &&
-        queryClient.getQueryData(qk.pointcastEvents(competitionId, day)) != null
-      ) {
-        continue
-      }
       const data = queryClient.getQueryData<TeamcenterResponse>(
         qk.matchdaySquad(league, managerId, day),
       )
@@ -277,14 +296,7 @@ export function useSeasonWrappedData({
       }
     }
     return pairs
-  }, [
-    squadsReady,
-    eventFilesSettled,
-    membership,
-    queryClient,
-    league,
-    competitionId,
-  ])
+  }, [squadsReady, eventFilesSettled, membership, queryClient, league])
 
   /* --------------------------------------------------------- the breakdowns */
 
@@ -292,9 +304,8 @@ export function useSeasonWrappedData({
    * **One query over the entries, not an observer each.**
    *
    * Every other stage is a `useQueries` list, as in the report. This one is
-   * `11·M` long per matchday without an events file — fifteen hundred in a
-   * ten-manager league by matchday fourteen if pointcast is down altogether,
-   * usually none or one matchday's worth — and a list that long re-renders
+   * `11·M` long per matchday — fifteen hundred in a ten-manager league by
+   * matchday fourteen — and a list that long re-renders
    * the page once per answer and re-reads every observer each time, which is
    * quadratic. So the stage is a
    * single query whose function walks the pairs through `fetchQuery`, under
@@ -310,7 +321,7 @@ export function useSeasonWrappedData({
       'seasonWrapped',
       upToDay ?? 0,
       'breakdowns',
-      // Which matchdays still need it is part of what was fetched.
+      // How many player-days were asked is part of what was fetched.
       fieldedPairs.length,
     ],
     enabled: on && squadsReady && eventFilesSettled,
@@ -319,6 +330,17 @@ export function useSeasonWrappedData({
     queryFn: async () => {
       let done = 0
       let lastTick = 0
+      // Only a request that goes out waits its turn: a breakdown already in
+      // the cache never reaches its queryFn.
+      let nextSlot = 0
+      const paced = async () => {
+        const now = Date.now()
+        const at = Math.max(now, nextSlot)
+        nextSlot = at + 1000 / BREAKDOWNS_PER_SECOND
+        if (at > now) {
+          await new Promise((resolve) => setTimeout(resolve, at - now))
+        }
+      }
       await Promise.all(
         fieldedPairs.map(({ playerId, day }) =>
           queryClient
@@ -328,13 +350,17 @@ export function useSeasonWrappedData({
               // A dead breakdown costs that player-day its counts, never the
               // story.
               retry: false,
-              queryFn: () =>
-                limiter.run(() =>
+              // Paced before the limiter, so a wait holds no slot the report
+              // could use.
+              queryFn: async () => {
+                await paced()
+                return limiter.run(() =>
                   get<PlayerCenterResponse>(
                     endpoints.leagues.playerCenter(league, playerId),
                     { params: { dayNumber: day } },
                   ),
-                ),
+                )
+              },
             })
             .catch(() => undefined)
             .finally(() => {
@@ -504,14 +530,15 @@ export function useSeasonWrappedData({
     (query) => query.isEnabled && query.isPending,
   ).length
 
-  /* Which breakdowns are needed is not known until the squads and the events
-     files land. Until then they are counted at an estimate — one matchday
-     without a file, eleven per manager — so the bar does not reach 100 %
-     and then find more to do. */
+  /* Which breakdowns are needed is not known until the squads land. Until
+     then they are counted at an estimate — eleven per manager per matchday
+     they were in the league, or eight managers before the standings say —
+     so the bar does not reach 100 % and then find more to do. A player two
+     managers fielded is asked once, so the estimate only ever errs high. */
   const breakdownTotal =
     squadsReady && eventFilesSettled
       ? fieldedPairs.length
-      : (membership?.managerIds.length ?? 8) * 11
+      : (membership?.present.length ?? days.length * 8) * 11
   const breakdownDone =
     breakdowns.isSuccess || breakdowns.isError
       ? breakdownTotal
@@ -641,7 +668,10 @@ export interface AssembleWrappedArgs {
   squad: (managerId: string, day: number) => TeamcenterResponse | undefined
   /** The matchday's pointcast events file, where there is one. */
   events: (day: number) => PointcastMatchdayEvents | undefined
-  /** `playercenter`, asked only for a matchday without an events file. */
+  /**
+   * `playercenter`, asked for every fielded player-day: the correction after
+   * the whistle always, the counts only where there is no events file.
+   */
   breakdown: (playerId: string, day: number) => PlayerCenterResponse | undefined
   file: (day: number) => PointcastRanking | undefined
   transferLog: (managerId: string) => ManagerTransfersResponse | undefined
@@ -861,6 +891,13 @@ export function assembleWrapped(args: AssembleWrappedArgs): WrappedInput {
     }
     if (!wasFielded) return player
 
+    const raw = args.breakdown(wire.i, day)
+    const correction =
+      raw === undefined
+        ? undefined
+        : toPlayerMatchBreakdown(raw, args.eventNames).correction
+    if (correction !== undefined) player.correction = correction.points
+
     const fileMinutes = minutesByDay.get(day)?.get(wire.i)
     const events = args.events(day)
     if (events !== undefined) {
@@ -885,7 +922,6 @@ export function assembleWrapped(args: AssembleWrappedArgs): WrappedInput {
       return player
     }
 
-    const raw = args.breakdown(wire.i, day)
     if (raw !== undefined) {
       player.hasBreakdown = true
       const counts: Partial<Record<EventCategory, number>> = {}

@@ -56,6 +56,13 @@ export interface WrappedPlayer {
   hasBreakdown: boolean
   /** His club used him — started or came on. */
   didPlay: boolean
+  /**
+   * **What Kickbase added or took away after the final whistle**, net — the
+   * `att: 3` entries of his `playercenter` breakdown, summed. Fielded players
+   * only. Absent where there was none, or no breakdown; `0` where they
+   * cancelled each other out.
+   */
+  correction?: number
 }
 
 /** One manager's matchday — only for a manager who had a squad that day. */

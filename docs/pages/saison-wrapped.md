@@ -129,15 +129,16 @@ the squad itself.
 | 14 | **Das Rotationsprinzip** 🔄 | Eingesetzte Spieler | managers | Different players fielded | fewer than two managers |
 | 15 | **Liegen gelassen** 🪑 | Punkte auf der Bank | managers | Per matchday the best legal eleven of the squad ([`perfectEleven`](../../src/lib/dritteHalbzeit/helpers.ts), all ten formations) minus `mdp`, summed. A matchday with a scorer of unknown position is skipped for that manager, and the note counts them | fewer than two managers left anything |
 | 16 | **Die Eierlieferanten** 🥚 | Nullnummern | managers | Fielded players who scored nought or fewer, or whom their club never used — [`isNullnummer`](../../src/lib/dritteHalbzeit/helpers.ts) and the *Tribünengast* rule together. The note names the single worst pick of the season | fewer than two managers |
-| 17 | **Die Lieblingsvereine der Liga** ❤️ | — | clubs | Points the club's players earned in the league's elevens; each names the manager it paid most | fewer than three clubs |
-| 18 | **Die Vereinsbrille** 👓 | — | manager + club | Per manager the one club that paid them most, and its share of their points | fewer than two managers |
-| 19–26 | **Torfabrik** ⚽️ · **Vorlagengeber** 🎯 · **Holzfäller-Saison** 🪓 · **Kartensammler** 🟨 · **Elfmetertöter** 🧤 · **Passmaschinen** 🪄 · **Aluminium-Abo** 🪵 · **Chancentod** 🙈 | one card per stat | managers | Counted over the fielded players' breakdowns; each row names its manager's top contributor (*Karten*: the split by colour, drawn as card marks) | no breakdowns came back, or fewer than two managers had any — **one** for the two rare ones, saved penalties and the woodwork |
-| 27 | **Die Börsenhaie** 🤑 | Größte Transfergewinne | deals | Realised profit: a sale against **that manager's** last purchase of the player Under the player's name, beside the manager's: *vor Spieltag N*, the first matchday to kick off after the **sale** | transfer logs missing, or fewer than two profitable sales |
-| 28 | **Teuer gekauft, billig vertickt** 📉 | Größte Transferverluste | deals | The same, worst first — **without starting-squad players** (since 2026-12-21, Andreas): their stand-in price is a market value nobody paid, so a loss here is a loss on a real purchase. *Börsenhaie* still counts them | as above, for losses |
-| 29 | **Koste es, was es wolle** 🧾 | Größte Überzahlungen | purchases | Fee minus the market value on the purchase date ([`marketValueAt`](../../src/api/models.ts), the value in force at that moment) Under the player's name, beside the manager's: *vor Spieltag N*, the first matchday to kick off after the purchase — before the last matchday everybody spends what is left, so the week a fee was paid in says how to read it | fewer than two purchases above value |
-| 30 | **Die teuersten Flops** 💸 | Teuerste Flops | purchases | Euros per point the player then scored **in the buyer's eleven**, from the purchase to the buyer's next sale of him or the cutoff. Fees from 3 Mio. €. A purchase that returned no points is priced as if it had returned one, so its whole fee is its price per point and the dearest blank leads. A purchase the buyer **still holds** needs three matchdays behind it — one week on a bench is not a verdict; one sold again is judged whatever its length. Every manager who fielded him this season is named, the buyer first | fewer than two purchases held over a matchday |
-| 31 | **Die Schnäppchen** 🏷️ | Schnäppchen des Halbjahrs | purchases | Points per million paid, same window; fees from 0,5 Mio. € | fewer than two purchases scored |
-| 32 | **Der Wanderpokal** 🏆 | Wanderhure | players | Different managers who held him on a matchday or bought him this season, in the order they had him | fewer than two players had two owners |
+| 17 | **Das lange Nachspiel** 🧾 | Nachträgliche Korrekturen | managers | What Kickbase credited or took off the fielded players **after the final whistle** (the `att: 3` entries of each `playercenter` breakdown, via [`toPlayerMatchBreakdown`](../../src/api/hooks/usePlayerMatchEvents.ts)) — the report's *Das Nachspiel*, over the season. Ranked by the **absolute** correction per player-day, summed, so a credit and a deduction never cancel across players or matchdays; *86 Pkt bewegt*. The line under it is the net with its sign and the corrected player-days, *netto +12 · 23 Korrekturen*. A takeback and re-credit on the same player-day net to nought and count as nothing. The note says Kickbase keeps correcting for about three days | no breakdown came back, or fewer than two managers had a correction |
+| 18 | **Die Lieblingsvereine der Liga** ❤️ | — | clubs | Points the club's players earned in the league's elevens; each names the manager it paid most | fewer than three clubs |
+| 19 | **Die Vereinsbrille** 👓 | — | manager + club | Per manager the one club that paid them most, and its share of their points | fewer than two managers |
+| 20–27 | **Torfabrik** ⚽️ · **Vorlagengeber** 🎯 · **Holzfäller-Saison** 🪓 · **Kartensammler** 🟨 · **Elfmetertöter** 🧤 · **Passmaschinen** 🪄 · **Aluminium-Abo** 🪵 · **Chancentod** 🙈 | one card per stat | managers | Counted over the fielded players' breakdowns; each row names its manager's top contributor (*Karten*: the split by colour, drawn as card marks) | no breakdowns came back, or fewer than two managers had any — **one** for the two rare ones, saved penalties and the woodwork |
+| 28 | **Die Börsenhaie** 🤑 | Größte Transfergewinne | deals | Realised profit: a sale against **that manager's** last purchase of the player Under the player's name, beside the manager's: *vor Spieltag N*, the first matchday to kick off after the **sale** | transfer logs missing, or fewer than two profitable sales |
+| 29 | **Teuer gekauft, billig vertickt** 📉 | Größte Transferverluste | deals | The same, worst first — **without starting-squad players** (since 2026-12-21, Andreas): their stand-in price is a market value nobody paid, so a loss here is a loss on a real purchase. *Börsenhaie* still counts them | as above, for losses |
+| 30 | **Koste es, was es wolle** 🧾 | Größte Überzahlungen | purchases | Fee minus the market value on the purchase date ([`marketValueAt`](../../src/api/models.ts), the value in force at that moment) Under the player's name, beside the manager's: *vor Spieltag N*, the first matchday to kick off after the purchase — before the last matchday everybody spends what is left, so the week a fee was paid in says how to read it | fewer than two purchases above value |
+| 31 | **Die teuersten Flops** 💸 | Teuerste Flops | purchases | Euros per point the player then scored **in the buyer's eleven**, from the purchase to the buyer's next sale of him or the cutoff. Fees from 3 Mio. €. A purchase that returned no points is priced as if it had returned one, so its whole fee is its price per point and the dearest blank leads. A purchase the buyer **still holds** needs three matchdays behind it — one week on a bench is not a verdict; one sold again is judged whatever its length. Every manager who fielded him this season is named, the buyer first | fewer than two purchases held over a matchday |
+| 32 | **Die Schnäppchen** 🏷️ | Schnäppchen des Halbjahrs | purchases | Points per million paid, same window; fees from 0,5 Mio. € | fewer than two purchases scored |
+| 33 | **Der Wanderpokal** 🏆 | Wanderhure | players | Different managers who held him on a matchday or bought him this season, in the order they had him | fewer than two players had two owners |
 
 ### Where the catalogue has no clean match
 
@@ -210,14 +211,17 @@ For `X` matchdays and `M` managers, all `GET`, all read-only, through the same
 | 3 | pointcast [`/v1/events/matchday/N.json`](../pointcast.md#match-events) | `X` | the event counts, who played |
 | 4 | `/v4/leagues/{l}/users/{u}/teamcenter?dayNumber=N` — only where row 1 placed the manager | ≤ `M·X` | squads, elevens, points per player |
 | 5 | `/v4/leagues/{l}/playercenter/{p}?dayNumber=N` — fielded players, **only on a matchday row 3 had no file for** | ≈ `11·M` per such matchday | the same counts, the slow way |
-| 6 | `/v4/leagues/{l}/managers/{u}/transfer?start=…`, paged until empty | ≥ `2·M` | every deal with its fee |
-| 7 | `/v4/leagues/{l}/players/{p}/marketvalue/365` — each player **bought** this season, once | one per player | the value on the purchase date |
-| 8 | `/v4/leagues/{l}/managers/{u}/squad` | `M` | positions the pointcast files missed |
-| 9 | `/v4/live/eventtypes`, `/v4/competitions/1/table` | cached | names, crests |
+| 6 | `/v4/leagues/{l}/playercenter/{p}?dayNumber=N` — **every** fielded player on **every** matchday; on a matchday without a file these are row 5's requests, asked once | ≈ `11·M·X` | the correction after the final whistle, for *Das lange Nachspiel* |
+| 7 | `/v4/leagues/{l}/managers/{u}/transfer?start=…`, paged until empty | ≥ `2·M` | every deal with its fee |
+| 8 | `/v4/leagues/{l}/players/{p}/marketvalue/365` — each player **bought** this season, once | one per player | the value on the purchase date |
+| 9 | `/v4/leagues/{l}/managers/{u}/squad` | `M` | positions the pointcast files missed |
+| 10 | `/v4/live/eventtypes`, `/v4/competitions/1/table` | cached | names, crests |
 
-**A ten-manager league at matchday 14 is roughly 350 requests to Kickbase**:
-14 + 140 + ≈ 20 + ≈ 150 (purchases vary) + 10, plus 28 static files from
-pointcast. Every entry is under the app's existing query key with `FOREVER`
+**A ten-manager league at matchday 14 is roughly 1,900 requests to
+Kickbase**: 14 + 140 + ≈ 1,540 + ≈ 20 + ≈ 150 (purchases vary) + 10, plus 28
+static files from pointcast. Without row 6 it was about 350.
+
+Every entry is under the app's existing query key with `FOREVER`
 caching for closed matchdays, so a second wrapped is instant.
 
 ### The event counts come from pointcast, not from Kickbase
@@ -240,12 +244,12 @@ The counts are the same for every league. So the nightly pointcast run fetches
 each finished matchday once and publishes it as
 [one file](../pointcast.md#match-events), and the wrapped reads `X` files.
 
-**`playercenter` is the fallback, per matchday.** A matchday whose file is a
-404 — played today, not yet through tonight's run — or whose fetch failed, or
-any matchday of a competition pointcast does not cover, is still asked of
-Kickbase one fielded player at a time: ≈ `11·M` requests, the cost of one
-matchday report. Only if pointcast is unreachable altogether does the old
-count come back. **The bench is never broken down** either way.
+**`playercenter` is the fallback for the counts, per matchday.** A matchday
+whose file is a 404 — played today, not yet through tonight's run — or whose
+fetch failed, or any matchday of a competition pointcast does not cover, has
+its counts read off the breakdowns of its fielded players instead. Those
+breakdowns are fetched for every matchday anyway, for the correction (below).
+**The bench is never broken down** either way.
 
 A player missing from a matchday's file was not on the pitch: no counts, no
 minutes, and he is one of the *nicht eingesetzt*.
@@ -257,9 +261,36 @@ event minutes, up to a few short — and on the fallback road the breakdown's
 substitution entries: a starter is on until he went off or until 90, a
 substitute from the minute he came on.
 
-**The fallback stage is one query, not an observer per entry.** Every other
-stage is a `useQueries` list, as in the report. This one can be fifteen
-hundred long, which would re-render the page once per answer and re-read every
+### The correction after the whistle still needs `playercenter`
+
+The events files carry counts per event type and **no `att`**, so they cannot
+say which entries Kickbase decided after the final whistle. *Das lange
+Nachspiel* needs exactly that, so since 2026-12-21 the breakdown stage asks
+`playercenter` for **every fielded player-day**, not only for the matchdays
+without a file (row 6): ≈ `11·M·X`, about 1,540 for ten managers at
+matchday 14 — the very cost the files were brought in to avoid, accepted by
+Andreas for this card.
+
+**The stage is paced to fifteen requests a second** (`BREAKDOWNS_PER_SECOND`),
+before the limiter. The limiter of six alone runs at about 130 a second, and
+Cloudflare blocks for sixty seconds after 1,200 in a rolling minute
+([measured](../api/README.md#the-rate-limit-1200-requests-a-minute-then-60-seconds-out)):
+fifteen hundred unpaced breakdowns would lose everything after the twelve
+hundredth. Fifteen a second was probed for two and a half minutes without a
+`429`, and leaves room for the other stages beside it; the cost is time —
+about 1 min 45 s for a ten-manager season the first time. A breakdown already
+in the cache is not paced.
+
+Nothing else moves: **the counts and minutes still come off the pointcast
+files** wherever there is one, and off a breakdown only the correction is read
+(`WrappedPlayer.correction`, the net of the `att: 3` entries; absent where
+there were none or no breakdown came back). The requests sit under the
+report's `playercenter` keys, so a matchday whose report was opened this
+session costs nothing, and the bench is still never asked.
+
+**The breakdown stage is one query, not an observer per entry.** Every other
+stage is a `useQueries` list, as in the report. This one is fifteen hundred
+long, which would re-render the page once per answer and re-read every
 observer each time; so it is a single query whose function walks the pairs
 through `queryClient.fetchQuery` under the report's keys and options, and
 ticks the progress bar at most four times a second.
@@ -359,6 +390,9 @@ pre-season deals.
   `sp`/`mdp` and `tv: 0`*). If a late joiner turns out to carry `sp: 0`
   instead of none, they will be counted present with an empty squad — which
   the squad check then still treats as an absence.
+- **Das lange Nachspiel** has only been run against the fixtures, not a real
+  season: neither how many player-days Kickbase corrects nor how long the
+  paced breakdown stage takes on a phone has been seen.
 - **The request count** is arithmetic, not a measurement. The events files
   were read live on 2026-12-16 (matchdays 1–13, every `eti` in them resolves
   in the catalogue); the wrapped itself has not been run over them in a

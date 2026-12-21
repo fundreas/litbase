@@ -217,12 +217,23 @@ describe('assembleWrapped', () => {
     expect(own?.bench[0]?.minutes).toBeUndefined()
   })
 
-  it('reads a matchday off its events file and asks no breakdown for it', () => {
+  it('reads a matchday off its events file, and only the correction off the breakdown', () => {
     const fromFile = assembleWrapped(
       args({
-        breakdown: () => {
-          throw new Error('a matchday with an events file needs no breakdown')
-        },
+        // Counted twice over if the breakdown's actions leaked into the counts.
+        breakdown: (playerId, day) =>
+          playerId === 'p1' && day === 2
+            ? ({
+                i: 'p1',
+                n: 'Kane',
+                events: [
+                  { eti: 1, p: 30, mt: 10, ei: '1' },
+                  { eti: 1, p: 30, mt: 50, ei: '2' },
+                  { eti: 2, p: -5, mt: 60, ei: '3', att: 3 },
+                  { eti: 2, p: -3, mt: 70, ei: '4', att: 3 },
+                ],
+              } as PlayerCenterResponse)
+            : undefined,
         events: (day) =>
           day === 2
             ? {
@@ -254,6 +265,10 @@ describe('assembleWrapped', () => {
     const own = fromFile.days[0]?.squads.get('a')
     expect(own?.fielded[0]?.counts).toEqual({ goal: 2, foul: 3 })
     expect(own?.fielded[0]?.minutes).toBe(88)
+    // What Kickbase decided after the whistle, net.
+    expect(own?.fielded[0]?.correction).toBe(-8)
+    // No breakdown, or none after the whistle: no correction at all.
+    expect(own?.fielded[1]?.correction).toBeUndefined()
     expect(own?.fielded[0]?.didPlay).toBe(true)
     // Not in the file: he was not on the pitch.
     expect(own?.fielded[1]?.hasBreakdown).toBe(true)

@@ -17,6 +17,7 @@ import {
   amLaengstenGehalten,
   dauerbrenner,
   eingesetzteSpieler,
+  langesNachspiel,
   lieblingsspielerEinsaetze,
   lieblingsspielerPunkte,
   lieblingsvereine,
@@ -595,6 +596,79 @@ describe('the lineup cards', () => {
     expect(
       lieblingsvereine(
         season({ days: [day(1, { m1: squad([player({ points: 9 })]) })] }),
+      ),
+    ).toBeNull()
+  })
+
+  it('Das lange Nachspiel ranks by points moved, not by the net', () => {
+    const page = langesNachspiel(
+      season({
+        days: [
+          day(1, {
+            // +6 and −6 net to nought, but twelve points were moved.
+            m1: squad([
+              player({ correction: 6 }),
+              player({ correction: -6 }),
+              player({ correction: 0 }),
+            ]),
+            m2: squad([player({ correction: 4 })]),
+            m3: squad([player()]),
+          }),
+          day(2, {
+            m1: squad([player({ correction: -2 })]),
+            m2: squad([player({ correction: 5 })]),
+          }),
+        ],
+      }),
+    )
+    expect(order(page)).toEqual(['Anna', 'Bernd'])
+    expect(page?.leader.figure.value).toBe(14)
+    expect(page?.leader.value).toBe('14 Pkt bewegt')
+    expect(page?.leader.secondary).toBe('netto -2 · 3 Korrekturen')
+    expect(page?.rows[0]?.value).toBe('9 Pkt bewegt')
+    expect(page?.rows[0]?.secondary).toBe('netto +9 · 2 Korrekturen')
+  })
+
+  it('Das lange Nachspiel counts the eleven only, and a cancelled correction as nothing', () => {
+    const page = langesNachspiel(
+      season({
+        days: [
+          day(1, {
+            m1: squad(
+              [player({ correction: 3 })],
+              // The bench does not count, however much it was corrected.
+              [player({ correction: 50 })],
+            ),
+            // Taken back and given again on the same player-day: net nought.
+            m2: squad([player({ correction: 0 }), player({ correction: 1 })]),
+          }),
+        ],
+      }),
+    )
+    expect(order(page)).toEqual(['Anna', 'Bernd'])
+    expect(page?.leader.figure.value).toBe(3)
+    expect(page?.rows[0]?.secondary).toBe('netto +1 · 1 Korrektur')
+  })
+
+  it('Das lange Nachspiel drops out without two corrected managers', () => {
+    // No breakdown came back: nobody has a correction.
+    expect(
+      langesNachspiel(
+        season({ days: [day(1, { m1: fullSquad(), m2: fullSquad() })] }),
+      ),
+    ).toBeNull()
+    // One corrected manager — Bernd's cancelled, Carla's was on the bench.
+    expect(
+      langesNachspiel(
+        season({
+          days: [
+            day(1, {
+              m1: squad([player({ correction: 7 })]),
+              m2: squad([player({ correction: 0 })]),
+              m3: squad([player()], [player({ correction: 9 })]),
+            }),
+          ],
+        }),
       ),
     ).toBeNull()
   })
