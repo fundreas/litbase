@@ -35,7 +35,14 @@ export type PageTone = 'grass' | 'night' | 'lager' | 'rust'
 
 /** How a figure is spelled out. */
 export type FigureFormat =
-  'points' | 'money' | 'moneyDelta' | 'plain' | 'placement' | 'signed'
+  | 'points'
+  | 'money'
+  | 'moneyDelta'
+  | 'plain'
+  | 'placement'
+  | 'signed'
+  /** A ratio, to two places: `1,07`. */
+  | 'decimal'
 
 /** The one big number a page is built around. */
 export interface Figure {

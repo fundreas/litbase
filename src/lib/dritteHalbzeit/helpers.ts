@@ -641,3 +641,33 @@ export function lineupChangesOf(
   for (const playerId of before) if (!nowIds.has(playerId)) out += 1
   return { changes: Math.max(inn.length, out), inn, out }
 }
+
+/**
+ * **How long a fielded player was on the pitch**, as closely as the structural
+ * entries allow: a starter who was not substituted played ninety, one who went
+ * off played up to his exit, one who came on played the rest, and a man his
+ * club never used played none.
+ *
+ * It is an approximation — added time is not on the wire — and the page says
+ * *grob gerechnet* for exactly that reason. A silly table is allowed to be
+ * approximate; it is not allowed to pretend not to be.
+ */
+const FULL_MATCH = 90
+
+export function minutesOf(player: ReportPlayer): number {
+  if (!player.didPlay) return 0
+  if (player.cameOnAsSub) {
+    return Math.max(0, FULL_MATCH - (player.leftAtMinute ?? 0))
+  }
+  return Math.min(FULL_MATCH, player.leftAtMinute ?? FULL_MATCH)
+}
+
+/**
+ * **His minutes, as well as they are known** — Kickbase's own figure where
+ * the ranking file listed him, the estimate off his breakdown otherwise, and
+ * `undefined` where neither answered: an unknown is not a nought.
+ */
+export function minutesPlayed(player: ReportPlayer): number | undefined {
+  if (player.minutes !== undefined) return player.minutes
+  return player.hasBreakdown ? minutesOf(player) : undefined
+}

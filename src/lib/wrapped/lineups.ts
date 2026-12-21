@@ -315,6 +315,62 @@ export const spielminuten: WrappedBuilder = (input) => {
   )
 }
 
+/**
+ * **Punkte je Minute** — what a manager's elevens scored, divided by the
+ * minutes those same players actually spent on the pitch.
+ *
+ * Only a player-day whose minutes are known counts, on both sides of the
+ * division: points without their minutes would flatter the figure.
+ */
+export const punkteProMinute: WrappedBuilder = (input) => {
+  const totals = new Map<string, { points: number; minutes: number }>()
+  for (const { managerId, player } of fieldedDays(input)) {
+    if (player.minutes === undefined) continue
+    const own = totals.get(managerId) ?? { points: 0, minutes: 0 }
+    own.points += player.points
+    own.minutes += player.minutes
+    totals.set(managerId, own)
+  }
+  const entries: Entry[] = []
+  for (const manager of input.managers) {
+    const own = totals.get(manager.id)
+    if (own === undefined || own.minutes <= 0) continue
+    // Ranked on what the row shows, so two managers level to the second
+    // place share a place.
+    const ratio = Math.round((own.points / own.minutes) * 100) / 100
+    entries.push({
+      id: manager.id,
+      face: managerFace(manager),
+      score: ratio,
+      value: `${ratio.toLocaleString('de-DE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} Pkt/Min.`,
+      secondary: `${pointsLabel(own.points)} in ${own.minutes.toLocaleString('de-DE')} Min.`,
+      isViewer: manager.isViewer,
+    })
+  }
+  return leaderboard(
+    {
+      id: 'punkte-pro-minute',
+      emoji: '⚡️',
+      title: 'Die Effizienzmaschine',
+      kicker: 'Punkte je gespielter Minute',
+      tone: 'night',
+      group: 'lineup',
+      note: 'Punkte der Startelf, geteilt durch die Minuten, die sie wirklich auf dem Platz stand.',
+    },
+    entries.sort(byScore()),
+    {
+      figure: (entry) => ({
+        value: entry.score,
+        format: 'decimal',
+        caption: 'Punkte je Spielminute',
+      }),
+    },
+  )
+}
+
 /** **Eingesetzte Spieler** — how many different players each manager fielded. */
 export const eingesetzteSpieler: WrappedBuilder = (input) => {
   const used = new Map<string, { players: Set<string>; days: Set<number> }>()

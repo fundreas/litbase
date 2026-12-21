@@ -8,6 +8,7 @@ import {
   lieblingsvereine,
   nullnummern,
   punkteAufDerBank,
+  punkteProMinute,
   spielminuten,
   vereinsbrille,
 } from '@/lib/wrapped/lineups'
@@ -21,6 +22,7 @@ import {
 } from '@/lib/wrapped/money'
 import {
   fahrstuhl,
+  knappsteDuelle,
   niederlagenserie,
   roteLaterne,
   siegesserie,
@@ -43,11 +45,13 @@ export const WRAPPED_BUILDERS: readonly WrappedBuilder[] = [
   fahrstuhl,
   siegesserie,
   niederlagenserie,
+  knappsteDuelle,
   dauerbrenner,
   lieblingsspielerEinsaetze,
   lieblingsspielerPunkte,
   amLaengstenGehalten,
   spielminuten,
+  punkteProMinute,
   eingesetzteSpieler,
   punkteAufDerBank,
   nullnummern,

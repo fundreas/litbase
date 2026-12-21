@@ -22,6 +22,7 @@ import {
   lieblingsvereine,
   nullnummern,
   punkteAufDerBank,
+  punkteProMinute,
   spielminuten,
   vereinsbrille,
 } from '@/lib/wrapped/lineups'
@@ -35,6 +36,7 @@ import {
 } from '@/lib/wrapped/money'
 import {
   fahrstuhl,
+  knappsteDuelle,
   niederlagenserie,
   roteLaterne,
   siegesserie,
@@ -284,6 +286,52 @@ describe('the streaks', () => {
     expect(order(siegesserie(duels))).toEqual(['Bernd', 'Carla'])
   })
 
+  it('the closest duels: five at most, smallest margin first, a draw on top', () => {
+    const pairing = (
+      number: number,
+      points: [number, number, number, number],
+    ) =>
+      day(
+        number,
+        {},
+        {
+          table: (['m2', 'm1', 'm4', 'm3'] as const).map(
+            (opponentId, index) => ({
+              managerId: `m${String(index + 1)}`,
+              seasonPoints: 0,
+              points: points[index] ?? 0,
+              opponentId,
+            }),
+          ),
+        },
+      )
+    const duels = season({
+      isDuelMode: true,
+      days: [
+        pairing(1, [100, 130, 500, 498]),
+        pairing(2, [200, 200, 300, 250]),
+        pairing(3, [90, 100, 400, 100]),
+      ],
+    })
+    const page = knappsteDuelle(duels)
+    // Six duels were played; the 300-point rout is the one left out.
+    expect(1 + (page?.rows.length ?? 0)).toBe(5)
+    expect(page?.leader.value).toBe('Unentschieden')
+    expect(page?.leader.figure.value).toBe(0)
+    expect(page?.leader.isViewer).toBe(true)
+    expect(page?.rows[0]?.face).toMatchObject({
+      name: 'Carla',
+      sub: 'gegen Dieter',
+    })
+    expect(page?.rows[0]?.value).toBe('2 Pkt')
+    expect(page?.rows[0]?.secondary).toBe('Spieltag 1 · 500 : 498')
+    // Anna lost by ten and is still marked: it is her duel.
+    expect(page?.rows[1]).toMatchObject({ value: '10 Pkt', isViewer: true })
+    expect(page?.rows[1]?.face.name).toBe('Bernd')
+    expect(ranks(page)).toEqual([1, 2, 3, 4, 5])
+    expect(knappsteDuelle({ ...duels, isDuelMode: false })).toBeNull()
+  })
+
   it('a classic league reads the cellar for losing runs, from six managers', () => {
     const six = [100, 90, 80, 70, 60, 10]
     const managers = Array.from({ length: 6 }, (_, index) => ({
@@ -385,6 +433,30 @@ describe('the lineup cards', () => {
     const page = spielminuten(timed)
     expect(order(page)).toEqual(['Anna', 'Bernd'])
     expect(page?.leader.figure.value).toBe(135)
+  })
+
+  it('Punkte je Minute divides the points by the minutes really played', () => {
+    expect(punkteProMinute(league)).toBeNull()
+    const timed = season({
+      days: [
+        day(1, {
+          m1: squad([
+            player({ points: 90, minutes: 90 }),
+            player({ points: 0, minutes: 90 }),
+            // No minutes known: neither his points nor a guess count.
+            player({ points: 500 }),
+          ]),
+          m2: squad([player({ points: 120, minutes: 60 })]),
+          m3: squad([player({ points: 0, minutes: 0 })]),
+        }),
+        day(2, { m1: squad([player({ points: 45, minutes: 90 })]) }),
+      ],
+    })
+    const page = punkteProMinute(timed)
+    expect(order(page)).toEqual(['Bernd', 'Anna'])
+    expect(page?.leader.figure).toMatchObject({ value: 2, format: 'decimal' })
+    expect(page?.rows[0]?.value).toBe('0,50 Pkt/Min.')
+    expect(page?.rows[0]?.secondary).toBe('135 Pkt in 270 Min.')
   })
 
   it('Eingesetzte Spieler counts distinct players', () => {

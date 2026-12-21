@@ -94,6 +94,13 @@ export interface ReportPlayer {
   /** The minute he left the pitch — substituted off, or sent off. */
   leftAtMinute?: number
   /**
+   * Minutes on the pitch **as Kickbase counted them**, off the pointcast
+   * ranking file. Fielded players only, and only for a man the file lists —
+   * it carries the top hundred, so [`minutesPlayed`](./helpers.ts) falls back
+   * to the structural entries for everybody else.
+   */
+  minutes?: number
+  /**
    * What his market value did in the days **after** the matchday, and over how
    * many daily stamps. Absent where the series has nothing after the last
    * whistle yet.

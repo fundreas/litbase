@@ -236,14 +236,17 @@ export function leaderboard(
   {
     figure,
     minRows = MIN_ROWS,
+    limit = TOP,
   }: {
     /** The leader's big number, out of their entry. */
     figure: (entry: Entry) => Figure
     minRows?: number
+    /** A card that is a short list on purpose — the five closest duels. */
+    limit?: number
   },
 ): WrappedPage | null {
   if (entries.length < minRows) return null
-  const top = entries.slice(0, TOP)
+  const top = entries.slice(0, limit)
 
   let place = 0
   let previous: number | undefined

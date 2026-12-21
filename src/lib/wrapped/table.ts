@@ -6,6 +6,7 @@ import {
   managerFace,
   managersById,
   plainFigure,
+  pointsLabel,
   type Entry,
 } from '@/lib/wrapped/helpers'
 import type { WrappedBuilder, WrappedInput } from '@/lib/wrapped/types'
@@ -411,4 +412,75 @@ export const niederlagenserie: WrappedBuilder = (input) => {
     )
   }
   return null
+}
+
+/** The card is a short list on purpose: five duels, not twenty. */
+const CLOSEST_DUELS = 5
+
+/**
+ * **Die knappsten Duelle** — the season's five smallest margins, a draw
+ * first. Duel leagues only: a classic league has no pairings to measure.
+ *
+ * Each duel is one row, under its winner's face with the loser named beneath;
+ * a draw has no winner and stands under whichever of the two the table lists
+ * first. The reader's row is marked whichever side they were on.
+ */
+export const knappsteDuelle: WrappedBuilder = (input) => {
+  if (!input.isDuelMode) return null
+  const byId = managersById(input)
+  const entries: (Entry & { day: number })[] = []
+  for (const day of input.days) {
+    const points = new Map(
+      day.table.map((line) => [line.managerId, line.points]),
+    )
+    const seen = new Set<string>()
+    for (const line of day.table) {
+      if (line.opponentId === undefined || seen.has(line.managerId)) continue
+      const theirs = points.get(line.opponentId)
+      const own = byId.get(line.managerId)
+      const other = byId.get(line.opponentId)
+      if (theirs === undefined || own === undefined || other === undefined) {
+        continue
+      }
+      seen.add(line.managerId).add(line.opponentId)
+      const ownWon = line.points >= theirs
+      const winner = ownWon ? own : other
+      const loser = ownWon ? other : own
+      const high = Math.max(line.points, theirs)
+      const low = Math.min(line.points, theirs)
+      const margin = high - low
+      entries.push({
+        id: `${winner.id}-${loser.id}-${String(day.day)}`,
+        day: day.day,
+        face: managerFace(winner, `gegen ${loser.name}`),
+        score: margin,
+        value: margin === 0 ? 'Unentschieden' : pointsLabel(margin),
+        secondary: `Spieltag ${String(day.day)} · ${high.toLocaleString('de-DE')} : ${low.toLocaleString('de-DE')}`,
+        isViewer: winner.isViewer || loser.isViewer,
+      })
+    }
+  }
+  // Smallest margin first; level margins go to the later matchday.
+  entries.sort(
+    (left, right) => left.score - right.score || right.day - left.day,
+  )
+  return leaderboard(
+    {
+      id: 'knappste-duelle',
+      emoji: '🔪',
+      title: 'Auf Messers Schneide',
+      kicker: 'Die fünf knappsten Duelle der Saison',
+      tone: 'night',
+      group: 'table',
+    },
+    entries,
+    {
+      figure: (entry) => ({
+        value: entry.score,
+        format: 'points',
+        caption: entry.score === 1 ? 'Punkt Unterschied' : 'Punkte Unterschied',
+      }),
+      limit: CLOSEST_DUELS,
+    },
+  )
 }

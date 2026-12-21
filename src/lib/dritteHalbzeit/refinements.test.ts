@@ -21,7 +21,10 @@ import {
   nullnummern,
   zauberfuesse,
 } from '@/lib/dritteHalbzeit/pages'
-import { torjaegerTabelle } from '@/lib/dritteHalbzeit/rankingPages'
+import {
+  punkteProMinute,
+  torjaegerTabelle,
+} from '@/lib/dritteHalbzeit/rankingPages'
 import {
   appealOf,
   honoursOf,
@@ -88,6 +91,42 @@ describe('goals are one matchday of goals', () => {
 
     const tally = zauberfuesse(input) as TallyPage
     expect(tally.groups.find((group) => group.label === 'Tore')?.count).toBe(2)
+  })
+})
+
+describe('punkteProMinute', () => {
+  it('divides the points of the eleven by the minutes it really played', () => {
+    const sharp = manager({ name: 'Scharf' })
+    const dull = manager({ name: 'Stumpf' })
+    const page = punkteProMinute(
+      league({
+        managers: [dull, sharp],
+        squads: {
+          [sharp.id]: {
+            fielded: [
+              // Kickbase's own figure wins over the estimate of ninety.
+              player({ points: 120, minutes: 60 }),
+              // Neither minutes nor a breakdown: counts on neither side.
+              player({ points: 500, hasBreakdown: false }),
+            ],
+          },
+          [dull.id]: {
+            fielded: [
+              player({ points: 45 }),
+              // Came on for the last half hour.
+              player({ points: 15, cameOnAsSub: true, leftAtMinute: 60 }),
+              player({ points: 0, didPlay: false }),
+            ],
+          },
+        },
+      }),
+    ) as RankPage
+    expect(page.rows.map((row) => row.face.name)).toEqual(['Scharf', 'Stumpf'])
+    expect(page.rows.map((row) => row.value)).toEqual([
+      '2,00 Pkt/Min.',
+      '0,50 Pkt/Min.',
+    ])
+    expect(page.rows[1]?.secondary).toBe('60 Pkt in 120 Min.')
   })
 })
 

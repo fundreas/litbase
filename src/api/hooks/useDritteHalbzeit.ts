@@ -652,6 +652,7 @@ export interface AssembleArgs {
             teamId: string
             position: PositionKey
             points: number
+            minutesPlayed?: number
           }>
         >
       }
@@ -715,9 +716,14 @@ export function assemble(args: AssembleArgs): ReportInput {
   /* -- positions ---------------------------------------------------------- */
 
   const positions = new Map<string, PositionKey>(ownSquadPositions)
+  // The same file carries Kickbase's own minutes for the men it lists.
+  const fileMinutes = new Map<string, number>()
   for (const list of Object.values(scorers?.byPosition ?? {})) {
     for (const scorer of list) {
       if (!positions.has(scorer.id)) positions.set(scorer.id, scorer.position)
+      if (scorer.minutesPlayed !== undefined) {
+        fileMinutes.set(scorer.id, scorer.minutesPlayed)
+      }
     }
   }
   for (const [playerId, position] of indexPositions ?? []) {
@@ -858,6 +864,8 @@ export function assemble(args: AssembleArgs): ReportInput {
       cameOnAsSub: structural.cameOn,
       ...(leftAt.length === 0 ? {} : { leftAtMinute: Math.min(...leftAt) }),
     }
+    const minutes = wasFielded ? fileMinutes.get(wire.i) : undefined
+    if (minutes !== undefined) player.minutes = minutes
     const after = valueAfterMatchday(history, args.lastKickoff)
     if (after !== undefined) player.valueAfter = after
     const position =

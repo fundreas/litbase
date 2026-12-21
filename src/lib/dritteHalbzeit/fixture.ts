@@ -67,6 +67,7 @@ export function player({
   didStart = true,
   cameOnAsSub = false,
   leftAtMinute,
+  minutes,
   valueAfter,
 }: Partial<ReportPlayer> = {}): ReportPlayer {
   return {
@@ -82,6 +83,7 @@ export function player({
     didStart,
     cameOnAsSub,
     ...(leftAtMinute === undefined ? {} : { leftAtMinute }),
+    ...(minutes === undefined ? {} : { minutes }),
     ...(valueAfter === undefined ? {} : { valueAfter }),
     ...(position === undefined ? {} : { position }),
     ...(marketValue === undefined ? {} : { marketValue }),

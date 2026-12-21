@@ -68,7 +68,20 @@ function figureText(figure: Figure, value: number): string {
       return delta(value)
     case 'plain':
       return String(value)
+    case 'decimal':
+      return value.toLocaleString('de-DE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
   }
+}
+
+/**
+ * The count-up travels in whole numbers, so a ratio to two places is counted
+ * in hundredths and brought back — otherwise it would jump `0 → 1 → 1,07`.
+ */
+function countScale(figure: Figure): number {
+  return figure.format === 'decimal' ? 100 : 1
 }
 
 /**
@@ -86,11 +99,13 @@ export function BigFigure({
   figure: Figure
   size?: 'lg' | 'md'
 }) {
-  const counting = useCountUp(figure.value, {
+  const scale = countScale(figure)
+  const counting = useCountUp(Math.round(figure.value * scale), {
     animate: figure.animate === true,
     durationMs: COUNT_MS,
   })
-  const shown = counting.shown ?? figure.value
+  const shown =
+    counting.shown === undefined ? figure.value : counting.shown / scale
 
   return (
     <div className="min-w-0">

@@ -8,7 +8,9 @@ import {
   hasBreakdowns,
   managerFace,
   marketValueOf,
+  minutesPlayed,
   perMillionLabel,
+  pointsLabel,
   pointsPerMillion,
 } from '@/lib/dritteHalbzeit/helpers'
 import type {
@@ -275,6 +277,56 @@ export const kartenlese = leagueRanking({
   },
 })
 
+/**
+ * **Die Effizienzmaschine** — what the eleven scored, divided by the minutes
+ * those players actually spent on the pitch. The matchday's cut of the
+ * [Saison-Wrapped](../wrapped/lineups.ts)'s card of the same name.
+ *
+ * Only a player whose minutes are known counts, on both sides of the
+ * division — see [`minutesPlayed`](./helpers.ts).
+ */
+export const punkteProMinute = leagueRanking({
+  id: 'punkte-pro-minute',
+  emoji: '⚡️',
+  title: 'Die Effizienzmaschine',
+  kicker: 'Punkte je gespielter Minute',
+  tone: 'night',
+  group: 'anatomy',
+  priority: 47,
+  value: (input, manager) => {
+    const { points, minutes } = timedOf(input, manager)
+    // Ranked on what the row shows: level to the second place is level.
+    return minutes <= 0 ? undefined : Math.round((points / minutes) * 100) / 100
+  },
+  label: (value) =>
+    `${value.toLocaleString('de-DE', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })} Pkt/Min.`,
+  secondary: (_value, manager, input) => {
+    const { points, minutes } = timedOf(input, manager)
+    return `${pointsLabel(points)} in ${minutes.toLocaleString('de-DE')} Min.`
+  },
+  note: () =>
+    'Punkte der Startelf, geteilt durch die Minuten, die sie wirklich auf dem Platz stand.',
+})
+
+/** Points and minutes of the fielded players whose minutes are known. */
+function timedOf(
+  input: ReportInput,
+  manager: ReportManager,
+): { points: number; minutes: number } {
+  let points = 0
+  let minutes = 0
+  for (const player of fieldedOf(input, manager.id)) {
+    const played = minutesPlayed(player)
+    if (played === undefined) continue
+    points += player.points
+    minutes += played
+  }
+  return { points, minutes }
+}
+
 function cardWeightOf(input: ReportInput, manager: ReportManager): number {
   const own = fieldedOf(input, manager.id)
   return (
@@ -303,4 +355,5 @@ export const RANKING_PAGE_BUILDERS: readonly PageBuilder[] = [
   teuersteElf,
   torjaegerTabelle,
   kartenlese,
+  punkteProMinute,
 ]
