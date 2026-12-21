@@ -107,10 +107,10 @@ describe('toPlayerMatchBreakdown, corrections after the whistle', () => {
     expect(rows + (breakdown.correction?.points ?? 0)).toBe(raw.p)
   })
 
-  it('nets them into the timeline when not asked to', () => {
+  it('nets them into the timeline when not asked to, and still reports them', () => {
     const breakdown = toPlayerMatchBreakdown(raw, undefined)
     expect(breakdown.events.map((event) => event.id)).toEqual(['3', '5', '2'])
-    expect(breakdown.correction).toBeUndefined()
+    expect(breakdown.correction).toEqual({ points: -4, count: 2 })
     expect(breakdown.revisions).toBe(1)
   })
 })

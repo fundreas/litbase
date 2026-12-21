@@ -101,6 +101,12 @@ export interface ReportPlayer {
    */
   minutes?: number
   /**
+   * Net points Kickbase added or took away **after the final whistle** — the
+   * breakdown's `att: 3` entries, summed. Absent where there were none, or no
+   * breakdown; `0` where they cancelled each other out.
+   */
+  correction?: number
+  /**
    * What his market value did in the days **after** the matchday, and over how
    * many daily stamps. Absent where the series has nothing after the last
    * whistle yet.

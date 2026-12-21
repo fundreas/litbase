@@ -22,6 +22,7 @@ import {
   zauberfuesse,
 } from '@/lib/dritteHalbzeit/pages'
 import {
+  nachspiel,
   punkteProMinute,
   torjaegerTabelle,
 } from '@/lib/dritteHalbzeit/rankingPages'
@@ -127,6 +128,57 @@ describe('punkteProMinute', () => {
       '0,50 Pkt/Min.',
     ])
     expect(page.rows[1]?.secondary).toBe('60 Pkt in 120 Min.')
+  })
+})
+
+describe('nachspiel', () => {
+  it('ranks the net of what was corrected after the whistle', () => {
+    const up = manager({ name: 'Plus' })
+    const down = manager({ name: 'Minus' })
+    const none = manager({ name: 'Nichts' })
+    const page = nachspiel(
+      league({
+        managers: [down, none, up],
+        squads: {
+          [up.id]: {
+            fielded: [player({ correction: 5 }), player({ correction: -2 })],
+          },
+          [down.id]: { fielded: [player({ correction: -4 }), player()] },
+          [none.id]: { fielded: [player()] },
+        },
+      }),
+    ) as RankPage
+    expect(page.rows.map((row) => row.face.name)).toEqual([
+      'Plus',
+      'Nichts',
+      'Minus',
+    ])
+    expect(page.rows.map((row) => row.value)).toEqual([
+      '+3 Pkt',
+      '0 Pkt',
+      '-4 Pkt',
+    ])
+    expect(page.rows.map((row) => row.secondary)).toEqual([
+      '2 Spieler korrigiert',
+      'Keine Korrektur',
+      '1 Spieler korrigiert',
+    ])
+  })
+
+  it('drops out when nothing was corrected', () => {
+    const one = manager({ name: 'Eins' })
+    const two = manager({ name: 'Zwei' })
+    expect(
+      nachspiel(
+        league({
+          managers: [one, two],
+          squads: {
+            [one.id]: { fielded: [player()] },
+            [two.id]: { fielded: [player()] },
+          },
+        }),
+      ),
+    ).toBeNull()
   })
 })
 

@@ -21,7 +21,7 @@ import type {
   ReportInput,
   ReportManager,
 } from '@/lib/dritteHalbzeit/types'
-import { moneyShort } from '@/lib/format'
+import { delta, moneyShort } from '@/lib/format'
 
 /**
  * **Rankings of the whole league, not just its winner.**
@@ -331,6 +331,46 @@ function timedOf(
   return { points, minutes }
 }
 
+/**
+ * **Das Nachspiel** — what Kickbase added to or took from a manager's eleven
+ * *after* the final whistle, net.
+ *
+ * The same figure the [breakdown dialog](../../components/player/PlayerMatchEventsDialog.tsx)
+ * closes a player's account with, summed over the eleven. Kickbase keeps
+ * correcting for about three days, so the table read on Sunday night is not
+ * yet the one read on Wednesday — the note says so.
+ */
+export const nachspiel = leagueRanking({
+  id: 'nachspiel',
+  emoji: '🧾',
+  title: 'Das Nachspiel',
+  kicker: 'Was Kickbase nach Abpfiff korrigiert hat',
+  tone: 'lager',
+  group: 'anatomy',
+  priority: 44,
+  needsBreakdowns: true,
+  requiresNonZero: true,
+  value: (input, manager) => {
+    const own = fieldedOf(input, manager.id).filter(
+      (player) => player.hasBreakdown,
+    )
+    if (own.length === 0) return undefined
+    return own.reduce((sum, player) => sum + (player.correction ?? 0), 0)
+  },
+  label: (value) => `${delta(value)} Pkt`,
+  secondary: (_value, manager, input) => {
+    const touched = fieldedOf(input, manager.id).filter(
+      (player) => player.correction !== undefined,
+    ).length
+    if (touched === 0) return 'Keine Korrektur'
+    return touched === 1
+      ? '1 Spieler korrigiert'
+      : `${String(touched)} Spieler korrigiert`
+  },
+  note: () =>
+    'Punkte, die der Startelf nach dem Schlusspfiff gutgeschrieben oder abgezogen wurden. Kickbase korrigiert noch etwa drei Tage nach.',
+})
+
 function cardWeightOf(input: ReportInput, manager: ReportManager): number {
   const own = fieldedOf(input, manager.id)
   return (
@@ -360,4 +400,5 @@ export const RANKING_PAGE_BUILDERS: readonly PageBuilder[] = [
   torjaegerTabelle,
   kartenlese,
   punkteProMinute,
+  nachspiel,
 ]

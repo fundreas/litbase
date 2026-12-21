@@ -225,12 +225,14 @@ export interface PlayerMatchBreakdown {
   revisions: number
   /**
    * **What Kickbase added or took away after the final whistle**, as one net
-   * figure — only with {@link BreakdownOptions.rollUpCorrections}, and only
-   * where there was any.
+   * figure. Absent where there was none.
    *
-   * {@link events} then holds none of those entries, so the rows and this
-   * figure still sum to {@link total}. `points` can be `0`: entries that
-   * cancel among themselves are a correction that changed nothing.
+   * With {@link BreakdownOptions.rollUpCorrections}, {@link events} holds
+   * none of those entries and the rows and this figure sum to {@link total}.
+   * Without it the entries are in the list as well, netted like any other —
+   * the figure is then a note beside the rows, not a part of their sum.
+   * `points` can be `0`: entries that cancel among themselves are a
+   * correction that changed nothing.
    */
   correction?: { points: number; count: number }
 }
@@ -407,16 +409,18 @@ export function toPlayerMatchBreakdown(
   options: BreakdownOptions = {},
 ): PlayerMatchBreakdown {
   const raw = data.events ?? []
-  const isLate = (event: PlayerCenterEvent) =>
-    options.rollUpCorrections === true && event.att === ATT_AFTER_WHISTLE
+  const late = raw.filter((event) => event.att === ATT_AFTER_WHISTLE)
 
   /*
-   * The corrections come out before anything is paired, so a takeback decided
-   * after the whistle never nets out the action it cancels — that action
-   * stays in the timeline and the takeback is counted here instead.
+   * Rolled up, the corrections come out before anything is paired, so a
+   * takeback decided after the whistle never nets out the action it cancels —
+   * that action stays in the timeline and the takeback is counted in the
+   * correction instead.
    */
-  const late = raw.filter(isLate)
-  const all = raw.filter((event) => !isLate(event))
+  const all =
+    options.rollUpCorrections === true
+      ? raw.filter((event) => event.att !== ATT_AFTER_WHISTLE)
+      : raw
   const byId = new Map(
     all.flatMap((event) => (event.ei === undefined ? [] : [[event.ei, event]])),
   ) as Map<string, PlayerCenterEvent>

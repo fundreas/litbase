@@ -534,8 +534,10 @@ net out the action it cancels: the *+1* and *+5* of the first minute stay where
 the match put them, and the row is what undoes them. So the rows still sum to
 the header total. A net of zero gets no row.
 
-It is an option on the mapper (`rollUpCorrections`), set only by the dialog;
-3. Halbzeit and Saison-Wrapped read the same mapper without it.
+Taking them out of the list is an option on the mapper (`rollUpCorrections`),
+set only by the dialog; 3. Halbzeit and Saison-Wrapped read the same mapper
+without it and keep their lists as they were. The net figure itself is always
+reported, which is what 3. Halbzeit's *Das Nachspiel* sums.
 
 **?** That `att: 3` means *after the whistle* exactly rests on four entries of
 one match — see [the API page](../api/players.md).

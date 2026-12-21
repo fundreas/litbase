@@ -866,6 +866,9 @@ export function assemble(args: AssembleArgs): ReportInput {
     }
     const minutes = wasFielded ? fileMinutes.get(wire.i) : undefined
     if (minutes !== undefined) player.minutes = minutes
+    if (mapped?.correction !== undefined) {
+      player.correction = mapped.correction.points
+    }
     const after = valueAfterMatchday(history, args.lastKickoff)
     if (after !== undefined) player.valueAfter = after
     const position =
