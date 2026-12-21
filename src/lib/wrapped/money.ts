@@ -1,4 +1,4 @@
-import { date as formatDate, moneyShort } from '@/lib/format'
+import { moneyShort } from '@/lib/format'
 import {
   byScore,
   counted,
@@ -88,9 +88,9 @@ function saleEntry(input: WrappedInput, closed: ClosedSale): Entry | undefined {
     ),
     score: closed.profit,
     value: moneyDeltaLabel(closed.profit),
-    // The day is named because the price is the app's reading, not a fee:
-    // his market value when the squad was dealt out.
-    secondary: `${closed.purchase.isGranted === true ? `Startkader ${formatDate(closed.purchase.at)} · ` : ''}${moneyShort(closed.purchase.price)} → ${moneyShort(closed.sale.price)}`,
+    // Just the two figures, in and out — a starting-squad player's is his
+    // market value on the day he was dealt out, and the row does not say so.
+    secondary: `${moneyShort(closed.purchase.price)} → ${moneyShort(closed.sale.price)}`,
     isViewer: manager.isViewer,
     tone: closed.profit >= 0 ? 'positive' : 'negative',
   }

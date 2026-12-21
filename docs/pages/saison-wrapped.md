@@ -290,9 +290,9 @@ manager joined is therefore sold out of nowhere, and the transfer cards
 (*Börsenhaie* and its losing twin) used to leave him out for want of a
 purchase price.
 
-Now his **market value on the day he was dealt out** stands in for one, and
-the row says *Startkader 03.09.2026 · 4,0 Mio. → 9,0 Mio.* — the day is named
-because the price is the app's reading rather than a fee anybody paid.
+Now his **market value on the day he was dealt out** stands in for one. The
+row reads like any other, *4,0 Mio. → 9,0 Mio.*: the *Startkader* label and
+its date were taken off again on 2026-12-21, at Andreas's word.
 
 **Each such player answers for himself**, since 2026-12-21. The day comes from
 his own
