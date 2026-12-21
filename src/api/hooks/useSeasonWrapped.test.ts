@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  acquisitionOf,
   assembleWrapped,
-  grantDate,
   type AssembleWrappedArgs,
 } from '@/api/hooks/useSeasonWrapped'
 import type {
@@ -131,7 +131,7 @@ function args(
     breakdown: (playerId, day) => breakdowns[`${playerId}-${String(day)}`],
     events: () => undefined,
     file: () => undefined,
-    grantedAt: () => undefined,
+    ownership: () => undefined,
     transferLog: (managerId) => logs[managerId],
     marketValues: () => undefined,
     currentSquad: () => undefined,
@@ -278,8 +278,15 @@ describe('assembleWrapped', () => {
                 ],
               }
             : undefined,
-        grantedAt: (managerId) =>
-          managerId === 'b' ? '2026-08-11T09:00:00Z' : undefined,
+        ownership: (playerId) =>
+          playerId === 'p7'
+            ? {
+                it: [
+                  { u: 'b', dt: '2026-08-11T09:00:00Z', trp: 0, t: 0 },
+                  { dt: '2026-08-20T10:00:00Z', trp: 9_000_000, t: 2 },
+                ],
+              }
+            : undefined,
         marketValues: (playerId) =>
           playerId === 'p7'
             ? {
@@ -313,19 +320,30 @@ describe('assembleWrapped', () => {
     ])
   })
 
-  it('dates the starting squad off the ownership history', () => {
-    expect(
-      grantDate(
-        {
-          it: [
-            { u: 'x', dt: '2026-08-01T00:00:00Z', trp: 0, t: 0 },
-            { u: 'b', dt: '2026-08-11T09:00:00Z', trp: 0, t: 0 },
-            { dt: '2026-08-20T10:00:00Z', trp: 9, t: 2 },
-          ],
-        },
-        'b',
-      ),
-    ).toBe('2026-08-11T09:00:00Z')
+  it('reads how a sold player was come by off his own history', () => {
+    const history = {
+      it: [
+        { u: 'x', dt: '2026-08-01T00:00:00Z', trp: 0, t: 0 },
+        { dt: '2026-08-02T00:00:00Z', trp: 0, t: 3 },
+        { u: 'b', dt: '2026-08-11T09:00:00Z', trp: 0, t: 0 },
+        { dt: '2026-08-20T10:00:00Z', trp: 9, t: 2 },
+        { u: 'b', dt: '2026-09-01T10:00:00Z', trp: 5_000_000, t: 2 },
+        { dt: '2026-09-09T10:00:00Z', trp: 4_000_000, t: 2 },
+      ],
+    }
+    // Dealt out, then sold: the starting squad.
+    expect(acquisitionOf(history, 'b', '2026-08-20T10:00:00Z')).toEqual({
+      kind: 'granted',
+      at: '2026-08-11T09:00:00Z',
+    })
+    // Bought back and sold again: the fee, not the day he joined.
+    expect(acquisitionOf(history, 'b', '2026-09-09T10:00:00Z')).toEqual({
+      kind: 'bought',
+      at: '2026-09-01T10:00:00Z',
+      price: 5_000_000,
+    })
+    // A manager the history never names is not priced against a guess.
+    expect(acquisitionOf(history, 'c', '2026-09-09T10:00:00Z')).toBeUndefined()
   })
 
   it('keeps the matchday points as settled, and the deals up to the cutoff', () => {

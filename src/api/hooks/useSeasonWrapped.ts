@@ -35,6 +35,7 @@ import { qk } from '@/api/queryKeys'
 import { TRANSFER_TYPE } from '@/api/types'
 import type {
   ManagerSquadResponse,
+  ManagerTransferEntry,
   ManagerTransfersResponse,
   PlayerCenterResponse,
   PlayerMarketValueResponse,
@@ -418,18 +419,18 @@ export function useSeasonWrappedData({
   }, [logsReady, managerIds, queryClient, league, seasonStart, cutoff])
 
   /**
-   * One squad is dealt out in one go, so **one** player's ownership history
-   * per manager dates all of them: the first such sale's.
+   * **Every such player's own ownership history**, since 2026-12-21. One
+   * probe per manager used to date the whole squad, on the reasoning that a
+   * squad is dealt out in one go — which priced every unexplained sale at
+   * the manager's joining day, including a player who reached the squad any
+   * other way. Each player now answers for himself: see `acquisitionOf`.
    */
   const grantProbes = useMemo(
-    () =>
-      [...grantedSales].flatMap(([managerId, ids]) =>
-        ids[0] === undefined ? [] : [{ managerId, playerId: ids[0] }],
-      ),
+    () => [...new Set([...grantedSales.values()].flat())],
     [grantedSales],
   )
   const grantHistories = useQueries({
-    queries: grantProbes.map(({ playerId }) => ({
+    queries: grantProbes.map((playerId) => ({
       queryKey: qk.playerTransfers(league, playerId),
       enabled: on,
       staleTime: 30 * 60_000,
@@ -578,16 +579,10 @@ export function useSeasonWrappedData({
         )
         return raw === undefined ? undefined : mapMarketValue(raw)
       },
-      grantedAt: (managerId) => {
-        const probe = grantProbes.find((entry) => entry.managerId === managerId)
-        if (probe === undefined) return undefined
-        return grantDate(
-          queryClient.getQueryData<PlayerTransferHistoryResponse>(
-            qk.playerTransfers(league, probe.playerId),
-          ),
-          managerId,
-        )
-      },
+      ownership: (playerId) =>
+        queryClient.getQueryData<PlayerTransferHistoryResponse>(
+          qk.playerTransfers(league, playerId),
+        ),
       currentSquad: (managerId) =>
         queryClient.getQueryData<ManagerSquadResponse>(
           qk.managerSquad(league, managerId),
@@ -652,8 +647,8 @@ export interface AssembleWrappedArgs {
   marketValues: (
     playerId: string,
   ) => ReturnType<typeof mapMarketValue> | undefined
-  /** When the manager's starting squad was dealt out, ISO 8601. */
-  grantedAt: (managerId: string) => string | undefined
+  /** A player's ownership history, asked only for the unexplained sales. */
+  ownership: (playerId: string) => PlayerTransferHistoryResponse | undefined
   currentSquad: (managerId: string) => ManagerSquadResponse | undefined
   eventNames: Map<number, string> | undefined
   teams: Map<string, { id: string; name: string; image?: string }> | undefined
@@ -662,40 +657,76 @@ export interface AssembleWrappedArgs {
 }
 
 /**
- * **The players a manager sold without ever buying them** — the starting
- * squad, as far as it was sold this season. Exported for the test.
+ * **The sales a manager's log cannot explain** — a player sold without a
+ * purchase before it: the starting squad, as far as it was sold this season.
+ * The first such sale per player, oldest first.
  *
  * The log is walked oldest first, so a player bought back and sold again
  * later is a real purchase from then on.
  */
-export function grantedSaleIds(
+export function grantedSaleEntries(
   log: ManagerTransfersResponse | undefined,
   seasonStart: string | undefined,
   cutoff: string | undefined,
-): string[] {
+): ManagerTransferEntry[] {
   const entries = [...(log?.it ?? [])].sort((left, right) =>
     left.dt.localeCompare(right.dt),
   )
   const bought = new Set<string>()
-  const ids = new Set<string>()
+  const sales = new Map<string, ManagerTransferEntry>()
   for (const entry of entries) {
     if (cutoff !== undefined && entry.dt > cutoff) continue
     if (entry.tty === 1) bought.add(entry.pi)
     if (entry.tty !== 2 || bought.has(entry.pi)) continue
     if (seasonStart !== undefined && entry.dt < seasonStart) continue
-    ids.add(entry.pi)
+    if (!sales.has(entry.pi)) sales.set(entry.pi, entry)
   }
-  return [...ids]
+  return [...sales.values()]
 }
 
-/** The day a player was dealt out to this manager, off his ownership history. */
-export function grantDate(
+/** The same, as player ids. Exported for the test. */
+export function grantedSaleIds(
+  log: ManagerTransfersResponse | undefined,
+  seasonStart: string | undefined,
+  cutoff: string | undefined,
+): string[] {
+  return grantedSaleEntries(log, seasonStart, cutoff).map((entry) => entry.pi)
+}
+
+/** How a player reached a manager's squad, off his own ownership history. */
+export type Acquisition =
+  /** Dealt out without a fee — the starting squad. */
+  | { kind: 'granted'; at: string }
+  /** Paid for, in a deal the manager's own log did not carry. */
+  | { kind: 'bought'; at: string; price: number }
+
+/**
+ * **How this manager came by the player he then sold at `soldAt`**: the last
+ * entry of the player's own history, before the sale, that names the manager
+ * as the one who received him.
+ *
+ * Read per player rather than once per manager, because *sold without a
+ * purchase in the log* is not proof of a starting-squad player and one
+ * player's date is not another's. `undefined` where the history does not
+ * name the manager at all — the sale is then left out rather than priced
+ * against a guess.
+ */
+export function acquisitionOf(
   history: PlayerTransferHistoryResponse | undefined,
   managerId: string,
-): string | undefined {
-  return (history?.it ?? []).find(
-    (entry) => entry.t === TRANSFER_TYPE.GRANTED && entry.u === managerId,
-  )?.dt
+  soldAt: string,
+): Acquisition | undefined {
+  const received = (history?.it ?? [])
+    .filter((entry) => entry.u === managerId && entry.dt <= soldAt)
+    .sort((left, right) => left.dt.localeCompare(right.dt))
+    .at(-1)
+  if (received === undefined) return undefined
+  if (received.t === TRANSFER_TYPE.GRANTED) {
+    return { kind: 'granted', at: received.dt }
+  }
+  return received.t === TRANSFER_TYPE.TRADED && received.trp > 0
+    ? { kind: 'bought', at: received.dt, price: received.trp }
+    : undefined
 }
 
 /**
@@ -888,26 +919,30 @@ export function assembleWrapped(args: AssembleWrappedArgs): WrappedInput {
     if (log === undefined) continue
     anyLog = true
 
-    /* The starting squad, as far as it was sold: one stand-in purchase each,
-       at the market value of the day the squad was dealt out. */
-    const grantedAt = args.grantedAt(managerId)
-    if (grantedAt !== undefined) {
-      const sold = new Set(grantedSaleIds(log, args.seasonStart, args.cutoff))
-      for (const playerId of sold) {
-        const sale = (log.it ?? []).find(
-          (entry) => entry.pi === playerId && entry.tty === 2,
-        )
-        const value = marketValueAt(args.marketValues(playerId), grantedAt)
-        if (sale === undefined || value === undefined) continue
+    /* The sales the log cannot explain: one stand-in purchase each, off the
+       player's own history — the market value of the day he was dealt out
+       for a starting-squad player, the fee for a purchase the log missed. */
+    for (const sale of grantedSaleEntries(log, args.seasonStart, args.cutoff)) {
+      const origin = acquisitionOf(args.ownership(sale.pi), managerId, sale.dt)
+      if (origin === undefined) continue
+      const value = marketValueAt(args.marketValues(sale.pi), origin.at)
+      const shared = {
+        managerId,
+        playerId: sale.pi,
+        playerName: sale.pn,
+        direction: 'bought' as const,
+        at: origin.at,
+        ...(sale.tid === undefined ? {} : { teamId: sale.tid }),
+        ...(sale.pim === undefined ? {} : { image: sale.pim }),
+      }
+      if (origin.kind === 'bought') {
         deals.push({
-          managerId,
-          playerId,
-          playerName: sale.pn,
-          direction: 'bought',
-          price: value.value,
-          at: grantedAt,
-          isGranted: true,
+          ...shared,
+          price: origin.price,
+          ...(value === undefined ? {} : { marketValue: value.value }),
         })
+      } else if (value !== undefined) {
+        deals.push({ ...shared, price: value.value, isGranted: true })
       }
     }
 

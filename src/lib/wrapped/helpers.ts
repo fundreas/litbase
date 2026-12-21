@@ -241,7 +241,7 @@ export function leaderboard(
     /** The leader's big number, out of their entry. */
     figure: (entry: Entry) => Figure
     minRows?: number
-    /** A card that is a short list on purpose — the five closest duels. */
+    /** A card that is a short list on purpose — the ten closest duels. */
     limit?: number
   },
 ): WrappedPage | null {

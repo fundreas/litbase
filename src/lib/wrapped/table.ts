@@ -414,11 +414,11 @@ export const niederlagenserie: WrappedBuilder = (input) => {
   return null
 }
 
-/** The card is a short list on purpose: five duels, not twenty. */
-const CLOSEST_DUELS = 5
+/** The card is a short list on purpose: ten duels, not twenty. */
+const CLOSEST_DUELS = 10
 
 /**
- * **Die knappsten Duelle** — the season's five smallest margins, a draw
+ * **Die knappsten Duelle** — the season's ten smallest margins, a draw
  * first. Duel leagues only: a classic league has no pairings to measure.
  *
  * Each duel is one row, under its winner's face with the loser named beneath;
@@ -469,7 +469,7 @@ export const knappsteDuelle: WrappedBuilder = (input) => {
       id: 'knappste-duelle',
       emoji: '🔪',
       title: 'Auf Messers Schneide',
-      kicker: 'Die fünf knappsten Duelle der Saison',
+      kicker: 'Die zehn knappsten Duelle der Saison',
       tone: 'night',
       group: 'table',
     },

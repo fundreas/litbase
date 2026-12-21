@@ -286,7 +286,7 @@ describe('the streaks', () => {
     expect(order(siegesserie(duels))).toEqual(['Bernd', 'Carla'])
   })
 
-  it('the closest duels: five at most, smallest margin first, a draw on top', () => {
+  it('the closest duels: ten at most, smallest margin first, a draw on top', () => {
     const pairing = (
       number: number,
       points: [number, number, number, number],
@@ -311,11 +311,15 @@ describe('the streaks', () => {
         pairing(1, [100, 130, 500, 498]),
         pairing(2, [200, 200, 300, 250]),
         pairing(3, [90, 100, 400, 100]),
+        pairing(4, [0, 1000, 0, 900]),
+        pairing(5, [0, 800, 0, 700]),
+        pairing(6, [0, 600, 0, 500]),
       ],
     })
     const page = knappsteDuelle(duels)
-    // Six duels were played; the 300-point rout is the one left out.
-    expect(1 + (page?.rows.length ?? 0)).toBe(5)
+    // Twelve duels were played; the two biggest routs are left out.
+    expect(1 + (page?.rows.length ?? 0)).toBe(10)
+    expect(page?.rows.at(-1)?.value).toBe('800 Pkt')
     expect(page?.leader.value).toBe('Unentschieden')
     expect(page?.leader.figure.value).toBe(0)
     expect(page?.leader.isViewer).toBe(true)
@@ -328,7 +332,7 @@ describe('the streaks', () => {
     // Anna lost by ten and is still marked: it is her duel.
     expect(page?.rows[1]).toMatchObject({ value: '10 Pkt', isViewer: true })
     expect(page?.rows[1]?.face.name).toBe('Bernd')
-    expect(ranks(page)).toEqual([1, 2, 3, 4, 5])
+    expect(ranks(page)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
     expect(knappsteDuelle({ ...duels, isDuelMode: false })).toBeNull()
   })
 
@@ -425,7 +429,12 @@ describe('the lineup cards', () => {
     const timed = season({
       days: [
         day(1, {
-          m1: squad([player({ minutes: 90 }), player({ minutes: 45 })]),
+          m1: squad([
+            player({ minutes: 90 }),
+            player({ minutes: 45 }),
+            // Never came on: no minutes, and not a man to average over.
+            player({ minutes: 0 }),
+          ]),
           m2: squad([player({ minutes: 90 })]),
         }),
       ],
@@ -433,6 +442,7 @@ describe('the lineup cards', () => {
     const page = spielminuten(timed)
     expect(order(page)).toEqual(['Anna', 'Bernd'])
     expect(page?.leader.figure.value).toBe(135)
+    expect(page?.leader.secondary).toBe('Ø 68 Min. je Spieler und Spieltag')
   })
 
   it('Punkte je Minute divides the points by the minutes really played', () => {
@@ -736,7 +746,8 @@ describe('the money cards', () => {
     const page = ueberzahlungen(league)
     expect(order(page)).toEqual(['Flop', 'Flop'])
     expect(page?.leader.figure.value).toBe(3_000_000)
-    expect(page?.leader.face.sub).toBe('Anna')
+    // …and the matchday the money was spent ahead of.
+    expect(page?.leader.face.sub).toMatch(/^Anna · vor Spieltag \d+$/)
   })
 
   it('Teuerste Flops: euros per point while the buyer fielded him', () => {

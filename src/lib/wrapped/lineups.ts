@@ -274,16 +274,24 @@ export const amLaengstenGehalten: WrappedBuilder = (input) => {
   )
 }
 
-/** **Spielminuten** — the minutes a manager's elevens spent on the pitch. */
+/**
+ * **Spielminuten** — the minutes a manager's elevens spent on the pitch.
+ *
+ * The line under it is the average **per player per matchday**, over the
+ * players who played at all — a figure to hold against the ninety a match
+ * lasts, which a sum per matchday is not.
+ */
 export const spielminuten: WrappedBuilder = (input) => {
-  const totals = new Map<string, { minutes: number; days: Set<number> }>()
+  const totals = new Map<string, { minutes: number; played: number }>()
   let known = false
-  for (const { day, managerId, player } of fieldedDays(input)) {
+  for (const { managerId, player } of fieldedDays(input)) {
     if (player.minutes === undefined) continue
     known = true
-    const own = totals.get(managerId) ?? { minutes: 0, days: new Set() }
+    const own = totals.get(managerId) ?? { minutes: 0, played: 0 }
     own.minutes += player.minutes
-    own.days.add(day)
+    // The average is per man who was on the pitch: one his club never used
+    // has no minutes to average, and an empty slot in the eleven has no man.
+    if (player.minutes > 0) own.played += 1
     totals.set(managerId, own)
   }
   if (!known) return null
@@ -296,7 +304,7 @@ export const spielminuten: WrappedBuilder = (input) => {
       face: managerFace(manager),
       score: own.minutes,
       value: `${own.minutes.toLocaleString('de-DE')} Min.`,
-      secondary: `Ø ${Math.round(own.minutes / own.days.size).toLocaleString('de-DE')} je Spieltag`,
+      secondary: `Ø ${String(Math.round(own.minutes / Math.max(1, own.played)))} Min. je Spieler und Spieltag`,
       isViewer: manager.isViewer,
     })
   }

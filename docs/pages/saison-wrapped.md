@@ -99,7 +99,7 @@ matchday does **not** stop it any more — the wrapped is not about the picker.
 
 ## The cards
 
-Every card is a ranking of up to **twenty** (*Auf Messers Schneide* stops at five): **place one on a stage, places two
+Every card is a ranking of up to **twenty** (*Auf Messers Schneide* stops at ten): **place one on a stage, places two
 and three as medal tiles, everybody else one dense line each**. Where a card ranks players, each row names the manager or
 managers involved. The reader's row is marked wherever it appears.
 
@@ -118,12 +118,12 @@ the squad itself.
 | 3 | **Der Fahrstuhl** 🛗 | biggest climb and crash | moves | Every manager's place change between two consecutive matchdays, ranked by size; climbs green, crashes red, a tie goes to the climb | fewer than two moves |
 | 4 | **Nicht zu stoppen** 🔥 | Längste Siegesserie | managers | The **season's longest** run of wins, not the current one; *läuft noch* where it is still going. Duel league: duel wins. Classic: matchday wins, and if nobody won two in a row, podium places — the report's *Serien* rules | nobody has a run of two |
 | 5 | **Der lange Winter** 🧊 | Längste Niederlagenserie | managers | Duel league: lost duels. Classic: matchdays in the bottom third (from six managers), else matchdays off the podium (four or five). *Not winning the matchday* is what almost everybody does almost every week, so it is not used | as above, or a classic league of three |
-| 6 | **Auf Messers Schneide** 🔪 | Knappste Duelle | duels | The season's **five** smallest margins between the two `mdp` values of a pairing, a draw first, level margins to the later matchday. One row per duel, under the winner's face with the loser named beneath and the score in the line under the figure; the reader's row is marked whichever side they were on. The one card cut to five rather than twenty | a classic league, or fewer than two duels |
+| 6 | **Auf Messers Schneide** 🔪 | Knappste Duelle | duels | The season's **ten** smallest margins between the two `mdp` values of a pairing, a draw first, level margins to the later matchday. One row per duel, under the winner's face with the loser named beneath and the score in the line under the figure; the reader's row is marked whichever side they were on. The one card cut to ten rather than twenty | a classic league, or fewer than two duels |
 | 7 | **Die Dauerbrenner** 🔋 | Dauerbrenner der Liga | players | Lineup appearances summed over every manager who fielded him, the managers named with their share | fewer than two players |
 | 8 | **Treue Liebe** 💘 | Lieblingsspieler (Einsätze) | manager + player | Per manager the player fielded most often (ties: more points) | fewer than two managers fielded anybody |
 | 9 | **Der Goldesel** 💰 | Lieblingsspieler (Punkte) | manager + player | Per manager the player with the most points in their eleven | as above |
 | 10 | **Bis dass der Markt euch scheidet** 🪢 | Am längsten gehalten | manager + player | Per manager the longest unbroken stay of one player in the squad, fielded or not, in matchdays. A sale by that manager between two matchdays breaks it, even when he was bought straight back. Held from the league's first matchday counts from there | fewer than two managers held anybody two matchdays running |
-| 11 | **Die Marathonläufer** ⏱️ | Meiste Spielminuten | managers | Minutes of the fielded players, summed | no minutes known at all |
+| 11 | **Die Marathonläufer** ⏱️ | Meiste Spielminuten | managers | Minutes of the fielded players, summed. The line under it is the average **per player per matchday**, over the fielded players who were on the pitch at all — a figure to hold against ninety; a man his club never used and an empty slot in the eleven are not averaged over | no minutes known at all |
 | 12 | **Die Effizienzmaschine** ⚡️ | Punkte je Minute | managers | Points of the fielded players divided by the minutes those players spent on the pitch, to two places. A player-day without known minutes counts on neither side | fewer than two managers with minutes |
 | 13 | **Das Rotationsprinzip** 🔄 | Eingesetzte Spieler | managers | Different players fielded | fewer than two managers |
 | 14 | **Liegen gelassen** 🪑 | Punkte auf der Bank | managers | Per matchday the best legal eleven of the squad ([`perfectEleven`](../../src/lib/dritteHalbzeit/helpers.ts), all ten formations) minus `mdp`, summed. A matchday with a scorer of unknown position is skipped for that manager, and the note counts them | fewer than two managers left anything |
@@ -133,7 +133,7 @@ the squad itself.
 | 18–25 | **Torfabrik** ⚽️ · **Vorlagengeber** 🎯 · **Holzfäller-Saison** 🪓 · **Kartensammler** 🟨 · **Elfmetertöter** 🧤 · **Passmaschinen** 🪄 · **Aluminium-Abo** 🪵 · **Chancentod** 🙈 | one card per stat | managers | Counted over the fielded players' breakdowns; each row names its manager's top contributor (*Karten*: the split by colour, drawn as card marks) | no breakdowns came back, or fewer than two managers had any — **one** for the two rare ones, saved penalties and the woodwork |
 | 26 | **Die Börsenhaie** 🤑 | Größte Transfergewinne | deals | Realised profit: a sale against **that manager's** last purchase of the player | transfer logs missing, or fewer than two profitable sales |
 | 27 | **Teuer gekauft, billig vertickt** 📉 | Größte Transferverluste | deals | The same, worst first | as above, for losses |
-| 28 | **Koste es, was es wolle** 🧾 | Größte Überzahlungen | purchases | Fee minus the market value on the purchase date ([`marketValueAt`](../../src/api/models.ts), the value in force at that moment) | fewer than two purchases above value |
+| 28 | **Koste es, was es wolle** 🧾 | Größte Überzahlungen | purchases | Fee minus the market value on the purchase date ([`marketValueAt`](../../src/api/models.ts), the value in force at that moment) Under the player's name, beside the manager's: *vor Spieltag N*, the first matchday to kick off after the purchase — before the last matchday everybody spends what is left, so the week a fee was paid in says how to read it | fewer than two purchases above value |
 | 29 | **Die teuersten Flops** 💸 | Teuerste Flops | purchases | Euros per point the player then scored **in the buyer's eleven**, from the purchase to the buyer's next sale of him or the cutoff. Fees from 3 Mio. €. A purchase that returned no points is priced as if it had returned one, so its whole fee is its price per point and the dearest blank leads. A purchase the buyer **still holds** needs three matchdays behind it — one week on a bench is not a verdict; one sold again is judged whatever its length. Every manager who fielded him this season is named, the buyer first | fewer than two purchases held over a matchday |
 | 30 | **Die Schnäppchen** 🏷️ | Schnäppchen des Halbjahrs | purchases | Points per million paid, same window; fees from 0,5 Mio. € | fewer than two purchases scored |
 | 31 | **Der Wanderpokal** 🏆 | Wanderhure | players | Different managers who held him on a matchday or bought him this season, in the order they had him | fewer than two players had two owners |
@@ -209,11 +209,10 @@ For `X` matchdays and `M` managers, all `GET`, all read-only, through the same
 | 3 | pointcast [`/v1/events/matchday/N.json`](../pointcast.md#match-events) | `X` | the event counts, who played |
 | 4 | `/v4/leagues/{l}/users/{u}/teamcenter?dayNumber=N` — only where row 1 placed the manager | ≤ `M·X` | squads, elevens, points per player |
 | 5 | `/v4/leagues/{l}/playercenter/{p}?dayNumber=N` — fielded players, **only on a matchday row 3 had no file for** | ≈ `11·M` per such matchday | the same counts, the slow way |
-| 6 | **Auf Messers Schneide** 🔪 | Knappste Duelle | duels | The season's **five** smallest margins between the two `mdp` values of a pairing, a draw first, level margins to the later matchday. One row per duel, under the winner's face with the loser named beneath and the score in the line under the figure; the reader's row is marked whichever side they were on. The one card cut to five rather than twenty | a classic league, or fewer than two duels |
-| 7 | `/v4/leagues/{l}/managers/{u}/transfer?start=…`, paged until empty | ≥ `2·M` | every deal with its fee |
-| 8 | `/v4/leagues/{l}/players/{p}/marketvalue/365` — each player **bought** this season, once | one per player | the value on the purchase date |
-| 9 | `/v4/leagues/{l}/managers/{u}/squad` | `M` | positions the pointcast files missed |
-| 10 | `/v4/live/eventtypes`, `/v4/competitions/1/table` | cached | names, crests |
+| 6 | `/v4/leagues/{l}/managers/{u}/transfer?start=…`, paged until empty | ≥ `2·M` | every deal with its fee |
+| 7 | `/v4/leagues/{l}/players/{p}/marketvalue/365` — each player **bought** this season, once | one per player | the value on the purchase date |
+| 8 | `/v4/leagues/{l}/managers/{u}/squad` | `M` | positions the pointcast files missed |
+| 9 | `/v4/live/eventtypes`, `/v4/competitions/1/table` | cached | names, crests |
 
 **A ten-manager league at matchday 14 is roughly 350 requests to Kickbase**:
 14 + 140 + ≈ 20 + ≈ 150 (purchases vary) + 10, plus 28 static files from
@@ -290,14 +289,32 @@ manager joined is therefore sold out of nowhere, and the transfer cards
 (*Börsenhaie* and its losing twin) used to leave him out for want of a
 purchase price.
 
-Now his **market value on the day the squad was dealt out** stands in for one,
-and the row says *Startkader · 4,0 Mio. → 9,0 Mio.* The day comes from one
-[`transferHistory`](../api/players.md#get-v4leaguesleagueidplayersplayeridtransferhistory)
-per manager — its `GRANTED` entry, on the first such player; a squad is dealt
-out in one go, so one date serves all of them — and the value from the
-player's market-value series, which is fetched for these players as well as
-for the bought ones. That is at most `M` requests more, plus one series per
-sold starting-squad player.
+Now his **market value on the day he was dealt out** stands in for one, and
+the row says *Startkader 03.09.2026 · 4,0 Mio. → 9,0 Mio.* — the day is named
+because the price is the app's reading rather than a fee anybody paid.
+
+**Each such player answers for himself**, since 2026-12-21. The day comes from
+his own
+[`transferHistory`](../api/players.md#get-v4leaguesleagueidplayersplayeridtransferhistory):
+the last entry before the sale that names the manager as the one who received
+him ([`acquisitionOf`](../../src/api/hooks/useSeasonWrapped.ts)). A `GRANTED`
+entry is the starting squad, priced off his market-value series on that day; a
+paid one is a purchase the manager's log did not carry, and its own fee is
+used, as an ordinary purchase; a history that never names the manager leaves
+the sale out.
+
+Before that, **one** history per manager dated the whole squad — "a squad is
+dealt out in one go". That priced every unexplained sale at the manager's
+joining day, whatever way the player had actually reached the squad, and
+Andreas saw values on *Teuer gekauft, billig vertickt* that matched nothing.
+It costs one history per sold starting-squad player instead of one per
+manager.
+
+Checked on 2026-12-21 against league `13145405`: all twenty unexplained sales
+there are `GRANTED` players, and the value in force on the grant day is the
+figure Kickbase paid for a same-day sale, to the euro (Karaman, 9.224.644 €).
+The league in which the wrong values were seen is not one this account is in,
+so the fix is reasoned from the shape of the bug, not reproduced.
 
 The stand-in is marked `isGranted` and **only closes sales**: it is no
 purchase for the overpay, flop or bargain cards. Where the value series does

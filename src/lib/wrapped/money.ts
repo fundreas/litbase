@@ -1,4 +1,4 @@
-import { moneyShort } from '@/lib/format'
+import { date as formatDate, moneyShort } from '@/lib/format'
 import {
   byScore,
   counted,
@@ -78,7 +78,9 @@ function saleEntry(input: WrappedInput, closed: ClosedSale): Entry | undefined {
     ),
     score: closed.profit,
     value: moneyDeltaLabel(closed.profit),
-    secondary: `${closed.purchase.isGranted === true ? 'Startkader · ' : ''}${moneyShort(closed.purchase.price)} → ${moneyShort(closed.sale.price)}`,
+    // The day is named because the price is the app's reading, not a fee:
+    // his market value when the squad was dealt out.
+    secondary: `${closed.purchase.isGranted === true ? `Startkader ${formatDate(closed.purchase.at)} · ` : ''}${moneyShort(closed.purchase.price)} → ${moneyShort(closed.sale.price)}`,
     isViewer: manager.isViewer,
     tone: closed.profit >= 0 ? 'positive' : 'negative',
   }
@@ -143,7 +145,26 @@ export const transferverluste: WrappedBuilder = (input) => {
   )
 }
 
-/** **Größte Überzahlungen** — fee above the market value on the day. */
+/**
+ * **The matchday a deal was made for**: the first one to kick off after it.
+ * Past the last matchday of the story it is the one after that.
+ */
+function upcomingDay(input: WrappedInput, at: string): number | undefined {
+  const next = input.days.find(
+    (day) => day.kickoff !== undefined && day.kickoff > at,
+  )
+  if (next !== undefined) return next.day
+  const last = input.days.at(-1)
+  return last?.kickoff === undefined ? undefined : last.day + 1
+}
+
+/**
+ * **Größte Überzahlungen** — fee above the market value on the day.
+ *
+ * Each row names the matchday the purchase was made ahead of: before the
+ * last matchday every manager spends what is left, so a fee from that week
+ * is read differently from one in October.
+ */
 export const ueberzahlungen: WrappedBuilder = (input) => {
   if (!input.hasDeals) return null
   const byId = managersById(input)
@@ -153,6 +174,7 @@ export const ueberzahlungen: WrappedBuilder = (input) => {
     const over = deal.price - deal.marketValue
     const manager = byId.get(deal.managerId)
     if (over <= 0 || manager === undefined || deal.marketValue <= 0) continue
+    const ahead = upcomingDay(input, deal.at)
     entries.push({
       id: `${deal.managerId}-${deal.playerId}-${deal.at}`,
       face: playerFace(
@@ -162,7 +184,9 @@ export const ueberzahlungen: WrappedBuilder = (input) => {
           ...(deal.teamId === undefined ? {} : { teamId: deal.teamId }),
         },
         input,
-        manager.name,
+        ahead === undefined
+          ? manager.name
+          : `${manager.name} · vor Spieltag ${String(ahead)}`,
       ),
       score: over,
       value: moneyDeltaLabel(over),
