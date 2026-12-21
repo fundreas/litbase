@@ -80,3 +80,37 @@ describe('toPlayerMatchBreakdown, chained reversals', () => {
     expect(breakdown.revisions).toBe(1)
   })
 })
+
+describe('toPlayerMatchBreakdown, corrections after the whistle', () => {
+  const raw = {
+    i: 'p',
+    n: 'P',
+    p: 12,
+    events: [
+      { eti: 1, p: 5, mt: 10, ei: '1', att: 0 },
+      { eti: 2, p: 1, mt: 20, ei: '2', att: 0 },
+      { eti: 4270, p: 10, mt: 96, ei: '3', att: 2 },
+      // After the whistle: one action taken back, one credited late.
+      { eti: 1, p: -5, mt: 10, ei: '4', cei: '1', att: 3 },
+      { eti: 3, p: 1, mt: 70, ei: '5', att: 3 },
+    ],
+  } as PlayerCenterResponse
+
+  it('rolls them into one net figure and leaves the corrected action standing', () => {
+    const breakdown = toPlayerMatchBreakdown(raw, undefined, {
+      rollUpCorrections: true,
+    })
+    expect(breakdown.events.map((event) => event.id)).toEqual(['3', '2', '1'])
+    expect(breakdown.correction).toEqual({ points: -4, count: 2 })
+    expect(breakdown.revisions).toBe(0)
+    const rows = breakdown.events.reduce((sum, event) => sum + event.points, 0)
+    expect(rows + (breakdown.correction?.points ?? 0)).toBe(raw.p)
+  })
+
+  it('nets them into the timeline when not asked to', () => {
+    const breakdown = toPlayerMatchBreakdown(raw, undefined)
+    expect(breakdown.events.map((event) => event.id)).toEqual(['3', '5', '2'])
+    expect(breakdown.correction).toBeUndefined()
+    expect(breakdown.revisions).toBe(1)
+  })
+})

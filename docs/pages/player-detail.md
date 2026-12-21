@@ -436,7 +436,7 @@ per action and per minute, named through the
 │  96′  Spiel verloren                −15  │
 │       Minutenbonus                  +10  │
 ├──────────────────────────────────────────┤
-│  5 nachträgliche Korrekturen …           │
+│  3 Korrekturen während des Spiels …      │
 └──────────────────────────────────────────┘
 ```
 
@@ -456,6 +456,8 @@ than a selection of highlights. Getting there takes three rules, all in
    intercepted −5* a line apart — its revision history, not an account of the
    match. Pairs are dropped **only when they negate exactly**, which is what
    keeps the total provably unchanged; the footnote says how many went.
+   Takebacks decided **after the whistle** are the exception — see
+   [below](#corrections-after-the-whistle-are-one-row).
 2. **Zero-point entries go.** All eight in the probed match were the fixture's
    own structure — kick-off, the halves, added time, full time, and whether he
    started or sat on the bench. The row that opened the dialog already says how
@@ -519,18 +521,37 @@ It is **mounted only when there is something in it.** A match in progress has no
 awards yet, and an empty block with a rule under it is furniture describing
 nothing.
 
-#### Late credits stay in the timeline, marked
+#### Corrections after the whistle are one row
 
-`att: 1` and `att: 3` are decided during and after the match, and it would be
-easy to lift those out too. They belong where they are: **their minute is
-genuine** — a Shot Assist at 27′ granted at half time, a Contest won at 70′
-granted after the whistle — and *credited later* is a different claim from
+Everything Kickbase decides **after the final whistle** (`att: 3`) is summed
+into a single **Nachträgliche Korrektur(en)** row, the last of the *Nach
+Schlusspfiff* block — which is where Kickbase's own app puts it, and the answer
+to *what changed after the game*. On the probed match that is four entries
+(+5, +3, −1, −5) and a row reading **+2**.
+
+Those entries are not in the timeline, and a takeback among them does **not**
+net out the action it cancels: the *+1* and *+5* of the first minute stay where
+the match put them, and the row is what undoes them. So the rows still sum to
+the header total. A net of zero gets no row.
+
+It is an option on the mapper (`rollUpCorrections`), set only by the dialog;
+3. Halbzeit and Saison-Wrapped read the same mapper without it.
+
+**?** That `att: 3` means *after the whistle* exactly rests on four entries of
+one match — see [the API page](../api/players.md).
+
+#### Credits decided during the match stay in the timeline, marked
+
+`att: 1` is decided during the match, and it would be easy to lift those out
+too. They belong where they are: **their minute is genuine** — a Shot Assist at
+27′ granted at half time — and *credited later* is a different claim from
 *happened later*.
 
-Five of the probed match's ten survive the reversal netting; the other five were
-takebacks and are gone with their partners. What survives gets a `RefreshCcw` in
-the minute gutter beside its minute, plus a spoken *(nachträglich
-gutgeschrieben)* for a reader the glyph says nothing to.
+Of the probed match's six, three were takebacks and are gone with their
+partners, counted in the footnote (*… Korrekturen während des Spiels
+herausgerechnet*). What survives gets a `RefreshCcw` in the minute gutter beside
+its minute, plus a spoken *(nachträglich gutgeschrieben)* for a reader the glyph
+says nothing to.
 
 #### The halves are divided
 

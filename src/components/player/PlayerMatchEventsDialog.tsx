@@ -252,6 +252,16 @@ export function PlayerMatchEventsDialog({
   const matchEvents = allEvents.filter((event) => event.kind !== 'fulltime')
 
   /*
+   * What Kickbase added or dropped after the whistle, as one net row at the
+   * end of the awards — the same place its own app puts it. A net of zero is
+   * a correction that changed nothing, and gets no row.
+   */
+  const correction =
+    breakdown.data?.correction?.points === 0
+      ? undefined
+      : breakdown.data?.correction
+
+  /*
    * **The filter is the timeline's, not the list's.** The awards are a
    * two-row fixed block, not part of the hundred rows the filter exists to
    * thin — and both of the observed ones clear every threshold anyway, so
@@ -533,7 +543,7 @@ export function PlayerMatchEventsDialog({
               <p className="py-6 text-center text-sm text-muted">
                 Für dieses Spiel liefert Kickbase keine Einzelaktionen.
               </p>
-            ) : allEvents.length === 0 ? (
+            ) : allEvents.length === 0 && correction === undefined ? (
               /* Two different nothings, and saying which is the whole value of
                  the message: a match that has not begun has nothing *yet*, and
                  a substitute who came on without touching the score has a
@@ -549,8 +559,11 @@ export function PlayerMatchEventsDialog({
                 {/* Mounted only when there is something in it — a match in
                     progress has no awards yet, and an empty block with a rule
                     under it is furniture describing nothing. */}
-                {fulltimeEvents.length > 0 && (
-                  <FulltimeAwards events={fulltimeEvents} />
+                {(fulltimeEvents.length > 0 || correction !== undefined) && (
+                  <FulltimeAwards
+                    events={fulltimeEvents}
+                    correction={correction}
+                  />
                 )}
 
                 {matchEvents.length > 0 &&
@@ -578,8 +591,8 @@ export function PlayerMatchEventsDialog({
                a footnote rather than a warning. */
             <p className="shrink-0 border-t border-line px-3 py-2 text-[0.6875rem] text-faint">
               {breakdown.data.revisions === 1
-                ? '1 nachträgliche Korrektur herausgerechnet'
-                : `${String(breakdown.data.revisions)} nachträgliche Korrekturen herausgerechnet`}
+                ? '1 Korrektur während des Spiels herausgerechnet'
+                : `${String(breakdown.data.revisions)} Korrekturen während des Spiels herausgerechnet`}
             </p>
           )}
         </Dialog.Content>
@@ -703,7 +716,14 @@ function GroupRule({ label }: { label: string }) {
  * time, then the result. Two rows read as a header block only if they read the
  * same way every time.
  */
-function FulltimeAwards({ events }: { events: PlayerMatchEvent[] }) {
+function FulltimeAwards({
+  events,
+  correction,
+}: {
+  events: PlayerMatchEvent[]
+  /** Net of everything decided after the whistle — the block's last row. */
+  correction?: { points: number; count: number }
+}) {
   return (
     <>
       <GroupRule label="Nach Schlusspfiff" />
@@ -750,6 +770,34 @@ function FulltimeAwards({ events }: { events: PlayerMatchEvent[] }) {
             </li>
           )
         })}
+        {correction !== undefined && (
+          <li className="flex items-baseline gap-2.5 border-b border-line/60 py-1.5 last:border-0">
+            <span className="flex w-9 shrink-0 justify-center">
+              <RefreshCcw size={13} aria-hidden="true" className="text-faint" />
+            </span>
+            <span
+              className={cn(
+                'min-w-0 flex-1 text-sm text-ink',
+                isSuperPoints(correction.points) && 'font-bold',
+              )}
+            >
+              {correction.count === 1
+                ? 'Nachträgliche Korrektur'
+                : 'Nachträgliche Korrekturen'}
+            </span>
+            <span
+              className={cn(
+                'nums shrink-0 text-sm',
+                isSuperPoints(correction.points)
+                  ? 'font-extrabold'
+                  : 'font-semibold',
+                correction.points > 0 ? 'text-positive' : 'text-negative',
+              )}
+            >
+              {delta(correction.points)}
+            </span>
+          </li>
+        )}
       </ol>
     </>
   )

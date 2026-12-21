@@ -223,7 +223,35 @@ export interface PlayerMatchBreakdown {
    * a footnote, because a breakdown that quietly hides rows should say so.
    */
   revisions: number
+  /**
+   * **What Kickbase added or took away after the final whistle**, as one net
+   * figure — only with {@link BreakdownOptions.rollUpCorrections}, and only
+   * where there was any.
+   *
+   * {@link events} then holds none of those entries, so the rows and this
+   * figure still sum to {@link total}. `points` can be `0`: entries that
+   * cancel among themselves are a correction that changed nothing.
+   */
+  correction?: { points: number; count: number }
 }
+
+/** How {@link toPlayerMatchBreakdown} should read the payload. */
+export interface BreakdownOptions {
+  /**
+   * Take every entry decided **after the whistle** (`att: 3`) out of the list
+   * and report their net as {@link PlayerMatchBreakdown.correction} — one row
+   * at the end of the account, which is how Kickbase's own app shows it.
+   *
+   * An entry such a correction takes back then **stays** in the timeline: it
+   * is what the match said at the time, and the correction row is what undoes
+   * it. Off by default, because the other readers of this mapper want every
+   * surviving action at its own minute.
+   */
+  rollUpCorrections?: boolean
+}
+
+/** `att` for an entry decided after the final whistle — see `types.ts`. */
+const ATT_AFTER_WHISTLE = 3
 
 /**
  * **Names for every scoring event Kickbase knows** — 621 of them, ids `-17` to
@@ -314,7 +342,9 @@ export function usePlayerMatchEvents(
     data:
       breakdown.data === undefined
         ? undefined
-        : toPlayerMatchBreakdown(breakdown.data, names.data),
+        : toPlayerMatchBreakdown(breakdown.data, names.data, {
+            rollUpCorrections: true,
+          }),
     // The list cannot be drawn without both, so both count as pending. The
     // catalogue is usually already in hand by the second dialog.
     isPending: breakdown.isPending || names.isPending,
@@ -374,8 +404,19 @@ export function usePlayerMatchEvents(
 export function toPlayerMatchBreakdown(
   data: PlayerCenterResponse,
   names: Map<number, string> | undefined,
+  options: BreakdownOptions = {},
 ): PlayerMatchBreakdown {
-  const all = data.events ?? []
+  const raw = data.events ?? []
+  const isLate = (event: PlayerCenterEvent) =>
+    options.rollUpCorrections === true && event.att === ATT_AFTER_WHISTLE
+
+  /*
+   * The corrections come out before anything is paired, so a takeback decided
+   * after the whistle never nets out the action it cancels — that action
+   * stays in the timeline and the takeback is counted here instead.
+   */
+  const late = raw.filter(isLate)
+  const all = raw.filter((event) => !isLate(event))
   const byId = new Map(
     all.flatMap((event) => (event.ei === undefined ? [] : [[event.ei, event]])),
   ) as Map<string, PlayerCenterEvent>
@@ -427,5 +468,11 @@ export function toPlayerMatchBreakdown(
     total: data.p,
     events,
     revisions,
+    ...(late.length > 0 && {
+      correction: {
+        points: late.reduce((sum, event) => sum + (event.p ?? 0), 0),
+        count: late.length,
+      },
+    }),
   }
 }
