@@ -37,7 +37,7 @@ export function JoinLeaguePage() {
   const [pending, setPending] = useState<JoinableLeague | null>(null)
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-3xl px-3 pb-16">
+    <div className="mx-auto min-h-dvh w-full max-w-well px-3 pb-16">
       <div className="pt-safe" />
 
       <header className="flex h-14 items-center gap-1">

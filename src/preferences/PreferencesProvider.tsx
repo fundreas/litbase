@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
+import { applyContentWidth } from '@/preferences/contentWidth'
 import {
   loadPreferences,
   PREFERENCES_KEY,
@@ -26,7 +27,7 @@ import {
  * router: the theme has to be right on the login screen and on an error page
  * too, neither of which is inside a league.
  *
- * Three things happen here:
+ * Four things happen here:
  *
  *  1. **Hydration**, synchronously in the initial state, so no page ever
  *     renders a frame with the default menu shortcut before the real one
@@ -34,7 +35,8 @@ import {
  *     attribute before the first paint; see [`theme.ts`](./theme.ts).)
  *  2. **The theme**, applied to `<html>` whenever the choice or — on
  *     `system` — the OS changes.
- *  3. **A second tab.** `storage` fires in every *other* tab of the origin, so
+ *  3. **The content width**, applied to `<html>` the same way.
+ *  4. **A second tab.** `storage` fires in every *other* tab of the origin, so
  *     changing the theme on one leaves the app open in another one painted the
  *     old way until it is reloaded. Listening for it costs a line and settles
  *     both.
@@ -100,6 +102,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     applyTheme(resolvedTheme)
   }, [resolvedTheme])
+
+  useEffect(() => {
+    applyContentWidth(preferences.contentWidth)
+  }, [preferences.contentWidth])
 
   const value = useMemo<PreferencesContextValue>(
     () => ({ preferences, resolvedTheme, setPreference }),

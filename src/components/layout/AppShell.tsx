@@ -121,7 +121,7 @@ export function AppShell() {
             `flex-1` (the lineup does). Pages that don't simply stack, since
             flex children default to not growing. `mx-auto` centres the column
             in whatever the sidebar leaves. */}
-        <main className="mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col px-3 pt-4 pb-safe">
+        <main className="mx-auto flex w-full max-w-well min-w-0 flex-1 flex-col px-3 pt-4 pb-safe">
           <RouteErrorBoundary>
             <Suspense fallback={<LoadingState />}>
               <Outlet />

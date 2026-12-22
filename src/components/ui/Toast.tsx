@@ -128,7 +128,7 @@ export function Toast({
     >
       <div
         className={cn(
-          'pointer-events-auto mx-auto flex w-full max-w-3xl items-center gap-3',
+          'pointer-events-auto mx-auto flex w-full max-w-well items-center gap-3',
           'rounded-xl border border-line bg-surface px-3 py-2.5 shadow-raise',
           'transition-all duration-200',
           isIn ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',

@@ -19,7 +19,7 @@ const TimeMachineBadge = import.meta.env.DEV
  * It spans the **full window width** and sits above both navigation surfaces,
  * so the [sidebar](./NavSidebar.tsx) starts underneath it rather than beside
  * it. The bar's contents are no longer capped to the content column's
- * `max-w-3xl`: with a sidebar taking the left of the screen, a centred bar left
+ * `max-w-well`: with a sidebar taking the left of the screen, a centred bar left
  * the avatar floating in the middle of a wide window instead of in its corner.
  *
  * The hamburger is `lg:hidden` — the width at which the sidebar becomes

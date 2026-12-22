@@ -6,11 +6,11 @@
 /leagues/:leagueId/preferences
 ```
 
-[`PreferencesPage`](../../src/pages/PreferencesPage.tsx) — the two things the
-reader gets to decide about the app itself: **where the menu shortcut sits**,
-and **which palette is painted**. It is the first page in litbase that is
-about the reader rather than about the league, and the list is expected to
-grow.
+[`PreferencesPage`](../../src/pages/PreferencesPage.tsx) — the three things
+the reader gets to decide about the app itself: **where the menu shortcut
+sits**, **which palette is painted** and **how wide the pages are**. It is the
+first page in litbase that is about the reader rather than about the league,
+and the list is expected to grow.
 
 ## Getting there
 
@@ -44,6 +44,7 @@ fell out of the app.
 | ------- | ------ | ------- |
 | **Menü-Kürzel** | `left` · `right` · `hide` | `right` |
 | **Erscheinungsbild** | `light` · `dark` · `system` | `dark` |
+| **Inhaltsbreite** | `narrow` · `normal` · `wide` | `normal` |
 
 Each is a [`PreferenceChoice`](../../src/components/preferences/PreferenceChoice.tsx):
 one row of segments with every answer visible, a real `radiogroup` with arrow
@@ -103,6 +104,23 @@ on its own button.
 How the palettes are built, and why the theme is resolved in script rather
 than by a media query in CSS, is
 [Two palettes](../infrastructure.md#two-palettes) in Infrastructure.
+
+### Inhaltsbreite
+
+The cap on the content column, for screens with room to spare. A phone is
+narrower than all three, so nothing changes there.
+
+| Value | Cap |
+| ----- | --- |
+| `narrow` | 36rem (576px) |
+| `normal` | 48rem (768px) — the width before there was a choice |
+| `wide` | 96rem (1536px), or whatever the sidebar leaves if that is less |
+
+The choice is written to `<html data-content-width>`, and `index.css` moves
+`--container-well` with it. The content well, the bottom bar, the toast and
+*Liga beitreten* all use `max-w-well`, so they cannot end up at different
+widths. The boot script in `index.html` sets the attribute before the first
+paint, so a reload does not jump from one width to another.
 
 ## Where the settings live
 

@@ -30,6 +30,11 @@
 
   --radius-card: 0.875rem;
 
+  /* The content column's cap, as `max-w-well`. Everything that has to line up
+     with the page uses it: the well, the bottom bar, the toast. The reader
+     picks the width in the preferences — see the overrides below. */
+  --container-well: 48rem;
+
   /* The two alphas are variables of their own, and that indirection is
      load-bearing: Tailwind **inlines** a `--shadow-*` theme value into every
      utility that uses it, unlike a colour, which it references with `var()`.
@@ -139,6 +144,17 @@
       transform: translateY(0) scale(1);
     }
   }
+}
+
+/* The other two content widths. `normal` is the token's own value. `wide`
+   is capped as well: past this a list row's name and its figure are too far
+   apart to be read as one line. */
+:root[data-content-width='narrow'] {
+  --container-well: 36rem;
+}
+
+:root[data-content-width='wide'] {
+  --container-well: 96rem;
 }
 
 /* The hold that benches a player, drawn as a filling ring — see

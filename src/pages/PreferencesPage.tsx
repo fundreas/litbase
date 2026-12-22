@@ -4,6 +4,9 @@ import {
   EyeOff,
   Monitor,
   Moon,
+  RectangleHorizontal,
+  RectangleVertical,
+  Square,
   Sun,
 } from 'lucide-react'
 
@@ -15,6 +18,7 @@ import {
 import { Card, CardHeader } from '@/components/ui/Card'
 import { storageAvailable } from '@/lib/storage'
 import type {
+  ContentWidth,
   MenuShortcutPosition,
   ThemeChoice,
 } from '@/preferences/preferences'
@@ -104,6 +108,27 @@ export function PreferencesPage() {
     },
   ]
 
+  const widthOptions: readonly PreferenceOption<ContentWidth>[] = [
+    {
+      value: 'narrow',
+      label: 'Schmal',
+      icon: RectangleVertical,
+      hint: 'Eine schmale Spalte, fast wie auf dem Handy.',
+    },
+    {
+      value: 'normal',
+      label: 'Normal',
+      icon: Square,
+      hint: 'Eine mittlere Spalte mit Rand auf beiden Seiten.',
+    },
+    {
+      value: 'wide',
+      label: 'Breit',
+      icon: RectangleHorizontal,
+      hint: 'Nutzt den Platz auf großen Bildschirmen aus.',
+    },
+  ]
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeading
@@ -143,6 +168,15 @@ export function PreferencesPage() {
           options={themeOptions}
           onChange={(value) => {
             setPreference('theme', value)
+          }}
+        />
+        <PreferenceChoice
+          label="Inhaltsbreite"
+          description="Wie breit die Seiten werden dürfen. Auf dem Handy ändert das nichts."
+          value={preferences.contentWidth}
+          options={widthOptions}
+          onChange={(value) => {
+            setPreference('contentWidth', value)
           }}
         />
       </Card>

@@ -34,6 +34,14 @@ export const THEME_CHOICES = ['light', 'dark', 'system'] as const
 export type ThemeChoice = (typeof THEME_CHOICES)[number]
 
 /**
+ * How wide the content column may grow — see
+ * [`contentWidth.ts`](./contentWidth.ts) and the `--container-well` token in
+ * [`index.css`](../index.css), which holds the actual widths.
+ */
+export const CONTENT_WIDTHS = ['narrow', 'normal', 'wide'] as const
+export type ContentWidth = (typeof CONTENT_WIDTHS)[number]
+
+/**
  * What rides **beside the opponent's crest** on the second line of a player
  * card on a [pitch](../components/squad/Pitch.tsx).
  *
@@ -84,6 +92,11 @@ export interface Preferences {
   menuShortcut: MenuShortcutPosition
   theme: ThemeChoice
   /**
+   * The cap on the content column, on screens with room to spare. A phone is
+   * narrower than all three, so there it changes nothing.
+   */
+  contentWidth: ContentWidth
+  /**
    * Whether the [event stream](../components/matchday/LiveEventTicker.tsx)
    * runs on the full-screen match lineup.
    *
@@ -127,6 +140,8 @@ export interface Preferences {
 export const DEFAULT_PREFERENCES: Preferences = {
   menuShortcut: 'right',
   theme: 'dark',
+  // The width every page had before there was a choice.
+  contentWidth: 'normal',
   liveEventStream: true,
   // The figure, because that is what every pitch drew before the choice
   // existed, and because points are what a lineup is read for. An unknown
@@ -136,8 +151,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
 }
 
 /**
- * Also read by the boot script in `index.html`, which sets the theme before
- * the first paint. **Both copies have to say the same thing** — see
+ * Also read by the boot script in `index.html`, which sets the theme and
+ * the content width before the first paint. **Both copies have to say the same thing** — see
  * [`theme.ts`](./theme.ts) for why that duplication is worth it.
  */
 export const PREFERENCES_KEY = 'litbase.preferences.v1'
@@ -169,6 +184,11 @@ export function loadPreferences(): Preferences {
       DEFAULT_PREFERENCES.menuShortcut,
     ),
     theme: oneOf(THEME_CHOICES, candidate.theme, DEFAULT_PREFERENCES.theme),
+    contentWidth: oneOf(
+      CONTENT_WIDTHS,
+      candidate.contentWidth,
+      DEFAULT_PREFERENCES.contentWidth,
+    ),
     liveEventStream: boolish(
       candidate.liveEventStream,
       DEFAULT_PREFERENCES.liveEventStream,
