@@ -1,23 +1,23 @@
 # Build the SPA and publish it to GitHub Pages.
 #
-# Runs on the `github-pages` branch only — `main` is left alone, so this is a
-# deploy you opt into by pushing here.
+# Runs on every push to `main`.
 #
 # Two settings have to be made once, by hand, in the repository:
 #
 #   1. Settings → Pages → Build and deployment → Source: "GitHub Actions".
-#   2. Settings → Environments → github-pages → Deployment branches: add the
-#      `github-pages` branch. The environment ships allowing the default branch
-#      only, and without this the deploy job fails with "Branch is not allowed
-#      to deploy to github-pages due to environment protection rules". The
-#      branch and the environment sharing a name is a coincidence, not a link.
+#   2. Settings → Environments → github-pages → Deployment branches: `main`
+#      has to be allowed. The environment ships allowing the default branch
+#      only, which is `main`; if the list was narrowed to other branches since,
+#      the deploy job fails with "Branch is not allowed to deploy to
+#      github-pages due to environment protection rules". `github-pages` there
+#      is the environment's name, not a branch.
 #
 # The result is served at https://fundreas.github.io/litbase/.
 name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [github-pages]
+    branches: [main]
   # Lets a deploy be re-run from the Actions tab without an empty commit.
   workflow_dispatch:
 

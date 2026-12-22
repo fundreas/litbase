@@ -66,7 +66,7 @@ be tried end to end before it goes near the server. The allowed origins are a
 
 ## Deploying to GitHub Pages
 
-Pushing to the `github-pages` branch runs
+Pushing to `main` runs
 [deploy-pages.yml](.github/workflows/deploy-pages.yml), which builds and
 publishes to https://fundreas.github.io/litbase/. The proxy URL is baked into
 that build from the repository secret **`VITE_API_BASE_URL`** (Settings →
