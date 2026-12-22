@@ -91,7 +91,7 @@ and a short page still gets the bar at the bottom. The pages keep their
 
 At `lg` and up a fixed bar would lie across the [sidebar](../routing-and-layout.md#navigation),
 so it starts where that column ends (`lg:left-64`) and centres its own contents
-at the well's `max-w-3xl`, which lines the tabs up with the page above them at
+at the well's `max-w-well`, which lines the tabs up with the page above them at
 every width.
 
 The spacer carries `bleed-pb-safe`, which cancels the content well's own

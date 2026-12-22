@@ -240,7 +240,7 @@ Phone and tablet — navigation is behind the hamburger:
 │ ☰   MADMASSCREM Sunday Leauge   (A) │  Header — sticky, backdrop blur
 ├─────────────────────────────────────┤
 │                                     │
-│           <Outlet />                │  max-w-3xl, px-3, pb-safe
+│           <Outlet />                │  max-w-well, px-3, pb-safe
 │    (RouteErrorBoundary + Suspense)  │
 │                                 ⋮   │  the pages, under the right thumb
 └─────────────────────────────────────┘
@@ -259,7 +259,7 @@ hamburger goes away. The header keeps spanning the full width above both:
 ├──────────────┬────────────────────────────────────────┤
 │ ⬛ Liga     › │                                        │
 │              │            <Outlet />                  │
-│ Übersicht    │      max-w-3xl, centred in the rest    │
+│ Übersicht    │      max-w-well, centred in the rest   │
 │ Mannschaft   │                                        │
 │ Rangliste    │                                        │
 │ ─────────    │                                        │
@@ -375,7 +375,7 @@ Three slots:
 …and one more line under all three, when there is something to say — see
 [The notification row](#the-notification-row).
 
-The bar's contents are **not** capped to the content column's `max-w-3xl` any
+The bar's contents are **not** capped to the content column's `max-w-well` any
 more. With a sidebar down the left of a wide window, a centred bar left the
 avatar floating in the middle of the screen instead of in its corner.
 

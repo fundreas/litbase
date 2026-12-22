@@ -42,6 +42,12 @@
               ? 'dark'
               : 'light'
             : choice
+        // The content width, for the same reason: without it a reload draws
+        // the page at the default width and then jumps. An unknown value
+        // matches no rule in `index.css`, which is the default.
+        if (stored && stored.contentWidth) {
+          document.documentElement.dataset.contentWidth = stored.contentWidth
+        }
       } catch (error) {
         document.documentElement.dataset.theme = 'dark'
       }

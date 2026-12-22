@@ -70,7 +70,7 @@ const BADGE_MAX = 99
  * Fixed positions against the viewport, which at `lg` and up would lay the bar
  * across the [sidebar](../layout/NavSidebar.tsx). So it starts where the
  * sidebar ends (`lg:left-64`, that column's `w-64`) and centres its own
- * contents at the content well's `max-w-3xl`, which lines the tabs up with the
+ * contents at the content well's `max-w-well`, which lines the tabs up with the
  * page above them at every width.
  *
  * A tab can carry a **badge** — a count on the icon's corner, for a view with
@@ -191,7 +191,7 @@ export function BottomTabBar({
             page rather than under the window. */}
         <ul
           className={cn(
-            'mx-auto flex w-full max-w-3xl pt-2',
+            'mx-auto flex w-full max-w-well pt-2',
             isDense ? 'gap-0.5 px-2' : 'gap-1 px-3',
           )}
         >
