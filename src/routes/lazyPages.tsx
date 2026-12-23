@@ -91,3 +91,13 @@ export const PlayerComparePage = lazy(async () => ({
 export const TeamDetailPage = lazy(async () => ({
   default: (await import('@/pages/TeamDetailPage')).TeamDetailPage,
 }))
+
+// The sign-in with a token from Kickbase's web app: its instructions, and
+// where the bookmarklet lands. See docs/pages/token-login.md.
+export const TokenLoginPage = lazy(async () => ({
+  default: (await import('@/pages/TokenLoginPage')).TokenLoginPage,
+}))
+
+export const TokenLoginOpenPage = lazy(async () => ({
+  default: (await import('@/pages/TokenLoginOpenPage')).TokenLoginOpenPage,
+}))

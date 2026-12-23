@@ -6,9 +6,13 @@ import { readJson, remove, writeJson } from '@/lib/storage'
  * ## Why there is no refresh token
  *
  * Kickbase's v4 API issues a single bearer token (`tkn`) with an expiry
- * (`tknex`, ~7 days) and no refresh token — `/v4/user/refresh`,
- * `/v4/user/refreshtoken` and `/v4/user/token` all return 404. The only way to
- * obtain a new token is to POST credentials to `/v4/user/login` again.
+ * (`tknex`, 7 days — the JWT's `exp` is `iat` + 604800 s). A refresh endpoint
+ * does exist, `POST /v4/user/refreshtokens` with `{ "rtkn": … }` (it answers
+ * 401, not 404), but `/v4/user/login` never issues an `rtkn` — whatever the
+ * `ext` and `loy` flags — and the endpoint refuses the bearer token itself.
+ * Kickbase's own web app sends its users back to the login screen instead.
+ * So the only way to obtain a new token is to POST credentials to
+ * `/v4/user/login` again.
  *
  * So "keep me signed in" is implemented in two tiers:
  *
@@ -24,6 +28,10 @@ import { readJson, remove, writeJson } from '@/lib/storage'
  * The obfuscation below is deliberately *not* called encryption: a browser can
  * keep no secret from script running on its own origin. It only stops the
  * password from being readable at a glance in devtools.
+ *
+ * A **token session** — a token carried over from play.kickbase.com, for an
+ * account with Apple or Google sign-in — is a stored session with no stored
+ * credentials. It cannot be renewed and ends with its token.
  */
 
 const SESSION_KEY = 'litbase.session.v1'
@@ -183,7 +191,7 @@ export function clearLastLeagueId(): void {
 /* -------------------------------------------------------------------------- */
 
 /** Treat a token as expired slightly early to avoid racing the server clock. */
-const EXPIRY_SKEW_MS = 60_000
+export const EXPIRY_SKEW_MS = 60_000
 
 export function isExpired(expiresAt: number, now = Date.now()): boolean {
   return expiresAt - EXPIRY_SKEW_MS <= now

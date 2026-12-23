@@ -10,8 +10,17 @@ export interface AuthContextValue {
   isBusy: boolean
   /** Epoch ms at which the current token stops working. */
   expiresAt: number | null
-  /** True when credentials are persisted for silent re-login. */
+  /**
+   * True when credentials are persisted for silent re-login — a **credential
+   * session**. False for a **token session**, signed in with a token carried
+   * over from Kickbase's web app: it ends with the token, after about 7 days.
+   */
   isRemembered: boolean
+  /**
+   * Why the last session ended on its own; `null` after a deliberate sign-out
+   * or a sign-in. Held in memory only, for the login page to explain itself.
+   */
+  sessionEnd: 'expired' | null
   /**
    * Sign in and stay signed in.
    *
@@ -30,6 +39,13 @@ export interface AuthContextValue {
     username: string
     password: string
   }) => Promise<void>
+  /**
+   * Sign in with a Kickbase bearer token — from play.kickbase.com, via the
+   * bookmarklet; see docs/pages/token-login.md. Ends any current session
+   * first and stores **no** credentials: a token session cannot be renewed.
+   * Rejects with `TokenSessionError` or `ApiError`.
+   */
+  signInWithToken: (token: string) => Promise<void>
   signOut: () => void
 }
 

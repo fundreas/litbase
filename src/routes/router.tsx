@@ -27,6 +27,8 @@ import {
   SeasonPage,
   SquadPage,
   TeamDetailPage,
+  TokenLoginOpenPage,
+  TokenLoginPage,
   VorgluehenPage,
   WhatIfPage,
 } from '@/routes/lazyPages'
@@ -48,6 +50,11 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *
  *   /login                       public
  *   /register                    public
+ *   /token-login                 public, also while signed in: how to sign
+ *                                in with a token from play.kickbase.com, by
+ *                                bookmarklet
+ *   /token-login/open            public, also while signed in: where the
+ *                                bookmarklet lands, `#t=<Kickbase token>`
  *   /                            redirect to the last used league
  *   /leagues                     resolves to the first league; renders only
  *                                when the account has none
@@ -121,6 +128,13 @@ export const router = createBrowserRouter(
         </RedirectIfAuthenticated>
       ),
     },
+    // The sign-in with a token carried over from play.kickbase.com, for
+    // accounts with Apple or Google sign-in; see docs/pages/token-login.md.
+    // No guard on either: the instructions are useful to anyone, and a
+    // signed-in user who runs the bookmarklet must end up in the account the
+    // token names, not be sent on to the old one.
+    { path: '/token-login', element: <TokenLoginPage /> },
+    { path: '/token-login/open', element: <TokenLoginOpenPage /> },
     {
       element: <RequireAuth />,
       children: [

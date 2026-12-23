@@ -146,7 +146,11 @@ export function UserMenu() {
         {expiresAt !== null && (
           <p className="px-3 pt-1.5 pb-1 text-[0.6875rem] leading-snug text-faint">
             Sitzung bis {date(new Date(expiresAt).toISOString())}
-            {isRemembered ? ' · wird automatisch erneuert' : ''}
+            {/* A token session, from Kickbase's web app, has no password
+                to renew itself with. */}
+            {isRemembered
+              ? ' · wird automatisch erneuert'
+              : ' · danach neu anmelden'}
           </p>
         )}
       </DropdownMenuContent>

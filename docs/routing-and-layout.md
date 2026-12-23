@@ -10,6 +10,11 @@ Defined in [`routes/router.tsx`](../src/routes/router.tsx) using
 ```
 /login                              public, redirects away if signed in
 /register                           public, redirects away if signed in
+/token-login                        public, also while signed in — how to sign
+│                                   in with a token from play.kickbase.com
+/token-login/open                   public, also while signed in —
+│                                   #t=<Kickbase token>, where the bookmarklet
+│                                   lands
 │
 └─ <RequireAuth>                    everything below needs a session
    ├─ /                             → last used league, else /leagues
@@ -198,9 +203,16 @@ they asked for.
 **`RedirectIfAuthenticated`** is the inverse, wrapping both `/login` and
 `/register` so a signed-in user cannot sit on either.
 
-Both public routes are eagerly imported rather than lazy — they are the app's
-entry point, and a spinner before the login form would be worse than the few
-kilobytes saved.
+The two [token sign-in](pages/token-login.md) routes have **no guard**. The
+instructions are useful to anyone, and the landing page must not be behind
+`RedirectIfAuthenticated`: a signed-in user who runs the bookmarklet has to
+end up in the account the token names, not be sent on to the old one. The
+token rides in the fragment, which survives nginx's fallback to `index.html`
+([Building and deploying](deployment.md)).
+
+`/login` and `/register` are eagerly imported rather than lazy — they are the
+app's entry point, and a spinner before the login form would be worse than the
+few kilobytes saved. The two token sign-in pages are lazy like the rest.
 
 ## League context
 

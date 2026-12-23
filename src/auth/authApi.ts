@@ -1,4 +1,4 @@
-import { anonymousRequest, post } from '@/api/client'
+import { anonymousRequest, get, post } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
 import type {
   LoginRequest,
@@ -6,8 +6,10 @@ import type {
   LoginUser,
   RegisterRequest,
   RegisterResponse,
+  UserMeResponse,
 } from '@/api/types'
-import type { StoredSession } from '@/auth/authStorage'
+import { isExpired, type StoredSession } from '@/auth/authStorage'
+import { readTokenExpiry } from '@/lib/tokenLogin/jwt'
 
 /** Six days, used only when the server sends an expiry we cannot parse. */
 const FALLBACK_LIFETIME_MS = 6 * 24 * 60 * 60 * 1000
@@ -35,7 +37,49 @@ export async function login(
     anonymousRequest,
   )
 
-  return toSession(data.tkn, data.tknex, data.u)
+  return toSession(data.tkn, parseExpiry(data.tknex), data.u)
+}
+
+/**
+ * Why a token from Kickbase's web app was turned away before any request:
+ * `invalid` — its payload carries no readable expiry; `expired` — it has
+ * passed it. Neither message names the token.
+ */
+export class TokenSessionError extends Error {
+  readonly reason: 'invalid' | 'expired'
+
+  constructor(reason: 'invalid' | 'expired') {
+    super(
+      reason === 'invalid'
+        ? 'Das ist kein gültiges Kickbase-Token.'
+        : 'Dieses Token ist abgelaufen.',
+    )
+    this.name = 'TokenSessionError'
+    this.reason = reason
+  }
+}
+
+/**
+ * Turn a Kickbase bearer token — carried over from play.kickbase.com by the
+ * bookmarklet, see docs/pages/token-login.md — into a session.
+ *
+ * The expiry comes from the JWT's own `exp`; the account from
+ * `GET /v4/user/me`, which is also the server's verdict on the token. That
+ * request sets the header **explicitly** and skips the interceptor's auth: it
+ * must neither carry the token of a session that may still be active nor try
+ * to "renew" that session when this one is refused.
+ */
+export async function sessionFromToken(token: string): Promise<StoredSession> {
+  const expiresAt = readTokenExpiry(token)
+  if (expiresAt === null) throw new TokenSessionError('invalid')
+  if (isExpired(expiresAt)) throw new TokenSessionError('expired')
+
+  const data = await get<UserMeResponse>(endpoints.user.me, {
+    headers: { Authorization: `Bearer ${token}` },
+    meta: { skipAuth: true },
+  })
+
+  return toSession(token, expiresAt, data.u)
 }
 
 /**
@@ -78,23 +122,25 @@ export async function register(input: {
   // session with an empty token.
   if (!data.tkn) return login(input.email, input.password)
 
-  return toSession(data.tkn, data.tknex, data.u)
+  return toSession(data.tkn, parseExpiry(data.tknex), data.u)
+}
+
+/** The `tknex` of a login or register response, as epoch milliseconds. */
+function parseExpiry(expiresAtIso: string | undefined): number {
+  const parsed = expiresAtIso === undefined ? NaN : Date.parse(expiresAtIso)
+  // Falling back rather than trusting NaN: an unparseable expiry would
+  // otherwise read as 0 and lock the user straight back out.
+  return Number.isNaN(parsed) ? Date.now() + FALLBACK_LIFETIME_MS : parsed
 }
 
 function toSession(
   token: string,
-  expiresAtIso: string | undefined,
+  expiresAt: number,
   user: LoginUser,
 ): StoredSession {
-  const parsed = expiresAtIso === undefined ? NaN : Date.parse(expiresAtIso)
-
   return {
     token,
-    // Falling back rather than trusting NaN: an unparseable expiry would
-    // otherwise read as 0 and lock the user straight back out.
-    expiresAt: Number.isNaN(parsed)
-      ? Date.now() + FALLBACK_LIFETIME_MS
-      : parsed,
+    expiresAt,
     user: {
       id: user.id,
       name: user.name,

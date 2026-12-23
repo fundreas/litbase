@@ -3,7 +3,9 @@
 [← Back to index](../README.md) · Route `/login` ·
 [`src/pages/LoginPage.tsx`](../../src/pages/LoginPage.tsx)
 
-The only public route. Everything else sits behind `RequireAuth`.
+One of the public routes, with [Register](register.md) and the
+[sign-in with a Kickbase token](token-login.md). Everything else sits behind
+`RequireAuth`.
 
 ## What happens
 
@@ -22,6 +24,24 @@ The email field is **pre-filled** from `litbase.lastEmail.v1`, written on the
 last successful sign-in or [registration](register.md), so a returning user
 only types a password. A *Registrieren* link at the bottom leads to
 [Register](register.md).
+
+Under it, always — it needs no proxy route, only Kickbase's web app —
+**"Apple- oder Google-Konto? Über Kickbase anmelden"** links to
+[`/token-login`](token-login.md): the way in for an account that has no
+password because it was created with Apple or Google sign-in.
+
+## Session expired
+
+When the last session ended on its own — `sessionEnd === 'expired'` from
+`useAuth()`, see
+[Authentication](../authentication.md#when-the-user-gets-signed-out) — a
+notice sits above the form in the warning style:
+**Deine Sitzung ist abgelaufen.**, and smaller, that a sign-in over the
+Kickbase bookmark lasts about 7 days and has to be repeated (with the same
+*Über Kickbase anmelden* link), or the form below used instead. It is held in
+memory only, so a reload or a deliberate *Abmelden* clears it. The
+*Du bleibst angemeldet* panel stays as it was: it describes the email login,
+and is still true for it.
 
 ## Layout
 
@@ -42,6 +62,9 @@ drawer, because there is no league context yet.
   Kickbase gibt kein Refresh-Token aus …
 
   [        Anmelden           ]
+
+     Noch kein Konto? Registrieren
+  Apple- oder Google-Konto? Über Kickbase anmelden
 
   Deine Zugangsdaten gehen an Kickbase.
   litbase reicht sie nur durch und speichert
@@ -81,6 +104,7 @@ the app works acceptably without it.
 | Wrong credentials (401) | `role="alert"` panel: *E-Mail oder Passwort ist falsch.* |
 | Other failure | Same panel with the `ApiError` message — e.g. the network-failure copy |
 | Storage blocked | Amber warning: login works but only for this tab |
+| Session expired on its own | Amber notice above the form, see [Session expired](#session-expired) |
 
 The 401 case is special-cased to a friendly message rather than passing
 through the server's wording, since that is the one failure users will
@@ -105,9 +129,10 @@ probe against `localStorage` succeeded at module load.
   and — on iOS — *Sign in with Apple*. An account created with any of those has
   no password, so this form can only ever return `401` for it, no matter what
   the user types. There is no endpoint litbase could call instead — see
-  [Login methods the official app offers](../api/authentication.md#login-methods-the-official-app-offers).
-  If someone reports "my credentials are right and it still fails", this is the
-  first thing to ask about.
+  [Login methods the official app offers](../api/authentication.md#login-methods-the-official-app-offers) —
+  but [Über Kickbase anmelden](token-login.md) carries a token over from
+  Kickbase's web app. If someone reports "my credentials are right and it
+  still fails", this is the first thing to ask about.
 
 ## Possible extensions
 

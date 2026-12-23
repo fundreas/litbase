@@ -16,20 +16,31 @@ Kickbase v4 issues **one bearer token and no refresh token**.
 | `u` | The user (id, name, email, avatar) |
 | `srvl` | The user's leagues |
 
-There is no refresh endpoint. All three plausible paths were probed and return
-**404**:
+The token is a JWT whose `exp` claim is `iat` + 604800 s: **7 days**, to the
+second. Its payload also carries `kb.uid`, `kb.name` and `nbf`.
+
+There **is** a refresh endpoint, and nothing can call it.
+`POST /v4/user/refreshtokens` is live — it answers `401 AccessDenied`, not
+`404` — and wants `{ "rtkn": … }`. But `/v4/user/login` never returns an
+`rtkn`: tried with every combination of the `ext` and `loy` flags, checked on
+23 Dec 2026. The endpoint refuses the bearer JWT itself in every form, and no
+other open-source client receives a refresh token either. Kickbase's own web
+app, play.kickbase.com, does not renew: when its token dies it sends the user
+back to its login screen. The paths a guess would try first are plain `404`:
 
 ```
 /v4/user/refresh        404
 /v4/user/refreshtoken   404
 /v4/user/token          404
+/v4/user/refreshtokens  401  — live, but needs an rtkn no login hands out
 ```
 
 (`/v4/chat/refreshtoken` *does* return 200, but it only refreshes `chttkn`,
 the chat token — not the bearer token the API is authenticated with.)
 
 So "refreshing" can only mean **re-posting the credentials to
-`/v4/user/login`**. Everything below follows from that single fact.
+`/v4/user/login`**. Everything below follows from that single fact — and so
+does the second kind of session, which has no credentials to re-post.
 
 ## Two tiers of persistence
 
@@ -47,6 +58,23 @@ neither form offers a toggle; both state plainly what is stored and that
 Earlier versions made tier 2 an opt-in checkbox ("Angemeldet bleiben"). It was
 removed because the honest default is the one almost everyone wants, and a
 checkbox implies the app works acceptably without it.
+
+## Two kinds of session
+
+| Kind | How it starts | Stored | Renewed | Ends |
+| ---- | ------------- | ------ | ------- | ---- |
+| **Credential session** | Email and password: `signIn`, `signUp` | Token + credentials (both tiers) | Silently, by logging in again | *Abmelden*, or a renewal the server refuses for good (the password was changed) |
+| **Token session** | A token carried over from play.kickbase.com: `signInWithToken`, see [Sign-in with a Kickbase token](pages/token-login.md) | Token only (tier 1) | **Never** — there is nothing to renew with | *Abmelden*, or its token's expiry, ~7 days after the sign-in at Kickbase |
+
+The token session exists for accounts created with **Apple or Google
+sign-in**, which have no password for the login form. litbase cannot run
+those providers' sign-in itself — their ID tokens are issued to a client id
+registered for play.kickbase.com — but Kickbase's web app keeps its own bearer
+token in `localStorage`, and a bookmarklet carries it over.
+
+There is no storage schema change and no flag: a token session is a stored
+session **with no stored credentials**, which `isRemembered === false` already
+described. `StoredSession` is the same either way.
 
 The obfuscation applied to the stored password (a byte-wise XOR, then base64,
 in [`authStorage.ts`](../src/auth/authStorage.ts)) is deliberately **not**
@@ -102,6 +130,29 @@ signing up **clears any remembered league id**, so a new account cannot
 inherit a previous user's league. `adoptSession` does the same whenever the
 signed-in user id changes.
 
+## Sign-in with a token
+
+`signInWithToken(token)` → [`sessionFromToken`](../src/auth/authApi.ts):
+
+1. `readTokenExpiry` reads the JWT's `exp` (the signature is not checked and
+   cannot be — the server is the judge). No readable `exp` →
+   `TokenSessionError('invalid')`; already past it →
+   `TokenSessionError('expired')`, without a request.
+2. `GET /v4/user/me` with `Authorization: Bearer <token>` set **explicitly**
+   and `meta: { skipAuth: true }`: the interceptor neither attaches the token
+   of a session that may still be active nor tries to "renew" that session
+   when this request fails. A dead token gets 401/403 → `ApiError`.
+3. The session is built from `u` with the same mapping as login
+   (`avatar: u.profile ?? u.uim`), `expiresAt` from the JWT.
+
+Then, in the provider: if **any** session is current — also one for the same
+account — it ends first, as on sign-out (session, credentials, cached
+queries; the last league only if the user id differs). A previous account's
+stored password would otherwise "renew" the new session straight back into
+the old account. Credentials are cleared even without a session, nothing is
+saved, `saveLastEmail` is not called (there is no password to go with that
+address), and `isRemembered` becomes `false`.
+
 ## How the token reaches requests
 
 [`AuthProvider`](../src/auth/AuthProvider.tsx) pushes two functions into the
@@ -109,15 +160,16 @@ axios module at mount, keeping [`client.ts`](../src/api/client.ts) free of
 React:
 
 ```ts
-setTokenProvider(() => tokenRef.current)
+setTokenProvider(() => sessionRef.current?.token ?? null)
 setReauthHandler(renewSession)
 ```
 
 The token is read from a **ref, not from state**. The request interceptor runs
 outside React's render cycle, so a closure over state would go stale. Every
-path that changes the session (`applySession`, `signOut`) writes the ref
+path that changes the session (`applySession`, `endSession`) writes the ref
 *before* calling `setSession`, which is why the ref never needs re-syncing
-during render.
+during render. `renewSession` reads the same ref to know which session it is
+working for, and drops an answer that arrives after another sign-in.
 
 ## Hydration
 
@@ -126,7 +178,8 @@ during the first render. A returning user therefore never sees a login flash,
 and `RequireAuth` needs no "checking…" state.
 
 One decision at hydration: a token that is *already* expired is only kept if
-credentials exist to replace it. Otherwise the session is cleared on the spot.
+credentials exist to replace it. Otherwise the session is cleared on the spot,
+and `sessionEnd` starts as `'expired'` so the login page can say why.
 
 ## Renewal, two paths
 
@@ -140,8 +193,12 @@ The same check re-runs on `visibilitychange` and `online`, which is what
 matters on a phone — the tab sits backgrounded for days, and a timer that was
 never going to fire is useless.
 
-This path only arms itself when credentials are stored; without them there is
-nothing to renew with.
+Without stored credentials — a token session — there is nothing to renew
+with, so the same effect arms a different timer: one that fires the moment
+`isExpired(expiresAt)` turns true and ends the session with
+`sessionEnd = 'expired'`. An open tab therefore notices without waiting for
+its next request; a tab coming back from the background catches it in
+`onWake`.
 
 ### Reactive
 
@@ -161,10 +218,28 @@ never fire.
                    └─ null        → throw ApiError
 ```
 
-A genuine permission `403` — a resource the account may not see — costs one
-wasted renewal. That is an accepted trade-off: the retry is capped at one and
-concurrent renewals are de-duplicated, so the worst case is a single extra
-login call.
+A genuine permission `403` — a resource the account may not see — costs a
+credential session one wasted renewal. That is an accepted trade-off: the
+retry is capped at one and concurrent renewals are de-duplicated, so the worst
+case is a single extra login call.
+
+### A 403 does not end a token session by itself
+
+A token session has no credentials, so the same `403` would have nothing to
+renew with — and before token sessions existed, "no credentials" meant
+"sign out". With token sessions that would log a user out over a `403` that
+only means *you may not see this league resource*. So `renewSession`, finding
+no credentials:
+
+| Check | Then |
+| ----- | ---- |
+| Token past its expiry | `expireSession()`, return `null` |
+| Probe `GET /v4/user/me` (with `retriedAfterReauth`, so its own failure cannot recurse) answers 2xx | The token is fine, the 403 was about the resource: keep the session, return `null` — the original request fails as an ordinary error |
+| Probe answers 401/403 | `expireSession()`, return `null` |
+| Probe hits a network error or a 5xx | Keep the session, return `null` |
+
+The probe goes through `renewalInFlight` like a renewal, so a burst of 403s
+makes one probe.
 
 Two guards:
 
@@ -180,15 +255,24 @@ early rather than racing the server clock.
 
 | Situation | Result |
 | --------- | ------ |
-| 403 on an authenticated request, no stored credentials | Immediate `signOut()` |
-| Renewal rejected 4xx (password changed, account disabled) | `signOut()` — it will never start working |
+| 403 on an authenticated request, no stored credentials | Probe `/v4/user/me` — see [above](#a-403-does-not-end-a-token-session-by-itself); `expireSession()` only if the token is refused |
+| Renewal rejected 4xx (password changed, account disabled) | `expireSession()` — it will never start working |
 | Renewal fails on network or 5xx | Session **kept**; a Kickbase outage should not cost the session |
-| Tab refocused with a dead token and no credentials | `signOut()` |
+| Token session reaches its expiry, tab open | `expireSession()`, by timer |
+| Tab refocused with a dead token and no credentials | `expireSession()` |
+| Expired token, no credentials, at page load | Session dropped at hydration, `sessionEnd = 'expired'` |
+| A token sign-in while a session is current | That session ends first, as on sign-out |
 | User picks *Abmelden* | `signOut()` |
 
-`signOut()` clears the token, the credentials, the remembered league, **and**
-calls `queryClient.clear()` — so one account's cached data can never be shown
-under the next.
+Both ways out share `endSession()`, which clears the token, the credentials,
+the remembered league, **and** calls `queryClient.clear()` — so one account's
+cached data can never be shown under the next.
+
+**`sessionEnd`** tells them apart. `expireSession()` sets it to `'expired'`;
+`signOut()`, `signIn`, `signUp` and `signInWithToken` reset it to `null`. It
+lives in React state only, not in storage: it is there for the
+[login page](pages/login.md) to show *Deine Sitzung ist abgelaufen* on the
+screen the user lands on, and a reload is a fresh start.
 
 ## Storage
 
@@ -202,11 +286,12 @@ warn about it.
 | Key | Contents | Written | Cleared on sign-out |
 | --- | -------- | ------- | ------------------- |
 | `litbase.session.v1` | token, `expiresAt`, user | Always | Yes |
-| `litbase.credentials.v1` | email + obfuscated password | Only when opted in | Yes |
+| `litbase.credentials.v1` | email + obfuscated password | On email sign-in and sign-up; never for a token session | Yes |
 | `litbase.lastLeagueId.v1` | Active league, for `/` | On every league mount | Yes |
 | `litbase.lastEmail.v1` | Email only, no password | On sign-in and sign-up | **No** |
 
-Both sign-in and sign-up always write `credentials`.
+Both sign-in and sign-up always write `credentials`; a token sign-in removes
+them.
 
 `lastEmail` deliberately survives sign-out — its whole purpose is to pre-fill
 the login form on the *next* sign-in, so clearing it would defeat the point. It
@@ -223,9 +308,11 @@ const {
   isAuthenticated,
   isBusy,           // a sign-in or renewal is in flight
   expiresAt,        // epoch ms, or null
-  isRemembered,     // credentials are stored
+  isRemembered,     // credentials are stored — false for a token session
+  sessionEnd,       // 'expired' | null — why the last session ended on its own
   signIn,           // ({ email, password }) => Promise<void>
   signUp,           // ({ email, username, password }) => Promise<void>
+  signInWithToken,  // (token) => Promise<void>
   signOut,
 } = useAuth()
 ```
@@ -244,11 +331,6 @@ while online, the timer effect's dependencies have not changed, so no new timer
 is armed. Recovery happens on the next focus or `online` event — fine in
 practice on mobile, but a continuously-open desktop tab could sit unrenewed
 until a request 403s and the reactive path takes over.
-
-**Without "remember me", expiry is discovered lazily.** The proactive timer
-does not arm, so a token expiring while the tab stays visible surfaces as a
-failed request rather than a clean redirect. Refocusing the tab does catch it
-and signs the user out properly.
 
 **The password is recoverable from `localStorage`.** See the note on
 obfuscation above. Since tier 2 is no longer optional, the only way to avoid

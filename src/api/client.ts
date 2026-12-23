@@ -88,9 +88,12 @@ api.interceptors.response.use(
 
     // Kickbase answers **403** for a missing, invalid or expired token; 401 is
     // reserved for rejected login credentials. Both are treated as "the token
-    // is no good" here. A genuine permission 403 (a resource the account may
-    // not see) would cost one wasted renewal — acceptable, because the retry
-    // is capped at one and concurrent renewals are de-duplicated.
+    // may be no good" here. A genuine permission 403 (a resource the account
+    // may not see) costs a credential session one wasted renewal — acceptable,
+    // because the retry is capped at one and concurrent renewals are
+    // de-duplicated. A token session cannot renew, so its handler asks
+    // `/v4/user/me` whether the token is alive before ending anything; see
+    // `renewSession` in `AuthProvider`.
     const isAuthFailure = status === 403 || status === 401
     const carriedToken =
       config?.meta?.skipAuth !== true && tokenProvider() !== null

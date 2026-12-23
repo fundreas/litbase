@@ -14,7 +14,7 @@ interface LocationState {
 }
 
 export function LoginPage() {
-  const { signIn, isBusy } = useAuth()
+  const { signIn, isBusy, sessionEnd } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -54,6 +54,28 @@ export function LoginPage() {
             Mit deinem Kickbase-Konto anmelden
           </p>
         </div>
+
+        {/* A session that ended on its own — most often a sign-in over the
+            Kickbase bookmark, which cannot renew itself. */}
+        {sessionEnd === 'expired' && (
+          <div
+            role="status"
+            className="mb-4 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5 text-sm text-warning"
+          >
+            <p className="font-medium">Deine Sitzung ist abgelaufen.</p>
+            <p className="mt-0.5 text-xs leading-snug">
+              Eine Anmeldung über das Kickbase-Lesezeichen hält etwa 7 Tage und
+              muss dann wiederholt werden —{' '}
+              <Link
+                to="/token-login"
+                className="font-semibold underline underline-offset-2"
+              >
+                Über Kickbase anmelden
+              </Link>
+              . Oder melde dich unten mit E-Mail und Passwort an.
+            </p>
+          </div>
+        )}
 
         <form
           onSubmit={(event) => {
@@ -148,6 +170,18 @@ export function LoginPage() {
             className="font-semibold text-accent underline-offset-4 hover:underline"
           >
             Registrieren
+          </Link>
+        </p>
+
+        {/* Always shown: it needs no proxy route, only Kickbase's web app.
+            See docs/pages/token-login.md. */}
+        <p className="mt-2 text-center text-sm text-muted">
+          Apple- oder Google-Konto?{' '}
+          <Link
+            to="/token-login"
+            className="font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            Über Kickbase anmelden
           </Link>
         </p>
 

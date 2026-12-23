@@ -231,11 +231,42 @@ so **`/v4` is the only version live**.
 > **Both specs and the help centre are silent on three login methods that
 > exist.** Both specs are derived from captured email-login traffic, so they
 > only ever describe email login; the help centre documents Apple ID and
-> nothing else. Whatever the three providers post to, it is either
-> `/v4/user/login` with fields nobody has captured or a path no wordlist
-> guesses. Treat "it isn't in the spec" and "the help centre doesn't mention
-> it" as saying nothing whatsoever about the app's behaviour — the only
-> reliable source for this question is the app itself.
+> nothing else. Treat "it isn't in the spec" and "the help centre doesn't
+> mention it" as saying nothing whatsoever about the app's behaviour — the
+> only reliable source for this question is the app itself.
+
+### What Kickbase's web app showed (23 Dec 2026)
+
+Kickbase now runs a web app at `https://play.kickbase.com`, and watching it
+sign in answered what the specs could not:
+
+- **The providers post to `/v4/user/login` too.** The provider's own token is
+  sent once, in the login body: `apltkn` for Apple, `gotkn` for Google,
+  `fbtkn` for Facebook. The answer is the ordinary login response, with
+  Kickbase's own `tkn` — and that is what every later request carries as
+  `Authorization: Bearer`. litbase still cannot do this step: Apple and
+  Google issue their ID tokens to a client id registered for
+  play.kickbase.com, not for our origin.
+- **`ext` and `loy` change nothing.** Every combination of the two flags gave
+  the same response, with no `rtkn`.
+- **`POST /v4/user/refreshtokens`** answers `401 AccessDenied`, not `404`, and
+  wants `{ "rtkn": … }` — but nothing hands out an `rtkn`, and it refuses the
+  bearer JWT in every form. See [Token lifetime](#token-lifetime).
+- **The `kkstrauth` cookie.** Login sets a cookie of that name; the web app
+  never sends it back. It plays no part in authenticating API calls.
+- **`kickbase.auth`.** After any kind of sign-in the web app keeps its
+  session in `localStorage` under that key:
+  `{ "user": { "id", "name", "email" }, "token": "<Kickbase JWT>",
+  "refreshToken": null, "isNewUser": false, "isNewlyRegistered": false }`.
+  The token works from any origin, through our proxy.
+- **No Content-Security-Policy on play.kickbase.com**, neither as a header
+  nor as a meta tag (build of 18 Dec 2026), so a bookmarklet runs there.
+- **The API's CORS** allows only `https://play.kickbase.com`; litbase keeps
+  talking through its proxy.
+
+That is what [Sign-in with a Kickbase token](../pages/token-login.md) is built
+on: the user signs in at play.kickbase.com however they like, and a
+bookmarklet carries `kickbase.auth`'s token over to litbase.
 
 ### Can an account created with SSO get a password later?
 
@@ -287,16 +318,21 @@ password" from "no account here / you signed up with SSO". See
 
 An account created with Google, Facebook or Apple ID **has no password**, so
 litbase's login form cannot work for it at all — the API will answer
-`401 AccessDenied` forever, no matter what the user types. The fix is outside
-litbase and, per the section above, outside the app too: mail
-`help@kickbase.com` with the Manager ID and the address to switch to.
+`401 AccessDenied` forever, no matter what the user types. Since December 2026
+there is a way round: sign in at play.kickbase.com and carry the token over
+with the bookmarklet — see
+[Sign-in with a Kickbase token](../pages/token-login.md). That session cannot
+be renewed and lasts the token's 7 days. The permanent fix is still outside
+litbase: mail `help@kickbase.com` with the Manager ID and the address to
+switch to.
 
 **litbase cannot detect the case, either.** Neither
 [`/v4/user/me`](user.md) nor `/v4/user/settings` returns anything naming a
 linked provider — `me` gives `email`, `vemail`, `perms`, `mfacp`, `flags` and
 `hums`, `settings` gives only `i`/`em`/`unm`/`uim`. (`flags`, an unexplained
 bitfield observed as `32`, is the only candidate, and nothing confirms it.) And
-both need a token, which is the thing an SSO user cannot get. So a wrong
+both need a token, which until the bookmarklet was the thing an SSO user
+could not get. So a wrong
 password and an SSO-only account are **indistinguishable** from here: same
 `401`, same `AccessDenied`. All litbase can do is say so in the copy — worth it
 on the [Login page](../pages/login.md) the moment anyone reports "my password
@@ -315,14 +351,21 @@ next person who finds it doesn't mistake it for a Google login on the game.
 
 ## Token lifetime
 
-There is **no refresh token** — not one litbase can reach. `POST
+The bearer token is a JWT: payload `kb.uid`, `kb.name`, `iat`, `nbf`, `exp`
+(seconds), with `exp` = `iat` + 604800 — **7 days**, the same as `tknex`.
+
+There is **no refresh token** — not one anyone can reach. `POST
 /v4/user/refreshtokens` exists in the published spec and the route is live
 (an empty body gets `401 AccessDenied`, not `404`), and
 [kevinskyba's spec](https://github.com/kevinskyba/kickbase-api-doc) documents
-its body as `{ "rtkn": "…" }`. But **no login response observed here carries an
-`rtkn`**, so there is nothing to send it; presumably a newer or different client
-gets one. Renewal is therefore a second login with the stored credentials, which the axios interceptor performs once on a `403` before
-re-issuing the failed request. See
+its body as `{ "rtkn": "…" }`. But **`/v4/user/login` never returns an
+`rtkn`** — tried with every combination of the `ext` and `loy` flags — and
+the endpoint refuses the JWT itself in every form. Kickbase's own web app does
+not renew either: when the token dies it sends the user back to its login
+screen. No other open-source client receives a refresh token. Renewal is
+therefore a second login with the stored credentials, which the axios
+interceptor performs once on a `403` before re-issuing the failed request —
+and a session without credentials cannot be renewed at all. See
 [`client.ts`](../../src/api/client.ts) and [Authentication](../authentication.md).
 
 Remember that **`403`, not `401`, is the expired-token status** — see

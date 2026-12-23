@@ -16,7 +16,7 @@ or jump straight to a screen in the [Pages](#pages) table.
 | [pointcast](pointcast.md) | The second API: expected points and the player rankings, served as static JSON |
 | [ligainsider](ligainsider.md) | ligainsider.de's news in the app: the proxy, the markup that is parsed, the link table and the fallback |
 | [Routing and layout](routing-and-layout.md) | Route table, auth and league guards, the app shell, header and drawer |
-| [Authentication](authentication.md) | Login, token persistence, silent renewal, and why there is no refresh token |
+| [Authentication](authentication.md) | Login, token persistence, silent renewal, why there is no refresh token, and the two kinds of session |
 | [Building and deploying](deployment.md) | `npm run build`, the Docker image, and how nginx serves the SPA |
 
 ## Pages
@@ -25,6 +25,8 @@ or jump straight to a screen in the [Pages](#pages) table.
 | ----- | ---- | ------ |
 | `/login` | [Login](pages/login.md) | Implemented |
 | `/register` | [Register](pages/register.md) | Implemented |
+| `/token-login` | [Sign-in with a Kickbase token — instructions](pages/token-login.md#token-login--the-instructions) | Implemented — the phone steps are untried |
+| `/token-login/open` | [Sign-in with a Kickbase token — landing](pages/token-login.md#token-loginopen--where-the-bookmarklet-lands) | Implemented |
 | `/leagues` | [League gate](pages/league-gate.md) | Implemented |
 | `/join` | [Join a league](pages/join-league.md) | Implemented |
 |  `/leagues/:leagueId/events` | [Events](pages/events.md) | Implemented |

@@ -91,6 +91,15 @@ export interface LoginUser {
   proExpiry?: string
 }
 
+/**
+ * `GET /v4/user/me` — the account the bearer token belongs to. Used to turn a
+ * token from Kickbase's web app into a session, and to check whether a token
+ * is still alive. A dead token gets 401 or 403.
+ */
+export interface UserMeResponse {
+  u: LoginUser
+}
+
 export interface LoginLeague {
   id: string
   name: string
