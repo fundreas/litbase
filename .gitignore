@@ -38,3 +38,6 @@ kickbase-api.md
 .playwright-mcp/
 # Screenshots dropped in the repo root by the Playwright MCP server
 /*.png
+
+# browser network captures — they hold passwords and live tokens
+*.har
