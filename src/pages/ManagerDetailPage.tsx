@@ -24,7 +24,7 @@ import {
   useManagerRoster,
   useManagerSquadMembers,
 } from '@/api/hooks/useManagerRoster'
-import { useManagerTeamValues } from '@/api/hooks/useManagerTeamValues'
+import { useManagerStatistics } from '@/api/hooks/useManagerStatistics'
 import { duelResultOf, useRanking } from '@/api/hooks/useRanking'
 import { useRosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import { duelSideOf, matchdayState } from '@/api/models'
@@ -104,8 +104,8 @@ import { usePreferences } from '@/preferences/usePreferences'
  *    payload already carries, so there is nothing to fan out over.
  *  - **Statistik — one request per matchday the manager has played**, plus
  *    the current one: the very entries the Duelle tab fills, read for the
- *    team value; see
- *    [`useManagerTeamValues`](../api/hooks/useManagerTeamValues.ts).
+ *    team value and the league position; see
+ *    [`useManagerStatistics`](../api/hooks/useManagerStatistics.ts).
  *  - **Verlauf — the league's event feed**, paged, which the events page has
  *    usually already loaded the first page of.
  *  - **Details — one request**, the manager's
@@ -260,8 +260,8 @@ export function ManagerDetailPage() {
       : undefined,
   )
 
-  // The team value by matchday, gated to the one tab that draws it.
-  const teamValues = useManagerTeamValues(
+  // Team value and placement by matchday, gated to the one tab that draws them.
+  const statistics = useManagerStatistics(
     leagueId,
     managerId,
     tab === MANAGER_TABS.statistics ? schedule.data : undefined,
@@ -481,7 +481,7 @@ export function ManagerDetailPage() {
         )}
 
         {tab === MANAGER_TABS.statistics && (
-          <ManagerStatisticsTab teamValues={teamValues} />
+          <ManagerStatisticsTab statistics={statistics} />
         )}
 
         {tab === MANAGER_TABS.events && (

@@ -9,6 +9,7 @@ import {
   type SeasonSchedule,
 } from '@/api/models'
 import type { RankingResponse } from '@/api/types'
+import { tablePlacements } from '@/lib/story/standings'
 
 /** What a manager's squad was worth when one matchday kicked off. */
 export interface TeamValueDay {
@@ -29,9 +30,24 @@ export interface TeamValueDay {
   isToday: boolean
 }
 
-export interface ManagerTeamValues {
-  /** Oldest first. */
+/** Where a manager stood in the league's table after one matchday. */
+export interface PlacementDay {
+  day: number
+  placement: number
+  /** How many managers the table had. */
+  leagueSize: number
+  /**
+   * Places **gained** since the matchday before — positive is up. `undefined`
+   * on the first one and across a gap, as on {@link TeamValueDay.change}.
+   */
+  change?: number
+}
+
+export interface ManagerStatistics {
+  /** The team value by matchday, oldest first. */
   days: TeamValueDay[]
+  /** The league position by matchday, oldest first. */
+  placements: PlacementDay[]
   /** Matchdays that could not be loaded, and are missing from the line. */
   failedCount: number
   isPending: boolean
@@ -73,23 +89,78 @@ export function toTeamValueDays(
 }
 
 /**
- * **A manager's team value over the season**, one reading per matchday.
+ * The league positions of one manager, picked out of the same standings.
+ *
+ * **Finished matchdays only.** The table moves with every goal of a live one,
+ * and an upcoming one has no table of its own.
+ *
+ * In a classic league the place is Kickbase's own `spl`. In a duel league it is
+ * worked out from that matchday's running totals by the rule the stories use,
+ * [`tablePlacements`](../../lib/story/standings.ts): duel points, then Kickbase
+ * points.
+ */
+export function toPlacementDays(
+  entries: Array<{ matchday: SeasonMatchday; data: RankingResponse }>,
+  managerId: string,
+): PlacementDay[] {
+  const days: PlacementDay[] = []
+
+  for (const { matchday, data } of entries) {
+    if (matchdayState(matchday) !== 'finished') continue
+
+    const users = data.us ?? []
+    const own = users.find((user) => user.i === managerId)
+    if (own === undefined) continue
+
+    const isDuelMode = users.some((user) => user.hhpl !== undefined)
+    const placement = isDuelMode
+      ? tablePlacements(
+          users.map((user) => ({
+            id: user.i,
+            seasonPoints: user.sp ?? 0,
+            duelPoints: user.hhsp,
+          })),
+          true,
+        ).get(managerId)
+      : own.spl
+    // Absent or `0` is a matchday the league has no table for.
+    if (placement === undefined || placement <= 0) continue
+
+    const previous = days.at(-1)
+    days.push({
+      day: matchday.day,
+      placement,
+      leagueSize: users.length,
+      change:
+        previous?.day === matchday.day - 1
+          ? previous.placement - placement
+          : undefined,
+    })
+  }
+
+  return days
+}
+
+/**
+ * **A manager's team value and league position over the season**, one reading
+ * of each per matchday.
  *
  * No endpoint answers with a series, but `ranking?dayNumber=N` is a historical
  * snapshot whose `tv` is the value in force at that matchday's kick-off — see
  * [Leagues](../../../docs/api/leagues.md). So the series is that request
  * fanned out over the matchdays the manager has played, plus the current one,
- * which until it kicks off carries today's value.
+ * which until it kicks off carries today's value. The same snapshots carry the
+ * table as it stood, so the placement costs nothing on top.
  *
  * The entries are the ones the [Duelle tab](./useManagerDuels.ts) and the
  * duels page fill, so in a duel league whichever of them opens second is free.
  */
-export function useManagerTeamValues(
+export function useManagerStatistics(
   leagueId: string | undefined,
   managerId: string | undefined,
   /** The season. `undefined` switches the whole hook off. */
   schedule: SeasonSchedule | undefined,
-): ManagerTeamValues {
+): ManagerStatistics {
   const isOn =
     leagueId !== undefined && managerId !== undefined && schedule !== undefined
 
@@ -128,6 +199,8 @@ export function useManagerTeamValues(
 
   return {
     days: managerId === undefined ? [] : toTeamValueDays(entries, managerId),
+    placements:
+      managerId === undefined ? [] : toPlacementDays(entries, managerId),
     failedCount,
     isPending: history.isPending || results.some((result) => result.isPending),
     isError:

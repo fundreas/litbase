@@ -533,15 +533,32 @@ drawing it two ways would be two seasons.
 
 ## Statistik
 
-**The manager's team value over the season**: a line, and the same readings as
-a list under it, newest first, each with its step from the matchday before.
-Touching or hovering the line reads out one matchday.
+Two lines over the season, **Tabellenplatz** and **Teamwert**, with the team
+values as a list under theirs, newest first, each with its step from the
+matchday before. Touching or hovering a line reads out one matchday.
+
+### Tabellenplatz
+
+The league position after each **finished** matchday, first place at the top
+and always on the scale of the whole league, so a swap between second and third
+does not look like a crash. A live matchday is left out: its table still moves.
+
+In a classic league the place is `spl`. In a duel league it is worked out from
+that matchday's `hhsp` and `sp`, by the rule the stories share
+([`tablePlacements`](../../src/lib/story/standings.ts)). That `hhsp` under
+`?dayNumber=` is the total *as of* that matchday is an assumption not yet seen
+in a real duel league, the same one
+[Dritte Halbzeit](dritte-halbzeit.md#duel-leagues) makes.
+
+It costs no request of its own: the snapshots below carry both figures.
+
+### Teamwert
 
 **One reading per matchday**, because that is the resolution Kickbase keeps.
 There is no team-value series, but `ranking?dayNumber=N` is a historical
 snapshot whose `tv` is the value in force at that matchday's kick-off — see
 [Leagues](../api/leagues.md#daynumbern-is-a-full-historical-snapshot--tv-included).
-[`useManagerTeamValues`](../../src/api/hooks/useManagerTeamValues.ts) fans that
+[`useManagerStatistics`](../../src/api/hooks/useManagerStatistics.ts) fans that
 out over the matchdays the manager has played, the same cache entries the
 [Duelle](#duelle) tab and the [Duels](duels.md) page fill.
 
@@ -658,7 +675,7 @@ Details tab carries the one link across.
 | Roster loading | `SkeletonList rows={8}` |
 | No snapshot for the matchday | `EmptyState` — "vermutlich lag er vor seinem Beitritt" |
 | Squad empty | `EmptyState` — a manager who has left keeps a season but not a squad |
-| Statistik with no team value yet | `EmptyState` — "Noch kein Teamwert" |
+| Statistik with neither a placement nor a team value yet | `EmptyState` — "Noch keine Statistik" |
 | Duelle/Leistung before the first scored matchday | `EmptyState` — "Noch keine Duelle" / "Noch keine Spieltage" |
 
 A manager who has **left the league** disappears from the standings, so their
@@ -675,7 +692,7 @@ name with no numbers behind it.
 | [`useSeasonSchedule`](../../src/api/hooks/useMatchday.ts) | `competitions/{id}/matchdays` | the matchday picker and the clock |
 | [`useMatchdayStandings`](../../src/api/hooks/useDuels.ts) | `ranking?dayNumber=` | the day's points, and the day's duel |
 | [`useManagerSeasonDuels`](../../src/api/hooks/useManagerDuels.ts) | `managers/{uid}/performance`, `ranking?dayNumber=` | the Duelle tab — one request per matchday played |
-| [`useManagerTeamValues`](../../src/api/hooks/useManagerTeamValues.ts) | `managers/{uid}/performance`, `ranking?dayNumber=` | the Statistik tab — one request per matchday played |
+| [`useManagerStatistics`](../../src/api/hooks/useManagerStatistics.ts) | `managers/{uid}/performance`, `ranking?dayNumber=` | the Statistik tab — one request per matchday played |
 | [`useManagerRoster`](../../src/api/hooks/useManagerRoster.ts) | `users/{uid}/teamcenter`, `managers/{uid}/squad`, `playercenter`, `players/{pid}` | the eleven and its points |
 | [`useManagerSquadMembers`](../../src/api/hooks/useManagerRoster.ts) | `managers/{uid}/squad` | the Kader — same cache entry as above |
 | [`useStartProbabilities`](../../src/api/hooks/useStartProbabilities.ts) | `players/{pid}` | the Kader's lineup-probability badges, one request per player |

@@ -19,9 +19,25 @@ export interface ValuePoint {
   value: number
   /** What the reading is *of* — a date, a matchday. Read out and on the axis. */
   label: string
-  /** Change against the reading before it, in €. */
+  /** Change against the reading before it. */
   change?: number
 }
+
+/**
+ * A fixed scale, for a figure that has ends of its own.
+ *
+ * `top` may be the **smaller** number: a placement is drawn with first place
+ * at the top, so the line climbs when the manager does.
+ */
+export interface ValueRange {
+  top: number
+  bottom: number
+  /** The values that get a gridline. */
+  grid: number[]
+}
+
+/** As {@link PADDING}, under a fixed scale: room for the labels at both ends. */
+const RANGE_PADDING = 0.18
 
 interface Plot {
   /** `d` for the line. */
@@ -30,11 +46,14 @@ interface Plot {
   area: string
   /** Where each reading sits, so the readout can snap to one. */
   positions: Array<{ x: number; y: number }>
-  min: number
-  max: number
+  /** The values the two corner labels name. */
+  high: number
+  low: number
+  /** Heights of the gridlines. */
+  grid: number[]
 }
 
-function plot(points: ValuePoint[]): Plot | undefined {
+function plot(points: ValuePoint[], range?: ValueRange): Plot | undefined {
   if (points.length < 2) return undefined
 
   const values = points.map((point) => point.value)
@@ -43,12 +62,19 @@ function plot(points: ValuePoint[]): Plot | undefined {
   // A flat series has no range to scale into; give it one so it draws as a
   // line through the middle rather than dividing by zero.
   const span = max - min || Math.max(max, 1)
-  const top = max + span * PADDING
-  const bottom = min - span * PADDING
+  const high = range?.top ?? max
+  const low = range?.bottom ?? min
+  // Signed, so a scale that runs downwards is padded outwards as well.
+  const padding =
+    range === undefined ? span * PADDING : (high - low) * RANGE_PADDING
+  const top = high + padding
+  const bottom = low - padding
+  const heightOf = (value: number) =>
+    VIEW.height - ((value - bottom) / (top - bottom)) * VIEW.height
 
   const positions = points.map((point, index) => ({
     x: (index / (points.length - 1)) * VIEW.width,
-    y: VIEW.height - ((point.value - bottom) / (top - bottom)) * VIEW.height,
+    y: heightOf(point.value),
   }))
 
   const line = positions
@@ -65,12 +91,22 @@ function plot(points: ValuePoint[]): Plot | undefined {
       ? line
       : `${line} L${last.x.toFixed(3)} ${VIEW.height} L${first.x.toFixed(3)} ${VIEW.height} Z`
 
-  return { line, area, positions, min, max }
+  return {
+    line,
+    area,
+    positions,
+    high,
+    low,
+    grid:
+      range?.grid.map(heightOf) ??
+      [0.25, 0.5, 0.75].map((fraction) => VIEW.height * fraction),
+  }
 }
 
 /**
- * One amount of money over time — a player's market value by the day, a
- * manager's team value by the matchday.
+ * One figure over time — a player's market value by the day, a manager's team
+ * value or league position by the matchday. Money unless `format` says
+ * otherwise, scaled to its own high and low unless `range` does.
  *
  * Readings are spaced evenly, in the order given: the axis is *days* or
  * *matchdays*, whichever the caller labels them as.
@@ -93,15 +129,22 @@ function plot(points: ValuePoint[]): Plot | undefined {
 export function ValueChart({
   points,
   title,
+  range,
+  format = moneyShort,
+  formatChange = moneyDeltaShort,
 }: {
   points: ValuePoint[]
   /** What the line is, for the accessible name: *Marktwertverlauf*. */
   title: string
+  range?: ValueRange
+  format?: (value: number) => string
+  /** `change` spelled out. Positive is always the good direction. */
+  formatChange?: (change: number) => string
 }) {
   const gradientId = useId()
   const [activeIndex, setActiveIndex] = useState<number | undefined>(undefined)
 
-  const shape = plot(points)
+  const shape = plot(points, range)
   const first = points[0]
   const last = points[points.length - 1]
 
@@ -113,7 +156,10 @@ export function ValueChart({
     )
   }
 
-  const isUp = last.value >= first.value
+  // By height rather than by value: under a scale that runs downwards, the
+  // smaller number is the better one.
+  const heights = shape.positions.map((position) => position.y)
+  const isUp = (heights.at(-1) ?? 0) <= (heights[0] ?? 0)
   const stroke = isUp ? 'var(--color-positive)' : 'var(--color-negative)'
 
   const active = activeIndex === undefined ? undefined : points[activeIndex]
@@ -121,10 +167,8 @@ export function ValueChart({
     activeIndex === undefined ? undefined : shape.positions[activeIndex]
 
   /** The corner the line's extreme is *not* in, so the label never covers it. */
-  const sideAwayFrom = (extreme: number) =>
-    points.findIndex((point) => point.value === extreme) >= points.length / 2
-      ? 'left-2'
-      : 'right-2'
+  const sideAwayFrom = (height: number) =>
+    heights.indexOf(height) >= points.length / 2 ? 'left-2' : 'right-2'
 
   /** Nearest reading to where the pointer is, as a fraction of the width. */
   const pick = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -140,7 +184,7 @@ export function ValueChart({
       <div
         className="relative h-44 w-full touch-pan-y overflow-hidden rounded-card border border-line bg-surface"
         role="img"
-        aria-label={`${title} von ${first.label} bis ${last.label}, ${moneyShort(first.value)} auf ${moneyShort(last.value)}`}
+        aria-label={`${title} von ${first.label} bis ${last.label}, ${format(first.value)} auf ${format(last.value)}`}
         onPointerMove={pick}
         onPointerDown={pick}
         onPointerLeave={() => {
@@ -160,15 +204,15 @@ export function ValueChart({
             </linearGradient>
           </defs>
 
-          {/* Quarter gridlines. Unlabelled on purpose — the numbers that
-              matter are the high and the low, and those are called out. */}
-          {[0.25, 0.5, 0.75].map((fraction) => (
+          {/* Quarters, or the range's own. Unlabelled on purpose — the numbers
+              that matter are the high and the low, and those are called out. */}
+          {shape.grid.map((height) => (
             <line
-              key={fraction}
+              key={height}
               x1="0"
               x2={VIEW.width}
-              y1={VIEW.height * fraction}
-              y2={VIEW.height * fraction}
+              y1={height}
+              y2={height}
               stroke="var(--color-line)"
               strokeWidth="1"
               vectorEffect="non-scaling-stroke"
@@ -215,11 +259,15 @@ export function ValueChart({
 
         {active === undefined ? (
           <>
-            <Label className={cn('top-1.5', sideAwayFrom(shape.max))}>
-              {moneyShort(shape.max)}
+            <Label
+              className={cn('top-1.5', sideAwayFrom(Math.min(...heights)))}
+            >
+              {format(shape.high)}
             </Label>
-            <Label className={cn('bottom-1.5', sideAwayFrom(shape.min))}>
-              {moneyShort(shape.min)}
+            <Label
+              className={cn('bottom-1.5', sideAwayFrom(Math.max(...heights)))}
+            >
+              {format(shape.low)}
             </Label>
           </>
         ) : (
@@ -230,7 +278,7 @@ export function ValueChart({
             )}
           >
             <div className="nums text-sm font-semibold text-ink">
-              {moneyShort(active.value)}
+              {format(active.value)}
             </div>
             <div className="nums text-[0.625rem] text-muted">
               {active.label}
@@ -242,7 +290,7 @@ export function ValueChart({
                     active.change < 0 && 'text-negative',
                   )}
                 >
-                  {moneyDeltaShort(active.change)}
+                  {formatChange(active.change)}
                 </span>
               )}
             </div>
