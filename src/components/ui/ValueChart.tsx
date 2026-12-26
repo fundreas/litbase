@@ -132,6 +132,8 @@ export function ValueChart({
   range,
   format = moneyShort,
   formatChange = moneyDeltaShort,
+  isEmbedded = false,
+  active: activeProp,
 }: {
   points: ValuePoint[]
   /** What the line is, for the accessible name: *Marktwertverlauf*. */
@@ -140,9 +142,21 @@ export function ValueChart({
   format?: (value: number) => string
   /** `change` spelled out. Positive is always the good direction. */
   formatChange?: (change: number) => string
+  /**
+   * Drawn as part of a card that also lists the readings: no frame of its own,
+   * and a dot on every reading so each has its row.
+   */
+  isEmbedded?: boolean
+  /** Which reading is picked out, when something beside the chart shares it. */
+  active?: {
+    index: number | undefined
+    onChange: (index: number | undefined) => void
+  }
 }) {
   const gradientId = useId()
-  const [activeIndex, setActiveIndex] = useState<number | undefined>(undefined)
+  const [ownIndex, setOwnIndex] = useState<number | undefined>(undefined)
+  const activeIndex = activeProp === undefined ? ownIndex : activeProp.index
+  const setActiveIndex = activeProp?.onChange ?? setOwnIndex
 
   const shape = plot(points, range)
   const first = points[0]
@@ -150,7 +164,12 @@ export function ValueChart({
 
   if (shape === undefined || first === undefined || last === undefined) {
     return (
-      <div className="flex h-44 items-center justify-center rounded-card border border-line bg-surface text-xs text-faint">
+      <div
+        className={cn(
+          'flex h-44 items-center justify-center text-xs text-faint',
+          !isEmbedded && 'rounded-card border border-line bg-surface',
+        )}
+      >
         Zu wenige Daten für einen Verlauf
       </div>
     )
@@ -182,7 +201,14 @@ export function ValueChart({
   return (
     <div className="flex flex-col gap-1">
       <div
-        className="relative h-44 w-full touch-pan-y overflow-hidden rounded-card border border-line bg-surface"
+        className={cn(
+          'relative h-44 touch-pan-y',
+          // Inset to the rows' own margin, which also leaves the first and the
+          // last dot whole.
+          isEmbedded
+            ? 'mx-4'
+            : 'w-full overflow-hidden rounded-card border border-line bg-surface',
+        )}
         role="img"
         aria-label={`${title} von ${first.label} bis ${last.label}, ${format(first.value)} auf ${format(last.value)}`}
         onPointerMove={pick}
@@ -244,6 +270,19 @@ export function ValueChart({
           )}
         </svg>
 
+        {isEmbedded &&
+          shape.positions.map((position) => (
+            <span
+              key={position.x}
+              className="pointer-events-none absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+              style={{
+                left: `${String(position.x)}%`,
+                top: `${String(position.y)}%`,
+                background: stroke,
+              }}
+            />
+          ))}
+
         {/* The marker is HTML, not an SVG circle: a circle in a stretched
             viewBox comes out an ellipse. */}
         {activePoint !== undefined && (
@@ -273,7 +312,14 @@ export function ValueChart({
         ) : (
           <div
             className={cn(
-              'pointer-events-none absolute top-1.5 left-1/2 -translate-x-1/2',
+              'pointer-events-none absolute top-1.5',
+              // Embedded, the marker has a row to be matched with, so the
+              // readout keeps to the other half and never sits on it.
+              !isEmbedded
+                ? 'left-1/2 -translate-x-1/2'
+                : (activePoint?.x ?? 0) >= VIEW.width / 2
+                  ? 'left-2'
+                  : 'right-2',
               'rounded-lg border border-line bg-canvas/95 px-2 py-1 text-center shadow-raise',
             )}
           >
@@ -298,7 +344,12 @@ export function ValueChart({
         )}
       </div>
 
-      <div className="flex justify-between px-1 text-[0.625rem] text-faint">
+      <div
+        className={cn(
+          'flex justify-between text-[0.625rem] text-faint',
+          isEmbedded ? 'px-4 pb-2' : 'px-1',
+        )}
+      >
         <span>{first.label}</span>
         <span>{last.label}</span>
       </div>

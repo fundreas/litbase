@@ -533,9 +533,8 @@ drawing it two ways would be two seasons.
 
 ## Statistik
 
-Two lines over the season, **Tabellenplatz** and **Teamwert**, with the team
-values as a list under theirs, newest first, each with its step from the
-matchday before. Touching or hovering a line reads out one matchday.
+Two cards over the season, **Tabellenplatz** and **Teamwert**, a line each with
+a dot per matchday. Touching or hovering a line reads out one matchday.
 
 ### Tabellenplatz
 
@@ -553,6 +552,10 @@ in a real duel league, the same one
 It costs no request of its own: the snapshots below carry both figures.
 
 ### Teamwert
+
+The line and the same readings as rows, newest first, each with its step from
+the matchday before. They are **one card with one selection**: pointing at a
+row picks out its dot, and the other way round. Green or red says where the line ended against where it began, as on the player page.
 
 **One reading per matchday**, because that is the resolution Kickbase keeps.
 There is no team-value series, but `ranking?dayNumber=N` is a historical
