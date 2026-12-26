@@ -108,6 +108,10 @@ const BADGE_MAX = 99
  * every arrangement — a belt-and-braces guarantee that whatever a page calls
  * its views, the row stays one line tall and the icons stay on their baseline.
  *
+ * **At six** — the same page since it has a *Statistik* tab — the row gives up
+ * its gaps and most of its margin as well, and the label one more notch of
+ * tracking, which is what keeps *Aufstellung* whole at 375px.
+ *
  * **Which end it takes is the reader's**, and so is whether it is there at
  * all — [`menuShortcut`](../../preferences/preferences.ts), the same setting
  * that decides the corner the floating button uses on the pages with no bar.
@@ -157,7 +161,9 @@ export function BottomTabBar({
     )
 
   // Counting the dots, which take a slice of the row exactly like a tab does.
-  const isDense = tabs.length + (moreTab === null ? 0 : 1) > 5
+  const itemCount = tabs.length + (moreTab === null ? 0 : 1)
+  const isDense = itemCount > 5
+  const isPacked = itemCount > 6
 
   return (
     <>
@@ -192,7 +198,7 @@ export function BottomTabBar({
         <ul
           className={cn(
             'mx-auto flex w-full max-w-well pt-2',
-            isDense ? 'gap-0.5 px-2' : 'gap-1 px-3',
+            isPacked ? 'px-1' : isDense ? 'gap-0.5 px-2' : 'gap-1 px-3',
           )}
         >
           {shortcut === 'left' && moreTab}
@@ -246,6 +252,7 @@ export function BottomTabBar({
                     className={cn(
                       'max-w-full truncate',
                       isDense && 'text-[0.625rem] tracking-tight',
+                      isPacked && 'tracking-tighter',
                     )}
                   >
                     {tab.label}
