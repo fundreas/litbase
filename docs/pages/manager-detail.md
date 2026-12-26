@@ -544,10 +544,9 @@ does not look like a crash. A live matchday is left out: its table still moves.
 
 In a classic league the place is `spl`. In a duel league it is worked out from
 that matchday's `hhsp` and `sp`, by the rule the stories share
-([`tablePlacements`](../../src/lib/story/standings.ts)). That `hhsp` under
-`?dayNumber=` is the total *as of* that matchday is an assumption not yet seen
-in a real duel league, the same one
-[Dritte Halbzeit](dritte-halbzeit.md#duel-leagues) makes.
+([`tablePlacements`](../../src/lib/story/standings.ts)). `hhsp` under
+`?dayNumber=` is the total *as of* that matchday: checked 2026-12-26 in a real
+duel league, where the line matched the season as it was played.
 
 It costs no request of its own: the snapshots below carry both figures.
 
