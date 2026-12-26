@@ -90,7 +90,7 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *                                          with
  *   /leagues/:leagueId/compare/:playerId/:otherId
  *                                          the two of them, side by side
- *   /leagues/:leagueId/managers/:managerId one manager, five tabs
+ *   /leagues/:leagueId/managers/:managerId one manager, six tabs
  *   /leagues/:leagueId/teams               the season: every club, as a table
  *   /leagues/:leagueId/teams/ranking       the season's 25 best players
  *   /leagues/:leagueId/teams/:teamId       one club, four tabs
@@ -343,6 +343,10 @@ export const router = createBrowserRouter(
                 },
                 {
                   path: 'managers/:managerId/performance',
+                  element: <ManagerDetailPage />,
+                },
+                {
+                  path: 'managers/:managerId/statistics',
                   element: <ManagerDetailPage />,
                 },
                 {

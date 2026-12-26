@@ -1,8 +1,7 @@
 import { useId, useState } from 'react'
 
-import type { MarketValueDay } from '@/api/models'
 import { cn } from '@/lib/cn'
-import { moneyShort, moneyDeltaShort, weekdayDate } from '@/lib/format'
+import { moneyShort, moneyDeltaShort } from '@/lib/format'
 
 /** Drawing space. Arbitrary — the SVG is stretched to whatever box it gets. */
 const VIEW = { width: 100, height: 100 } as const
@@ -15,21 +14,30 @@ const VIEW = { width: 100, height: 100 } as const
  */
 const PADDING = 0.08
 
+/** One reading on the line. */
+export interface ValuePoint {
+  value: number
+  /** What the reading is *of* — a date, a matchday. Read out and on the axis. */
+  label: string
+  /** Change against the reading before it, in €. */
+  change?: number
+}
+
 interface Plot {
   /** `d` for the line. */
   line: string
   /** `d` for the filled area under it. */
   area: string
-  /** Where each day sits, so the readout can snap to one. */
+  /** Where each reading sits, so the readout can snap to one. */
   positions: Array<{ x: number; y: number }>
   min: number
   max: number
 }
 
-function plot(days: MarketValueDay[]): Plot | undefined {
-  if (days.length < 2) return undefined
+function plot(points: ValuePoint[]): Plot | undefined {
+  if (points.length < 2) return undefined
 
-  const values = days.map((day) => day.value)
+  const values = points.map((point) => point.value)
   const min = Math.min(...values)
   const max = Math.max(...values)
   // A flat series has no range to scale into; give it one so it draws as a
@@ -38,9 +46,9 @@ function plot(days: MarketValueDay[]): Plot | undefined {
   const top = max + span * PADDING
   const bottom = min - span * PADDING
 
-  const positions = days.map((day, index) => ({
-    x: (index / (days.length - 1)) * VIEW.width,
-    y: VIEW.height - ((day.value - bottom) / (top - bottom)) * VIEW.height,
+  const positions = points.map((point, index) => ({
+    x: (index / (points.length - 1)) * VIEW.width,
+    y: VIEW.height - ((point.value - bottom) / (top - bottom)) * VIEW.height,
   }))
 
   const line = positions
@@ -61,7 +69,11 @@ function plot(days: MarketValueDay[]): Plot | undefined {
 }
 
 /**
- * A player's market value over the selected window.
+ * One amount of money over time — a player's market value by the day, a
+ * manager's team value by the matchday.
+ *
+ * Readings are spaced evenly, in the order given: the axis is *days* or
+ * *matchdays*, whichever the caller labels them as.
  *
  * Inline SVG rather than a charting library: this is one series of at most 365
  * points with no axes to speak of, and the smallest library that draws it is
@@ -75,16 +87,23 @@ function plot(days: MarketValueDay[]): Plot | undefined {
  * it would be squashed horizontally — so the labels sit outside the SVG,
  * positioned as a percentage of the same box.
  *
- * Touching or hovering the chart reads out that day. There is no separate
+ * Touching or hovering the chart reads out the nearest point. There is no separate
  * "tap to inspect" affordance because the whole plot is the target.
  */
-export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
+export function ValueChart({
+  points,
+  title,
+}: {
+  points: ValuePoint[]
+  /** What the line is, for the accessible name: *Marktwertverlauf*. */
+  title: string
+}) {
   const gradientId = useId()
   const [activeIndex, setActiveIndex] = useState<number | undefined>(undefined)
 
-  const shape = plot(days)
-  const first = days[0]
-  const last = days[days.length - 1]
+  const shape = plot(points)
+  const first = points[0]
+  const last = points[points.length - 1]
 
   if (shape === undefined || first === undefined || last === undefined) {
     return (
@@ -97,17 +116,23 @@ export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
   const isUp = last.value >= first.value
   const stroke = isUp ? 'var(--color-positive)' : 'var(--color-negative)'
 
-  const active = activeIndex === undefined ? undefined : days[activeIndex]
+  const active = activeIndex === undefined ? undefined : points[activeIndex]
   const activePoint =
     activeIndex === undefined ? undefined : shape.positions[activeIndex]
 
-  /** Nearest day to where the pointer is, as a fraction of the width. */
+  /** The corner the line's extreme is *not* in, so the label never covers it. */
+  const sideAwayFrom = (extreme: number) =>
+    points.findIndex((point) => point.value === extreme) >= points.length / 2
+      ? 'left-2'
+      : 'right-2'
+
+  /** Nearest reading to where the pointer is, as a fraction of the width. */
   const pick = (event: React.PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
     if (box.width === 0) return
     const ratio = (event.clientX - box.left) / box.width
-    const index = Math.round(ratio * (days.length - 1))
-    setActiveIndex(Math.min(Math.max(index, 0), days.length - 1))
+    const index = Math.round(ratio * (points.length - 1))
+    setActiveIndex(Math.min(Math.max(index, 0), points.length - 1))
   }
 
   return (
@@ -115,7 +140,7 @@ export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
       <div
         className="relative h-44 w-full touch-pan-y overflow-hidden rounded-card border border-line bg-surface"
         role="img"
-        aria-label={`Marktwertverlauf von ${weekdayDate(first.date)} bis ${weekdayDate(last.date)}, ${moneyShort(first.value)} auf ${moneyShort(last.value)}`}
+        aria-label={`${title} von ${first.label} bis ${last.label}, ${moneyShort(first.value)} auf ${moneyShort(last.value)}`}
         onPointerMove={pick}
         onPointerDown={pick}
         onPointerLeave={() => {
@@ -190,8 +215,10 @@ export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
 
         {active === undefined ? (
           <>
-            <Label className="top-1.5 right-2">{moneyShort(shape.max)}</Label>
-            <Label className="right-2 bottom-1.5">
+            <Label className={cn('top-1.5', sideAwayFrom(shape.max))}>
+              {moneyShort(shape.max)}
+            </Label>
+            <Label className={cn('bottom-1.5', sideAwayFrom(shape.min))}>
               {moneyShort(shape.min)}
             </Label>
           </>
@@ -206,7 +233,7 @@ export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
               {moneyShort(active.value)}
             </div>
             <div className="nums text-[0.625rem] text-muted">
-              {weekdayDate(active.date)}
+              {active.label}
               {active.change !== undefined && (
                 <span
                   className={cn(
@@ -224,8 +251,8 @@ export function MarketValueChart({ days }: { days: MarketValueDay[] }) {
       </div>
 
       <div className="flex justify-between px-1 text-[0.625rem] text-faint">
-        <span>{weekdayDate(first.date)}</span>
-        <span>{weekdayDate(last.date)}</span>
+        <span>{first.label}</span>
+        <span>{last.label}</span>
       </div>
     </div>
   )

@@ -64,7 +64,7 @@ export interface ManagerSeasonDuels {
  * nobody anything is a matchday without `mdp`, and dropping it would blank out
  * the one duel a reader is most likely to be watching.
  */
-function playedDays(
+export function playedDays(
   history: ManagerHistory | undefined,
   matchdays: SeasonMatchday[],
 ): number[] {
@@ -162,7 +162,7 @@ function toManagerDuel(
  *
  * The live matchday polls, the settled ones are held for five minutes. The
  * whole fan-out is gated on `matchdays` being passed at all, which is how the
- * page keeps it off the other four tabs.
+ * page keeps it off the other tabs.
  *
  * ## Rows arrive as they land
  *

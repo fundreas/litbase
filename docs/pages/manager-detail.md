@@ -3,8 +3,8 @@
 [← Back to index](../README.md) · Route `/leagues/:leagueId/managers/:managerId` ·
 [`src/pages/ManagerDetailPage.tsx`](../../src/pages/ManagerDetailPage.tsx)
 
-One manager of the league, in five views — in the bar's order, **Details ·
-Kader · Aufstellung · Duelle/Leistung · Verlauf** (rearranged 2026-09-08: the
+One manager of the league, in six views — in the bar's order, **Details ·
+Kader · Aufstellung · Duelle/Leistung · Statistik · Verlauf** (rearranged 2026-09-08: the
 manager first, then their squad, then one matchday of it, then the season that
 matchday is one of, then the season's events):
 
@@ -15,6 +15,7 @@ matchday is one of, then the season's events):
 | `/leagues/:leagueId/managers/:managerId` | Aufstellung, `?day=N` | the matchday snapshot + the per-player points fan-out, plus a per-player market-value fan-out while the pitch's chip is set to *Marktwert* |
 | `…/performance` | Duelle, in a duel league | the performance history (shared with Details) + one request per matchday played, each shared with the [Duels](duels.md) page |
 | `…/performance` | Leistung, everywhere else | the performance history alone — nothing further to fetch |
+| `…/statistics` | Statistik | the performance history + one request per matchday played and one for the current one, all shared with the Duelle tab |
 | `…/events` | Verlauf | the league's event feed, paged |
 
 The bare route is still the Aufstellung — the order is how the bar reads, not
@@ -32,7 +33,7 @@ filled), and the selected matchday's standings (the entry the
 [Duels](duels.md) page fills for the same `?day=`). The Verlauf adds only the
 feed most readers already have; the other three each fetch, as the table says.
 
-Five routes, one component, the tab read out of the segment — the arrangement
+Six routes, one component, the tab read out of the segment — the arrangement
 [Squad](squad.md), [Player detail](player-detail.md), [Club](team.md),
 [Duel detail](duel-detail.md) and [Match detail](match-detail.md) all use, and
 for the same reasons: every view is linkable and survives a refresh.
@@ -530,6 +531,32 @@ labels a matchday with, and on the matchday being played it gives way to
 trophy is `tw`, both exactly as on the Details tab — it is the same season, and
 drawing it two ways would be two seasons.
 
+## Statistik
+
+**The manager's team value over the season**: a line, and the same readings as
+a list under it, newest first, each with its step from the matchday before.
+Touching or hovering the line reads out one matchday.
+
+**One reading per matchday**, because that is the resolution Kickbase keeps.
+There is no team-value series, but `ranking?dayNumber=N` is a historical
+snapshot whose `tv` is the value in force at that matchday's kick-off — see
+[Leagues](../api/leagues.md#daynumbern-is-a-full-historical-snapshot--tv-included).
+[`useManagerTeamValues`](../../src/api/hooks/useManagerTeamValues.ts) fans that
+out over the matchdays the manager has played, the same cache entries the
+[Duelle](#duelle) tab and the [Duels](duels.md) page fill.
+
+The **current matchday** is asked for too. Until it kicks off its `tv` is
+today's value, so the last point reads *Heute* — and can differ from the
+*Teamwert* in the header, which comes from the season standings and their last
+scored matchday.
+
+A `tv` of `0` is "nothing to report", never a squad worth nothing, and is
+dropped. A matchday that fails to load is left out with a line saying so and a
+retry, and no step is claimed across the gap.
+
+The line is [`ValueChart`](../../src/components/ui/ValueChart.tsx), the one the
+[player page](player-detail.md) draws market values with.
+
 ## Verlauf
 
 The league's [event feed](events.md), narrowed to this manager — their
@@ -631,6 +658,7 @@ Details tab carries the one link across.
 | Roster loading | `SkeletonList rows={8}` |
 | No snapshot for the matchday | `EmptyState` — "vermutlich lag er vor seinem Beitritt" |
 | Squad empty | `EmptyState` — a manager who has left keeps a season but not a squad |
+| Statistik with no team value yet | `EmptyState` — "Noch kein Teamwert" |
 | Duelle/Leistung before the first scored matchday | `EmptyState` — "Noch keine Duelle" / "Noch keine Spieltage" |
 
 A manager who has **left the league** disappears from the standings, so their
@@ -647,6 +675,7 @@ name with no numbers behind it.
 | [`useSeasonSchedule`](../../src/api/hooks/useMatchday.ts) | `competitions/{id}/matchdays` | the matchday picker and the clock |
 | [`useMatchdayStandings`](../../src/api/hooks/useDuels.ts) | `ranking?dayNumber=` | the day's points, and the day's duel |
 | [`useManagerSeasonDuels`](../../src/api/hooks/useManagerDuels.ts) | `managers/{uid}/performance`, `ranking?dayNumber=` | the Duelle tab — one request per matchday played |
+| [`useManagerTeamValues`](../../src/api/hooks/useManagerTeamValues.ts) | `managers/{uid}/performance`, `ranking?dayNumber=` | the Statistik tab — one request per matchday played |
 | [`useManagerRoster`](../../src/api/hooks/useManagerRoster.ts) | `users/{uid}/teamcenter`, `managers/{uid}/squad`, `playercenter`, `players/{pid}` | the eleven and its points |
 | [`useManagerSquadMembers`](../../src/api/hooks/useManagerRoster.ts) | `managers/{uid}/squad` | the Kader — same cache entry as above |
 | [`useStartProbabilities`](../../src/api/hooks/useStartProbabilities.ts) | `players/{pid}` | the Kader's lineup-probability badges, one request per player |

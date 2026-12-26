@@ -1,4 +1,12 @@
-import { BarChart3, History, Info, Shirt, Swords, Users } from 'lucide-react'
+import {
+  BarChart3,
+  ChartLine,
+  History,
+  Info,
+  Shirt,
+  Swords,
+  Users,
+} from 'lucide-react'
 import { useMemo } from 'react'
 import {
   Link,
@@ -16,6 +24,7 @@ import {
   useManagerRoster,
   useManagerSquadMembers,
 } from '@/api/hooks/useManagerRoster'
+import { useManagerTeamValues } from '@/api/hooks/useManagerTeamValues'
 import { duelResultOf, useRanking } from '@/api/hooks/useRanking'
 import { useRosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import { duelSideOf, matchdayState } from '@/api/models'
@@ -29,6 +38,7 @@ import {
 import { ManagerLineupTab } from '@/components/manager/ManagerLineupTab'
 import { ManagerPerformanceTab } from '@/components/manager/ManagerPerformanceTab'
 import { ManagerSquadTab } from '@/components/manager/ManagerSquadTab'
+import { ManagerStatisticsTab } from '@/components/manager/ManagerStatisticsTab'
 import {
   MANAGER_TABS,
   managerTabFromPath,
@@ -41,15 +51,16 @@ import { useActiveLeague } from '@/league/useActiveLeague'
 import { usePreferences } from '@/preferences/usePreferences'
 
 /**
- * One manager of the league, in five views.
+ * One manager of the league, in six views.
  *
  *   /leagues/:leagueId/managers/:managerId              → Aufstellung, `?day=N`
  *   /leagues/:leagueId/managers/:managerId/squad        → Kader
  *   /leagues/:leagueId/managers/:managerId/performance  → Duelle / Leistung
+ *   /leagues/:leagueId/managers/:managerId/statistics   → Statistik
  *   /leagues/:leagueId/managers/:managerId/events       → Verlauf
  *   /leagues/:leagueId/managers/:managerId/details      → Details
  *
- * Five routes, one component, with the active tab read out of the URL — the
+ * Six routes, one component, with the active tab read out of the URL — the
  * arrangement the squad, player, duel, match and club pages all use, and for
  * the same reasons: every view is linkable and survives a refresh.
  *
@@ -91,6 +102,10 @@ import { usePreferences } from '@/preferences/usePreferences'
  *    **In a league without duels the same tab is *Leistung*** and costs
  *    nothing beyond that history: a matchday with no opponent is a number the
  *    payload already carries, so there is nothing to fan out over.
+ *  - **Statistik — one request per matchday the manager has played**, plus
+ *    the current one: the very entries the Duelle tab fills, read for the
+ *    team value; see
+ *    [`useManagerTeamValues`](../api/hooks/useManagerTeamValues.ts).
  *  - **Verlauf — the league's event feed**, paged, which the events page has
  *    usually already loaded the first page of.
  *  - **Details — one request**, the manager's
@@ -125,7 +140,7 @@ export function ManagerDetailPage() {
   /*
    * The season standings are this page's identity: who this manager is, where
    * they stand, and their whole per-matchday history. One shared cache entry,
-   * and the reason three of the four tabs cost nothing.
+   * and the reason most of the tabs cost little.
    */
   const ranking = useRanking(leagueId)
   const schedule = useSeasonSchedule(competitionId)
@@ -175,7 +190,7 @@ export function ManagerDetailPage() {
    * The manager as a roster subject, which is the matchday's own row rather
    * than the season's — the points on it are what the pitch's total shows.
    * `undefined` while the standings are in flight, and on every tab but the
-   * lineup, which is what keeps the points fan-out off the other three.
+   * lineup, which is what keeps the points fan-out off the others.
    */
   const side =
     onTheDay === undefined || tab !== MANAGER_TABS.lineup
@@ -245,6 +260,13 @@ export function ManagerDetailPage() {
       : undefined,
   )
 
+  // The team value by matchday, gated to the one tab that draws it.
+  const teamValues = useManagerTeamValues(
+    leagueId,
+    managerId,
+    tab === MANAGER_TABS.statistics ? schedule.data : undefined,
+  )
+
   /*
    * The duel the manager was in on the matchday in view. Only in a duel league,
    * and only when the day actually paired them with somebody — an odd-sized
@@ -279,9 +301,10 @@ export function ManagerDetailPage() {
 
   const day = `?day=${String(selectedDay ?? '')}`
   /*
-   * Details, Kader, Aufstellung, Duelle, Verlauf — the manager first, then
-   * their squad, then one matchday of it, then the season that matchday is one
-   * of, then what they did over it. The bare route stays the Aufstellung: the
+   * Details, Kader, Aufstellung, Duelle, Statistik, Verlauf — the manager
+   * first, then their squad, then one matchday of it, then the season that
+   * matchday is one of, then what the squad was worth over it, then what they
+   * did over it. The bare route stays the Aufstellung: the
    * order is how the bar reads, not where a tapped name lands.
    *
    * **The fourth tab is named after what it shows.** In a duel league that is
@@ -316,6 +339,12 @@ export function ManagerDetailPage() {
       label: isDuelMode ? 'Duelle' : 'Leistung',
       icon: isDuelMode ? Swords : BarChart3,
       to: `${base}/${MANAGER_TABS.performance}${day}`,
+    },
+    {
+      value: MANAGER_TABS.statistics,
+      label: 'Statistik',
+      icon: ChartLine,
+      to: `${base}/${MANAGER_TABS.statistics}${day}`,
     },
     {
       value: MANAGER_TABS.events,
@@ -381,7 +410,7 @@ export function ManagerDetailPage() {
       />
 
       {/* The picker belongs to the one tab whose subject is a matchday. It
-          stays out of the other three rather than being disabled on them: a
+          stays out of the others rather than being disabled on them: a
           control that does nothing where it stands is worse than one that is
           not there, and the day still rides along in `?day=` on every tab link
           so coming back lands on the matchday you left. */}
@@ -449,6 +478,10 @@ export function ManagerDetailPage() {
             leagueId={leagueId}
             isDuelMode={isDuelMode}
           />
+        )}
+
+        {tab === MANAGER_TABS.statistics && (
+          <ManagerStatisticsTab teamValues={teamValues} />
         )}
 
         {tab === MANAGER_TABS.events && (
