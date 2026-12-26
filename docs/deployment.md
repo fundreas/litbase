@@ -96,8 +96,9 @@ block, no `conf.d` include.
 | ------- | -------- |
 | `/assets/*` | The file, `Cache-Control: public, max-age=31536000, immutable` |
 | `/assets/*` (missing) | `404` — a miss there is a broken build, not a route |
-| `/favicon.svg` and other unhashed static files | The file, cached one week |
+| `/favicon.svg`, `/apple-touch-icon.png` and other unhashed static files | The file, cached one week |
 | `/index.html` | `Cache-Control: no-cache` |
+| `/manifest.webmanifest` | `Cache-Control: no-cache`, as `application/manifest+json` |
 | Any other path | `/index.html`, also `no-cache` |
 | `/healthz` | `200 ok`, unlogged — and the image's `HEALTHCHECK` |
 
