@@ -157,7 +157,8 @@ pitch, with everyone they left out under it.
 
 ```
   ┌ Spieltag 2 ────────────────────── ▾ ┐   ← MatchdayPicker
-  ┌ ⚔ (D) Danger · 2. Spieltag · Live  410:120 ┐   ← the matchday's duel
+  ⚔ GEGEN (D) Danger              ✓ 410:120 ›     ← the matchday's duel
+  ────────────────────────────────────────────
   ┌──────────────────────────────────────┐
   │ 291 Pkt              ⛶               │
   │ 1 laufend · 2 offen                  │
@@ -178,7 +179,10 @@ all, since 2026-12-28; until then this page alone drew it as a card. It is an
 `h2` here, because the page's `h1` is the manager's name.
 
 **The strip under the picker is that matchday's duel** — who the manager is
-playing and how it stands, and it opens [that duel](duel-detail.md). Only in a
+playing and how it stands, and it opens [that duel](duel-detail.md). It is
+drawn **flush on the picker**, full-bleed with a rule under it and no card of
+its own (`DuelStrip`'s `flush` variant), the way the Spieltag page hangs its
+countdown there — tinted accent while the matchday is live. Only in a
 duel league, and absent for a manager the matchday left without an opponent
 (an odd-sized league), where it would be a row saying nothing. The scoreline
 reads from **this** manager's side, and the outcome is only claimed once the

@@ -415,28 +415,31 @@ export function ManagerDetailPage() {
       {tab === MANAGER_TABS.lineup &&
         schedule.data !== undefined &&
         selectedDay !== undefined && (
-          <MatchdayPicker
-            variant="heading"
-            headingLevel={2}
-            schedule={schedule.data}
-            selectedDay={selectedDay}
-            onSelect={(next) => {
-              void navigate(`${base}?day=${String(next)}`)
-            }}
-          />
+          /* No gap between the two: the duel is a strip **on** the picker,
+             flush under its rule and as wide as it — the arrangement the
+             Spieltag page gives its countdown. The duel was in the header
+             over all five tabs until 2026-12-28, where it cost every other
+             tab a row for a matchday they are not showing. */
+          <div className="flex flex-col">
+            <MatchdayPicker
+              variant="heading"
+              headingLevel={2}
+              schedule={schedule.data}
+              selectedDay={selectedDay}
+              onSelect={(next) => {
+                void navigate(`${base}?day=${String(next)}`)
+              }}
+            />
+            {duel !== undefined && (
+              <DuelStrip
+                variant="flush"
+                duel={duel}
+                manager={manager}
+                leagueId={leagueId}
+              />
+            )}
+          </div>
         )}
-
-      {/* The matchday's duel, right under the control that picks the matchday
-          — and only on this tab. It was in the header over all five until
-          2026-12-28, where it cost every other tab a row for a matchday they
-          are not showing. */}
-      {tab === MANAGER_TABS.lineup && duel !== undefined && (
-        /* Pulled up against the picker: the two are one statement — this
-           matchday, against him. */
-        <div className="-mt-1">
-          <DuelStrip duel={duel} manager={manager} leagueId={leagueId} />
-        </div>
-      )}
 
       <div className="flex min-h-0 flex-1 flex-col">
         {tab === MANAGER_TABS.lineup &&

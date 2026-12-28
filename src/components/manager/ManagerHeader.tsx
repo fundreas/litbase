@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, Crown, Swords } from 'lucide-react'
+import { ChartNoAxesColumn, ChevronRight, Crown, Swords } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { duelIdOf, type RankedManager } from '@/api/models'
@@ -145,17 +145,82 @@ export function ManagerHeader({
  * then — a matchday's duel above a squad list or a season chart, costing each
  * of them a row for something they are not about. Also drawn by the
  * [manager matchday page](../../pages/ManagerMatchdayPage.tsx)'s summary.
+ *
+ * ## `variant`
+ *
+ * `card` is a tile of its own, for the matchday page's summary. `flush` is the
+ * strip **on** the [matchday picker](../MatchdayPicker.tsx): full-bleed, no
+ * card, a rule under it, the same shape the
+ * [countdown](../matchday/MatchdayCountdown.tsx) has under the picker on the
+ * Spieltag — so the two read as one heading, *this matchday, against him*. It
+ * drops the matchday line, which the picker above it has just said.
  */
 export function DuelStrip({
   duel,
   manager,
   leagueId,
+  variant = 'card',
 }: {
   duel: ManagerDuel
   manager: RankedManager
   leagueId: string
+  variant?: 'card' | 'flush'
 }) {
   const to = `/leagues/${leagueId}/duels/${duelIdOf(manager.id, duel.opponent.id)}?day=${String(duel.day)}`
+
+  const scoreTone = duel.isLive
+    ? 'text-accent'
+    : duel.result === 'won'
+      ? 'text-positive'
+      : duel.result === 'lost'
+        ? 'text-negative'
+        : 'text-ink'
+
+  if (variant === 'flush') {
+    return (
+      <Link
+        to={to}
+        aria-label={`Duell gegen ${duel.opponent.name} öffnen`}
+        className={cn(
+          '-mx-3 flex items-center gap-2 border-b px-3 py-2 transition-colors',
+          'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset',
+          duel.isLive
+            ? 'border-accent/20 bg-accent/10 hover:bg-accent/15'
+            : 'border-line hover:bg-surface-2',
+        )}
+      >
+        <span
+          className={cn(
+            'flex shrink-0 items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wider uppercase',
+            duel.isLive ? 'text-accent' : 'text-faint',
+          )}
+        >
+          <Swords size={13} aria-hidden="true" />
+          {duel.isLive ? 'Live gegen' : 'Gegen'}
+        </span>
+
+        <Avatar
+          src={duel.opponent.image}
+          name={duel.opponent.name}
+          size={22}
+          className="shrink-0"
+        />
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
+          {duel.opponent.name}
+        </span>
+
+        <DuelOutcomeLine result={duel.result} opponentName={undefined} />
+        <span className={cn('nums shrink-0 text-base font-bold', scoreTone)}>
+          {points(duel.ownPoints)}:{points(duel.opponentPoints)}
+        </span>
+        <ChevronRight
+          size={16}
+          aria-hidden="true"
+          className="-mr-1 shrink-0 text-faint"
+        />
+      </Link>
+    )
+  }
 
   return (
     <Link
@@ -194,16 +259,7 @@ export function DuelStrip({
           the strip lies about who is winning. */}
       <span className="shrink-0 text-right">
         <span
-          className={cn(
-            'nums block text-lg leading-none font-bold',
-            duel.isLive
-              ? 'text-accent'
-              : duel.result === 'won'
-                ? 'text-positive'
-                : duel.result === 'lost'
-                  ? 'text-negative'
-                  : 'text-ink',
-          )}
+          className={cn('nums block text-lg leading-none font-bold', scoreTone)}
         >
           {points(duel.ownPoints)}:{points(duel.opponentPoints)}
         </span>
