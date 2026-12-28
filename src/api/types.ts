@@ -2434,6 +2434,29 @@ export interface ManagerTransferEntry {
 }
 
 /**
+ * `GET /v4/leagues/{leagueId}/managers/{managerId}/dashboard` — the fields the
+ * app reads. Probed 2026-12-28 for all ten managers of a duel league.
+ */
+export interface ManagerDashboardResponse {
+  u?: string
+  /**
+   * **Transfers this season**, purchases and sales together. Absent for a
+   * manager who has made none. For the five managers whose transfer log is
+   * this season's alone it matched the log's length (one was off by two); for
+   * the five with earlier seasons in the log it is far smaller.
+   */
+  t?: number
+  /** **Transfer profit this season**, in €. Kickbase's own sum. */
+  prft?: number
+  /** Season points, average per matchday, matchday wins. */
+  tp?: number
+  ap?: number
+  mdw?: number
+  /** Today's squad value — equal to `SUM(mv)` over `/squad` to the euro. */
+  tv?: number
+}
+
+/**
  * `GET /v4/leagues/{leagueId}/managers/{managerId}/performance`.
  *
  * Probed 2026-09-08 for every manager of a first-season league; the shape of

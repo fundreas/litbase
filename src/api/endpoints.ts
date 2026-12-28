@@ -105,6 +105,13 @@ export const endpoints = {
     managerPerformance: (leagueId: string, userId: string) =>
       `/v4/leagues/${leagueId}/managers/${userId}/performance`,
     /**
+     * One manager's running season at a glance — and the only place the
+     * **number of transfers** (`t`) and the **transfer profit** (`prft`) come
+     * pre-summed, in one request.
+     */
+    managerDashboard: (leagueId: string, userId: string) =>
+      `/v4/leagues/${leagueId}/managers/${userId}/dashboard`,
+    /**
      * **Every completed deal of one manager**, newest first — buys and sales
      * with their fee. The only place a sale and the purchase it closes sit in
      * one list, which is what a transfer *profit* needs: the league's activity

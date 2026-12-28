@@ -3,12 +3,12 @@ import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import type { ManagerHistoryQuery } from '@/api/hooks/useManagerPerformance'
+import type { ManagerDashboard } from '@/api/hooks/useManagerDashboard'
 import type { RankedManager } from '@/api/models'
 import { Drawer } from '@/components/ui/Drawer'
 import { cn } from '@/lib/cn'
 import { money, moneyDelta, placement, points } from '@/lib/format'
-import type { SquadTotals, TradingSummary } from '@/lib/managerTrading'
+import type { SquadTotals } from '@/lib/managerSquadTotals'
 
 /**
  * **The manager in figures** — a drawer off the [header](./ManagerHeader.tsx),
@@ -22,23 +22,15 @@ import type { SquadTotals, TradingSummary } from '@/lib/managerTrading'
  * ## Where each figure comes from
  *
  *  - **Kader** is summed from `/managers/{id}/squad` — today's `mv`, `tfhmvt`
- *    and `mvgl` — and never read from the standings' `tv`, which is the value
- *    at the last matchday's kick-off and was shown as *Teamwert* until
- *    2026-12-28, days out of date.
- *  - **Transfers** is the manager's whole transfer log through
- *    [`useManagerTrading`](../../api/hooks/useManagerTrading.ts).
- *  - **Saison** is the standings row plus the
- *    [performance history](../../api/hooks/useManagerPerformance.ts)'s `ap`
- *    and `mdw`.
+ *    and `mvgl` — and never read from the standings' `tv`, which was shown as
+ *    *Teamwert* until 2026-12-28 and is not the squad's value.
+ *  - **Transfers** and the season's average and matchday wins are
+ *    [`/dashboard`](../../api/hooks/useManagerDashboard.ts): Kickbase's own
+ *    sums for the running season, in one request.
+ *  - **Platz** and the points are the standings row the page already holds.
  *
- * **Gesamtgewinn** is the closed deals plus the open ones: what was made on
- * players since sold, and what the players still held are up by. Starting-squad
- * players count in neither half until they are sold — and then not at all,
- * because nothing was paid for them; see
- * [`tradingSummary`](../../lib/managerTrading.ts).
- *
- * The two fetched sections are requested by the [page](../../pages/ManagerDetailPage.tsx)
- * only while the drawer is open.
+ * So the drawer costs **one request**, asked for by the
+ * [page](../../pages/ManagerDetailPage.tsx) only while it is open.
  */
 export function ManagerInsightsDrawer({
   open,
@@ -48,8 +40,7 @@ export function ManagerInsightsDrawer({
   isViewer,
   leagueId,
   squad,
-  trading,
-  history,
+  dashboard,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -59,24 +50,11 @@ export function ManagerInsightsDrawer({
   leagueId: string
   /** `undefined` while the squad loads or if it failed. */
   squad: SquadTotals | undefined
-  trading: Pick<UseQueryResult<TradingSummary>, 'data' | 'isError'>
-  history: ManagerHistoryQuery
+  dashboard: Pick<UseQueryResult<ManagerDashboard>, 'data' | 'isError'>
 }) {
-  const season = history.data?.current
-  const played = season?.matchdays ?? []
-  const best =
-    played.length === 0
-      ? undefined
-      : played.reduce((top, entry) => (entry.points > top.points ? entry : top))
-
-  const deals = trading.data
-  const total =
-    deals === undefined || squad === undefined
-      ? undefined
-      : deals.realizedProfit + (squad.profitSincePurchase ?? 0)
-
+  const season = dashboard.data
   /** `…` while a figure is on its way, `–` once it is known not to come. */
-  const pending = (isError: boolean) => (isError ? '–' : '…')
+  const pending = dashboard.isError ? '–' : '…'
 
   return (
     <Drawer
@@ -128,38 +106,16 @@ export function ManagerInsightsDrawer({
         <Section title="Transfers">
           <Row
             label="Transfers"
-            hint={
-              deals === undefined
-                ? undefined
-                : `${String(deals.purchases)} Käufe · ${String(deals.sales)} Verkäufe`
-            }
-            value={
-              deals === undefined
-                ? pending(trading.isError)
-                : points(deals.transfers)
-            }
+            hint="diese Saison"
+            value={season === undefined ? pending : points(season.transfers)}
           />
           <Row
             label="Transfergewinn"
-            hint={
-              deals === undefined
-                ? undefined
-                : `${String(deals.closedDeals)} abgeschlossene Deals`
-            }
+            hint="diese Saison"
             value={
-              deals === undefined
-                ? pending(trading.isError)
-                : moneyDelta(deals.realizedProfit)
+              season === undefined ? pending : moneyDelta(season.transferProfit)
             }
-            sign={deals?.realizedProfit}
-          />
-          <Row
-            label="Gesamtgewinn"
-            hint="verkauft + im Kader"
-            value={
-              total === undefined ? pending(trading.isError) : moneyDelta(total)
-            }
-            sign={total}
+            sign={season?.transferProfit}
           />
         </Section>
 
@@ -184,35 +140,13 @@ export function ManagerInsightsDrawer({
           />
           <Row
             label="Ø pro Spieltag"
-            hint={
-              season === undefined
-                ? undefined
-                : `${String(played.length)} Spieltage`
-            }
             value={
-              season === undefined
-                ? pending(history.isError)
-                : points(season.averagePoints)
+              season === undefined ? pending : points(season.averagePoints)
             }
           />
           <Row
             label="Spieltagssiege"
-            value={
-              season === undefined
-                ? pending(history.isError)
-                : points(season.matchdayWins)
-            }
-          />
-          <Row
-            label="Bester Spieltag"
-            hint={
-              best === undefined ? undefined : `${placement(best.day)} Spieltag`
-            }
-            value={
-              season === undefined
-                ? pending(history.isError)
-                : points(best?.points)
-            }
+            value={season === undefined ? pending : points(season.matchdayWins)}
           />
         </Section>
       </div>

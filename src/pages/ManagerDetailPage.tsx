@@ -17,6 +17,7 @@ import {
 
 import { useMatchdayStandings } from '@/api/hooks/useDuels'
 import { useManagerSeasonDuels } from '@/api/hooks/useManagerDuels'
+import { useManagerDashboard } from '@/api/hooks/useManagerDashboard'
 import { useManagerPerformance } from '@/api/hooks/useManagerPerformance'
 import { useSeasonSchedule } from '@/api/hooks/useMatchday'
 import {
@@ -24,7 +25,6 @@ import {
   useManagerSquadMembers,
 } from '@/api/hooks/useManagerRoster'
 import { useManagerStatistics } from '@/api/hooks/useManagerStatistics'
-import { useManagerTrading } from '@/api/hooks/useManagerTrading'
 import { useRanking } from '@/api/hooks/useRanking'
 import { useRosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import { duelSideOf, matchdayState } from '@/api/models'
@@ -46,7 +46,7 @@ import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { managerDuelOn } from '@/lib/managerMatchday'
-import { squadTotals } from '@/lib/managerTrading'
+import { squadTotals } from '@/lib/managerSquadTotals'
 import { useHashModal } from '@/lib/useHashModal'
 import { usePreferences } from '@/preferences/usePreferences'
 
@@ -109,10 +109,9 @@ import { usePreferences } from '@/preferences/usePreferences'
  *    [`useManagerStatistics`](../api/hooks/useManagerStatistics.ts).
  *  - **Verlauf — the league's event feed**, paged, which the events page has
  *    usually already loaded the first page of.
- *  - **The figures drawer — the squad, the transfer log and the performance
- *    history.** The squad is asked for on every tab, because the header's
- *    *Teamwert* is summed from it; the other two only while the drawer is
- *    open. See [`ManagerInsightsDrawer`](../components/manager/ManagerInsightsDrawer.tsx).
+ *  - **The figures drawer — the squad and one `/dashboard` request.** The
+ *    squad is asked for on every tab, because the header's *Teamwert* is
+ *    summed from it; the dashboard only while the drawer is open. See [`ManagerInsightsDrawer`](../components/manager/ManagerInsightsDrawer.tsx).
  *
  * The gate is the tab on screen: the roster hook is handed `undefined` for the
  * side while another tab is showing, which switches its queries off — the same
@@ -235,23 +234,23 @@ export function ManagerDetailPage() {
     [squad.data],
   )
 
-  // Every completed deal, counted and summed — only while the drawer is open.
-  const trading = useManagerTrading(
+  // Transfers, their profit, average and matchday wins — one request, and
+  // only while the drawer is open.
+  const dashboard = useManagerDashboard(
     leagueId,
     insights.isOpen ? managerId : undefined,
   )
 
   /*
-   * The matchday-by-matchday history. **Two things draw it**: the figures
-   * drawer's season rows, and — in a league without duels — the Leistung tab's
-   * whole list. Gated to those two, and one cache entry between them.
+   * The matchday-by-matchday history, for the Leistung tab's list in a league
+   * without duels. Gated to that tab.
    *
    * The duel fan-out below reads the very same entry to decide which matchdays
    * to ask about, which is why a duel league does not need it named here.
    */
   const history = useManagerPerformance(
     leagueId,
-    insights.isOpen || tab === MANAGER_TABS.performance ? managerId : undefined,
+    tab === MANAGER_TABS.performance ? managerId : undefined,
   )
 
   const isDuelMode = ranking.data?.isDuelMode === true
@@ -407,8 +406,7 @@ export function ManagerDetailPage() {
         isViewer={isViewer}
         leagueId={leagueId}
         squad={totals}
-        trading={trading}
-        history={history}
+        dashboard={dashboard}
       />
 
       {/* The picker belongs to the one tab whose subject is a matchday. It

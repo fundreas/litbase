@@ -118,6 +118,9 @@ export const qk = {
    */
   managerPerformance: (leagueId: string, userId: string) =>
     [...qk.league(leagueId), 'manager', userId, 'performance'] as const,
+  /** One manager's season at a glance — `/dashboard`. */
+  managerDashboard: (leagueId: string, userId: string) =>
+    [...qk.league(leagueId), 'manager', userId, 'dashboard'] as const,
   /** One manager's completed deals, every page of them. */
   managerTransfers: (leagueId: string, userId: string) =>
     [...qk.league(leagueId), 'manager', userId, 'transfers'] as const,

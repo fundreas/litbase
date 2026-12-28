@@ -32,14 +32,10 @@ import { useSquadReading } from '@/components/squad/useSquadReading'
 import { ValueDelta, ValueModeButton } from '@/components/squad/ValueMode'
 import { useValueMode, type ValueMode } from '@/components/squad/useValueMode'
 import { Avatar } from '@/components/ui/Avatar'
-import { StatTile } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
-import {
-  expectedPointsTotal,
-  type ExpectedPointsEntry,
-} from '@/lib/expectedPoints'
-import { money, points } from '@/lib/format'
+import type { ExpectedPointsEntry } from '@/lib/expectedPoints'
+import { money } from '@/lib/format'
 
 const POSITION_ORDER: PositionKey[] = ['gk', 'def', 'mid', 'fwd']
 
@@ -53,11 +49,10 @@ const POSITION_ORDER: PositionKey[] = ['gk', 'def', 'mid', 'fwd']
  * page: the lineup is a matchday, the Kader is a squad, and a player bought
  * yesterday is in the second and not the first.
  *
- * Three tiles above it, because they are what a rival's squad is actually read
- * for: how many players, what the lot is worth, and how many are fielded. The
- * team value is **summed from these rows** rather than taken from the
- * standings' `tv` — the two agree, and the sum is the one that cannot go stale
- * against the list under it.
+ * **No tiles above it**, since 2026-12-28. There were four — players, team
+ * value, how many fielded, the eleven's expected points — and the first two
+ * are in the [figures drawer](./ManagerInsightsDrawer.tsx) off the header now.
+ * The shirt rail on each row still says who is fielded.
  *
  * **Rows are the same design as one's own squad**: a signed figure under the
  * market value and the lineup probability under the name, both of which this
@@ -158,22 +153,6 @@ export function ManagerSquadTab({
     )
   }
 
-  const totalValue = squad.reduce((sum, player) => sum + player.marketValue, 0)
-  const fieldedPlayers = squad.filter((player) => player.isFielded)
-  const fielded = fieldedPlayers.length
-  /**
-   * **What his eleven is expected to bring in** — the model's reckoning where
-   * the reader has not made his own.
-   *
-   * The point of putting a figure on a rival's players is comparing the two
-   * totals, so his is summed exactly as [one's own](../squad/LineupTab.tsx) is:
-   * over the fielded players only, with the count of how many of them actually
-   * carry a figure, because 640 off four and 640 off eleven are different
-   * claims — and with how many of those the reader stands behind himself,
-   * which is the difference between a comparison and a model's opinion of one.
-   */
-  const guessed = expectedPointsTotal(fieldedPlayers, expectedPoints)
-
   const byPosition = POSITION_ORDER.map((position) => ({
     position,
     players: squad
@@ -183,37 +162,6 @@ export function ManagerSquadTab({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Two columns once the fourth tile exists, rather than a ragged row of
-          three and one. It comes and goes with the figures, like the chip over
-          one's own pitch — a nought there would read as a prediction of
-          nothing. In a Bundesliga league it is simply always there, because
-          every fielded player has a prediction. */}
-      <div
-        className={cn(
-          'grid gap-2',
-          guessed.count === 0 ? 'grid-cols-3' : 'grid-cols-2',
-        )}
-      >
-        <StatTile label="Spieler" value={points(squad.length)} />
-        <StatTile label="Teamwert" value={money(totalValue)} />
-        <StatTile
-          label="Aufgestellt"
-          value={points(fielded)}
-          hint={fielded === 11 ? 'komplett' : 'von 11'}
-        />
-        {guessed.count > 0 && (
-          <StatTile
-            label="Erwartet"
-            value={points(guessed.total)}
-            hint={
-              guessed.ownCount === 0
-                ? `Prognose · ${points(guessed.count)} von ${points(fielded)}`
-                : `${points(guessed.count)} von ${points(fielded)} · ${points(guessed.ownCount)} geschätzt`
-            }
-          />
-        )}
-      </div>
-
       {/* The list's one control, where one's own Kader keeps it: at the right
           edge, above the first position. Alone on its row rather than on the
           heading of the first group — it governs every group, and a control

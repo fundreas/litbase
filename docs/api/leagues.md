@@ -585,12 +585,12 @@ record in their other leagues is not reachable.
 
 One manager's current season at a glance, with the league they are in attached.
 
-**Auth** Bearer. **Unused** — the manager page's
-[figures drawer](../pages/manager-detail.md#kennzahlen) counts transfers and
-sums their profit from the [transfer log](#where-a-bid-of-your-own-can-be-read-back)
-instead, because `t` and `prft` below are unconfirmed (a live check on
-2026-12-28 was not possible: no token). Probed live 2026-09-08 for all five managers of a
-first-season league; the shape matched the spec, with one extra field (`t`,
+**Auth** Bearer. **Used** since 2026-12-28 by
+[`useManagerDashboard`](../../src/api/hooks/useManagerDashboard.ts) for the
+manager page's [figures drawer](../pages/manager-detail.md#kennzahlen): `t`,
+`prft`, `ap` and `mdw`. Probed live 2026-09-08 for all five managers of a
+first-season league, and again 2026-12-28 for all ten of a long-running duel
+league; the shape matched the spec, with one extra field (`t`,
 below).
 
 **It does not carry a title count.** Asked whether a manager's league wins
@@ -613,10 +613,10 @@ examples the two describe the same account and agree exactly — `ap` 544, `tp`
 | `u` · `unm` · `uim` | string | The manager — id, name, avatar |
 | `li` · `lnm` · `lim` | string | The league — id, name, avatar |
 | `pl` | number | Placement, 1-based — `1` for the manager `/ranking` puts 1st by `spl`. **Skips managers who have never scored**: one who sat 5th by `spl` with an `lp` of `[]` read `pl: 0`, and the 5th-placed scorer read `4`. Also `0` for the viewer in a league they have not played in |
-| `t` | number | **?** Undocumented — **not in the spec's example**, and present on 2 of 5 managers: `5` and `12`, absent on the other three, including the viewer in both their leagues. **Not a title count**: the viewer has six achievements and no title, and the two carriers are in a league in its first season, so `12` cannot be league wins here. **Or a transfer count** — Andreas's reading on 2026-12-28, and it fits just as well: two managers who had dealt by matchday 2 and three who had not. To settle it, compare against the length of that manager's `/transfer` log. The earlier guess was the **favourite club's team id** — `5` is Freiburg, and the probe account has no favourite club set. `12` is in no current competition table, which fits a club that is not in the top three leagues this season rather than refuting it. Unconfirmed either way |
+| `t` | number | **Transfers this season**, purchases and sales together — not in the spec's example, and **absent on a manager who has made none**. Settled 2026-12-28 against each manager's `/transfer` log, ten managers: for the four whose log holds this season only it equalled the log's length exactly (133, 268, 1242) or within two (385 against 383); for the six with earlier seasons in the log it was a fraction of it (173 of 1186, 351 of 1517). It read as a favourite-club id in September, when the only values seen were `5` and `12` |
 | `tp` · `ap` · `mdw` | number | Season points, average and matchday wins — same meanings as `/performance` |
-| `tv` | number | **Team value at that matchday's kick-off**, in € — not today's. See below |
-| `prft` | number | **?** Transfer profit. Observed `0` |
+| `tv` | number | **Today's squad value**, in € — equal to `SUM(mv)` over `/managers/{id}/squad` to the euro for all ten managers probed 2026-12-28. `/ranking`'s `tv` was a different figure that day and far off it (330 M € against 181 M €, 151 M € against 179 M €) |
+| `prft` | number | **Transfer profit this season**, in €, negative for a loss. `0` on matchday 2 of a first season; −9.7 M to +171.8 M across ten managers on 2026-12-28. Not reproducible from the `/transfer` log by pairing sales with purchases (the log has no price for starting-squad players and spans seasons), so it is taken as Kickbase's own figure |
 | `ph` | (number\|null)[] | The **last five** matchdays' points, oldest first. `null` for one not yet played — where `/performance` reports the same matchday as `mdp: 0` |
 | `adm` | boolean | Is a league admin |
 | `st` | number | **✗** Observed `1` |

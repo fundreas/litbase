@@ -13,11 +13,11 @@ events) — and a **drawer of figures** off the header, which replaced a sixth
 | ----- | ---- | ----- |
 | `…/squad` | Kader | one request, shared with the Aufstellung's squad lookup, plus a per-player detail fan-out for the lineup probability |
 | `/leagues/:leagueId/managers/:managerId` | Aufstellung, `?day=N` | the matchday snapshot + the per-player points fan-out, plus a per-player market-value fan-out while the pitch's chip is set to *Marktwert* |
-| `…/performance` | Duelle, in a duel league | the performance history (shared with the figures drawer) + one request per matchday played, each shared with the [Matchcenter](matchcenter.md) |
+| `…/performance` | Duelle, in a duel league | the performance history + one request per matchday played, each shared with the [Matchcenter](matchcenter.md) |
 | `…/performance` | Leistung, everywhere else | the performance history alone — nothing further to fetch |
 | `…/statistics` | Statistik | the performance history + one request per matchday played and one for the current one, all shared with the Duelle tab |
 | `…/events` | Verlauf | the league's event feed, paged |
-| `#insights` | Kennzahlen, on any tab | the transfer log (usually two requests) + the performance history |
+| `#insights` | Kennzahlen, on any tab | one `/dashboard` request |
 | `…/details` | — | redirects to the bare route |
 
 The bare route is still the Aufstellung — the order is how the bar reads, not
@@ -140,8 +140,8 @@ having moved.
 
 **The Teamwert is summed from the squad**, `SUM(mv)` over
 `/managers/{id}/squad`, since 2026-12-28. Until then it was the standings'
-`tv`, which is the value at the last matchday's kick-off — days out of date by
-midweek, and the reason the figure disagreed with the Kader tab's own total.
+`tv`, which is **not the squad's value**: probed that day for ten managers, it
+read 330 M € beside a squad worth 181 M €, and 151 M € beside one worth 179 M €.
 `tv` still stands in for the moment the squad takes to load.
 
 **The strip underneath is the part that moves.** It is the counterpart of the
@@ -262,8 +262,9 @@ blank pitch.
 ## Kader
 
 Every player the manager owns **as it stands now**, grouped by position, most
-valuable first, with three tiles over it: how many players, what the lot is
-worth, how many are fielded.
+valuable first. The tiles that stood over it (players, team value, fielded,
+expected points) went on 2026-12-28 — the first two are in the
+[Kennzahlen](#kennzahlen) drawer.
 
 **Today, not the selected matchday** — `managers/{uid}/squad` takes no
 `dayNumber` and silently ignores one, so today is all it can answer. That is the
@@ -357,17 +358,6 @@ The row is now **a link plus a button** rather than one link — HTML has no
 nested interactive elements — with the card's border and its accent hover
 moved onto the `li` (`has-[a:hover]:`) so nothing about the row's appearance
 changed.
-
-A **fourth tile** appears over the list as soon as one of his *fielded* players
-carries a figure — in a Bundesliga league, as soon as the prediction file
-lands: `Erwartet 1.640 · 11 von 11 · 3 geschätzt`, or `Prognose · 11 von 11`
-while none of them is the reader's own. It is summed the way the chip over
-one's own pitch is summed, and it says how many of the figures are guesses
-because that is the difference between a comparison the reader made and a
-model's opinion of one. The row of tiles goes from three columns to two so four
-tiles do not leave a ragged second row, and the tile is absent entirely until
-there is something in it — a nought there would read as a prediction of
-nothing.
 
 The matchday it files under comes from
 [`useCurrentMatchday`](../../src/api/hooks/useMatchday.ts), the **same cache
@@ -500,10 +490,8 @@ sat-out matchday `0`, so only the future is missing from it. The matchday
 yet — a matchday whose first whistle has gone but which has scored nobody
 anything has no `mdp`, and it is the duel a reader is most likely watching.
 
-Both halves are shared cache entries, which is most of what makes it cheap:
+The matchdays are shared cache entries, which is most of what makes it cheap:
 
-- the history is the **same entry the figures drawer reads**, so opening the
-  two in either order costs one request between them;
 - each matchday is the **same entry the [Matchcenter](matchcenter.md) fills** for that
   `?day=`, through `rankingDayQueryOptions` — so a season walked here leaves
   every matchday loaded for the duels page, and the duel a row opens is already
@@ -531,8 +519,7 @@ per matchday the manager has played**, newest first:
   └──────────────────────────────────────┘
 ```
 
-**One request.** The matchday history is the *same cache entry*
-the figures drawer reads, and there is nothing to fan out over: an opponent is the
+**One request.** The matchday history, and there is nothing to fan out over: an opponent is the
 only thing `/performance` does not carry, and without duels there is no
 opponent. A league without duels therefore gets this view for free, where a
 duel league pays a request a matchday for the pairings.
@@ -627,46 +614,36 @@ refresh puts it back ([`useHashModal`](../../src/lib/useHashModal.ts)).
 
 ```
   KADER
-  Marktwert            15 Spieler     152,340 M €
+  Marktwert            15 Spieler     180,789 M €
   24 h                                 +1,204 M €
-  Gewinn seit Kauf     Spieler im Kader +18,7 M €
+  Gewinn seit Kauf     Spieler im Kader +6,642 M €
   TRANSFERS
-  Transfers            21 Käufe · 17 Verkäufe  38
-  Transfergewinn       14 abgeschl. Deals +9,1 M €
-  Gesamtgewinn         verkauft + im Kader +27,8 M €
+  Transfers            diese Saison           351
+  Transfergewinn       diese Saison  +139,178 M €
   SAISON
-  Platz · Duellpunkte · Punkte · Ø pro Spieltag ·
-  Spieltagssiege · Bester Spieltag
+  Platz · Duellpunkte · Punkte · Ø pro Spieltag · Spieltagssiege
 ```
 
 **It replaced the Details tab** (2026-12-28), which restated the standings row
 in six tiles and listed the matchdays the Duelle/Leistung tab lists anyway —
-and whose *Teamwert* was the stale `tv`. A dozen figures are a panel, not a
-place to navigate to.
+and whose *Teamwert* was the standings' `tv`. A dozen figures are a panel, not
+a place to navigate to.
 
 | Section | Source | Note |
 | ------- | ------ | ---- |
-| Kader | `managers/{uid}/squad` — `SUM(mv)`, `SUM(tfhmvt)`, `SUM(mvgl)` | today's, never `tv`. *Gewinn seit Kauf* is `–` if `mvgl` is on no row |
-| Transfers | `managers/{uid}/transfer`, every page | [`tradingSummary`](../../src/lib/managerTrading.ts) |
-| Saison | `ranking` + `managers/{uid}/performance` (`ap`, `mdw`, the best `mdp`) | *Duellpunkte* only in a duel league |
+| Kader | `managers/{uid}/squad` — `SUM(mv)`, `SUM(tfhmvt)`, `SUM(mvgl)` | the entry the page already holds. *Gewinn seit Kauf* is `–` if `mvgl` is on no row |
+| Transfers | `managers/{uid}/dashboard` — `t`, `prft` | Kickbase's own sums for the running season |
+| Saison | `ranking`, and the dashboard's `ap` and `mdw` | *Duellpunkte* only in a duel league |
 
-**Transfergewinn is the closed deals only**: the log is walked oldest first, a
-purchase opens a position in a player and his next sale closes it — fee taken
-minus fee paid. A sale with **no purchase before it** is a starting-squad
-player; it counts as a transfer and is left out of the profit, because nothing
-was paid for him and booking the whole fee as a gain would credit every manager
-with their starting squad. **Gesamtgewinn** adds what the players still held
-are up by (*Gewinn seit Kauf*).
+So opening it costs **one request**, fetched only while it is open. A figure
+reads `…` until it lands and `–` if the request failed.
 
-**The count is the log's length, not `/dashboard`'s `t`.** That field may well
-be a transfer count, and `prft` the profit — both unconfirmed, and a live
-check on 2026-12-28 was not possible. See
-[Leagues](../api/leagues.md#get-v4leaguesleagueidmanagersmanageriddashboard).
-
-The transfer log and the history are fetched **only while the drawer is
-open**; the log is the cache entry the [Dritte Halbzeit](dritte-halbzeit.md)
-and the [Saison-Wrapped](saison-wrapped.md) fill. A figure reads `…` until it
-lands and `–` if its request failed.
+**The transfer figures are the dashboard's, not the transfer log's.** The
+first cut walked `/managers/{id}/transfer` to its last page and paired sales
+with purchases — up to 1,500 entries a manager, reaching back seasons — and
+Andreas had it removed the same day: too many requests for two rows. See
+[Leagues](../api/leagues.md#get-v4leaguesleagueidmanagersmanageriddashboard)
+for how `t` and `prft` were checked against that log.
 
 For the viewer's own page the drawer's footer carries one link out: **Eigene
 Aufstellung bearbeiten** → [`/squad/lineup`](squad.md#lineup-tab).
@@ -702,8 +679,8 @@ name with no numbers behind it.
 | Hook | Endpoint | Used for |
 | ---- | -------- | -------- |
 | [`useRanking`](../../src/api/hooks/useRanking.ts) | `ranking` | identity, season figures, duel mode |
-| [`useManagerPerformance`](../../src/api/hooks/useManagerPerformance.ts) | `managers/{uid}/performance` | the figures drawer's season rows, and the Leistung list |
-| [`useManagerTrading`](../../src/api/hooks/useManagerTrading.ts) | `managers/{uid}/transfer` | the figures drawer's transfer count and profit |
+| [`useManagerPerformance`](../../src/api/hooks/useManagerPerformance.ts) | `managers/{uid}/performance` | the Leistung list |
+| [`useManagerDashboard`](../../src/api/hooks/useManagerDashboard.ts) | `managers/{uid}/dashboard` | the figures drawer — transfers, transfer profit, average, matchday wins |
 | [`useSeasonSchedule`](../../src/api/hooks/useMatchday.ts) | `competitions/{id}/matchdays` | the matchday picker and the clock |
 | [`useMatchdayStandings`](../../src/api/hooks/useDuels.ts) | `ranking?dayNumber=` | the day's points, and the day's duel |
 | [`useManagerSeasonDuels`](../../src/api/hooks/useManagerDuels.ts) | `managers/{uid}/performance`, `ranking?dayNumber=` | the Duelle tab — one request per matchday played |
