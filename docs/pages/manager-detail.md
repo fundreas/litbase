@@ -271,99 +271,51 @@ expected points) went on 2026-12-28 — the first two are in the
 honest division between the two tabs: the Aufstellung is a *matchday*, the Kader
 is a *squad*, and a player bought yesterday is in the second and not the first.
 
-Rows are the [squad page](squad.md)'s design, and by now they are that row
-almost exactly: a **signed figure** in euros under the market value, arrow and
-amount; the **lineup probability** badge under the name with the
-**[expected-points chip](squad.md#erwartete-punkte)** beside it; and the
-**fixture crest** at the end, which is the way into the sheet. Both figures on
-that second line are estimates about the same coming matchday, and the pair is
-what a rival's eleven is judged on.
+**Rows are the [squad page](squad.md)'s own**, flush in one card per position:
+the market value with a **signed figure** under it, the **lineup probability**
+badge under the name with the **[expected-points chip](squad.md#erwartete-punkte)**
+beside it, and the **[fixture track](squad.md#the-fixture-track--two-deep-five-on-a-tap)**
+at the end — the next two opponents, and the next five in a tooltip on a tap.
+A rival's row and your own are the same row, which is the point: the two are
+meant to be compared.
 
-**That first figure is night or lifetime**, switched by one of the two controls
-above the list — the [same control, same remembered choice](squad.md#24-h-oder-seit-kauf)
-as one's own Kader, because a reader who picked *seit Kauf* over there did not
-mean "only there". *24 h* is `tfhmvt`; *seit Kauf* is `mvgl`, what the player
-has made this manager since he bought him, and the payload carries both. The
-second question is if anything the more interesting one here: *what has this
-squad actually earned him* is asked about a rival far more often than about
-oneself, and until now the answer was nowhere in the app.
+**That signed figure is night or lifetime**, switched by the one control above
+the list — the [same control, same remembered choice](squad.md#24-h-oder-seit-kauf)
+as one's own Kader. *24 h* is `tfhmvt`; *seit Kauf* is `mvgl`, what the player
+has made this manager since he bought him, and the payload carries both.
 
-**Or there is no money on the row at all.** The second control switches the
-right-hand end of every row to the **next four opponents** — the
-[Spielplan reading](squad.md#werte-oder-spielplan-removed). It is arguably
-worth more here: *has this squad got a kind month* is what a duel four weeks
-out will turn on, and there is no other way to ask it about somebody else's
-fifteen players. The price, the signed figure and the crest panel — the sheet's
-way in with it — are back one tap later.
+**What went on 2026-12-28**, at Andreas's word, to make the two lists the same:
 
-**This is now the only page that offers it.** One's own Kader dropped the
-switch: its rows end in a [fixture panel](squad.md#the-fixture-track--two-deep-five-on-a-tap)
-that opens five matchdays on a tap, which answers the same question without
-taking the price off the row. These rows have no such panel, so here the strip
-stays — and with it the remembered `litbase.squad.reading` choice, which now
-belongs to this list alone.
+- the **Werte / Spielplan switch**, which swapped the money for a strip of four
+  crests — the track answers the same question without taking the price off
+  the row;
+- **entering expected points from the crest.** The panel is about the schedule
+  only now, as on one's own Kader. The chip still shows the
+  [model's prediction](squad.md#woher-die-prognose-kommt), or a guess entered
+  from a [match breakdown](player-detail.md#and-before-kick-off-where-the-guess-is-entered);
+- the **tiles** over the list (above).
 
-**The season line is gone.** `p`/`ap` used to sit under the name — "what has
-this cost him all season" — and it was a fact about the past holding the place
-of the two things that say what happens next. It is not lost: the player's own
-page has a whole tab of it.
-
-The change and the probability were missing until 2026-09-08 — the change
-because the model claimed `tfhmvt` was not on this payload (it is, on every
-player probed; see [Squad and lineup](../api/squad-and-lineup.md)), the
-probability because nobody fetched it. What stays off is what Kickbase only
-tells you about your own players: the offer count, and the shirt rail is a
-**marker** rather than a control. Every row opens the player.
+The season line (`p`/`ap`) under the name went earlier; the player's own page
+has a whole tab of it. What stays off is what Kickbase only tells you about
+your own players: the offer count, and the shirt rail is a **marker** rather
+than a control. Every row opens the player.
 
 **The probability is a detail request per player**, the same gap-filling
 [`useStartProbabilities`](../../src/api/hooks/useStartProbabilities.ts) the squad
-page runs for its own rows — `prob` is not on this payload, and the hook is
-written so it becomes a no-op if that changes. Fifteen requests, once per half
-hour, into the `playerDetail` cache entries the player pages read, so opening a
-player from here finds his page already loaded.
+page runs for its own rows — `prob` is not on this payload. Fifteen requests,
+once per half hour, into the `playerDetail` cache entries the player pages
+read, so opening a player from here finds his page already loaded.
 
-The domain model is [`ManagerSquadMember`](../../src/api/models.ts), still a
-smaller shape than `SquadMember` — but `profitLoss` is on it now, because
-`mvgl` was on the payload all along. It stays **optional** where `SquadMember`'s
-is not, and is mapped straight across rather than through a `?? 0`: on your own
-players "no gain" is a claim you are entitled to make, and on somebody else's
-trade it is not. A player the payload says nothing about gets a faint `–`.
+The domain model is [`ManagerSquadMember`](../../src/api/models.ts), a smaller
+shape than `SquadMember`. Its `profitLoss` stays **optional** and is mapped
+straight across rather than through a `?? 0`: on your own players "no gain" is
+a claim you are entitled to make, and on somebody else's trade it is not. A
+player the payload says nothing about gets a faint `–`.
 
-### Expected points, on somebody else's players
-
-The **fixture crest at the end of each row** opens the
-[expected-points sheet](squad.md#where-it-is-entered) and files the guess under
-the same `matchday → playerId → points` map on this device. It is the last list
-that opens it from a row: one's own Kader entered the guess from its crest
-until 2026-10-22 and now enters it from the
-[match breakdown](player-detail.md#and-before-kick-off-where-the-guess-is-entered),
-which these rows have no way to reach — they are a rival's squad, not a run of
-one player's fixtures. The figure it enters reads
-beside the probability up in the row — his own guess, or the
-[model's prediction](squad.md#woher-die-prognose-kommt) in orange until he
-makes one, off the same cached file the Kader reads. A rival's squad is one of
-the two places you most want to make those guesses — a duel is your eleven
-against his — and it is the reason the feature is not confined to the page
-that introduced it.
-
-**A crest rather than a target.** These rows carried a plain target glyph while
-they had no fixture panel of their own; now they have one, for the same reason
-the squad page does — it is the only part of the row about the coming matchday,
-so the question *what will he score on Saturday* belongs on it. A rival's row
-and your own are the same row now, which is the point: the two are meant to be
-compared, and a difference in how they are drawn is a difference the reader has
-to think about.
-
-The row is now **a link plus a button** rather than one link — HTML has no
-nested interactive elements — with the card's border and its accent hover
-moved onto the `li` (`has-[a:hover]:`) so nothing about the row's appearance
-changed.
-
-The matchday it files under comes from
-[`useCurrentMatchday`](../../src/api/hooks/useMatchday.ts), the **same cache
-entry** this page already reads for its matchday picker, so the tab pays no
-request for it. It is always the *current* matchday, never the one the picker
-is showing: the Kader is today's squad, and a guess is about the next match.
+The expected points are filed under the **next** matchday —
+[`useUpcomingMatchday`](../../src/api/hooks/useMatchday.ts), the first that has
+not kicked off, falling back to the current one — the same rule one's own
+squad uses, and never the one the Aufstellung's picker is showing.
 
 Each row carries its player's **club as a watermark** — the crest behind the
 text at 13 %, cropped by the row and faded out before the figures, from

@@ -1,63 +1,14 @@
 import type { CurrentMatchday } from '@/api/hooks/useMatchday'
 import { FixtureBadge } from '@/components/squad/FixtureBadge'
-import {
-  SQUAD_READING,
-  type SquadReading,
-} from '@/components/squad/useSquadReading'
-import { cn } from '@/lib/cn'
-
-/**
- * **The switch, as one labelled glyph that swaps when tapped** — the shell and
- * the reasoning of [`ValueModeButton`](./ValueMode.tsx), which it stands next
- * to.
- *
- * It names its state rather than showing both glyphs with one lit, the way a
- * [pair toggle](../ui/PairToggle.tsx) does: a coin and a calendar side by side
- * would say nothing about which of them is in the rows, because neither glyph
- * *is* the thing the rows show. The label is the answer, and a tap swaps the
- * label and every row at once.
- */
-export function SquadReadingButton({
-  value,
-  onChange,
-  className,
-}: {
-  value: SquadReading
-  onChange: (next: SquadReading) => void
-  className?: string
-}) {
-  const next: SquadReading = value === 'values' ? 'fixtures' : 'values'
-  const current = SQUAD_READING[value]
-  const Icon = current.icon
-
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        onChange(next)
-      }}
-      title={`${current.title} · tippen für: ${SQUAD_READING[next].title}`}
-      aria-label={`Angezeigt: ${current.title}. Wechseln zu: ${SQUAD_READING[next].title}`}
-      className={cn(
-        'flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-2',
-        'text-xs font-semibold text-muted transition-colors',
-        'hover:border-accent/40 hover:bg-surface-2 hover:text-accent',
-        'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
-        className,
-      )}
-    >
-      <Icon size={15} aria-hidden="true" className="shrink-0 text-accent" />
-      {current.label}
-    </button>
-  )
-}
 
 /** How wide one crest in the strip is drawn, in px. */
 const CREST = 24
 
 /**
- * **A club's next few opponents, one crest per matchday** — what a squad row
- * carries in place of the money in the `fixtures` reading.
+ * **A club's next few opponents, one crest per matchday** — the strip the
+ * [fixture tooltip](./useFixturePeek.tsx) puts up. It began as what a squad
+ * row carried in place of the money, under a *Spielplan* switch that both
+ * Kader lists have since dropped.
  *
  * The same [fixture badge](./FixtureBadge.tsx) the row already ends with,
  * four times over: the crest with the home-or-away chip on it, so a run of

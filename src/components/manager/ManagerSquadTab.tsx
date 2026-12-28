@@ -19,19 +19,16 @@ import {
 import { useStartProbabilities } from '@/api/hooks/useStartProbabilities'
 import { ExpectedPointsBadge } from '@/components/squad/ExpectedPointsBadge'
 import { FixtureBadge } from '@/components/squad/FixtureBadge'
-import { useExpectedPointsSheet } from '@/components/squad/ExpectedPointsSheet'
+import { FixtureTrack } from '@/components/squad/FixtureTrack'
+import { useFixturePeek } from '@/components/squad/useFixturePeek'
 import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
 import { ClubWatermark } from '@/components/player/ClubWatermark'
 import { StartProbabilityBadge } from '@/components/squad/StartProbabilityBadge'
-import {
-  SquadReadingButton,
-  UpcomingFixtures,
-} from '@/components/squad/SquadReading'
 import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
-import { useSquadReading } from '@/components/squad/useSquadReading'
 import { ValueDelta, ValueModeButton } from '@/components/squad/ValueMode'
 import { useValueMode, type ValueMode } from '@/components/squad/useValueMode'
 import { Avatar } from '@/components/ui/Avatar'
+import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
 import type { ExpectedPointsEntry } from '@/lib/expectedPoints'
@@ -77,13 +74,13 @@ const POSITION_ORDER: PositionKey[] = ['gk', 'def', 'mid', 'fwd']
  * the player pages and the market read too — so opening a player from here
  * finds his page already cached.
  *
- * **Expected points can be entered here too.** They are the reader's own
- * guesses about the coming matchday, kept per player and per matchday on this
- * device — see [`expectedPoints`](../../lib/expectedPoints.ts) — and a rival's
- * squad is one of the places you most want to make them: what a duel comes
- * down to is your eleven against his. The
- * [target at the end of the row](../squad/ExpectedPointsBadge.tsx) is the way
- * in, because these rows carry no fixture crest to hang the sheet on.
+ * **The row ends in the fixture panel one's own Kader has**, since
+ * 2026-12-28: the next two opponents as a [track](../squad/FixtureTrack.tsx),
+ * and a tap on it brings up the next five. Until then a toolbar switch swapped
+ * the money for a strip of four crests, and the panel opened the
+ * expected-points sheet instead; both went, so a rival's row and your own are
+ * the same row. The expected figure still reads beside the probability — the
+ * model's, or a guess entered [elsewhere](../../lib/expectedPoints.ts).
  */
 export function ManagerSquadTab({
   squad,
@@ -92,28 +89,24 @@ export function ManagerSquadTab({
 }: {
   squad: ManagerSquadMember[]
   leagueId: string
-  /** For the coming matchday's fixtures, which the sheet names. */
+  /** For the coming matchdays' fixtures. */
   competitionId: string
 }) {
   const startProbabilities = useStartProbabilities(leagueId, squad)
-  /*
-   * The same cache entry the page's own season schedule reads — one payload
-   * for the season, cached for an hour — so the matchday number and the
-   * fixtures behind the sheet cost this tab no request of its own.
-   */
   const matchday = useCurrentMatchday(competitionId)
-  const day = matchday.data?.day
   /* The opponent on each row is the **next** one — the first matchday that has
      not kicked off, not the one the competition still calls current while it is
      being played. See [`useUpcomingMatchday`](../../api/hooks/useMatchday.ts):
-     same cache entry, no request of its own. */
+     the season schedule's cache entry, no request of its own. */
   const upcoming = useUpcomingMatchday(competitionId)
-  /* And the three after it, for the list's
-     [Spielplan reading](../squad/SquadReading.tsx). *What has this squad got
-     coming* is a question asked about a rival at least as often as about
-     oneself — it is half of what a duel next month will turn on. Same cache
-     entry, no request of its own. */
-  const nextMatchdays = useUpcomingMatchdays(competitionId, 4)
+  /* The expected points are filed under that same matchday, as on
+     [one's own squad](../../pages/SquadPage.tsx): between two matchdays the
+     competition still calls the one just played current. */
+  const day = upcoming?.day ?? matchday.data?.day
+  /* And the four after it, for each row's
+     [fixture panel](../squad/FixtureTrack.tsx): two as a track, five on a
+     tap. Same cache entry again. */
+  const nextMatchdays = useUpcomingMatchdays(competitionId, 5)
   /* His club's crest, for the watermark behind each row — out of the season's
      table, which is one request cached ten minutes and the same entry the
      league table, the club pages and the Spieltag already read. A club the
@@ -124,25 +117,6 @@ export function ManagerSquadTab({
      [`useValueMode`](../squad/ValueMode.tsx). A reader who wants profit under
      the price wants it under every price. */
   const [valueMode, setValueMode] = useValueMode()
-  /* The same preference again, and the same reasoning: both Kader lists are
-     the same row, so they are read the same way. */
-  const [reading, setReading] = useSquadReading()
-  const showsFixtures = nextMatchdays.length > 0 && reading === 'fixtures'
-  const expected = useExpectedPointsSheet({
-    matchday: day,
-    resolve: (playerId) => {
-      const player = squad.find((member) => member.id === playerId)
-      if (player === undefined) return undefined
-      return {
-        id: player.id,
-        name: player.lastName,
-        averagePoints: player.averagePoints,
-        totalPoints: player.totalPoints,
-        fixture: upcoming?.fixtureByTeamId.get(player.teamId),
-      }
-    },
-  })
-
   if (squad.length === 0) {
     return (
       <EmptyState
@@ -167,16 +141,7 @@ export function ManagerSquadTab({
           heading of the first group — it governs every group, and a control
           sitting on one of them would read as that group's. */}
       <div className="-mb-1 flex items-center justify-end gap-2">
-        {!showsFixtures && (
-          <ValueModeButton value={valueMode} onChange={setValueMode} />
-        )}
-        {/* Money or the fixture list, exactly as on one's own
-            [Kader](../squad/PlayerListTab.tsx) and sharing its stored choice.
-            With the crests in the rows there is no price left for the button
-            beside it to switch, so that one steps aside. */}
-        {nextMatchdays.length > 0 && (
-          <SquadReadingButton value={reading} onChange={setReading} />
-        )}
+        <ValueModeButton value={valueMode} onChange={setValueMode} />
       </div>
 
       {byPosition.map((group) => (
@@ -191,26 +156,25 @@ export function ManagerSquadTab({
             </span>
           </h3>
 
-          <ul className="flex flex-col gap-1.5">
-            {group.players.map((player) => (
-              <PlayerRow
-                key={player.id}
-                player={player}
-                team={teams.data?.get(player.teamId)}
-                startProbability={startProbabilities.get(player.id)}
-                fixture={upcoming?.fixtureByTeamId.get(player.teamId)}
-                to={`/leagues/${leagueId}/players/${player.id}`}
-                valueMode={valueMode}
-                nextMatchdays={showsFixtures ? nextMatchdays : undefined}
-                expectedPoints={expectedPoints.entry(player.id)}
-                onEditExpected={expected.open}
-              />
-            ))}
-          </ul>
+          <Card className="overflow-hidden">
+            <ul className="divide-y divide-line">
+              {group.players.map((player) => (
+                <PlayerRow
+                  key={player.id}
+                  player={player}
+                  team={teams.data?.get(player.teamId)}
+                  startProbability={startProbabilities.get(player.id)}
+                  fixture={upcoming?.fixtureByTeamId.get(player.teamId)}
+                  to={`/leagues/${leagueId}/players/${player.id}`}
+                  valueMode={valueMode}
+                  nextMatchdays={nextMatchdays}
+                  expectedPoints={expectedPoints.entry(player.id)}
+                />
+              ))}
+            </ul>
+          </Card>
         </section>
       ))}
-
-      {expected.sheet}
     </div>
   )
 }
@@ -239,7 +203,6 @@ function PlayerRow({
   valueMode,
   nextMatchdays,
   expectedPoints,
-  onEditExpected,
 }: {
   player: ManagerSquadMember
   startProbability: StartProbability | undefined
@@ -248,42 +211,41 @@ function PlayerRow({
   to: string
   /** Which figure goes under the market value — the tab's own choice. */
   valueMode: ValueMode
-  /**
-   * The matchdays to draw crests for, **and the switch itself**: present
-   * means the row is in its [Spielplan reading](../squad/SquadReading.tsx)
-   * and carries no money.
-   */
-  nextMatchdays: CurrentMatchday[] | undefined
+  /** The next matchdays, for the fixture panel — empty past the season's end. */
+  nextMatchdays: CurrentMatchday[]
   /**
    * What he is expected to score on the coming matchday — the reader's guess,
    * or the model's prediction standing in for one.
    */
   expectedPoints: ExpectedPointsEntry | undefined
-  onEditExpected: (playerId: string) => void
   /** His club, for the watermark behind the row. */
   team?: TeamSummary
 }) {
+  /* The panel one's own [squad row](../squad/PlayerListTab.tsx) ends in: the
+     next two opponents, and the next five under a tap. */
+  const panelClass =
+    'flex w-14 shrink-0 flex-col items-center justify-center self-stretch border-l border-line bg-canvas/40 px-1'
+  const panelBody =
+    nextMatchdays.length > 0 ? (
+      <FixtureTrack matchdays={nextMatchdays} teamId={player.teamId} />
+    ) : (
+      <FixtureBadge fixture={fixture} size="lg" />
+    )
+  const peek = useFixturePeek({
+    matchdays: nextMatchdays,
+    teamId: player.teamId,
+  })
+
   return (
-    /* The shell moved onto the `li` and the link became the row's *body*, so
-       the target at the end can be a button: a link wrapping the whole row
-       would make a tap on it navigate, and HTML has no nested interactive
-       elements. Same split, same reasoning as one's own
-       [squad row](../squad/PlayerListTab.tsx). */
-    <li
-      className={cn(
-        'flex items-stretch overflow-hidden rounded-card border border-line bg-surface',
-        // The accent edge was on the link's own `hover:` until the link
-        // stopped being the whole row. `has-[a:hover]` puts it back on the
-        // border that is now the list item's, and only for the link — the
-        // target at the end lights its own ground instead.
-        'has-[a:hover]:border-accent/40',
-      )}
-    >
+    /* Flush in one card per position, as one's own Kader is. The link is the
+       row's *body* rather than the whole row, so the fixture panel at the end
+       can be a button — HTML has no nested interactive elements. */
+    <li className="flex items-stretch overflow-hidden bg-surface">
       <Link
         to={to}
         className={cn(
           'flex min-w-0 flex-1 items-stretch',
-          'transition-colors hover:bg-surface-2',
+          'transition-colors hover:bg-surface-2/60',
         )}
       >
         {/* A marker, not a control: this is not the reader's team to change.
@@ -358,22 +320,11 @@ function PlayerRow({
             )}
           </span>
 
-          {/* **The four crests in place of the money**, where the list is
-              being read for the fixtures — the swap one's own Kader makes,
-              for the same reason: the strip wants about the width the price
-              and its delta take, so the right-hand end of the row carries one
-              of the two and the toolbar says which. */}
-          {nextMatchdays !== undefined ? (
-            <UpcomingFixtures
-              matchdays={nextMatchdays}
-              teamId={player.teamId}
-            />
-          ) : (
-            <span className="shrink-0 text-right">
-              <span className="nums block text-sm font-semibold text-ink">
-                {money(player.marketValue)}
-              </span>
-              {/* The overnight change or what the player has made his owner,
+          <span className="shrink-0 text-right">
+            <span className="nums block text-sm font-semibold text-ink">
+              {money(player.marketValue)}
+            </span>
+            {/* The overnight change or what the player has made his owner,
                 whichever the control above the list is on — `tfhmvt` and
                 `mvgl`, both of which are on this payload after all. The
                 second is the more interesting one here: *what has this squad
@@ -381,43 +332,36 @@ function PlayerRow({
                 more often than about yourself. Drawn by the same
                 [`ValueDelta`](../squad/ValueMode.tsx) one's own Kader uses, so
                 a player reads the same in his owner's squad as in yours. */}
-              <ValueDelta
-                mode={valueMode}
-                changeDay={player.marketValueChangeDay}
-                profitLoss={player.profitLoss}
-              />
-            </span>
-          )}
+            <ValueDelta
+              mode={valueMode}
+              changeDay={player.marketValueChangeDay}
+              profitLoss={player.profitLoss}
+            />
+          </span>
         </span>
       </Link>
 
-      {/* **The crest at the end of the row, and the way into the sheet** —
-          the arrangement one's own Kader has, now that this row carries the
-          same figures. The panel says who he plays and where, the tap enters
-          what you think he will score against them, and the figure itself
-          reads up beside the probability. A rival's row and your own are the
-          same row now, which is the point: the two are meant to be compared.
-
-          Gone while the row is showing the next four crests, the first of
-          which is this one — and with it the tap, which belongs to the
-          reading that is about this weekend. */}
-      {nextMatchdays === undefined && (
+      {!peek.canPeek ? (
+        <span className={panelClass}>{panelBody}</span>
+      ) : (
         <button
           type="button"
-          onClick={() => {
-            onEditExpected(player.id)
+          onClick={(event) => {
+            peek.open(event.currentTarget)
           }}
-          title="Erwartete Punkte eintragen"
-          aria-label={`Erwartete Punkte für ${player.lastName} eintragen`}
+          title="Die nächsten fünf Spiele"
+          aria-label={`Die nächsten fünf Spiele von ${player.lastName}`}
           className={cn(
-            'flex w-14 shrink-0 cursor-pointer flex-col items-center justify-center self-stretch',
-            'border-l border-line bg-canvas/40 px-1 transition-colors hover:bg-surface-2',
+            panelClass,
+            'cursor-pointer transition-colors hover:bg-surface-2',
             'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset',
           )}
         >
-          <FixtureBadge fixture={fixture} size="lg" />
+          {panelBody}
         </button>
       )}
+
+      {peek.layer}
     </li>
   )
 }

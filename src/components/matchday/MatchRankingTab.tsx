@@ -250,7 +250,7 @@ const VIEW_STORAGE_KEY = 'litbase.matchRanking.view'
  * Combined or per club, remembered across matches.
  *
  * A preference, not a place: it is stored the way the
- * [squad's readings](../squad/useSquadReading.ts) are — through the app's safe
+ * [squad's value mode](../squad/useValueMode.ts) is — through the app's safe
  * `localStorage` wrapper, and **not** in the URL, so a shared link to a match
  * opens in the reader's own reading rather than the sender's.
  */

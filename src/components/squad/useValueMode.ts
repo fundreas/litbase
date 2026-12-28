@@ -26,8 +26,7 @@ const STORAGE_KEY = 'litbase.squad.valueMode'
  * reason and a reader who picked "seit Kauf" on his own Kader did not mean
  * "only here".
  *
- * Through the app's safe localStorage wrapper, like the
- * [Spielplan reading](./useSquadReading.ts): it is exactly the kind of value
+ * Through the app's safe localStorage wrapper: it is exactly the kind of value
  * that may not be writable — private mode, blocked storage — and failing to
  * remember a preference must never be worse than not having one.
  *

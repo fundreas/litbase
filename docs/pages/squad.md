@@ -485,11 +485,10 @@ What came with the switch and is gone with it: the eviction of the price, the
 disappearance of the *24 h / seit Kauf* button while the strip was up, and the
 `litbase.squad.reading` preference as far as this page is concerned.
 
-**It survives on [a rival's Kader](manager-detail.md).** Those rows have no
-fixture panel to open — the track and its tap are this page's — so there the
-strip is still the only way to ask *what has this squad got coming*, and the
-button is still on that toolbar. `useSquadReading` and `UpcomingFixtures` are
-therefore still in the tree; only this page stopped reading them.
+**It is gone from [a rival's Kader](manager-detail.md#kader) too**, since
+2026-12-28: those rows end in the same track and the same tap now, and the
+switch, `useSquadReading` and the stored preference were deleted with it.
+`UpcomingFixtures` stays — it is the strip the tap puts up.
 
 ## The fixture track — two deep, five on a tap
 
