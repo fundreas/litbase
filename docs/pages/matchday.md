@@ -61,7 +61,7 @@ scored on, so a figure on a manager's page opens the nine fixtures behind it.
 ```
 ‹        18. Spieltag ⌄                      ›
 ──────────────────────────────────────────────
-⏱ ANPFIFF IN      3 Tage 04 Std. 12 Min. 07 Sek.
+⏱ ANPFIFF IN                   3 Tage 04:12:07
 ──────────────────────────────────────────────
 ```
 
@@ -80,9 +80,9 @@ schedule, which is the earliest kick-off of its fixtures.
   sits outside the pager: a swipe turns the fixtures and the strip follows the
   matchday the heading names.
 - **The seconds carry the accent** — the one figure that moves.
-- **Days appear only when there are any** (`1 Tag`, `3 Tage`); hours, minutes
-  and seconds are always there, padded to two digits so the strip keeps its
-  width from one second to the next.
+- **Hours, minutes and seconds are a clock**, `hh:mm:ss`, each padded to two
+  digits so the strip keeps its width from one second to the next. The days
+  stand in front of it, and only while there are any (`1 Tag`, `3 Tage`).
 - **It removes itself at zero.** [`MatchdayCountdown`](../../src/components/matchday/MatchdayCountdown.tsx)
   renders nothing once the moment has passed, without waiting for the
   schedule's next poll; the rows under it turn live on their own.

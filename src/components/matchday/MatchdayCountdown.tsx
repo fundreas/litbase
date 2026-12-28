@@ -1,6 +1,5 @@
 import { Timer } from 'lucide-react'
 
-import { cn } from '@/lib/cn'
 import { countdownParts } from '@/lib/countdown'
 import { useTick } from '@/lib/useTick'
 
@@ -13,8 +12,9 @@ import { useTick } from '@/lib/useTick'
  * to both edges of the page the way the picker's rule does (`-mx-3`), sits
  * flush against that rule, and is tinted with the accent so it reads as a
  * status of the matchday named above it. The text keeps the page's own inset,
- * so it lines up with the picker and the fixtures. The seconds carry the
- * accent — the one figure that moves.
+ * so it lines up with the picker and the fixtures. Hours, minutes and seconds
+ * read as a clock, `hh:mm:ss`, with the days in front of it while there are
+ * any; the seconds carry the accent — the one figure that moves.
  *
  * `start` is the matchday's earliest kick-off, straight from the
  * [season schedule](../../api/hooks/useMatchday.ts). The clock is
@@ -41,42 +41,25 @@ export function MatchdayCountdown({ start }: { start: string }) {
         <Timer size={13} aria-hidden="true" />
         Anpfiff in
       </span>
-      <span className="nums flex items-baseline gap-2 text-xs">
+      <span className="nums flex items-baseline gap-2 text-xs font-semibold text-ink">
         {parts.days > 0 && (
-          <Unit value={parts.days} label={parts.days === 1 ? 'Tag' : 'Tage'} />
+          <span className="whitespace-nowrap">
+            {parts.days}{' '}
+            <span className="text-[0.625rem] font-normal text-faint">
+              {parts.days === 1 ? 'Tag' : 'Tage'}
+            </span>
+          </span>
         )}
-        <Unit value={parts.hours} label="Std." padded />
-        <Unit value={parts.minutes} label="Min." padded />
-        <Unit value={parts.seconds} label="Sek." padded lively />
+        <span className="whitespace-nowrap">
+          {pad(parts.hours)}:{pad(parts.minutes)}:
+          <span className="text-accent">{pad(parts.seconds)}</span>
+        </span>
       </span>
     </div>
   )
 }
 
-/**
- * One figure and its unit. Hours, minutes and seconds are padded to two
- * digits so the strip keeps its width from one second to the next. `lively`
- * is the seconds: accent-coloured.
- */
-function Unit({
-  value,
-  label,
-  padded = false,
-  lively = false,
-}: {
-  value: number
-  label: string
-  padded?: boolean
-  lively?: boolean
-}) {
-  return (
-    <span className="whitespace-nowrap">
-      <span
-        className={cn('font-semibold', lively ? 'text-accent' : 'text-ink')}
-      >
-        {padded ? String(value).padStart(2, '0') : String(value)}
-      </span>{' '}
-      <span className="text-[0.625rem] text-faint">{label}</span>
-    </span>
-  )
+/** Two digits, so the clock keeps its width from one second to the next. */
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
 }
