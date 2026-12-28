@@ -171,7 +171,8 @@ done; declared as `ACTIVITY_TYPE` in `types.ts`.
 | `15` | A transfer completed | player, `t` direction, `trp` fee, `byr` or `slr` | Matches the market page's observed sale to the second |
 | `16` | **✗** | `{}` | One per league, same second as the viewer's first achievement |
 | `17` | A matchday was scored | `{ day, mdln, i, pl }` — **the viewer's** placement | Timestamped the Monday after the matchday; `{}` where the viewer sat it out |
-| `22` | **?** Daily login bonus (*Auflaufprämie*) — see [`/v4/bonus/collect`](user.md#get-v4bonuscollect) | `{ bn, day }` | **Spec example only**; never observed, because the test account has never collected one |
+| `22` | Daily login bonus (*Auflaufprämie*) — see [`/v4/bonus/collect`](user.md#get-v4bonuscollect) | `{ bn, day }` — the amount and the streak day | Observed 2026-12-28, **the viewer's own only**. `bn` climbs 10.000 → 100.000; a league reset restarts `bn` at 10.000 while `day` runs on (`day: 96` paid 100.000 the morning of a reset, `day: 97` paid 10.000 the day after) |
+| `23` | **The league was reset** | `{ t, gpm, rnkm, b, lnm }` — `b` the budget everyone was set to, `t: 2` on a reset that kept squads and points | One entry, 2026-12-18, to the second of the overview's `dt` |
 | `26` | **The viewer** earned an achievement | `{ t, n, d }` | The set equals the account's earned achievements exactly |
 | `28` | The league was founded | `{ lnm }` | The oldest entry of every feed |
 | `34` | **?** | — | As a `filter` value it returns the `17` entries; never seen as a `t` |
@@ -201,8 +202,17 @@ codes group by the hundred:
 
 The list endpoint answers `{ t, n, ac, ise }` per achievement — `ac` a counter,
 `ise` whether it is earned; `…/achievements/{type}` adds `d` (description),
-`er` (**?** the reward in €, `1000000` for Spieltagssieger), `dt` (when earned)
-and `isrp` (**✗**). `/v4/user/achievements` without a league is `404`.
+`er` (the reward in €, `1000000` for Spieltagssieger), `dt` (when it was
+**last** earned) and `isrp` (repeatable: paid every time, where the others pay
+once — the "in a season" ones once a season, their `dt` moving while `ac`
+stays `1`). `/v4/user/achievements` without a league is `404`.
+
+**The rewards are real money**, paid into the budget when earned (checked
+2026-12-28 against two accounts' budgets). Two things the list does not say: the tiers of a family **stack** (a 1.500-point
+matchday pays *Silber* as well as *Gold*; one feed entry per tier, however many
+players cleared it), and `7502` *Tormaschine* reads `ac: 0`, `ise: false` on
+an account the feed shows earning it six times — so the list undercounts the
+league-wide ones.
 
 **Both paths are `/user/…` and take no `managerId`** — they only ever describe
 the viewer. For anyone else, a season history has to come from

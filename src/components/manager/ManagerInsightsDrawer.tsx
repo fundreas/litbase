@@ -3,9 +3,13 @@ import type { ReactNode } from 'react'
 
 import type { ManagerDashboard } from '@/api/hooks/useManagerDashboard'
 import type { RankedManager } from '@/api/models'
+import { Button } from '@/components/ui/Button'
 import { Drawer } from '@/components/ui/Drawer'
+import type { BudgetEstimate } from '@/lib/budgetEstimate'
 import { cn } from '@/lib/cn'
-import { money, moneyDelta, placement, points } from '@/lib/format'
+import { useDemoFlag } from '@/lib/demoFlag'
+import { date, money, moneyDelta, placement, points } from '@/lib/format'
+import { DEBT_CEILING } from '@/lib/offerRules'
 import type { SquadTotals } from '@/lib/managerSquadTotals'
 
 /**
@@ -37,6 +41,9 @@ export function ManagerInsightsDrawer({
   isDuelMode,
   squad,
   dashboard,
+  budget,
+  onEstimateBudget,
+  actualBudget,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -45,8 +52,15 @@ export function ManagerInsightsDrawer({
   /** `undefined` while the squad loads or if it failed. */
   squad: SquadTotals | undefined
   dashboard: Pick<UseQueryResult<ManagerDashboard>, 'data' | 'isError'>
+  budget: Pick<
+    UseQueryResult<BudgetEstimate>,
+    'data' | 'isError' | 'isFetching'
+  >
+  onEstimateBudget: () => void
+  actualBudget: number | undefined
 }) {
   const season = dashboard.data
+  const isDemo = useDemoFlag()
   /** `…` while a figure is on its way, `–` once it is known not to come. */
   const pending = dashboard.isError ? '–' : '…'
 
@@ -82,6 +96,15 @@ export function ManagerInsightsDrawer({
             sign={squad?.profitSincePurchase}
           />
         </Section>
+
+        {isDemo && (
+          <BudgetSection
+            squadValue={squad?.value}
+            budget={budget}
+            onEstimate={onEstimateBudget}
+            actualBudget={actualBudget}
+          />
+        )}
 
         <Section title="Transfers">
           <Row
@@ -134,6 +157,107 @@ export function ManagerInsightsDrawer({
   )
 }
 
+function BudgetSection({
+  squadValue,
+  budget,
+  onEstimate,
+  actualBudget,
+}: {
+  squadValue: number | undefined
+  budget: Pick<
+    UseQueryResult<BudgetEstimate>,
+    'data' | 'isError' | 'isFetching'
+  >
+  onEstimate: () => void
+  actualBudget: number | undefined
+}) {
+  const estimate = budget.data
+  const credit =
+    squadValue === undefined ? undefined : Math.floor(squadValue * DEBT_CEILING)
+
+  return (
+    <Section title="Budget">
+      {actualBudget !== undefined && (
+        <Row
+          label="Budget"
+          hint="dein Kontostand"
+          value={money(actualBudget)}
+          sign={actualBudget < 0 ? -1 : undefined}
+        />
+      )}
+      {estimate !== undefined && (
+        <>
+          <Row
+            label="Budget, geschätzt"
+            hint={`seit ${date(estimate.since)}`}
+            value={`≈ ${signed(estimate.budget)}`}
+            sign={estimate.budget < 0 ? -1 : undefined}
+          />
+          <Row sub label="Startbudget" value={money(estimate.startingBudget)} />
+          <Row
+            sub
+            label="Transfers"
+            hint={`${String(estimate.transferCount)} seither`}
+            value={moneyDelta(estimate.transfers)}
+          />
+          <Row
+            sub
+            label="Punkteprämie"
+            hint={`${String(estimate.paidMatchdays)} Spieltage · 1.000 € je Punkt`}
+            value={moneyDelta(estimate.points)}
+          />
+          <Row
+            sub
+            label="Login-Bonus"
+            hint={`${String(estimate.bonusDays)} Tage, täglich angenommen`}
+            value={moneyDelta(estimate.loginBonus)}
+          />
+          <Row
+            sub
+            label="Erfolge"
+            hint="abgeleitet, ohne MVP & Co."
+            value={moneyDelta(estimate.achievements)}
+          />
+        </>
+      )}
+      <Row
+        label="Kreditrahmen"
+        hint="33 % vom Marktwert"
+        value={credit === undefined ? '…' : money(credit)}
+      />
+      {estimate !== undefined && credit !== undefined && (
+        <Row
+          label="Für Gebote verfügbar"
+          hint="Budget + Kreditrahmen"
+          value={`≈ ${signed(Math.max(0, estimate.budget + credit))}`}
+        />
+      )}
+      {estimate === undefined && (
+        <div className="flex flex-col gap-1.5 px-3 py-2.5">
+          <Button
+            variant="secondary"
+            size="sm"
+            fullWidth
+            isLoading={budget.isFetching}
+            onClick={onEstimate}
+          >
+            {budget.isError ? 'Noch einmal versuchen' : 'Budget schätzen'}
+          </Button>
+          <p className="text-[0.6875rem] text-faint">
+            {budget.isError
+              ? 'Die Schätzung ist nicht durchgekommen.'
+              : 'Rechnet Startbudget, Transfers, Punkte, Login-Bonus und Erfolge seit dem letzten Reset nach.'}
+          </p>
+        </div>
+      )}
+    </Section>
+  )
+}
+
+function signed(value: number): string {
+  return value < 0 ? `−${money(Math.abs(value))}` : money(value)
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
@@ -152,17 +276,31 @@ function Row({
   hint,
   value,
   sign,
+  sub = false,
 }: {
   label: string
   hint?: string
   value: string
   /** A gain or a loss: colours the value by which. */
   sign?: number
+  sub?: boolean
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+    <div
+      className={cn(
+        'flex items-center justify-between gap-3 px-3',
+        sub ? 'py-1.5 pl-6' : 'py-2.5',
+      )}
+    >
       <dt className="min-w-0">
-        <span className="block truncate text-sm text-ink">{label}</span>
+        <span
+          className={cn(
+            'block truncate text-sm',
+            sub ? 'text-muted' : 'text-ink',
+          )}
+        >
+          {label}
+        </span>
         {hint !== undefined && (
           <span className="nums block truncate text-[0.6875rem] text-faint">
             {hint}
@@ -171,9 +309,12 @@ function Row({
       </dt>
       <dd
         className={cn(
-          'nums shrink-0 text-sm font-semibold',
+          'nums shrink-0 text-sm',
+          sub ? 'font-normal' : 'font-semibold',
           sign === undefined || sign === 0
-            ? 'text-ink'
+            ? sub
+              ? 'text-muted'
+              : 'text-ink'
             : sign > 0
               ? 'text-positive'
               : 'text-negative',

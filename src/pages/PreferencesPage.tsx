@@ -9,6 +9,7 @@ import {
   Square,
   Sun,
 } from 'lucide-react'
+import { useCallback, useRef, useState } from 'react'
 
 import { PageHeading } from '@/components/PageHeading'
 import {
@@ -16,6 +17,8 @@ import {
   type PreferenceOption,
 } from '@/components/preferences/PreferenceChoice'
 import { Card, CardHeader } from '@/components/ui/Card'
+import { Toast } from '@/components/ui/Toast'
+import { DEMO_TAPS, isDemoEnabled, setDemoEnabled } from '@/lib/demoFlag'
 import { storageAvailable } from '@/lib/storage'
 import type {
   ContentWidth,
@@ -186,9 +189,51 @@ export function PreferencesPage() {
         mit den Standardwerten.
       </p>
 
-      <p className="px-1 text-center text-[11px] text-faint tabular-nums">
-        v{__BUILD_VERSION__} · {__BUILD_COMMIT__} · {__BUILD_TIME__}
-      </p>
+      <BuildStamp />
     </div>
+  )
+}
+
+const TAP_GAP_MS = 1_500
+
+function BuildStamp() {
+  const taps = useRef({ count: 0, last: 0 })
+  const [toast, setToast] = useState<{ id: number; message: string }>()
+  const dismiss = useCallback(() => {
+    setToast(undefined)
+  }, [])
+
+  return (
+    <>
+      <button
+        type="button"
+        className="mx-auto block cursor-default px-1 text-center text-[11px] text-faint tabular-nums select-none"
+        onClick={(event) => {
+          const now = event.timeStamp
+          const run = taps.current
+          run.count = now - run.last > TAP_GAP_MS ? 1 : run.count + 1
+          run.last = now
+          if (run.count < DEMO_TAPS) return
+
+          run.count = 0
+          const next = !isDemoEnabled()
+          setDemoEnabled(next)
+          setToast({
+            id: now,
+            message: next ? 'Demo-Modus ist an.' : 'Demo-Modus ist aus.',
+          })
+        }}
+      >
+        {__BUILD_COMMIT__} · {__BUILD_TIME__}
+      </button>
+      {toast !== undefined && (
+        <Toast
+          key={toast.id}
+          message={toast.message}
+          durationMs={3_000}
+          onDismiss={dismiss}
+        />
+      )}
+    </>
   )
 }

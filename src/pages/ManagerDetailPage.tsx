@@ -6,7 +6,7 @@ import {
   Swords,
   Users,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Link,
   useLocation,
@@ -15,7 +15,9 @@ import {
   useSearchParams,
 } from 'react-router'
 
+import { useBudgetEstimate } from '@/api/hooks/useBudgetEstimate'
 import { useMatchdayStandings } from '@/api/hooks/useDuels'
+import { useLeagueManager } from '@/api/hooks/useLeague'
 import { useManagerSeasonDuels } from '@/api/hooks/useManagerDuels'
 import { useManagerDashboard } from '@/api/hooks/useManagerDashboard'
 import { useManagerPerformance } from '@/api/hooks/useManagerPerformance'
@@ -241,6 +243,14 @@ export function ManagerDetailPage() {
     insights.isOpen ? managerId : undefined,
   )
 
+  const [estimatedFor, setEstimatedFor] = useState<string>()
+  const budget = useBudgetEstimate(
+    leagueId,
+    estimatedFor === managerId ? managerId : undefined,
+    schedule.data?.matchdays,
+  )
+  const me = useLeagueManager(leagueId)
+
   /*
    * The matchday-by-matchday history, for the Leistung tab's list in a league
    * without duels. Gated to that tab.
@@ -403,6 +413,12 @@ export function ManagerDetailPage() {
         isDuelMode={isDuelMode}
         squad={totals}
         dashboard={dashboard}
+        budget={budget}
+        onEstimateBudget={() => {
+          if (estimatedFor === manager.id) void budget.refetch()
+          else setEstimatedFor(manager.id)
+        }}
+        actualBudget={isViewer ? me.data?.budget : undefined}
       />
 
       {/* The picker belongs to the one tab whose subject is a matchday. It

@@ -141,6 +141,11 @@ in a browser that has never seen it. That is what keeps the `v1` in the key
 from turning over every time the list grows — it only has to change if a
 field's *meaning* does.
 
+## The build stamp
+
+The last line of the page — `62d21ac · 28.12.2026 18:50` — is the
+commit and build time baked in at build.
+
 ## Adding one
 
 1. A field on `Preferences` in

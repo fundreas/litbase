@@ -135,7 +135,7 @@ League metadata, the member list, and — crucially — the **league rules**.
 | `lnm` | string | League name |
 | `cpi` | string | Competition id |
 | `cpn` | string | Competition name, already resolved — `"Bundesliga"` |
-| `dt` | string | Created at, ISO 8601 |
+| `dt` | string | Created at, ISO 8601 — **or the last reset**: in a league reset on 2026-12-18 it read `2026-12-18T20:00:16Z`, the second of the feed's type-`23` entry, not the founding years earlier |
 | `d` | string | League description, as the admin wrote it |
 | `b` | number | **Starting** budget of the league, in € |
 | `mid` | string[] | Member user ids |
@@ -146,7 +146,7 @@ League metadata, the member list, and — crucially — the **league rules**.
 | `mpst` | number | Max players from one real club. `0` = no limit |
 | **`upe`** | boolean | **Underpaying allowed** — see below |
 | `gpm` | number | Game mode — see [Codes](codes.md#game-modes-gpm) |
-| `isr` | boolean | **✗** |
+| `isr` | boolean | **?** The league has been reset — `true` in the one league that had been (with `rsn: 1`), `false` with `rsn: 0` in one that had not |
 | `amd`, `isp`, `ism` | boolean | **✗** From the spec's example; not observed live |
 | `adm` | boolean | Whether you administer the league |
 | `us` | array | Managers **with names** — `{ i, n, uim }`. Only with `includeManagersAndBattles=true`, and the reason the app passes it: `m` above has ids and avatars but no names, so a member list drawn from it is a row of anonymous faces |
@@ -756,8 +756,11 @@ been probed (**✗**).
 
 The league's event log — what the Kickbase app shows under **Aktivitäten**:
 players put up for sale, completed transfers, managers joining and leaving,
-matchdays being scored, and achievements. **Newest first**, back to the
-league's founding.
+matchdays being scored, and achievements. **Newest first** — and, as of
+2026-12-28, **not back to the founding any more**: a busy ten-manager league
+answered 750 entries reaching three weeks back, the two test leagues 943 and
+985 reaching to mid-September and mid-August, none with its type-`28` entry.
+The feed is a recent window, so nothing season-long can be summed from it.
 
 Probed on 2026-09-07 against two leagues (131 and 489 entries), with every
 parameter spelling below tried against both.
