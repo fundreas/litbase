@@ -11,6 +11,8 @@ import {
   effectiveFormation,
   formationLabel,
   LINEUP_SIZE,
+  removalCandidates,
+  swapIn,
   type Formation,
   type PositionCounts,
 } from '@/lib/lineup'
@@ -30,6 +32,14 @@ export interface LineupEditor {
   /** Field him, bench him, or open the swap dialog — whichever applies. */
   toggle: (player: SquadMember) => void
   remove: (playerId: string) => void
+  /** Field him where there is room; does nothing where there is none. */
+  add: (player: SquadMember) => void
+  /**
+   * Bring `incoming` on for `outgoing` in one edit — the answer the swap
+   * dialog asks for, given directly by dropping one player onto the other.
+   * Ignored where the exchange would leave no legal formation.
+   */
+  swap: (incoming: SquadMember, outgoing: SquadMember) => void
   /**
    * Rearrange the fielded players. Takes the complete new id order and
    * ignores anything that is not a permutation of the current lineup.
@@ -306,6 +316,29 @@ export function useLineupEditor({
     [counts, fieldedIds, remove],
   )
 
+  const add = useCallback(
+    (player: SquadMember) => {
+      if (fieldedIds.has(player.id)) return
+      if (!canAddPosition(counts, player.position)) return
+      setIsDirty(true)
+      setLineupIds((current) => [...current, player.id])
+    },
+    [counts, fieldedIds],
+  )
+
+  const swap = useCallback(
+    (player: SquadMember, outgoing: SquadMember) => {
+      if (fieldedIds.has(player.id)) return
+      const isLegal = removalCandidates(lineup, player).some(
+        (candidate) => candidate.id === outgoing.id,
+      )
+      if (!isLegal) return
+      setIsDirty(true)
+      setLineupIds(swapIn(lineup, player, outgoing).map((other) => other.id))
+    },
+    [fieldedIds, lineup],
+  )
+
   const confirmSwap = useCallback((outgoing: SquadMember) => {
     setIncoming((pending) => {
       if (pending === null) return null
@@ -330,6 +363,8 @@ export function useLineupEditor({
     hasRoomFor: (player) => canAddPosition(counts, player.position),
     toggle,
     remove,
+    add,
+    swap,
     reorder,
     replace,
     incoming,
