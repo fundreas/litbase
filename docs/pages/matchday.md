@@ -56,6 +56,36 @@ scored on, so a figure on a manager's page opens the nine fixtures behind it.
 > The picker moved out of `components/duels/` when this page was built. It was
 > never duel-specific; it just had one caller.
 
+## A countdown before it starts
+
+```
+┌────────────────────────────────────────────┐
+│ ⏱ Anpfiff in      3 Tage 04 Std. 12 Min. 07 Sek. │
+└────────────────────────────────────────────┘
+```
+
+On the *Spiele* view, a matchday that has **not begun** carries a small banner
+above its fixtures: the days, hours, minutes and seconds left until its first
+kick-off — `start` on the matchday's entry in the season schedule, which is the
+earliest kick-off of its fixtures.
+
+- **Only while `matchdayState` is `upcoming`.** A live or finished matchday has
+  nothing to count down to, and the *Rangliste* does not offer upcoming
+  matchdays at all.
+- **Inside the pane**, so it turns with the fixtures on a swipe, and a
+  neighbouring matchday dragged in shows its own.
+- **Days appear only when there are any** (`1 Tag`, `3 Tage`); hours, minutes
+  and seconds are always there, padded to two digits so the banner keeps its
+  width from one second to the next.
+- **It removes itself at zero.** [`MatchdayCountdown`](../../src/components/matchday/MatchdayCountdown.tsx)
+  renders nothing once the moment has passed, without waiting for the
+  schedule's next poll; the rows under it turn live on their own.
+- **The clock is [`useTick`](../../src/lib/useTick.ts)**, one tick a second,
+  read through the app's clock — so a development profile that moves time moves
+  the countdown too. The split into units is
+  [`countdownParts`](../../src/lib/countdown.ts), which rounds a started second
+  up: the display reaches zero at the kick-off, not a second before.
+
 ## Grouped by day
 
 ```

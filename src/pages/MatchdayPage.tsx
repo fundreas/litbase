@@ -15,6 +15,7 @@ import {
   type SeasonSchedule,
 } from '@/api/models'
 import { MatchCard } from '@/components/matchday/MatchCard'
+import { MatchdayCountdown } from '@/components/matchday/MatchdayCountdown'
 import { PlayerRankingTab } from '@/components/ranking/PlayerRankingTab'
 import { MatchdayPicker } from '@/components/MatchdayPicker'
 import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
@@ -395,8 +396,8 @@ function MatchdayPane({
    * list having fallen back to the newest played one.
    */
   const matchday = schedule.matchdays.find((entry) => entry.day === day)
-  const isLive =
-    !isPeek && matchday !== undefined && matchdayState(matchday) === 'live'
+  const state = matchday === undefined ? undefined : matchdayState(matchday)
+  const isLive = !isPeek && state === 'live'
 
   /*
    * Kickbase's ranking is the *current* matchday's and can be nothing else —
@@ -515,6 +516,14 @@ function MatchdayPane({
         />
       ) : (
         <div className="flex flex-col gap-4">
+          {/* **A matchday that has not begun counts down to its first
+              kick-off.** Inside the pane, so it turns with the fixtures it
+              belongs to — and a neighbour dragged in shows its own. The
+              banner removes itself at zero; see
+              [`MatchdayCountdown`](../components/matchday/MatchdayCountdown.tsx). */}
+          {matchday !== undefined && state === 'upcoming' && (
+            <MatchdayCountdown start={matchday.start} />
+          )}
           {days.map(([key, group]) => (
             /* A card per day, fixtures flush inside it — the
                  [list idiom](../../docs/infrastructure.md#the-list-idiom). The
