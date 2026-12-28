@@ -264,6 +264,11 @@ export function MatchdayPage() {
     },
   ]
 
+  /** The matchday the heading names, for the countdown under it. */
+  const headedMatchday = schedule.data.matchdays.find(
+    (entry) => entry.day === pickerDay,
+  )
+
   const pane = (day: number | undefined, isPeek: boolean) => (
     <MatchdayPane
       view={view}
@@ -302,12 +307,25 @@ export function MatchdayPage() {
         // reading "undefined. Spieltag".
         <h1 className="text-xl font-bold tracking-tight text-ink">Rangliste</h1>
       ) : (
-        <MatchdayPicker
-          variant="heading"
-          schedule={offered ?? schedule.data}
-          selectedDay={pickerDay}
-          onSelect={goToDay}
-        />
+        /* No gap between the two: the countdown is a strip **on** the
+           picker, flush under its rule and as wide as it. */
+        <div className="flex flex-col">
+          <MatchdayPicker
+            variant="heading"
+            schedule={offered ?? schedule.data}
+            selectedDay={pickerDay}
+            onSelect={goToDay}
+          />
+          {/* **A matchday that has not begun counts down to its first
+              kick-off** — on the fixtures only; the Rangliste does not offer
+              upcoming matchdays. The strip removes itself at zero; see
+              [`MatchdayCountdown`](../components/matchday/MatchdayCountdown.tsx). */}
+          {view === VIEWS.matches &&
+            headedMatchday !== undefined &&
+            matchdayState(headedMatchday) === 'upcoming' && (
+              <MatchdayCountdown start={headedMatchday.start} />
+            )}
+        </div>
       )}
 
       {/* **Drag the page sideways to the matchday either side of it** — the
@@ -396,8 +414,8 @@ function MatchdayPane({
    * list having fallen back to the newest played one.
    */
   const matchday = schedule.matchdays.find((entry) => entry.day === day)
-  const state = matchday === undefined ? undefined : matchdayState(matchday)
-  const isLive = !isPeek && state === 'live'
+  const isLive =
+    !isPeek && matchday !== undefined && matchdayState(matchday) === 'live'
 
   /*
    * Kickbase's ranking is the *current* matchday's and can be nothing else —
@@ -516,14 +534,6 @@ function MatchdayPane({
         />
       ) : (
         <div className="flex flex-col gap-4">
-          {/* **A matchday that has not begun counts down to its first
-              kick-off.** Inside the pane, so it turns with the fixtures it
-              belongs to — and a neighbour dragged in shows its own. The
-              banner removes itself at zero; see
-              [`MatchdayCountdown`](../components/matchday/MatchdayCountdown.tsx). */}
-          {matchday !== undefined && state === 'upcoming' && (
-            <MatchdayCountdown start={matchday.start} />
-          )}
           {days.map(([key, group]) => (
             /* A card per day, fixtures flush inside it — the
                  [list idiom](../../docs/infrastructure.md#the-list-idiom). The

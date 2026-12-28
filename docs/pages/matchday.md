@@ -59,33 +59,30 @@ scored on, so a figure on a manager's page opens the nine fixtures behind it.
 ## A countdown before it starts
 
 ```
-┌────────────────────────────────────────────┐
-│ ⏱ ANPFIFF IN          Fr., 8. Jan. · 20:30 │
-│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ │
-│ │   3    │ │   04   │ │   12   │ │   07   │ │
-│ │  TAGE  │ │  STD.  │ │  MIN.  │ │  SEK.  │ │
-│ └────────┘ └────────┘ └────────┘ └────────┘ │
-└────────────────────────────────────────────┘
+‹        18. Spieltag ⌄                      ›
+──────────────────────────────────────────────
+⏱ ANPFIFF IN      3 Tage 04 Std. 12 Min. 07 Sek.
+──────────────────────────────────────────────
 ```
 
-On the *Spiele* view, a matchday that has **not begun** carries a banner above
-its fixtures: the days, hours, minutes and seconds left until its first
-kick-off — `start` on the matchday's entry in the season schedule, which is the
-earliest kick-off of its fixtures.
+On the *Spiele* view, a matchday that has **not begun** carries a slim strip
+directly under the matchday picker: the days, hours, minutes and seconds left
+until its first kick-off — `start` on the matchday's entry in the season
+schedule, which is the earliest kick-off of its fixtures.
 
 - **Only while `matchdayState` is `upcoming`.** A live or finished matchday has
   nothing to count down to, and the *Rangliste* does not offer upcoming
   matchdays at all.
-- **Inside the pane**, so it turns with the fixtures on a swipe, and a
-  neighbouring matchday dragged in shows its own.
-- **A clock, not a sentence.** One tile per unit, the figure large and the unit
-  small under it, on a card tinted with the accent. The heading line names what
-  is counted to and when it is (`kickoff(start)`).
-- **The seconds are the live part**: accent-coloured, and the figure pops on
-  every tick (`animate-pop-in`, off under `prefers-reduced-motion`).
-- **The days tile appears only when there are days** (`1 Tag`, `3 Tage`), and
-  the grid goes from four columns to three. Hours, minutes and seconds are
-  padded to two digits so no tile changes width.
+- **Part of the heading, not a card.** One line, flush against the picker's
+  rule with no gap, bleeding to both edges of the page the way that rule does
+  (`-mx-3`) and tinted with the accent. The text keeps the page's inset, so it
+  lines up with the picker above and the fixtures below. Like the picker it
+  sits outside the pager: a swipe turns the fixtures and the strip follows the
+  matchday the heading names.
+- **The seconds carry the accent** — the one figure that moves.
+- **Days appear only when there are any** (`1 Tag`, `3 Tage`); hours, minutes
+  and seconds are always there, padded to two digits so the strip keeps its
+  width from one second to the next.
 - **It removes itself at zero.** [`MatchdayCountdown`](../../src/components/matchday/MatchdayCountdown.tsx)
   renders nothing once the moment has passed, without waiting for the
   schedule's next poll; the rows under it turn live on their own.
