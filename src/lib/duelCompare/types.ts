@@ -203,7 +203,7 @@ export interface ClubStack {
  * One past matchday, read for exactly the two managers this duel is about.
  *
  * Built in [`useDuelHistory`](../../api/hooks/useDuelHistory.ts) out of the
- * standings payload for that matchday — the same cache entry the duels page
+ * standings payload for that matchday — the same cache entry the Matchcenter
  * and a manager's season of duels fill, so a matchday already seen costs
  * nothing.
  */

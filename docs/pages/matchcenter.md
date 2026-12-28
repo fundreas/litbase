@@ -1,16 +1,67 @@
-# Duels — "Duelle"
+# Matchcenter
 
 [← Back to index](../README.md) ·
-Routes `/leagues/:leagueId/duels?day=N` · `/leagues/:leagueId/duels/ranking?day=N` ·
-[`src/pages/DuelsPage.tsx`](../../src/pages/DuelsPage.tsx)
+Routes `/leagues/:leagueId/matchcenter?day=N` · `/leagues/:leagueId/matchcenter/ranking?day=N` ·
+[`src/pages/MatchcenterPage.tsx`](../../src/pages/MatchcenterPage.tsx)
 
-One matchday of the league, two ways: every manager's head-to-head, and the
-same managers ranked by what they scored. **Duel leagues only** — see
-[Availability](#availability).
+One matchday of the league: how every manager is doing on it, live while it
+runs. **In every league** — the ranking is the page everywhere, and a league
+that plays duels gets its pairings as a second view. See
+[Two kinds of league](#two-kinds-of-league).
+
+Tapping a manager in the ranking opens [their matchday](manager-matchday.md):
+the summary, their eleven and bench, and a live log of that eleven.
+
+The page was *Duelle*, at `/duels`, in duel leagues only. A league without
+duels then had no way to see how the managers were doing on a matchday, though
+the matchday ranking and the live view are just as useful there — only the
+pairings are duel-specific. The old URLs [redirect](#old-urls).
+
+## Two kinds of league
+
+| League | Views | Bare URL | `/ranking` | Tab bar |
+| ------ | ----- | -------- | ---------- | ------- |
+| Plays duels | **Duelle** and **Rangliste** | Duelle | Rangliste | yes |
+| Does not | **Rangliste** only | Rangliste | Rangliste | **none** |
+
+**One name in both.** The drawer entry reads *Matchcenter* in every league, so
+the menu does not change shape when you switch between a duel league and a
+normal one — it used to gain and lose *Duelle*.
+
+**No bar with one tab.** A tab bar offering a single entry is a label
+pretending to be a control. Outside duel leagues the page is the ranking and
+nothing else: no tabs, no duel cards, no *Ohne Gegner*, no duel outcome on the
+rows — nothing on the page mentions duels at all. The picker, the swipe and the
+live poll are exactly the duel league's.
+
+**Both URLs mean the ranking there**, and neither redirects to the other: a
+league with one view has nothing to tell them apart from, and a hop would be
+all a redirect bought. The page's own links in such a league use the bare one.
+The rule is one function,
+[`matchcenterView`](../../src/lib/matchcenter.ts), with its tests.
+
+### Which kind this is, and why the page waits for it
+
+Whether a league plays duels is read off the **season standings**
+(`useRanking().isDuelMode`, `hhpl` present — see
+[Ranking](ranking.md#duel-mode)). It used to be read off the page's own
+matchday response, which cost nothing while the page existed only in duel
+leagues. It cannot work now: which matchday the page asks for depends on the
+view — the pairings start on the competition's current matchday, which may not
+have kicked off; the ranking on the newest one that has — and in a league
+without duels the view depends on the mode. Reading the mode off the matchday
+response would mean asking for the wrong matchday first and then again.
+
+So the page waits for the season standings, drawing the skeleton both views
+share — a picker-shaped bar and a list — and **never the wrong view**: no duel
+cards flashing in a normal league, no tab bar appearing and vanishing. It is
+seldom a wait: the events page, the Rangliste, every manager page and the
+[manager matchday](manager-matchday.md) read the same entry. On a cold load
+straight to the URL it is one round trip before the matchday's own.
 
 ## Two views
 
-A bottom tab bar, the same
+In a duel league, a bottom tab bar, the same
 [`BottomTabBar`](../../src/components/ui/BottomTabBar.tsx) the matchday, squad
 and detail pages dock:
 
@@ -62,7 +113,7 @@ two list rows that happen to share a border. Both names truncate: a phone at
 ### Title stars
 
 Every manager face on this page — both sides of a duel card, the *Ohne Gegner*
-rows and the Rangliste — is the
+rows and the Rangliste rows — is the
 [`ManagerAvatar`](../../src/components/manager/ManagerAvatar.tsx) of the
 [season standings](ranking.md#title-stars), so a manager who has won this
 league carries one small gold star per title on the avatar's rim here as well.
@@ -240,6 +291,12 @@ that does have a ranking**, rather than rendering a picker whose label is not
 in its own list. Same rule and same reasoning as the matchday page's own
 [Rangliste](matchday.md#the-picker-is-on-both-views-now).
 
+**In a league without duels this is the whole page**, so the Matchcenter there
+opens on the newest matchday that has kicked off: on a Thursday before
+matchday 12, it shows matchday 11's result, and matchday 12 joins the picker at
+its first whistle. There is no countdown either — that strip belongs to an
+upcoming matchday, which only the pairings offer.
+
 Before the season's first kick-off there is nothing to pick: the Rangliste
 renders a plain *Rangliste* heading and an empty state, because a picker over
 an empty range would be a heading reading "undefined. Spieltag".
@@ -332,7 +389,7 @@ springs back. With nothing that way — matchday 1, matchday 34 — the drag
 rubber-bands against the wall instead.
 
 **What slides in is a real page, not a mock of one.** The pane either side is
-[the same component](../../src/pages/DuelsPage.tsx) as the one you are looking at,
+[the same component](../../src/pages/MatchcenterPage.tsx) as the one you are looking at,
 mounted for its own matchday and running its own queries: a skeleton while
 they load, the matchday itself the moment it is in cache. By the time the
 gesture lands, the request is already in flight.
@@ -433,25 +490,31 @@ it stands — cumulative, duel-table-ordered, unaffected by which matchday you
 were looking at. This is one matchday in isolation, which is the reading this
 page is already about.
 
-**The row has two destinations**, and the split follows the line the layout
-already drew:
+**A row opens that manager's matchday**, in every league:
 
-| Half | Opens |
-| ---- | ----- |
-| placement, face, name, outcome | that [manager](manager-detail.md), `?day=` and all — so their eleven for *this* matchday comes up |
-| the two figures on the right | [the duel](duel-detail.md) those points were scored in, `?day=` and all |
+| League | Placement, face, name, outcome | The figures on the right |
+| ------ | ------------------------------ | ------------------------ |
+| Plays duels | [the manager's matchday](manager-matchday.md), `?day=` and all | [the duel](duel-detail.md) those points were scored in, `?day=` and all |
+| Does not — or a manager without an opponent | the whole row is one link to [the manager's matchday](manager-matchday.md) | |
 
-It was one link over the whole row while the duel was the only thing behind it.
-Once a manager had [a page of their own](manager-detail.md) there were two
-things a tap could mean, and nested links are not HTML — so each half sits under
-what it is about, which is the only way two targets in one row can be guessed
-rather than learned. Both clear the 44px minimum.
+The manager half opened the season-long [manager page](manager-detail.md)
+until the [manager matchday](manager-matchday.md) existed. A row of *one
+matchday's* ranking raises a question about that matchday — how did they get
+those points, what is still to come — and the matchday page answers it where
+the season page needed a tab and a picker. The season page is one tap further,
+from the summary. **The same in both kinds of league**, so the ranking behaves
+the same wherever it is read.
+
+Where there is a duel the row keeps two targets: nested links are not HTML, so
+each half sits under what it is about, which is the only way two targets in one
+row can be guessed rather than learned. Both clear the 44px minimum. **Where
+there is none** the figures join the manager's link rather than being a dead
+patch at the row's end — the only spot in the list a tap would do nothing.
 
 The duel's id is rebuilt from the pair with `duelIdOf()`, the same string
 [`mapDuels`](../../src/api/hooks/useDuels.ts) produces, so no lookup table is
-needed. A manager without an opponent (an odd-sized league) keeps the manager
-link and loses the other half: there is no duel to open. The outcome is resolved
-by `duelResultOf()`, on the matchday points both managers actually scored — see
+needed. The outcome is resolved by `duelResultOf()`, on the matchday points both
+managers actually scored — see
 [Which field is the duel points](ranking.md#which-field-is-the-duel-points).
 
 **The outcome is only claimed once the matchday is over.** *Gewonnen* is past
@@ -463,7 +526,7 @@ duel is meant to be read.
 
 The **duel points earned** (`hhmp`, 3 or 0) sit under the score as the second
 figure, and the matchday's own points are the headline, because that is what
-the list is ranked by.
+the list is ranked by. Outside duel leagues the second line is simply *Pkt*.
 
 ### The placement is Kickbase's where there is one
 
@@ -471,23 +534,39 @@ the list is ranked by.
 counting rows: two managers level on points then share a place instead of being
 told apart by the sort. It reads `0` for a matchday nobody has scored in yet —
 the first minutes of a live one, most of all — and the row index stands in
-there, which keeps a ranking of zeroes numbered `1…10` rather than `0…0`.
+there, which keeps a ranking of zeroes numbered `1…10` rather than `0…0`. The
+rule is `matchdayPlacementAt` in
+[`managerMatchday.ts`](../../src/lib/managerMatchday.ts), which the
+[manager matchday](manager-matchday.md)'s summary reads too, so the page a row
+opens cannot name a different place than the row did.
 
-## Availability
+**No players-on-the-pitch line on these rows.** The duel cards carry one; here
+it would be a fan-out of two requests per manager, for a view that is the whole
+page in a normal league. It is left out until it is asked for.
 
-A league that does not play duels has no duels page:
+## Old URLs
 
-- **The drawer entry is hidden.** `navigation.ts` marks it
-  `requiresDuelMode: true` and `NavContent` filters on `useRanking`'s
-  `isDuelMode`. See [Navigation](../routing-and-layout.md#navigation).
-- **The route redirects** to the events page. It has to be registered
-  unconditionally — the route table is built at module load, before any league
-  is known — so the page itself is what makes the URL a dead end.
+The page was `/duels` and `/duels/ranking`. Both are **loader redirects** now
+([`router.tsx`](../../src/routes/router.tsx)), rebuilding the path from
+`params` as `/lineup` and `/table` do, and carrying the **query string whole**
+— `legacyDuelsTarget()` in [`matchcenter.ts`](../../src/lib/matchcenter.ts) —
+so a bookmarked `/duels?day=11` opens matchday 11 rather than the current one:
 
-`isDuelMode` is detected from the data (`hhpl` present), not from a flag; the
-reasoning is in [Ranking](ranking.md#duel-mode). The page reads it off its
-*own* response rather than issuing a second `useRanking`, so the guard costs no
-extra request.
+| Old | New |
+| --- | --- |
+| `/duels?day=N` | `/matchcenter?day=N` |
+| `/duels/ranking?day=N` | `/matchcenter/ranking?day=N` |
+| `/duels/:duelId…` | unchanged — [duel detail](duel-detail.md) did not move |
+
+The duel detail routes stayed where they were: every duel link in the app and
+every shared one kept working without a redirect, and the drawer keeps
+*Matchcenter* lit there through `alsoMatches: ['duels']`, which also lights the
+redirect on its way through. React Router ranks the static `duels/ranking`
+above `duels/:duelId`, and a duel id is two ids joined with `-`, so neither
+redirect can swallow a duel.
+
+In a league without duels the old URLs used to bounce to the events page; now
+they land on the Matchcenter, which shows the ranking there.
 
 ## The matchday lives in the URL
 
@@ -505,13 +584,24 @@ schedule before asking for it.
 
 ## Data
 
-One request builds **both views**:
-[`useDuels(leagueId, day, { isLive })`](../../src/api/hooks/useDuels.ts) →
-`/v4/leagues/{leagueId}/ranking?dayNumber={day}`. The only thing on top of it
-is the per-manager squad fan-out behind
-[the player counts](#players-on-the-pitch-and-players-still-to-come), which
-stays asleep unless the matchday is being played — and which the Rangliste asks
-for **nobody**, since the line it feeds is on the duel card.
+One request builds **both views**: `/v4/leagues/{leagueId}/ranking?dayNumber={day}`,
+read by [`useDuels`](../../src/api/hooks/useDuels.ts) or
+`useMatchdayStandings` depending on the view. On top of it:
+
+- **the season standings**, for the league's mode — an entry most pages have
+  already filled; see [Which kind this is](#which-kind-this-is-and-why-the-page-waits-for-it);
+- **the per-manager squad fan-out** behind
+  [the player counts](#players-on-the-pitch-and-players-still-to-come), which
+  stays asleep unless the matchday is being played — and which the Rangliste
+  asks for **nobody**, since the line it feeds is on the duel card. So a league
+  without duels never pays for it.
+
+**The API is the same in a league without duels**, minus the duel fields:
+`mdp` / `mdpl` on `?dayNumber=` are that matchday's, probed in exactly such a
+league and held to its capture by
+[`useDuels.test.ts`](../../src/api/hooks/useDuels.test.ts). That they move
+**during** a running matchday there was observed only in a duel league — see
+[Unconfirmed](#unconfirmed).
 
 ### One response, two readings
 
@@ -534,9 +624,11 @@ the function's identity, and an inline arrow would re-map on every render and
 hand back fresh objects — which this page holds across renders and fans out
 over.
 
-The Rangliste's hook is left **idle on the Duelle tab**, passed `undefined` for
-its league id, which is how every hook in the app waits. The mapping is not
-free and nothing renders it there.
+Each hook is left **idle on the view that does not draw it** — the Rangliste's
+on the Duelle tab, the pairings' on the Rangliste — passed `undefined` for its
+league id, which is how every hook in the app waits. The mapping is not free,
+and in a league without duels the pairings are never mapped at all. Switching
+views still issues no request: the entry is the same.
 
 **There is no duel endpoint.** `?dayNumber=` on the standings is the whole
 source — probed, with `/duels`, `/duels/{day}`, `/ranking/{day}`,
@@ -574,15 +666,21 @@ first.
 
 | State | Rendering |
 | ----- | --------- |
-| Loading (schedule or duels) | A picker-shaped placeholder plus `SkeletonList rows={6}` — the heading *is* the picker, so a title about to be replaced by something else would be the wrong placeholder |
+| Loading (schedule or season standings) | A picker-shaped placeholder plus `SkeletonList rows={6}` — the same for both views, so the wrong one never flashes; the heading *is* the picker, so a title about to be replaced by something else would be the wrong placeholder |
+| Loading (the matchday) | Each view's own skeleton inside the pager — duel cards or ranking rows |
 | Error | `ErrorState` with retry, whichever query failed |
-| Not a duel league | `<Navigate>` to the events page |
+| Not a duel league | The Rangliste alone, no tab bar |
 | No pairings for the matchday | `EmptyState` — "Für diesen Spieltag sind noch keine Paarungen ausgelost." |
 | Rangliste before the first kick-off | `EmptyState` — "Noch kein Spieltag gespielt", under a plain `Rangliste` heading |
 | Rangliste with no points in the payload | `EmptyState` — "Für diesen Spieltag liefert Kickbase keine Punkte." |
 
 ## Unconfirmed
 
+- **`mdp` moving live in a league without duels.** The per-matchday fields are
+  confirmed there on settled matchdays; the live updates were seen in a duel
+  league. The page polls the same way in both, and would show a ranking that
+  updates only after the whistle if a normal league's response turned out to
+  lag.
 - **Whether `hhpl` / `hhsp` are as-of-the-matchday or current.** They come back
   identical for every `dayNumber`, but with a single matchday scored that
   proves nothing. The page treats them as *current* standing, which is what the

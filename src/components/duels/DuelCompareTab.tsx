@@ -46,7 +46,7 @@ import { money, points as formatPoints } from '@/lib/format'
  * the kick-off market values, the expected points, the matchday's fixtures —
  * so opening it costs **no request at all** except the past matchdays the
  * history and the form cards read, and those are the same cache entries the
- * duels page and a manager's season of duels fill.
+ * Matchcenter and a manager's season of duels fill.
  *
  * ## One rule: A is left, B is right
  *

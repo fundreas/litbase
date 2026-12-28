@@ -44,8 +44,12 @@ export const VorgluehenPage = lazy(async () => ({
   default: (await import('@/pages/VorgluehenPage')).VorgluehenPage,
 }))
 
-export const DuelsPage = lazy(async () => ({
-  default: (await import('@/pages/DuelsPage')).DuelsPage,
+export const MatchcenterPage = lazy(async () => ({
+  default: (await import('@/pages/MatchcenterPage')).MatchcenterPage,
+}))
+
+export const ManagerMatchdayPage = lazy(async () => ({
+  default: (await import('@/pages/ManagerMatchdayPage')).ManagerMatchdayPage,
 }))
 
 export const DuelDetailPage = lazy(async () => ({

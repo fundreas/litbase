@@ -38,7 +38,12 @@ Defined in [`routes/router.tsx`](../src/routes/router.tsx) using
          ├─ vorgluehen  the coming matchday, forecast as a story
          │               button only, no ?day=, and a closed
          │               matchday redirects to its dritte-halbzeit
-         ├─ duels      ?day=N — duel leagues only, else → events
+         ├─ matchcenter ?day=N — Duelle in a duel league, Rangliste elsewhere
+         │  ├─ ranking          the matchday's manager ranking
+         │  └─ managers
+         │     └─ :managerId    one manager's matchday; `/live` the second tab
+         ├─ duels      the Matchcenter's old URL (and `/ranking`), kept as a
+         │  │                   redirect with the query string
          │  └─ :duelId          both manager ids joined with "-"
          │     └─ ranking       second tab of the same component
          ├─ matchday   ?day=N — every fixture of one matchday
@@ -139,7 +144,7 @@ find the sheet open again — the entry was never dismissed.
 | ---- | ----- |
 | `#activity:<id>` | [Events](pages/events.md) — the transfer, achievement and matchday sheets |
 | `#match:<matchId>` | [Player](pages/player-detail.md) — a match's points breakdown |
-| `#player:<playerId>` | The breakdown behind a portrait on the [squad's live](pages/squad.md#live-tab), [duel](pages/duels.md) and [match](pages/match-detail.md) pitches |
+| `#player:<playerId>` | The breakdown behind a portrait on the [squad's live](pages/squad.md#live-tab), [duel](pages/duel-detail.md), [manager matchday](pages/manager-matchday.md) and [match](pages/match-detail.md) pitches |
 | `#fullscreen` | The duel and match pitches, full screen |
 | `#poster` | The projected eleven, on a [player](pages/player-detail.md) and on a [club](pages/team.md) |
 | `#legend`, `#formations` | The [squad](pages/squad.md)'s symbol legend and formation reference |
@@ -530,7 +535,7 @@ Both surfaces read one config,
 { to: 'squad',     label: 'Mannschaft',   icon: …, alsoMatches: ['players', 'lineup'] }
 { to: 'market',    label: 'Transfermarkt', icon: … }
 { to: 'ranking',   label: 'Rangliste',    icon: … }
-{ to: 'duels',     label: 'Duelle',       icon: …, requiresDuelMode: true }
+{ to: 'matchcenter', label: 'Matchcenter', icon: …, alsoMatches: ['duels'] }
 { to: 'matchday',  label: 'Spieltag',     icon: … }
 { to: 'dritte-halbzeit', label: 'Dritte Halbzeit', icon: … }
 ```
@@ -550,20 +555,21 @@ from opposite sides, and the drawer's prefix match covers `vorgluehen` through
 and would have had to be hidden on a closed matchday, which is a conditional
 entry for no gain.
 
-**Duelle is conditional.** Only leagues played as duels have that page, and
-nothing in the URL says whether this is one — it is read off the standings
-(`hhpl`, see [Ranking](pages/ranking.md#duel-mode)). So `NavContent` calls
-`useRanking` and filters entries carrying `requiresDuelMode`. That makes the
-navigation a consumer of a query, which it otherwise would not be; the cost is
-one small request, already shared with the events page and the ranking page. The
-entry is **hidden until the query resolves** rather than shown and withdrawn,
-which would flash an entry a normal league never has.
+**Every entry is in every league.** There used to be one conditional entry,
+*Duelle*, shown only where the league plays duels — which made the drawer call
+`useRanking` and filter on a `requiresDuelMode` flag, and made the menu change
+shape when you switched between a duel league and a normal one. That page is
+now the [Matchcenter](pages/matchcenter.md): one matchday of the league, which
+every league has, with the pairings as an extra view where there are pairings.
+So the entry is the same everywhere, the flag is gone, and the navigation asks
+the API for nothing.
 
-Its **route is registered unconditionally** — the route table is built once, at
-module load, long before any league is known. [Duels](pages/duels.md) instead
-redirects to the events page when the league does not play duels, so a typed or
-bookmarked URL is a dead end exactly where the drawer entry is missing. This is
-the pattern to copy for any future league-dependent page.
+**League-dependent views are the page's business, not the menu's.** Routes are
+registered unconditionally — the table is built once, at module load, long
+before any league is known — and a page decides what a URL shows once it knows
+the league: the Matchcenter shows the ranking on its bare URL where there are
+no duels, the squad's `/live` redirects when no matchday runs. This is the
+pattern to copy.
 
 **Only built pages are listed.** `players` (*Alle Spieler*) is still a
 [`PagePlaceholder`](../src/components/PagePlaceholder.tsx) stub, and offering it
@@ -574,8 +580,11 @@ now the table view of the [Saison](pages/season.md) page, and `/table`
 redirects onto it.
 
 **Detail routes keep their page lit.** `isNavItemActive()` matches a nav item's
-segment exactly *or* as a path prefix, so `/duels/3212306-2857817` and its
-`/ranking` tab all keep **Duelle** highlighted. A drawer that goes blank as
+segment exactly *or* as a path prefix, so `/matchcenter/ranking` and a
+manager's matchday at `/matchcenter/managers/:managerId` all keep
+**Matchcenter** highlighted — and so does the duel detail at
+`/duels/3212306-2857817`, through `alsoMatches: ['duels']`: it stayed where it
+was when its list moved. A drawer that goes blank as
 soon as you tap into a row reads as having left the app. The rule is general,
 so any future detail route inherits it without a per-item flag.
 
@@ -805,7 +814,7 @@ is about *you* should not look like the ones about the league. It carries
 it the same way; signed out, it is simply absent.
 
 Under it the sheet lists **the pages**, from the same `navigation.ts` with the
-same active-entry rules, *Duelle* included only where the league plays them. It
+same active-entry rules — the same list in every league. It
 deliberately leaves out the rest of the drawer — the league card, *Liga
 beitreten*, *Ticket erstellen*, *Abmelden*: none of them is what a thumb
 reaches for mid-game, and every extra row pushes the top ones out of reach. The drawer stays the complete

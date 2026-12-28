@@ -262,7 +262,7 @@ kick-off. See [Match detail](pages/match-detail.md#opening-a-match-costs-no-requ
 standings. `/leagues/{id}/ranking?dayNumber=` carries the duel pairings *and*
 the matchday's points — one `us` array read two ways — so the response is what
 sits in the cache and each hook maps it in `select`, which is what makes the
-[duels page](pages/duels.md#one-response-two-readings)'s two tabs one request.
+[Matchcenter](pages/matchcenter.md#one-response-two-readings)'s two tabs one request.
 Both selectors are memoised on the matchday rather than written inline: React
 Query memoises `select` on the function's identity, so an arrow created during
 render would re-map on every render and hand back fresh objects.
@@ -534,7 +534,7 @@ Components should never see `mvt` or `spl`.
 - `/v4/leagues/{id}/duels`, `/duels/{day}`, `/ranking/{day}`,
   `/matchdays/{day}`, `/battles`, `/h2h`, `/ranking/duels` — all **404**.
   There is no duel endpoint; `?dayNumber=` on the standings is the only source
-  of per-matchday pairings. See [Duels](pages/duels.md#data).
+  of per-matchday pairings. See [Matchcenter](pages/matchcenter.md#data).
 - `/v4/leagues/{id}/live`, `/livepitch`, `/ranking/live`, `/v4/live/leagues/{id}`
   — all **404**. Live matchday points come from `mdp` on the standings, which
   updates during a matchday; nothing richer is exposed.
@@ -567,4 +567,4 @@ is easy to mistake for a working filter:
 - `/v4/leagues/{id}/ranking?dayNumber=` accepts `0`, `35` and `99` with a 200,
   echoing the value back as `day` and stripping every per-matchday field from
   the managers. Callers must validate the day against the real schedule — see
-  [Duels](pages/duels.md#the-matchday-lives-in-the-url).
+  [Matchcenter](pages/matchcenter.md#the-matchday-lives-in-the-url).

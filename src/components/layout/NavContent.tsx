@@ -1,8 +1,6 @@
 import { ChevronRight, ExternalLink, LogOut, Plus } from 'lucide-react'
-import { useMemo } from 'react'
 import { NavLink, useLocation } from 'react-router'
 
-import { useRanking } from '@/api/hooks/useRanking'
 import { useAuth } from '@/auth/useAuth'
 import {
   DONATION,
@@ -40,20 +38,6 @@ const ROW_IDLE = 'text-muted hover:bg-surface-2 hover:text-ink'
 export function NavContent({ onNavigate }: { onNavigate?: () => void }) {
   const { league, leagueId } = useActiveLeague()
   const { pathname } = useLocation()
-
-  // Duel leagues get an extra page, and nothing in the URL says whether this
-  // is one — it is read off the standings. That makes the navigation a
-  // consumer of a query, which it otherwise would not be; the cost is one
-  // small request already shared with the events page and the ranking page.
-  const { data: ranking } = useRanking(leagueId)
-  const items = useMemo(
-    () =>
-      NAV_ITEMS.filter(
-        (item) =>
-          item.requiresDuelMode !== true || ranking?.isDuelMode === true,
-      ),
-    [ranking],
-  )
 
   return (
     <>
@@ -95,7 +79,7 @@ export function NavContent({ onNavigate }: { onNavigate?: () => void }) {
       </NavLink>
 
       <nav className="flex flex-col gap-1">
-        {items.map((item) => {
+        {NAV_ITEMS.map((item) => {
           const { to, label, icon: Icon } = item
           // Not NavLink's own `isActive`: one entry can cover several routes
           // of the same page, so the match comes from the item's own rules.

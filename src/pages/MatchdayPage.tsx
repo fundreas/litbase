@@ -50,7 +50,7 @@ function toRankingPosition(raw: string | null): PositionKey | undefined {
  * into [one match in detail](./MatchDetailPage.tsx).
  *
  * The matchday lives in the query string (`?day=`), not in component state, the
- * same as on the [Duels](./DuelsPage.tsx) page and for the same reasons: a
+ * same as on the [Matchcenter](./MatchcenterPage.tsx) page and for the same reasons: a
  * weekend can be linked to and survives a refresh. An absent or nonsensical
  * `day` falls back to the competition's current matchday rather than erroring,
  * because a hand-edited URL should not be able to produce a broken page.

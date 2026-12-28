@@ -756,7 +756,7 @@ line rather than inventing one.
 
 ### The season picker
 
-The header is the control, as on the [duels page](duels.md#the-matchday-picker):
+The header is the control, as on the [Matchcenter](matchcenter.md#the-matchday-picker):
 tap the season you are looking at and the full list opens in a drawer. Flanking
 it are `‹` and `›` from
 [`StepButton`](../../src/components/ui/StepButton.tsx), because stepping one

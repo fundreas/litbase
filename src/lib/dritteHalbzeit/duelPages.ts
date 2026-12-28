@@ -29,7 +29,7 @@ import { tablePointsLabel } from '@/lib/story/standings'
  * which in a duel league carries `hhoui` (that matchday's opponent), `hhmp`
  * (the duel points it was worth) and `hhpl` (the duel table's position) — see
  * [leagues.md](../../../docs/api/leagues.md#duel-duell-mode). The app already
- * reads all three on the [Duels](../../../docs/pages/duels.md) page, so no
+ * reads all three on the [Matchcenter](../../../docs/pages/matchcenter.md) page, so no
  * request here is new: one matchday's duels come out of the standings call the
  * report makes anyway, and the streak page re-uses the per-matchday standings
  * entries the duel form strip already caches.
@@ -41,7 +41,7 @@ import { tablePointsLabel } from '@/lib/story/standings'
  * are reasoned from the documented fields. The **result** of a duel is always
  * computed from the two `mdp` values through
  * [`duelResultFrom`](../../api/models.ts) rather than read off `hhmp`, for the
- * same reason the duels page does it: `hhmp` has one unobserved value (a draw
+ * same reason the Matchcenter does it: `hhmp` has one unobserved value (a draw
  * is *presumably* `1`), and a comparison of two numbers has none.
  */
 

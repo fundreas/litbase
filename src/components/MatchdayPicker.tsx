@@ -29,7 +29,7 @@ const STATE_CLASS: Record<MatchdayState, string> = {
  * The selected matchday, and three ways to another one.
  *
  * **Shared, not duel-specific** — it lived under `components/duels/` while the
- * [Duels](../../docs/pages/duels.md) page was its only caller, and moved up
+ * [Matchcenter](../../docs/pages/matchcenter.md) page was its only caller, and moved up
  * here when the [Matchday](../../docs/pages/matchday.md) page needed the same
  * control. Both pages keep the selection in `?day=`, so the picker itself holds
  * no state beyond whether its drawer is open.
@@ -53,7 +53,7 @@ const STATE_CLASS: Record<MatchdayState, string> = {
  * ## `variant`
  *
  * `card` is the control as it appears *inside* a page, under that page's
- * heading — a tile between two tiles. [Duels](../../docs/pages/duels.md) uses
+ * heading — a tile between two tiles. [Matchcenter](../../docs/pages/matchcenter.md) uses
  * it.
  *
  * `heading` is the control *as* the page heading, which the

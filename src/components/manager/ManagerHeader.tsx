@@ -1,12 +1,13 @@
 import { Crown, Swords } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { duelIdOf, type DuelResult, type RankedManager } from '@/api/models'
+import { duelIdOf, type RankedManager } from '@/api/models'
 import { DuelOutcomeLine } from '@/components/ranking/DuelOutcomeLine'
 import { Avatar } from '@/components/ui/Avatar'
 import { PlacementChange } from '@/components/ui/PlacementChange'
 import { cn } from '@/lib/cn'
 import { moneyShort, placement, points } from '@/lib/format'
+import type { ManagerDuel } from '@/lib/managerMatchday'
 
 /**
  * Who this manager is and where they stand — above all four tabs.
@@ -108,23 +109,6 @@ export function ManagerHeader({
   )
 }
 
-/** The duel this manager is in on the matchday being looked at. */
-export interface ManagerDuel {
-  day: number
-  opponent: RankedManager
-  /** This manager's points on that matchday. */
-  ownPoints: number
-  /** The opponent's, so the strip can print a scoreline rather than a total. */
-  opponentPoints: number
-  /**
-   * How it went — `undefined` while the matchday is still being played, where
-   * "won" is a claim nobody can make yet.
-   */
-  result: DuelResult | undefined
-  /** Is the matchday under way? Tints the scoreline, as everywhere else. */
-  isLive: boolean
-}
-
 /**
  * The matchday's duel, as a tappable strip.
  *
@@ -137,9 +121,13 @@ export interface ManagerDuel {
  *
  * **Not rendered outside duel leagues**, where there is no such question, and
  * not for a manager the matchday left without an opponent (an odd-sized
- * league): the strip would then be a row saying nothing.
+ * league): the strip would then be a row saying nothing — which is what
+ * [`managerDuelOn`](../../lib/managerMatchday.ts) returning `undefined` means.
+ *
+ * Exported for the [manager matchday page](../../pages/ManagerMatchdayPage.tsx),
+ * whose summary carries the same strip for the same matchday.
  */
-function DuelStrip({
+export function DuelStrip({
   duel,
   manager,
   leagueId,

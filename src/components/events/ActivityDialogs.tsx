@@ -34,6 +34,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { Spinner } from '@/components/ui/Spinner'
 import { ErrorState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
+import { matchcenterPath, MATCHCENTER_VIEWS } from '@/lib/matchcenter'
 import {
   date,
   money,
@@ -970,7 +971,8 @@ function Fact({
 
 /**
  * What a matchday row opens — **in every league**: the matchday's manager
- * ranking, the same rows the duels page's Rangliste draws.
+ * ranking, the same rows the [Matchcenter](../../pages/MatchcenterPage.tsx)'s
+ * Rangliste draws.
  *
  * Reads `/ranking?dayNumber=` rather than the feed entry's own detail — that
  * one has placements and points but no avatars, and the standings entry is
@@ -985,11 +987,13 @@ function Fact({
  * everybody, and the link that was the row's whole behaviour sits beside the
  * title instead:
  *
- *  - **Duelle** in a duel league, at that matchday — the pairings for the day
- *    the sheet is about, which is what the rows here are each half of;
- *  - **Rangliste** anywhere else — the season table, the only league-wide
- *    ranking a normal league has. It is not day-scoped, and it is the right
- *    place to land from a matchday that has just moved it.
+ *  - **Duelle** in a duel league — the Matchcenter at that matchday, which
+ *    opens on the pairings for the day the sheet is about, what the rows here
+ *    are each half of;
+ *  - **Rangliste** anywhere else — the season table. The Matchcenter there
+ *    would be this very ranking again, one page further away; the season
+ *    table is the reading the sheet does not have, and the right place to
+ *    land from a matchday that has just moved it.
  *
  * ## In a duel league every row says how the duel went
  *
@@ -1041,7 +1045,7 @@ export function MatchdayDialog({
             replace
             to={
               isDuelMode
-                ? `/leagues/${leagueId}/duels?day=${String(day)}`
+                ? matchcenterPath(leagueId, MATCHCENTER_VIEWS.duels, true, day)
                 : `/leagues/${leagueId}/ranking`
             }
             className={cn(

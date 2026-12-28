@@ -97,7 +97,7 @@ function addDay(
  * against Chicago's whole season — because a form guide is by definition
  * short.
  *
- * They are the **same cache entries** the duels page, the matchday page, every
+ * They are the **same cache entries** the Matchcenter, the matchday page, every
  * manager's Duelle tab and the Chicago table fill, through
  * `rankingDayQueryOptions`. So the five are usually already in hand, and they
  * leave those screens loaded in turn.

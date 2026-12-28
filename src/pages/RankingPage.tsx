@@ -120,7 +120,7 @@ export function RankingPage() {
    * The [form strips](../components/ranking/DuelFormStrip.tsx) are the same
    * fan-out five matchdays deep, and they belong to **all three** duel tables:
    * who is on a run is a fact about the manager, not about the sort. Five
-   * shared cache entries, which the duels page and every Duelle tab fill too.
+   * shared cache entries, which the Matchcenter and every Duelle tab fill too.
    */
   const form = useLeagueDuelForm(
     leagueId,

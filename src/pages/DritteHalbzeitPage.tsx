@@ -225,7 +225,7 @@ export function DritteHalbzeitPage() {
    * **Go to a matchday the way a finished swipe does** — the picker's arrows
    * and every row of its list, through the pager, so a tap and a swipe
    * animate the same way. The same arrangement as
-   * [Spieltag](./MatchdayPage.tsx) and [Duelle](./DuelsPage.tsx).
+   * [Spieltag](./MatchdayPage.tsx) and [Matchcenter](./MatchcenterPage.tsx).
    */
   const goToDay = (day: number) => {
     if (

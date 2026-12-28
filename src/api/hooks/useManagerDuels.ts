@@ -154,10 +154,10 @@ function toManagerDuel(
  *
  *  - the history is the same entry the Details tab reads — opening the two
  *    tabs in either order costs one request between them;
- *  - each matchday is the same entry the [duels page](../../pages/DuelsPage.tsx)
+ *  - each matchday is the same entry the [Matchcenter](../../pages/MatchcenterPage.tsx)
  *    and the manager page's own header fill for that `?day=`, through
  *    [`rankingDayQueryOptions`](./useDuels.ts). So stepping through a season on
- *    this tab leaves every one of those matchdays loaded for the duels page,
+ *    this tab leaves every one of those matchdays loaded for the Matchcenter,
  *    and the duel a row opens is already in hand when it gets there.
  *
  * The live matchday polls, the settled ones are held for five minutes. The

@@ -408,3 +408,38 @@ describe('player totals', () => {
     expect(double?.impacts.map((impact) => impact.playerTotal)).toEqual([84, 3])
   })
 })
+
+/**
+ * The [manager matchday page](../../pages/ManagerMatchdayPage.tsx)'s Live tab
+ * runs the same log over **one** side. Nothing in the arithmetic assumes two,
+ * and these hold it to that.
+ */
+describe('one side', () => {
+  it('scores, whistles and catches up without a second side', () => {
+    const whistle = { eti: -12, ke: 13, p: 0, mt: 94 }
+    const log = buildDuelLog(
+      [
+        side('a', [
+          player('1', [ev(1, 10, 5), ev(3, 20, 30), { ...whistle, ei: '9' }]),
+          player('2', [ev(2, -4, 12), { ...whistle, ei: '9' }]),
+        ]),
+      ],
+      NAMES,
+    )
+
+    expect(log.series.at(-1)?.score).toEqual([26])
+    expect(log.rows.every((row) => row.score.length === 1)).toBe(true)
+    const [end] = ofKind(log.rows, 'whistle') as WhistleRow[]
+    expect(end?.taken).toEqual([26])
+    expect(sinceLastVisit(log, 1)?.swing).toEqual([16])
+  })
+
+  it('never reports a lead change — a single side is always ahead', () => {
+    const log = buildDuelLog(
+      [side('a', [player('1', [ev(1, 10, 5), ev(2, -30, 8), ev(3, 40, 9)])])],
+      NAMES,
+    )
+    expect(ofKind(log.rows, 'leadChange')).toHaveLength(0)
+    expect(leaderOf([0])).toBe(0)
+  })
+})

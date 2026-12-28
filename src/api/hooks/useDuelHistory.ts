@@ -36,7 +36,7 @@ import type {
  *
  * Crucially it is the **same cache entry** that page fills, through the shared
  * [`rankingDayQueryOptions`](./useDuels.ts): a reader who has been through a
- * manager's Duelle tab, or stepped across a few matchdays on the duels page,
+ * manager's Duelle tab, or stepped across a few matchdays on the Matchcenter,
  * pays for the overlap once. A matchday already seen costs nothing at all.
  *
  * Only matchdays that have **started** are asked for, and only those *before*

@@ -6,17 +6,19 @@ import { LeagueProvider } from '@/league/LeagueProvider'
 import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { RegisterPage } from '@/pages/RegisterPage'
+import { legacyDuelsTarget, MATCHCENTER_VIEWS } from '@/lib/matchcenter'
 import { HomeRedirect } from '@/routes/HomeRedirect'
 import {
   DritteHalbzeitPage,
   DuelDetailPage,
-  DuelsPage,
   EventsPage,
   JoinLeaguePage,
   LeagueGate,
   LeaguePage,
   ManagerDetailPage,
   MarketPage,
+  ManagerMatchdayPage,
+  MatchcenterPage,
   MatchDetailPage,
   MatchdayPage,
   PlayerComparePage,
@@ -86,8 +88,16 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *   /leagues/:leagueId/matchday/ranking    the matchday's 25 best players
  *   /leagues/:leagueId/dritte-halbzeit     the matchday's report, as a story
  *   /leagues/:leagueId/vorgluehen          the coming matchday, forecast
- *   /leagues/:leagueId/duels               the matchday's duels
- *   /leagues/:leagueId/duels/ranking       the matchday's manager standings
+ *   /leagues/:leagueId/matchcenter         one matchday of the league: the
+ *                                          duels in a duel league, its
+ *                                          manager ranking everywhere else
+ *   /leagues/:leagueId/matchcenter/ranking the matchday's manager ranking
+ *   /leagues/:leagueId/matchcenter/managers/:managerId
+ *                                          one manager's matchday: pitch,
+ *                                          bench, and `/live`
+ *   /leagues/:leagueId/duels               redirect to `matchcenter`, the
+ *                                          query kept
+ *   /leagues/:leagueId/duels/:duelId       one duel, four tabs
  *   /leagues/:leagueId/matchday/:matchId   one match, four tabs
  *   /leagues/:leagueId/preferences         the reader's own settings
  *   /leagues/:leagueId/players/:playerId   one player, four tabs
@@ -178,7 +188,7 @@ export const router = createBrowserRouter(
                 // built once, before any league or matchday is known — and the
                 // page redirects to the Kader when no matchday is being
                 // played, so the URL is a dead end exactly when its tab is
-                // missing. Same pattern as `duels` in a non-duel league.
+                // missing.
                 { path: 'squad', element: <SquadPage /> },
                 { path: 'squad/lineup', element: <SquadPage /> },
                 { path: 'squad/live', element: <SquadPage /> },
@@ -280,22 +290,65 @@ export const router = createBrowserRouter(
                 // entry leads to the page that carries both cards, and a
                 // second entry would make two features out of one gesture.
                 { path: 'vorgluehen', element: <VorgluehenPage /> },
-                // Duel leagues only. The route is registered unconditionally —
-                // the table is built once, before any league is known — and the
-                // page itself redirects to the events page when the league does
-                // not play duels, so the URL is a dead end exactly where the
-                // drawer entry is missing.
-                { path: 'duels', element: <DuelsPage /> },
-                // The matchday's standings — the same page, its other view.
-                // Declared before `:duelId` for readability only: React Router
-                // ranks a static segment above a dynamic one whatever the
-                // array order, and a duel id is two user ids joined with `-`,
-                // so `ranking` can never be mistaken for one. Same
-                // arrangement as `matchday/ranking` above.
-                { path: 'duels/ranking', element: <DuelsPage /> },
+                // **Matchcenter** — one matchday of the league. Two views in a
+                // duel league (the pairings, and the matchday's manager
+                // ranking), the ranking alone everywhere else; the page reads
+                // which one a URL means off the league's mode, see
+                // `lib/matchcenter.ts`. Declared before the manager matchday
+                // for readability only — `ranking` and `managers` are both
+                // static, and the second is a segment deeper.
+                { path: 'matchcenter', element: <MatchcenterPage /> },
+                { path: 'matchcenter/ranking', element: <MatchcenterPage /> },
+                // **One manager's matchday**, opened from a row of the
+                // Matchcenter's ranking: summary, pitch and bench, and the live
+                // log. Under `matchcenter` so the drawer's prefix test keeps
+                // that entry lit; `?day=N` names the matchday, as on the duel.
+                {
+                  path: 'matchcenter/managers/:managerId',
+                  element: <ManagerMatchdayPage />,
+                },
+                {
+                  path: 'matchcenter/managers/:managerId/live',
+                  element: <ManagerMatchdayPage />,
+                },
+                // The Matchcenter was `/duels` and `/duels/ranking`, duel
+                // leagues only, until it became a page every league has. Kept
+                // as redirects so a bookmark or a shared link lands where it
+                // meant to, **query string and all** — a `?day=11` that was
+                // dropped on the way would quietly open the wrong matchday.
+                // Loaders rebuilding the path from `params`, as `lineup` and
+                // `table` do. React Router ranks the static `duels/ranking`
+                // above `duels/:duelId` whatever the order, and a duel id is
+                // two user ids joined with `-`, so neither can catch a duel.
+                {
+                  path: 'duels',
+                  loader: ({ params, request }) =>
+                    redirect(
+                      legacyDuelsTarget(
+                        params.leagueId ?? '',
+                        request.url,
+                        MATCHCENTER_VIEWS.duels,
+                      ),
+                    ),
+                },
+                {
+                  path: 'duels/ranking',
+                  loader: ({ params, request }) =>
+                    redirect(
+                      legacyDuelsTarget(
+                        params.leagueId ?? '',
+                        request.url,
+                        MATCHCENTER_VIEWS.ranking,
+                      ),
+                    ),
+                },
                 // `:duelId` is both manager ids joined with `-`. Four routes,
                 // one component — the tab comes from the segment, so each view
                 // is linkable and survives a refresh, as on the squad page.
+                //
+                // They stayed at `/duels` when the list moved to the
+                // Matchcenter: every duel link and bookmark keeps working, and
+                // `alsoMatches: ['duels']` keeps *Matchcenter* lit here.
                 { path: 'duels/:duelId', element: <DuelDetailPage /> },
                 { path: 'duels/:duelId/ranking', element: <DuelDetailPage /> },
                 // **Vergleich** — the two squads compared, head to head.
@@ -346,7 +399,7 @@ export const router = createBrowserRouter(
                 // detail page.
                 //
                 // `…/performance` is the manager's season of duels. Registered
-                // unconditionally, like `duels` and `squad/live` above: whether
+                // unconditionally, like `squad/live` above: whether
                 // a league plays duels is in a payload no route can see, so the
                 // page renders the view's own "this league plays no duels"
                 // rather than bouncing a URL whose tab is simply missing.
@@ -398,7 +451,7 @@ export const router = createBrowserRouter(
                 },
                 // LigaInsider's news about this player, read through the
                 // proxy in front of ligainsider.de. Registered
-                // unconditionally, like `squad/live` and `duels`: whether the
+                // unconditionally, like `squad/live`: whether the
                 // tab exists depends on a build-time variable *and* on a
                 // table the app has to fetch, neither of which this file can
                 // see. The page redirects to the player's Details when it

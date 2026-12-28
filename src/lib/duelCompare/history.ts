@@ -15,7 +15,7 @@ import type {
  *
  * The raw material is one {@link DuelDay} per past matchday, assembled by
  * [`useDuelHistory`](../../api/hooks/useDuelHistory.ts) from the very cache
- * entries the duels page and a manager's season of duels already fill. Nothing
+ * entries the Matchcenter and a manager's season of duels already fill. Nothing
  * here touches the network; what it does is turn a list of matchdays into the
  * three things the cards ask for.
  *

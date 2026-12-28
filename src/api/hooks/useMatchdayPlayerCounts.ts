@@ -26,7 +26,7 @@ const NO_POSITIONS = new Map<string, never>()
  * **Where each manager's fielded eleven stands in a matchday being played** —
  * how many are on the pitch, and how many have not kicked off.
  *
- * The [duels overview](../../../docs/pages/duels.md) asks it of every manager
+ * The [Matchcenter](../../../docs/pages/matchcenter.md) asks it of every manager
  * at once, because a score on a live matchday is a half-sentence. Forty points behind with eight players still playing is a
  * different position from forty behind with none, and forty behind with four
  * clubs yet to kick off is a third — the first number says what is *happening*

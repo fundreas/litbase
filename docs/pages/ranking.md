@@ -92,8 +92,9 @@ was pre-sorted. It is not.
 
 Leagues can be played as duels ("Duell"). This page shows the resulting
 *table*; the pairings themselves, for any matchday of the season, are the
-[Duels](duels.md) page — which reuses `isDuelMode` from this very hook to
-decide whether it exists at all.
+[Matchcenter](matchcenter.md)'s *Duelle* view — which reads `isDuelMode` from
+this very hook to decide whether to offer that view, and opens on the
+matchday's ranking where it does not.
 
 Here the table is head-to-head rather than raw points:
 
@@ -236,7 +237,7 @@ carries exactly one matchday's. It is the cheap member of the family
 [Chicago](#chicago-mode) and a manager's season of duels belong to; a form
 guide is short by definition.
 
-They are the **same cache entries** the [duels page](duels.md), the
+They are the **same cache entries** the [Matchcenter](matchcenter.md), the
 [matchday page](matchday.md), every manager's Duelle tab and the Chicago table
 fill, through `rankingDayQueryOptions`. So the five are usually already in
 hand, and they leave those screens loaded in turn. The season calendar they are
@@ -302,7 +303,7 @@ which those are:
 [`useLeagueChicagoPoints`](../../src/api/hooks/useChicagoRanking.ts). It is the
 same fan-out the manager page's [Duelle tab](manager-detail.md#duelle) makes
 and over the same **shared cache entries** (`rankingDayQueryOptions`), so a
-season already walked on the [duels](duels.md) page or on a manager's tab
+season already walked on the [Matchcenter](matchcenter.md) or on a manager's tab
 makes this table instant, and this table leaves all of them loaded.
 
 Unlike that tab there is no history to narrow the list with — this is about
@@ -377,7 +378,7 @@ while the count is loading, so a row never flashes a badge it then takes back.
 
 The avatar is
 [`ManagerAvatar`](../../src/components/manager/ManagerAvatar.tsx), which the
-[duel cards, the byes and the matchday Rangliste](duels.md#title-stars) share —
+[duel cards, the byes and the matchday Rangliste](matchcenter.md#title-stars) share —
 a champion looks like one wherever their face appears.
 
 The count is **`swc` on the standings payload** — see
@@ -610,7 +611,7 @@ league's season table adds the [form strips](#the-form-strip)' five, and the
 | [`useBattleRanking(leagueId, type)`](../../src/api/hooks/useBattleRanking.ts) | [`/battles/{type}/users`](../api/leagues.md#get-v4leaguesleagueidbattlestypeusers) | 5 min — one entry per battle |
 | [`useSeasonSchedule(competitionId)`](../../src/api/hooks/useMatchday.ts) | `/competitions/{id}/matchdays` | 1 h — which matchdays are over, shared with half the app |
 | [`useLeagueDuelForm(…)`](../../src/api/hooks/useDuelForm.ts) | `ranking?dayNumber=` × the **last five** finished matchdays | 5 min each — the same entries below, five of them |
-| [`useLeagueChicagoPoints(…)`](../../src/api/hooks/useChicagoRanking.ts) | `ranking?dayNumber=` × **every** finished matchday | 5 min each — the entries [Duels](duels.md) and the [manager page](manager-detail.md) fill |
+| [`useLeagueChicagoPoints(…)`](../../src/api/hooks/useChicagoRanking.ts) | `ranking?dayNumber=` × **every** finished matchday | 5 min each — the entries [Matchcenter](matchcenter.md) and the [manager page](manager-detail.md) fill |
 
 The schedule and the form strips are **off unless the season table is on screen
 for a duel league**; Chicago's season of requests is **off unless its toggle is

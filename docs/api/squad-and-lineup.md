@@ -152,7 +152,7 @@ a matchday snapshot.
 [Duel detail](../pages/duel-detail.md) for the **current** matchday.
 
 [`useMatchdayPlayerCounts`](../../src/api/hooks/useMatchdayPlayerCounts.ts) →
-the [Duels overview](../pages/duels.md)'s *playing / open* figures.
+the [Matchcenter](../pages/matchcenter.md)'s *playing / open* figures.
 
 [`useLeagueOwnership`](../../src/api/hooks/useLeagueOwnership.ts) → asked of
 **every manager in the league at once** and inverted into a player → manager

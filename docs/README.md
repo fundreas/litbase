@@ -37,8 +37,11 @@ or jump straight to a screen in the [Pages](#pages) table.
 | `/leagues/:leagueId/squad/whatif` | [Was wäre wenn — the sale scenario](pages/whatif.md#the-sale-scenario) | Implemented |
 | `/leagues/:leagueId/ranking` | [Ranking](pages/ranking.md) | Implemented |
 | `/leagues/:leagueId/ranking/battles` | [Ranking — Battles](pages/ranking.md#battles) | Implemented |
-| `/leagues/:leagueId/duels` | [Duels](pages/duels.md) | Implemented — duel leagues only |
-| `/leagues/:leagueId/duels/ranking` | [Duels — Rangliste](pages/duels.md#rangliste) | Implemented — duel leagues only |
+| `/leagues/:leagueId/matchcenter` | [Matchcenter](pages/matchcenter.md) | Implemented — Duelle in a duel league, Rangliste elsewhere |
+| `/leagues/:leagueId/matchcenter/ranking` | [Matchcenter — Rangliste](pages/matchcenter.md#rangliste) | Implemented |
+| `/leagues/:leagueId/matchcenter/managers/:managerId` | [Manager matchday](pages/manager-matchday.md) | Implemented |
+| `/leagues/:leagueId/matchcenter/managers/:managerId/live` | [Manager matchday — Live](pages/manager-matchday.md#live) | Implemented — in the tab bar from kick-off |
+| `/leagues/:leagueId/duels`, `…/duels/ranking` | [Matchcenter — old URLs](pages/matchcenter.md#old-urls) | Redirect to `matchcenter`, query kept |
 | `/leagues/:leagueId/duels/:duelId` | [Duel detail](pages/duel-detail.md) | Implemented — duel leagues only |
 | `/leagues/:leagueId/duels/:duelId/ranking` | [Duel detail — Rangliste](pages/duel-detail.md#the-ranking-tab) | Implemented — duel leagues only |
 | `/leagues/:leagueId/duels/:duelId/h2h` | [Duel detail — Vergleich](pages/duel-detail.md#vergleich) | Implemented — duel leagues only |
@@ -92,6 +95,14 @@ entry anyway, because the drawer's match is a prefix one and each has a list
 above it: *Teams* is the club page's parent route, the player page borrows
 *Mannschaft*, and the manager page names *Rangliste* in `alsoMatches` — the
 table every manager on it came out of.
+
+The [manager matchday](pages/manager-matchday.md) is a fourth, and the one
+detail page that lives **under** its list: tapping a manager in the
+[Matchcenter](pages/matchcenter.md)'s ranking opens
+`/matchcenter/managers/:managerId`, so the prefix match keeps *Matchcenter* lit
+with no help. The [duel detail](pages/duel-detail.md) stayed at `/duels/…` when
+its list moved, and *Matchcenter* names `duels` in `alsoMatches` to stay lit
+there.
 
 [Liga](pages/league.md) is unlisted for the same reason, and it is the one page
 that lights **nothing** in the drawer — its way in is the league card above the

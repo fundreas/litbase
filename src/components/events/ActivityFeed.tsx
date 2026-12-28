@@ -761,7 +761,7 @@ function ActivityRow({
  *
  * The standings come from `?dayNumber=`, which is **the same cache entry the
  * sheet this row opens reads** — and the same one the
- * [duels page](../../pages/DuelsPage.tsx) fills. So the row pays for the
+ * [Matchcenter](../../pages/MatchcenterPage.tsx) fills. So the row pays for the
  * request the sheet would have made anyway, and opening it after seeing the
  * crown costs nothing.
  *

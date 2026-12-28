@@ -417,7 +417,7 @@ export function useDritteHalbzeitData({
    * Duel leagues only: every finished matchday up to this one, for the
    * streaks. The same cache entries the
    * [form strip](./useDuelForm.ts) fills, so a reader who has been on the
-   * duels page pays for few of them.
+   * Matchcenter pays for few of them.
    */
   const duelDays = useMemo(() => {
     if (!isDuelMode || day === undefined) return []

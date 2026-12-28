@@ -31,7 +31,7 @@ import { buildPreview, isReady } from '@/lib/vorgluehen/preview'
  * Unlike its twin, which can retell any closed weekend, this is only ever
  * about **one** matchday: the current one, as the competition defines current
  * — the upcoming matchday once the previous has been played (see
- * [duels.md](../../docs/pages/duels.md#which-matchday-is-current)). A forecast
+ * [matchcenter.md](../../docs/pages/matchcenter.md#which-matchday-is-current)). A forecast
  * for the matchday after next would be a forecast with no lineups behind it,
  * because Kickbase holds one lineup per manager and it is this weekend's.
  *

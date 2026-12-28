@@ -153,7 +153,7 @@ export function toPlacementDays(
  * table as it stood, so the placement costs nothing on top.
  *
  * The entries are the ones the [Duelle tab](./useManagerDuels.ts) and the
- * duels page fill, so in a duel league whichever of them opens second is free.
+ * Matchcenter fill, so in a duel league whichever of them opens second is free.
  */
 export function useManagerStatistics(
   leagueId: string | undefined,

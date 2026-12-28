@@ -2,9 +2,9 @@ import {
   Beer,
   CalendarDays,
   Newspaper,
+  Radio,
   Shield,
   Store,
-  Swords,
   Trophy,
   Users,
   type LucideIcon,
@@ -90,22 +90,14 @@ export interface NavItem {
    * the lineup tab is open.
    */
   alsoMatches?: string[]
-  /**
-   * Show only in leagues played as duels.
-   *
-   * Whether a league is one is not knowable from the URL — it is read off the
-   * standings (`hhpl`), so the entry appears once that query resolves. It is
-   * hidden until then rather than shown and withdrawn, which would flash an
-   * entry that a normal league never has.
-   */
-  requiresDuelMode?: boolean
 }
 
 /**
  * Is this entry the active one for the current path?
  *
- * A page's **detail routes count as the page**: `/duels/3212306-2857817` and
- * its `/ranking` tab all keep *Duelle* lit, because a drawer that highlights
+ * A page's **detail routes count as the page**: `/matchcenter/ranking` and a
+ * manager's matchday under `/matchcenter/managers/…` all keep *Matchcenter*
+ * lit, because a drawer that highlights
  * nothing once you tap into a row reads as "you have navigated away from the
  * app". Hence the prefix test alongside the exact one — it is general, so any
  * future detail route inherits it without a per-item flag.
@@ -209,7 +201,22 @@ export const NAV_ITEMS: NavItem[] = [
   // test covers that child for free, so tapping a row keeps *Saison* lit, and
   // so does arriving at a club from a crest on some other page.
   { to: 'teams', label: 'Saison', icon: Shield },
-  { to: 'duels', label: 'Duelle', icon: Swords, requiresDuelMode: true },
+  // One matchday of the league: the duels and the matchday's ranking in a duel
+  // league, the ranking alone everywhere else — so the entry is in every
+  // league, under the same name, and the menu does not change when you switch
+  // between the two kinds. It used to be *Duelle*, at `/duels`, and existed in
+  // duel leagues only.
+  //
+  // `duels` covers the [duel detail](../../pages/DuelDetailPage.tsx), which
+  // stayed at `/duels/:duelId` when the list moved — every duel link and
+  // bookmark kept working that way — and the two old list URLs, which redirect
+  // here and light this entry on their way through.
+  {
+    to: 'matchcenter',
+    label: 'Matchcenter',
+    icon: Radio,
+    alsoMatches: ['duels'],
+  },
   // The matchday's report, as a story. Last in the list because it is the
   // thing you reach for *after* the weekend rather than during it — and
   // because the companion row in the activity feed is how most readers will

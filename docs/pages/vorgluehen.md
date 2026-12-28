@@ -83,7 +83,7 @@ the Vorglühen card *is* the landing state.
 
 Unlike its twin, which can retell any closed weekend, this is only ever about
 **one** matchday: the current one, as the competition defines it (see
-[duels.md](duels.md#which-matchday-is-current)). A forecast for the matchday
+[matchcenter.md](matchcenter.md#which-matchday-is-current)). A forecast for the matchday
 after next would have no lineups behind it — Kickbase holds one lineup per
 manager and it is this weekend's.
 

@@ -3,8 +3,9 @@ import { Fragment, type ReactNode } from 'react'
 import { useDuelLiveEvents } from '@/api/hooks/useDuelLiveEvents'
 import { useMatchdayFixtures } from '@/api/hooks/useMatchday'
 import { breakdownFixtureFrom } from '@/api/hooks/usePlayerMatchEvents'
-import type { DuelRoster, MatchdayFixture } from '@/api/models'
+import type { DuelRoster } from '@/api/models'
 import { LiveLog } from '@/components/live/LiveLog'
+import { matchLabelOf } from '@/components/live/matchLabel'
 import { PlayerMatchEventsDialog } from '@/components/player/PlayerMatchEventsDialog'
 import { ProjectedPointsFigure } from '@/components/squad/ExpectedPointsBadge'
 import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
@@ -99,7 +100,7 @@ export function DuelLiveTab({
         fullNames={[rosters[0].manager.name, rosters[1].manager.name]}
         viewerSide={viewerSide}
         storageKey={`${leagueId ?? ''}:${duelId}:${String(day ?? '')}`}
-        matchLabel={(matchId) => labelOf(fixtures.data, matchId)}
+        matchLabel={(matchId) => matchLabelOf(fixtures.data, matchId)}
         statusLines={statusLines}
         onOpen={(playerId) => {
           breakdown.open(playerId)
@@ -137,22 +138,4 @@ export function DuelLiveTab({
       )}
     </>
   )
-}
-
-/** `BVB–FCB` for a match, home first, off the matchday's fixtures. */
-function labelOf(
-  fixtures: Map<string, MatchdayFixture> | undefined,
-  matchId: string,
-): string | undefined {
-  let home: string | undefined
-  let away: string | undefined
-  for (const fixture of fixtures?.values() ?? []) {
-    if (fixture.matchId !== matchId) continue
-    // Each team's entry names its *opponent*, so the away entry names home.
-    if (fixture.isHome) away = fixture.opponentSymbol
-    else home = fixture.opponentSymbol
-  }
-  return home === undefined || away === undefined
-    ? undefined
-    : `${home}–${away}`
 }

@@ -28,6 +28,7 @@ import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
 import { points } from '@/lib/format'
 import { lineupProgressLabel } from '@/lib/lineupProgress'
+import { matchcenterPath, MATCHCENTER_VIEWS } from '@/lib/matchcenter'
 
 /**
  * Tab value ⇄ route segment, following the squad page's convention.
@@ -139,7 +140,14 @@ export function DuelDetailPage() {
         ? TABS.live
         : TABS.lineup
 
-  const backTo = `/leagues/${leagueId}/duels?day=${String(selectedDay ?? '')}`
+  // The Matchcenter, where the list of duels lives now — the duel pages
+  // themselves stayed at `/duels`.
+  const backTo = matchcenterPath(
+    leagueId,
+    MATCHCENTER_VIEWS.duels,
+    true,
+    selectedDay,
+  )
 
   /*
    * The matchday rides along in `?day=` on every tab, so switching views

@@ -22,7 +22,7 @@ import { delta, points as formatPoints } from '@/lib/format'
  *
  * Both are fed by [`useDuelHistory`](../../api/hooks/useDuelHistory.ts), which
  * costs one request per past matchday and usually none: every one of them is
- * the cache entry the [duels page](../../pages/DuelsPage.tsx) and a manager's
+ * the cache entry the [Matchcenter](../../pages/MatchcenterPage.tsx) and a manager's
  * [season of duels](../manager/ManagerPerformanceTab.tsx) already fill.
  *
  * **A first meeting is a sentence, not an empty card.** Two managers drawn

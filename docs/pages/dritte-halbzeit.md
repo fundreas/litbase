@@ -918,7 +918,7 @@ couple of seconds.
 
 **Everything below the picker turns with a swipe**, the same
 [`SwipePager`](../../src/components/ui/SwipePager.tsx) as on
-[Spieltag](matchday.md) and [Duelle](duels.md). The picker stays outside the
+[Spieltag](matchday.md) and [Matchcenter](matchcenter.md). The picker stays outside the
 pager as a sibling, so the heading names the new matchday while the cards
 slide; its arrows and its list go through the pager's `turn()`, so a tap and a
 swipe animate the same way. The neighbour that comes in under the thumb is the

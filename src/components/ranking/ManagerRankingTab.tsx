@@ -16,6 +16,8 @@ import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
 import { placement, points } from '@/lib/format'
+import { matchdayPlacementAt } from '@/lib/managerMatchday'
+import { managerMatchdayPath } from '@/lib/matchcenter'
 
 /**
  * **Every manager of the league, ranked by what they scored on one matchday.**
@@ -28,15 +30,15 @@ import { placement, points } from '@/lib/format'
  * Not the same table as the [season standings](../../pages/RankingPage.tsx),
  * and deliberately so. That page is the league as it stands, cumulative and
  * duel-table-ordered; this is one matchday in isolation, which is the reading
- * the [duels page](../../pages/DuelsPage.tsx) is already about — its other tab
- * shows the same managers paired off for the same day.
+ * the [Matchcenter](../../pages/MatchcenterPage.tsx) is about — in a duel
+ * league its other tab shows the same managers paired off for the same day.
  *
- * **The row is the duel.** In a duel league every manager has an opponent for
- * the matchday, so each row names them, says how the duel went, and links to
+ * **Every row opens that manager's matchday**, in every league — see
+ * {@link ManagerRow}. In a duel league each row also names the opponent, says
+ * how the duel went, and its figures link to
  * [that duel in detail](../../pages/DuelDetailPage.tsx) — the id is rebuilt
  * from the pair with {@link duelIdOf}, the same string the pairing mapper
- * produces, so no lookup table is needed. A manager without an opponent (an
- * odd-sized league) is a plain row: there is nothing to open.
+ * produces, so no lookup table is needed.
  *
  * **The outcome is only claimed once the matchday is over.** *Gewonnen* is
  * past tense and a duel under way has not been won by anybody — level at `0`
@@ -50,7 +52,9 @@ import { placement, points } from '@/lib/format'
  * counting rows so that two managers level on points share a place instead of
  * being told apart by the sort. It reads `0` for a matchday nobody has scored
  * in yet — early in a live matchday, most of all — and the row index stands in
- * then, which keeps a ranking of zeroes numbered `1…10` rather than `0…0`.
+ * then, which keeps a ranking of zeroes numbered `1…10` rather than `0…0`. The
+ * rule is [`matchdayPlacementAt`](../../lib/managerMatchday.ts), which the
+ * manager matchday page's summary reads too, so the two cannot disagree.
  */
 export function ManagerRankingTab({
   standings,
@@ -109,11 +113,7 @@ export function ManagerRankingTab({
           <ManagerRow
             key={manager.id}
             manager={manager}
-            rank={
-              manager.matchdayPlacement > 0
-                ? manager.matchdayPlacement
-                : index + 1
-            }
+            rank={matchdayPlacementAt(manager, index)}
             isMe={manager.id === viewerId}
             duelResult={
               standings?.isDuelMode === true && isFinished
@@ -137,23 +137,26 @@ export function ManagerRankingTab({
 /* -------------------------------------------------------------------------- */
 
 /**
- * One manager's matchday — **two destinations in one row.**
+ * One manager's matchday — **the manager's matchday first, the duel second.**
  *
- * The row used to be a single link to the duel, which was right while the duel
- * was the only thing behind it. Now that a manager has
- * [a page of their own](../../pages/ManagerDetailPage.tsx) there are two things
- * a reader could mean by tapping here, and nested links are not HTML — so the
- * row splits along the line the layout already drew:
+ *  - **The manager** — placement, face, name, outcome — opens
+ *    [that manager's matchday](../../pages/ManagerMatchdayPage.tsx): their
+ *    eleven, their bench and their live log for the day this row is about. In
+ *    every league, so the ranking behaves the same wherever it is read.
+ *  - **The figures**, in a duel league — the points and the duel points they
+ *    earned — open [the duel](../../pages/DuelDetailPage.tsx) those numbers
+ *    were scored in.
  *
- *  - **the manager** — placement, face, name, outcome — opens the manager, with
- *    the matchday riding along, so their eleven for *this* day is what comes up;
- *  - **the figures** — the points and the duel points they earned — open
- *    [the duel](../../pages/DuelDetailPage.tsx) those numbers were scored in.
+ * Nested links are not HTML, so a row with two destinations splits along the
+ * line the layout already drew; each target sits under what it is about and
+ * clears the 44px minimum. **With no duel to open** — a league without duels,
+ * or a manager the matchday left without an opponent — the whole row is the
+ * one link, figures included: half a row that does nothing when tapped would
+ * be the only dead spot in the list.
  *
- * Both targets clear the 44px minimum, and each sits under what it is about,
- * which is the only way two targets in one row can be guessed rather than
- * learned. Without an opponent (an odd-sized league) the second half is not a
- * link: there is no duel to open.
+ * It opened the season-long [manager page](../../pages/ManagerDetailPage.tsx)
+ * until the matchday page existed. That page is one tap further, from the
+ * matchday page's summary.
  */
 function ManagerRow({
   manager,
@@ -172,12 +175,11 @@ function ManagerRow({
   leagueId: string
   day: number | undefined
 }) {
-  const dayQuery = `?day=${String(day ?? '')}`
-  const managerTo = `/leagues/${leagueId}/managers/${manager.id}${dayQuery}`
+  const managerTo = managerMatchdayPath(leagueId, manager.id, day)
   const duelTo =
     opponent === undefined
       ? undefined
-      : `/leagues/${leagueId}/duels/${duelIdOf(manager.id, opponent.id)}${dayQuery}`
+      : `/leagues/${leagueId}/duels/${duelIdOf(manager.id, opponent.id)}?day=${String(day ?? '')}`
 
   /* The matchday's points are the headline — that is what the list is ranked
      by — with the duel points they earned under it, where the league awards
@@ -195,6 +197,34 @@ function ManagerRow({
     </>
   )
 
+  /* Placement, face, name and outcome — what the manager half shows, whether
+     it is the whole row or the left of two. */
+  const identity = (
+    <>
+      {/* Placement and avatar are one group with a tight gap of their own, so
+          the row's `gap-3` separates them from the text rather than pushing
+          the number away from the face it belongs to — the season table's
+          arrangement, and for the same reason. */}
+      <span className="flex shrink-0 items-center gap-1.5">
+        <span className="nums w-6 text-center text-base font-bold text-faint">
+          {placement(rank)}
+        </span>
+        <ManagerAvatar manager={manager} size={44} />
+      </span>
+
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-ink">
+          {manager.name}
+          {isMe && <span className="ml-1.5 text-xs text-accent">du</span>}
+        </span>
+        {/* Renders nothing outside a duel league, where there is no duel and
+            no opponent to name — so the row is then the points and nothing
+            else, which is all the data says. */}
+        <DuelOutcomeLine result={duelResult} opponentName={opponent?.name} />
+      </span>
+    </>
+  )
+
   return (
     <li
       className={cn(
@@ -207,50 +237,42 @@ function ManagerRow({
         isMe ? 'border-l-accent bg-accent/5' : 'border-l-transparent',
       )}
     >
-      <Link
-        to={managerTo}
-        className={cn(
-          'flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5',
-          'transition-colors hover:bg-surface-2',
-        )}
-      >
-        {/* Placement and avatar are one group with a tight gap of their own, so
-            the row's `gap-3` separates them from the text rather than pushing
-            the number away from the face it belongs to — the season table's
-            arrangement, and for the same reason. */}
-        <span className="flex shrink-0 items-center gap-1.5">
-          <span className="nums w-6 text-center text-base font-bold text-faint">
-            {placement(rank)}
-          </span>
-          <ManagerAvatar manager={manager} size={44} />
-        </span>
-
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-ink">
-            {manager.name}
-            {isMe && <span className="ml-1.5 text-xs text-accent">du</span>}
-          </span>
-          {/* Renders nothing outside a duel league, where there is no duel and
-              no opponent to name — so the row is then the points and nothing
-              else, which is all the data says. */}
-          <DuelOutcomeLine result={duelResult} opponentName={opponent?.name} />
-        </span>
-      </Link>
-
       {duelTo === undefined ? (
-        <span className="shrink-0 self-center px-3 text-right">{figures}</span>
-      ) : (
+        /* One destination, so one link across the whole row, figures and
+           all. */
         <Link
-          to={duelTo}
-          title={`Duell gegen ${opponent?.name ?? ''} ansehen`}
+          to={managerTo}
           className={cn(
-            'flex shrink-0 flex-col items-end justify-center px-3 py-2.5',
-            'border-l border-line/70 transition-colors hover:bg-surface-2',
+            'flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5',
+            'transition-colors hover:bg-surface-2',
           )}
         >
-          {figures}
-          <span className="sr-only">Duell ansehen</span>
+          {identity}
+          <span className="shrink-0 text-right">{figures}</span>
         </Link>
+      ) : (
+        <>
+          <Link
+            to={managerTo}
+            className={cn(
+              'flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5',
+              'transition-colors hover:bg-surface-2',
+            )}
+          >
+            {identity}
+          </Link>
+          <Link
+            to={duelTo}
+            title={`Duell gegen ${opponent?.name ?? ''} ansehen`}
+            className={cn(
+              'flex shrink-0 flex-col items-end justify-center px-3 py-2.5',
+              'border-l border-line/70 transition-colors hover:bg-surface-2',
+            )}
+          >
+            {figures}
+            <span className="sr-only">Duell ansehen</span>
+          </Link>
+        </>
       )}
     </li>
   )

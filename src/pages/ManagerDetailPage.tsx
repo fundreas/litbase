@@ -25,16 +25,13 @@ import {
   useManagerSquadMembers,
 } from '@/api/hooks/useManagerRoster'
 import { useManagerStatistics } from '@/api/hooks/useManagerStatistics'
-import { duelResultOf, useRanking } from '@/api/hooks/useRanking'
+import { useRanking } from '@/api/hooks/useRanking'
 import { useRosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import { duelSideOf, matchdayState } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import { ActivityFeed } from '@/components/events/ActivityFeed'
 import { ManagerDetailsTab } from '@/components/manager/ManagerDetailsTab'
-import {
-  ManagerHeader,
-  type ManagerDuel,
-} from '@/components/manager/ManagerHeader'
+import { ManagerHeader } from '@/components/manager/ManagerHeader'
 import { ManagerLineupTab } from '@/components/manager/ManagerLineupTab'
 import { ManagerPerformanceTab } from '@/components/manager/ManagerPerformanceTab'
 import { ManagerSquadTab } from '@/components/manager/ManagerSquadTab'
@@ -48,6 +45,7 @@ import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
 import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
+import { managerDuelOn } from '@/lib/managerMatchday'
 import { usePreferences } from '@/preferences/usePreferences'
 
 /**
@@ -64,8 +62,10 @@ import { usePreferences } from '@/preferences/usePreferences'
  * arrangement the squad, player, duel, match and club pages all use, and for
  * the same reasons: every view is linkable and survives a refresh.
  *
- * **Reached by tapping a manager**, anywhere one is named: a row of either
- * standings, either side of a duel's scoreline, the roster labels on a duel's
+ * **Reached by tapping a manager**, anywhere one is named: a row of the
+ * season standings, the summary of a [manager's matchday](./ManagerMatchdayPage.tsx)
+ * (which is where a row of the *matchday* ranking goes now), either side of a
+ * duel's scoreline, the roster labels on a duel's
  * pitch and ranking, the owner of a player, and the manager who joined, left or
  * dealt in the [event feed](../components/events/ActivityFeed.tsx). There is no
  * drawer entry — a manager is a detail page, like a player or a club, and its
@@ -87,7 +87,7 @@ import { usePreferences } from '@/preferences/usePreferences'
  *    entry the [Rangliste](./RankingPage.tsx), the events page and the drawer
  *    read) and the season's fixture list, an hour-long entry most pages have
  *    already filled. Plus the selected matchday's standings, which the
- *    [duels](./DuelsPage.tsx) page fills for the same `?day=`.
+ *    [Matchcenter](./MatchcenterPage.tsx) fills for the same `?day=`.
  *  - **Aufstellung — a [manager roster](../api/hooks/useManagerRoster.ts)**:
  *    the matchday snapshot, and the per-player points fan-out under the rules
  *    that hook documents. While a matchday runs it costs **one request a tick**,
@@ -97,7 +97,7 @@ import { usePreferences } from '@/preferences/usePreferences'
  *  - **Duelle — one request per matchday the manager has played**, because no
  *    endpoint answers for a season of them; see
  *    [`useManagerSeasonDuels`](../api/hooks/useManagerDuels.ts). Every one is a
- *    cache entry the duels page shares for that `?day=`, and the matchdays it
+ *    cache entry the Matchcenter shares for that `?day=`, and the matchdays it
  *    asks about come from the same performance history the Details tab reads.
  *    **In a league without duels the same tab is *Leistung*** and costs
  *    nothing beyond that history: a matchday with no opponent is a number the
@@ -273,31 +273,13 @@ export function ManagerDetailPage() {
    * league leaves one manager out, and a strip about a duel that does not exist
    * would be a row saying nothing.
    */
-  const duel = ((): ManagerDuel | undefined => {
-    if (!isDuelMode || onTheDay === undefined || selectedDay === undefined) {
-      return undefined
-    }
-    const opponent =
-      onTheDay.duelOpponentId === undefined
-        ? undefined
-        : standingsById.get(onTheDay.duelOpponentId)
-    if (opponent === undefined) return undefined
-
-    return {
-      day: selectedDay,
-      opponent,
-      ownPoints: onTheDay.matchdayPoints,
-      opponentPoints: opponent.matchdayPoints,
-      // *Gewonnen* is past tense: a duel level at 0 in the third minute would
-      // read as *Remis*, which is the one thing it is not. Same gate as the
-      // matchday standings apply to their own outcome line.
-      result:
-        state === 'finished'
-          ? duelResultOf(onTheDay, standingsById)
-          : undefined,
-      isLive: state === 'live',
-    }
-  })()
+  const duel = managerDuelOn({
+    manager: onTheDay,
+    standingsById,
+    day: selectedDay,
+    state,
+    isDuelMode,
+  })
 
   const day = `?day=${String(selectedDay ?? '')}`
   /*

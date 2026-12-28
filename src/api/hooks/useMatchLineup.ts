@@ -135,7 +135,7 @@ export function useMatchLineup(
    * **current** eleven, which `/ranking?dayNumber=` serves for the whole league
    * in one request — see
    * [leagues.md](../../../docs/api/leagues.md#and-for-an-unplayed-matchday-lp-is-the-lineup-as-it-stands-now).
-   * The same cache entry the duels page and the Vorglühen read.
+   * The same cache entry the Matchcenter and the Vorglühen read.
    *
    * "Kicked off" is the **matchday's**, not this match's: once the first match
    * of the day has started the lineups are locked and the snapshot has them.

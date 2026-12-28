@@ -20,7 +20,7 @@ import { EmptyState } from '@/components/ui/States'
 import { cn } from '@/lib/cn'
 import { buildDuelLog } from '@/lib/duelLive/log'
 import { sinceLastVisit } from '@/lib/duelLive/sinceLastVisit'
-import type { LiveRow, LiveSide } from '@/lib/duelLive/types'
+import type { DuelLog, LiveRow, LiveSide } from '@/lib/duelLive/types'
 import { isNotablePoints, NOTABLE_EVENT_POINTS } from '@/lib/eventFilter'
 
 /** The viewer's side wears the accent, as on the pitch. */
@@ -39,8 +39,12 @@ const SIDE_TONES: [SideTone, SideTone] = [
  * Tones for two sides: the viewer's in the accent, the other muted; with no
  * viewer, muted and gold — two sides drawn in one colour could not be told
  * apart in a log that no longer splits them left and right.
+ *
+ * A single side has nothing to be told apart from: the accent if it is the
+ * viewer's own eleven, muted if it is somebody else's.
  */
-function tonesFor(viewerSide: number | undefined): [SideTone, SideTone] {
+function tonesFor(viewerSide: number | undefined, count: number): SideTone[] {
+  if (count === 1) return [viewerSide === 0 ? VIEWER_TONE : SIDE_TONES[0]]
   if (viewerSide === 0) return [VIEWER_TONE, SIDE_TONES[0]]
   if (viewerSide === 1) return [SIDE_TONES[0], VIEWER_TONE]
   return SIDE_TONES
@@ -51,6 +55,15 @@ function tonesFor(viewerSide: number | undefined): [SideTone, SideTone] {
  * clubs: a tug-of-war bar of the two totals, a line under each side's half of
  * it, a sparkline of the gap, and every action newest first with the score
  * after it.
+ *
+ * **Or of one** — a single manager's eleven, on the
+ * [manager matchday page](../manager/ManagerLiveTab.tsx). The rows need no
+ * change for that: the [log](../../lib/duelLive/log.ts) is written over an
+ * array of sides, and with one of them nobody can take the lead, so no
+ * lead-change row is ever produced. What does not survive is the header — a
+ * tug of war and the sparkline of a *gap* are both differences between two
+ * sides and mean nothing with one — so a single side gets its status line
+ * alone above the events.
  *
  * Everything with arithmetic in it — the order, the score after each row, each
  * player's own total, the lead changes, the double-edged rows, the whistle
@@ -71,20 +84,20 @@ export function LiveLog({
   onOpen,
   idle,
 }: {
-  /** The two sides, totals and players, in side order. */
+  /** The sides — two, or one — totals and players, in side order. */
   sides: readonly LiveSide[]
   live: LiveEvents
   /** Side names in side order — "du" for the viewer. */
-  names: [string, string]
+  names: readonly string[]
   /** For the sparkline's labels: the names without the "du". */
-  fullNames: [string, string]
+  fullNames: readonly string[]
   viewerSide: number | undefined
   /** Keys the "seit du weg warst" marker; one per log. */
   storageKey: string
   /** `BVB–FCB` for a match id, for the whistle rows. */
   matchLabel: (matchId: string) => string | undefined
-  /** A line under each side's half of the bar. */
-  statusLines?: [ReactNode, ReactNode]
+  /** A line under each side's half of the bar; one line for a single side. */
+  statusLines?: readonly ReactNode[]
   onOpen: (playerId: string) => void
   /** What to say before anything has kicked off. */
   idle: { title: string; description: string }
@@ -92,7 +105,8 @@ export function LiveLog({
   /** **On by default**, exactly as the breakdown's filter is. */
   const [onlyNotable, setOnlyNotable] = useState(true)
 
-  const tones = tonesFor(viewerSide)
+  const isSingle = sides.length === 1
+  const tones = tonesFor(viewerSide, sides.length)
 
   /*
    * Rebuilt every render, deliberately: the events map is new each time (it
@@ -119,7 +133,7 @@ export function LiveLog({
   const since = live.isPending ? undefined : sinceLastVisit(log, lastSeen)
 
   const context: LiveRowContext = {
-    names,
+    names: [...names],
     tones,
     viewerSide,
     onOpen,
@@ -184,30 +198,24 @@ export function LiveLog({
 
   return (
     <div className="flex flex-col gap-3">
-      <TugOfWar totals={sides.map((side) => side.total)} tones={tones} />
-
-      {statusLines !== undefined && (
-        <div className="flex items-start justify-between gap-3 text-[0.6875rem] text-muted">
-          {statusLines.map((line, side) => (
-            <div
-              key={side}
-              className={cn(
-                'nums flex min-w-0 items-center gap-1',
-                side === 1 && 'flex-row-reverse text-right',
-              )}
-            >
-              {line}
-            </div>
-          ))}
-        </div>
+      {isSingle ? (
+        /* One side: no bar to split and no gap to chart — just what the
+           caller has to say about the eleven, when it has anything. */
+        statusLines?.[0] !== undefined && (
+          <div className="nums flex min-w-0 items-center gap-1 text-[0.6875rem] text-muted">
+            {statusLines[0]}
+          </div>
+        )
+      ) : (
+        <TwoSidedHeader
+          sides={sides}
+          log={log}
+          fullNames={fullNames}
+          tones={tones}
+          statusLines={statusLines}
+          labelBySeq={labelBySeq}
+        />
       )}
-
-      <LiveSparkline
-        series={log.series}
-        names={fullNames}
-        colors={[tones[0].fill, tones[1].fill]}
-        labelBySeq={labelBySeq}
-      />
 
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-semibold tracking-wider text-faint uppercase">
@@ -303,6 +311,61 @@ export function LiveLog({
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * **The header of a two-sided log**: the tug of war, a line under each side's
+ * half of it, and the sparkline of the gap — everything above the events that
+ * only means something when there are two sides to compare.
+ */
+function TwoSidedHeader({
+  sides,
+  log,
+  fullNames,
+  tones,
+  statusLines,
+  labelBySeq,
+}: {
+  sides: readonly LiveSide[]
+  log: DuelLog
+  fullNames: readonly string[]
+  tones: SideTone[]
+  statusLines: readonly ReactNode[] | undefined
+  labelBySeq: Map<number, string>
+}) {
+  const [first, second] = tones as [SideTone, SideTone]
+
+  return (
+    <>
+      <TugOfWar
+        totals={sides.map((side) => side.total)}
+        tones={[first, second]}
+      />
+
+      {statusLines !== undefined && (
+        <div className="flex items-start justify-between gap-3 text-[0.6875rem] text-muted">
+          {statusLines.map((line, side) => (
+            <div
+              key={side}
+              className={cn(
+                'nums flex min-w-0 items-center gap-1',
+                side === 1 && 'flex-row-reverse text-right',
+              )}
+            >
+              {line}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <LiveSparkline
+        series={log.series}
+        names={[fullNames[0] ?? '', fullNames[1] ?? '']}
+        colors={[first.fill, second.fill]}
+        labelBySeq={labelBySeq}
+      />
+    </>
   )
 }
 

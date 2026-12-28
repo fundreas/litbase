@@ -422,7 +422,7 @@ it, so the row leads with **the winning manager, wearing a crown**.
 
 It is free. The standings come from `/ranking?dayNumber=`, which is the **same
 cache entry** the sheet that row opens reads, and the same one the
-[duels page](duels.md) fills. So the row pays for a request the sheet would
+[Matchcenter](matchcenter.md) fills. So the row pays for a request the sheet would
 have made anyway, and opening the sheet afterwards costs nothing.
 
 The flag stays when nobody scored: a matchday every manager sat out sorts
@@ -441,17 +441,18 @@ behaviour now sits beside the sheet's title:
 
 | League | Head link | Goes to |
 | ------ | --------- | ------- |
-| Duels | **Duelle** › | `/duels?day=N` — the pairings for the matchday the sheet is about |
-| Any other | **Rangliste** › | `/ranking` — the season table, the only league-wide ranking a normal league has |
+| Duels | **Duelle** › | `/matchcenter?day=N` — the [Matchcenter](matchcenter.md), on the pairings for the matchday the sheet is about |
+| Any other | **Rangliste** › | `/ranking` — the season table. The Matchcenter there would be this sheet's own ranking again, one page further away |
 
 Following it closes the sheet: it is a view of the page being opened, and left
 stacked it would put an overlay over the answer.
 
 The rows are [`ManagerRankingTab`](../../src/components/ranking/ManagerRankingTab.tsx),
-the same ones the [duels page](duels.md)'s Rangliste draws — so in a duel
+the same ones the [Matchcenter](matchcenter.md)'s Rangliste draws — so in a duel
 league **each row also says how that manager's duel went**: won, drawn or lost,
 as an icon *and* the word, over the opponent's name, linking to the duel in
-detail. The outcome is resolved against the opponent named in `hhoui` on this
+detail. In every league a row's manager half opens that manager's
+[matchday](manager-matchday.md). The outcome is resolved against the opponent named in `hhoui` on this
 same response, and `hhoui` is per-`dayNumber` — so it is the pairing of the
 matchday the sheet is about, not of the current one.
 

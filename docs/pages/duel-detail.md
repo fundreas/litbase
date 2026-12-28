@@ -5,7 +5,7 @@ Routes `/leagues/:leagueId/duels/:duelId?day=N`, `…/:duelId/ranking`,
 `…/:duelId/h2h` and `…/:duelId/live` ·
 [`src/pages/DuelDetailPage.tsx`](../../src/pages/DuelDetailPage.tsx)
 
-One duel from the [Duels](duels.md) list, opened: both elevens, a combined
+One duel from the [Matchcenter](matchcenter.md)'s list, opened: both elevens, a combined
 player ranking, the two squads [compared](#vergleich), and — while the matches
 run — a [live log](#live) of what both elevens are doing to the score.
 
@@ -267,7 +267,7 @@ over. A zero is dropped rather than printed — `3 offen`, not
 `0 laufend · 3 offen` — and a manager with nobody playing and nobody to come
 reads **`Alle durch`** (2026-12-20). The count is
 [`countLineupProgress`](../../src/lib/lineupProgress.ts), the same function
-the [duel overview](duels.md)'s cards use.
+the [Matchcenter](matchcenter.md)'s cards use.
 
 **There is no back link.** It cost a row at the top of a page whose content
 wants to be a pitch, to duplicate what the browser's back gesture and the nav
@@ -324,7 +324,7 @@ the other face — in a row that scrolls sideways.
 The [match page](match-detail.md#the-switch-bar)'s twin, and deliberately the
 same control: same pill, same accent ring on the one you are on, same sideways
 scroll. A league reads its duels the way it reads a matchday — one after
-another — and that round trip through the [list](duels.md) is what both bars
+another — and that round trip through the [list](matchcenter.md) is what both bars
 remove.
 
 **Your own duel keeps the half-accent border** the list's card wears, so it can
@@ -393,6 +393,15 @@ the list page uses as a React key, so the URL needs no lookup table and a link
 resolves for anyone in the league. `?day=` rides along exactly as on the list;
 the pairing is read from the very same `useDuels` query the list ran, so
 arriving here costs nothing for the duel itself.
+
+**The URL stayed at `/duels` when the list moved.** The list of duels is the
+[Matchcenter](matchcenter.md) now, at `/matchcenter`, and the old list URLs
+redirect there — but these routes did not move with it: every link into a duel
+(the Matchcenter's cards and ranking, a manager's header and season of duels,
+the Vergleich's earlier meetings) and every shared duel link kept working
+untouched. The drawer keeps *Matchcenter* lit here through
+`alsoMatches: ['duels']`, and the *Duell nicht gefunden* state's way back goes
+to the Matchcenter at the same `?day=`.
 
 That id being derivable from two manager ids is what lets a second screen link
 straight in: a row of a manager's [season of duels](manager-detail.md#duelle)
@@ -826,7 +835,7 @@ too — the rules are the hook's, not this page's.
 
 | Query | Endpoint | Shared with |
 | ----- | -------- | ----------- |
-| `useDuels` | `/leagues/{id}/ranking?dayNumber=` | [Duels](duels.md) — already warm |
+| `useDuels` | `/leagues/{id}/ranking?dayNumber=` | [Matchcenter](matchcenter.md) — already warm |
 | `useMatchdaySquad` ×2 | `/leagues/{id}/users/{uid}/teamcenter?dayNumber=` | [Squad — live tab](squad.md#live-tab), [Manager](manager-detail.md) |
 | `useManagerSquad` ×2 | `/leagues/{id}/managers/{uid}/squad` | positions only — see [above](#positions-still-come-from-todays-squad); the [manager page](manager-detail.md#kader) renders the same entry |
 | `useMatchdayFixtures` | `/competitions/{id}/matchdays` | squad page, duel picker |
@@ -836,7 +845,7 @@ too — the rules are the hook's, not this page's.
 | `useRosterMarketValue` ×N | `/leagues/{id}/players/{pid}/marketvalue/365` | [Player — Marktwert](player-detail.md); see [below](#what-the-dated-values-cost) |
 | `useSeasonSchedule` | `/competitions/{id}/matchdays` | same cache entry as `useMatchdayFixtures` — the kick-off the values are dated to |
 | `useMatchdayMatches` | `/competitions/{id}/matchdays` | **Vergleich only** — the same cache entry again, for the clubs' names and crests |
-| `useDuelHistory` ×N | `/leagues/{id}/ranking?dayNumber=` | **Vergleich only** — one per past matchday, each the entry [Duels](duels.md) and a [manager's season](manager-detail.md#duelle) fill; see [What the cheap cards cost](#what-the-cheap-cards-cost) |
+| `useDuelHistory` ×N | `/leagues/{id}/ranking?dayNumber=` | **Vergleich only** — one per past matchday, each the entry [Matchcenter](matchcenter.md) and a [manager's season](manager-detail.md#duelle) fill; see [What the cheap cards cost](#what-the-cheap-cards-cost) |
 
 `useManagerSquad` is how the app reads another manager's lineup today. It is
 **not** the only way, though this file said so until 2026-09-04:
@@ -1210,7 +1219,7 @@ fanned out, exactly as a manager's
 [season of duels](manager-detail.md#duelle) does it. Crucially it is the **same
 cache entry**, through the shared `rankingDayQueryOptions`: a reader who has
 been through a manager's *Duelle* tab, or stepped across a few matchdays on the
-[duels page](duels.md), pays for the overlap once, and a matchday already seen
+[Matchcenter](matchcenter.md), pays for the overlap once, and a matchday already seen
 costs nothing at all. Only matchdays that have **started** and that lie
 **before** the one being read are asked for, and the fan-out is mounted on this
 tab alone — the pitch and the Rangliste never pay for it.
@@ -1297,8 +1306,11 @@ halved the room every row had, and a name beside *Torschuss aufs Tor
 on 2026-12-13, and the same day for the rows to keep their sides.
 
 The same log, over a match's two clubs, is the
-[match detail's Live tab](match-detail.md#live--the-kickbase-log). Both are
-[`LiveLog`](../../src/components/live/LiveLog.tsx).
+[match detail's Live tab](match-detail.md#live--the-kickbase-log), and over
+**one** manager's eleven the
+[manager matchday's](manager-matchday.md#live) — which keeps the rows and drops
+the tug of war and the gap sparkline, both of which need a second side. All
+three are [`LiveLog`](../../src/components/live/LiveLog.tsx).
 
 It exists because the pitch answers *where do we stand* and nothing answered
 *what just happened*: a total moving by 18 with no word about why is the most

@@ -407,5 +407,5 @@ pre-season deals.
 ## Swiping between matchdays
 
 The cards below the picker turn with a swipe, exactly as on
-[Spieltag](matchday.md) and [Duelle](duels.md): see
+[Spieltag](matchday.md) and [Matchcenter](matchcenter.md): see
 [Dritte Halbzeit](dritte-halbzeit.md#swiping-between-matchdays).

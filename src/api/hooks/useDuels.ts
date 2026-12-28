@@ -46,7 +46,7 @@ function tablePosition(side: DuelSide): number {
  * and one whose opponent is missing from the payload (or absent altogether)
  * ends up in `byes` rather than in a half-empty duel or silently dropped.
  */
-function mapDuels(data: RankingResponse, day: number): MatchdayDuels {
+export function mapDuels(data: RankingResponse, day: number): MatchdayDuels {
   const users = data.us ?? []
   const isDuelMode = users.some((user) => user.hhpl !== undefined)
   const byId = new Map(users.map((user) => [user.i, user]))
@@ -97,8 +97,14 @@ function mapDuels(data: RankingResponse, day: number): MatchdayDuels {
  * sort. It reads `0` for a matchday nobody has scored in yet, which is why the
  * [tab that renders this](../../components/ranking/ManagerRankingTab.tsx) falls
  * back to the row's index.
+ *
+ * Exported for its [test](./useDuels.test.ts), which holds it to a captured
+ * payload from a league **without** duels — the Matchcenter's only view there.
  */
-function mapStandings(data: RankingResponse, day: number): MatchdayStandings {
+export function mapStandings(
+  data: RankingResponse,
+  day: number,
+): MatchdayStandings {
   const users = data.us ?? []
   const managers = users.map(toRankedManager)
 
@@ -123,7 +129,7 @@ function mapStandings(data: RankingResponse, day: number): MatchdayStandings {
  * Every other candidate path (`/duels`, `/ranking/{day}`, `/matchdays/{day}`,
  * `/battles`, `/h2h`) answers 404.
  *
- * The [duels page](../../pages/DuelsPage.tsx) wants that payload as pairings on
+ * The [Matchcenter](../../pages/MatchcenterPage.tsx) wants that payload as pairings on
  * one tab and as a matchday ranking on the other, so the **response** is what
  * sits in the cache and each hook maps it in `select` — the same arrangement
  * `useSeasonSchedule` and `useCurrentMatchday` use, and the reason switching
@@ -153,7 +159,7 @@ function useRankingDayQuery<T>(
  * same entry without being one query: the manager page's
  * [Duelle tab](./useManagerDuels.ts) fans this out over a whole season through
  * `useQueries`. Written twice, the two copies would be one `staleTime` edit
- * away from a season of rows that poll while the duels page's do not — and
+ * away from a season of rows that poll while the Matchcenter's do not — and
  * worse, one `queryKey` typo away from fetching every matchday *twice*, once
  * per spelling.
  *
@@ -183,7 +189,7 @@ export function rankingDayQueryOptions(
  * See {@link useRankingDayQuery} for where the data comes from. The selector is
  * memoised on the matchday rather than written inline: React Query memoises
  * `select` on the function's identity, and a fresh arrow each render would
- * re-map and hand back new objects every time — which the duels page holds
+ * re-map and hand back new objects every time — which the Matchcenter holds
  * across renders and fans out over.
  */
 export function useDuels(
@@ -201,7 +207,7 @@ export function useDuels(
 /**
  * The same matchday as a **ranking of managers** — see {@link mapStandings}.
  *
- * Reads the entry `useDuels` filled, so the duels page's Rangliste costs
+ * Reads the entry `useDuels` filled, so the Matchcenter's Rangliste costs
  * nothing beyond the request its Duelle tab already made.
  */
 export function useMatchdayStandings(

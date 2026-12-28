@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router'
 
-import { useRanking } from '@/api/hooks/useRanking'
 import { useAuth } from '@/auth/useAuth'
 import { isNavItemActive, NAV_ITEMS } from '@/components/layout/navigation'
 import { Avatar } from '@/components/ui/Avatar'
@@ -172,12 +171,6 @@ export function NavMoreMenu({
   // floating one is only hidden — so the sheet cannot carry a fixed id.
   const sheetId = useId()
 
-  // Same query the drawer runs, from the same cache — the drawer is mounted on
-  // every league page, so this costs no request. See `NavContent`.
-  const { data: ranking } = useRanking(leagueId)
-  const items = NAV_ITEMS.filter(
-    (item) => item.requiresDuelMode !== true || ranking?.isDuelMode === true,
-  )
   /** The reader's own manager page — the sheet's first row, when signed in. */
   const ownPage =
     user === null ? undefined : `/leagues/${leagueId}/managers/${user.id}`
@@ -384,7 +377,7 @@ export function NavMoreMenu({
             </>
           )}
 
-          {items.map((item) => {
+          {NAV_ITEMS.map((item) => {
             const { to, label, icon: Icon } = item
             const path = `/leagues/${leagueId}/${to}`
             const isActive = isNavItemActive(item, pathname, leagueId)

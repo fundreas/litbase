@@ -74,7 +74,7 @@ function addDay(data: RankingResponse, into: Map<string, number>): void {
  * competition's finished matchdays and every league member is read out of each
  * response at once.
  *
- * They are the **same cache entries** the duels page, the matchday page and
+ * They are the **same cache entries** the Matchcenter, the matchday page and
  * every manager's Duelle tab fill, through `rankingDayQueryOptions`. So the
  * bill is shared both ways: a season already walked on another screen makes
  * this table instant, and this table leaves those screens loaded.

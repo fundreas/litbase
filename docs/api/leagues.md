@@ -380,7 +380,7 @@ being played now" has to come from the competition, not from here.**
 | `adm` | boolean | Is a league admin |
 | `pa` | boolean | **✗** `true` for every member observed |
 | `iapl`, `hll` | boolean | **✗** |
-| `swc` | number | **Season wins — how often the manager has won this league.** Pointed out by Andreas from the app (2026-09-08). **Omitted at zero**: absent from the spec's example and from every manager of two first-season leagues, so it has not been observed live; read it as `swc ?? 0`. The source of the gold stars on manager avatars — [Ranking](../pages/ranking.md#title-stars), [Duels](../pages/duels.md#title-stars) |
+| `swc` | number | **Season wins — how often the manager has won this league.** Pointed out by Andreas from the app (2026-09-08). **Omitted at zero**: absent from the spec's example and from every manager of two first-season leagues, so it has not been observed live; read it as `swc ?? 0`. The source of the gold stars on manager avatars — [Ranking](../pages/ranking.md#title-stars), [Matchcenter](../pages/matchcenter.md#title-stars) |
 | `lipc` | number | **✗** |
 | `shp` | number | **✗** |
 
@@ -439,7 +439,7 @@ the current matchday even though the *lineup* does not.
 > pairings are read from, and neither league this token reaches plays duels —
 > the same limitation [Dritte Halbzeit](../pages/dritte-halbzeit.md#duel-leagues)
 > records. `?dayNumber=` plainly scopes the rest of the payload to a future
-> matchday, and the [Duels](../pages/duels.md) page already shows upcoming
+> matchday, and the [Matchcenter](../pages/matchcenter.md) page already shows upcoming
 > duels from this endpoint, so a pairing is expected to be there; it has not
 > been seen. Every duel page of the Vorglühen therefore drops out on a missing
 > pairing rather than assuming one.
@@ -454,15 +454,27 @@ league carries no `hhpl` at all.
 | `hhpl` | number | Head-to-head placement — the duel table position. **Its presence is the mode flag** |
 | `hhsp` | number | Head-to-head **season** points — the running duel total. Present as `0` in leagues without duels |
 | `hhmp` | number | Head-to-head **matchday** points — the duel result. Confirmed against live data: across all five duels of a played matchday, the manager with the higher `mdp` carried `3` and the other `0`. **A draw is presumably `1`** (**?**); none has been observed. Absent for a matchday not yet played |
-| `hhoui` | string | **Opponent's user id for the duel on this response's matchday.** The pairing changes with `?dayNumber=`, which is what makes the [Duels](../pages/duels.md) page possible. Verified mutual: every `hhoui` points back at the manager naming it, and ten managers resolve to exactly five duels with none left over |
+| `hhoui` | string | **Opponent's user id for the duel on this response's matchday.** The pairing changes with `?dayNumber=`, which is what makes the [Matchcenter](../pages/matchcenter.md) page possible. Verified mutual: every `hhoui` points back at the manager naming it, and ten managers resolve to exactly five duels with none left over |
 
 ### Used by
 
 [`useRanking`](../../src/api/hooks/useRanking.ts) → [Ranking](../pages/ranking.md),
-and — with `dayNumber`, one cached response read two ways —
+and the league's mode (`isDuelMode`) for the [Matchcenter](../pages/matchcenter.md)
+and the [manager matchday](../pages/manager-matchday.md). With `dayNumber`, one
+cached response read two ways —
 [`useDuels`](../../src/api/hooks/useDuels.ts) for the pairings plus
 `useMatchdayStandings` for that matchday's manager ranking, both →
-[Duels](../pages/duels.md).
+[Matchcenter](../pages/matchcenter.md); the second also heads the
+[manager matchday](../pages/manager-matchday.md).
+
+**Leagues without duels answer the same way, minus the duel fields.** The
+matchday-scoped `mdp` / `mdpl` the Matchcenter's ranking is built on were
+probed in exactly such a league (the five-manager one above, 2026-12-03), and
+the capture in `test-data/time-machine/matchday-12.json` is from it too —
+[`useDuels.test.ts`](../../src/api/hooks/useDuels.test.ts) holds the mapping to
+it. **Not observed there: `mdp` moving during a running matchday.** That was
+seen in a duel league; that a normal league's ranking is live in the same way
+is inferred, not captured.
 
 [`useDritteHalbzeitData`](../../src/api/hooks/useDritteHalbzeit.ts) reads the
 same cache entries for `N` and `N-1` — and, in a duel league, one per earlier

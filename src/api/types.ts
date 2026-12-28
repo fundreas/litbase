@@ -515,7 +515,7 @@ export interface RankingUser {
    * Opponent user id for the duel on **this response's matchday**.
    *
    * The pairing is per matchday and changes with `?dayNumber=`, which is what
-   * makes the [Duels](../../docs/pages/duels.md) page possible. Verified
+   * makes the [Matchcenter](../../docs/pages/matchcenter.md) page possible. Verified
    * mutual: every `hhoui` points back at the manager naming it, and ten
    * managers resolve to exactly five duels with none left over.
    */

@@ -38,7 +38,7 @@ you had picked.
 ## The matchday lives in the URL
 
 `?day=` in the query string, not in component state, exactly as on
-[Duels](duels.md): a weekend can be linked to, shared with the league, and
+[Matchcenter](matchcenter.md): a weekend can be linked to, shared with the league, and
 survives a refresh. The control is the shared
 [`MatchdayPicker`](../../src/components/MatchdayPicker.tsx) — a step either
 side, a drawer of all 34 behind the label — and **both views carry it**, on the

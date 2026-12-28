@@ -255,7 +255,7 @@ export function useVorgluehenData({
    * The streak and form pages used to replay old scores against *this* week's
    * pairing, which produced runs that never happened. The real pairing of a
    * past matchday is on that matchday's standings, one request each — the same
-   * cache entries the report and the duels page fill — so it is fetched for a
+   * cache entries the report and the Matchcenter fill — so it is fetched for a
    * window of {@link DUEL_HISTORY_WINDOW} and no further, and not at all in a
    * classic league.
    */

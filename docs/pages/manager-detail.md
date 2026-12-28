@@ -13,7 +13,7 @@ matchday is one of, then the season's events):
 | `…/details` | Details | the manager's performance history — one request |
 | `…/squad` | Kader | one request, shared with the Aufstellung's squad lookup, plus a per-player detail fan-out for the lineup probability |
 | `/leagues/:leagueId/managers/:managerId` | Aufstellung, `?day=N` | the matchday snapshot + the per-player points fan-out, plus a per-player market-value fan-out while the pitch's chip is set to *Marktwert* |
-| `…/performance` | Duelle, in a duel league | the performance history (shared with Details) + one request per matchday played, each shared with the [Duels](duels.md) page |
+| `…/performance` | Duelle, in a duel league | the performance history (shared with Details) + one request per matchday played, each shared with the [Matchcenter](matchcenter.md) |
 | `…/performance` | Leistung, everywhere else | the performance history alone — nothing further to fetch |
 | `…/statistics` | Statistik | the performance history + one request per matchday played and one for the current one, all shared with the Duelle tab |
 | `…/events` | Verlauf | the league's event feed, paged |
@@ -30,7 +30,7 @@ The page itself is **three requests**, all of them shared: the season standings
 (the same entry the [Rangliste](ranking.md), the [event feed](events.md) and the
 nav drawer read), the season's fixture list (an hour-long cache most pages have
 filled), and the selected matchday's standings (the entry the
-[Duels](duels.md) page fills for the same `?day=`). The Verlauf adds only the
+[Matchcenter](matchcenter.md) fills for the same `?day=`). The Verlauf adds only the
 feed most readers already have; the other three each fetch, as the table says.
 
 Six routes, one component, the tab read out of the segment — the arrangement
@@ -74,15 +74,26 @@ Every place the app names a manager is now a way in:
 | Where | What is the link |
 | ----- | ---------------- |
 | [Rangliste](ranking.md) | the whole row |
-| [Matchday standings](duels.md#rangliste) — also the sheet on a settled matchday in the [feed](events.md) | the **left half** of the row (placement, face, name); the figures on the right still open the duel |
+| [Manager matchday](manager-matchday.md) | the summary card at the top, `?day=` and all |
 | [Duel detail](duel-detail.md) | each half of the scoreline, and the manager chip in each corner of the pitch |
 | [Duel detail — Rangliste](duel-detail.md#rangliste) | the heading above each manager's list |
 | [Player detail](player-detail.md#ownership) | the Manager card's left half |
 | [Event feed](events.md) | the name on a *joined* / *left* row |
 
 **The `?day=` rides along** wherever the source screen is about a matchday, so
-tapping a manager out of matchday 2's standings opens matchday 2's eleven rather
+tapping a manager out of matchday 2's duel opens matchday 2's eleven rather
 than the current one.
+
+**The matchday ranking no longer comes here directly.** A row of the
+[Matchcenter](matchcenter.md#rangliste)'s Rangliste — and of the sheet a settled
+matchday opens in the [feed](events.md), which draws the same rows — opens that
+manager's [matchday](manager-matchday.md) instead: one matchday, its pitch and
+its live log, which is the question a row of one matchday's ranking raises.
+This page is one tap further, from that page's summary. The two are kept apart
+on purpose: this one is the manager across the season, with a picker over
+every matchday; that one is a single matchday and has none. **The Aufstellung
+tab here is unchanged** — it is still the way to step through one manager's
+matchdays, upcoming ones included.
 
 ### What is deliberately *not* a link
 
@@ -94,7 +105,7 @@ breakdown), HTML has no nested links, and hijacking the portrait for the *owner*
 would take away the answer the pitch is read for. The badge keeps its tooltip;
 the manager is one hop away through the player.
 
-**A duel card** on the [Duels](duels.md) page keeps linking to the duel. Its
+**A duel card** on the [Matchcenter](matchcenter.md) keeps linking to the duel. Its
 subject is the pairing, not either manager, and the scoreline one tap in carries
 both manager links.
 
@@ -484,7 +495,7 @@ Both halves are shared cache entries, which is most of what makes it cheap:
 
 - the history is the **same entry the Details tab reads**, so opening the two
   tabs in either order costs one request between them;
-- each matchday is the **same entry the [Duels](duels.md) page fills** for that
+- each matchday is the **same entry the [Matchcenter](matchcenter.md) fills** for that
   `?day=`, through `rankingDayQueryOptions` — so a season walked here leaves
   every matchday loaded for the duels page, and the duel a row opens is already
   in hand when it gets there.
@@ -562,7 +573,7 @@ snapshot whose `tv` is the value in force at that matchday's kick-off — see
 [Leagues](../api/leagues.md#daynumbern-is-a-full-historical-snapshot--tv-included).
 [`useManagerStatistics`](../../src/api/hooks/useManagerStatistics.ts) fans that
 out over the matchdays the manager has played, the same cache entries the
-[Duelle](#duelle) tab and the [Duels](duels.md) page fill.
+[Duelle](#duelle) tab and the [Matchcenter](matchcenter.md) fill.
 
 The **current matchday** is asked for too. Until it kicks off its `tv` is
 today's value, so the last point reads *Heute* — and can differ from the

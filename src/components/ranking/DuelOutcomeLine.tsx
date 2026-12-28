@@ -12,7 +12,7 @@ import { cn } from '@/lib/cn'
  * Shared by the [season standings](../../pages/RankingPage.tsx) and the duels
  * page's [matchday standings](./ManagerRankingTab.tsx), which show the same
  * sentence about two different matchdays — the season table's is the current
- * duel, the duels page's is the duel of whichever matchday is selected. The
+ * duel, the Matchcenter's is the duel of whichever matchday is selected. The
  * mark and the colour come from [`DUEL_RESULT`](./duelResult.ts), which a
  * manager's [season of duels](../manager/ManagerPerformanceTab.tsx) draws from
  * too.
