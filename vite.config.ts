@@ -1,8 +1,45 @@
+import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
+
+// The build stamp the settings page shows at its foot: version, commit and
+// build time, baked in as the `__BUILD_*__` constants declared in
+// `src/build-info.d.ts`. Git is asked first; a build without a checkout (the
+// Docker image) falls back to the CI's commit variable, then to a dash.
+function buildInfo() {
+  const pkg = JSON.parse(
+    readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
+  ) as { version: string }
+
+  let commit = process.env.GITHUB_SHA?.slice(0, 7) ?? '–'
+  try {
+    commit = execSync('git rev-parse --short HEAD', {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .toString()
+      .trim()
+  } catch {
+    // No git here — keep the fallback.
+  }
+
+  // dd.mm.yyyy HH:mm, in German time whatever the build machine's zone is.
+  const time = new Intl.DateTimeFormat('de-DE', {
+    timeZone: 'Europe/Berlin',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+    .format(new Date())
+    .replace(',', '')
+
+  return { version: pkg.version, commit, time }
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -14,6 +51,7 @@ export default defineConfig(({ mode }) => {
   // proxy of our own. This dev-server proxy is the alternative when none is
   // at hand: set VITE_USE_DEV_PROXY=true and VITE_API_BASE_URL=/kb-api.
   const useDevProxy = env.VITE_USE_DEV_PROXY === 'true'
+  const build = buildInfo()
 
   // `npm run dev:live` is nothing more than `--mode live`, which the app reads
   // back as `import.meta.env.MODE` to switch the matchday simulation on — see
@@ -25,6 +63,11 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    define: {
+      __BUILD_VERSION__: JSON.stringify(build.version),
+      __BUILD_COMMIT__: JSON.stringify(build.commit),
+      __BUILD_TIME__: JSON.stringify(build.time),
+    },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

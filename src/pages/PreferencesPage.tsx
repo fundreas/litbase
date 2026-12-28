@@ -185,6 +185,10 @@ export function PreferencesPage() {
         Einstellungen liegen nur in diesem Browser. Ein anderes Gerät startet
         mit den Standardwerten.
       </p>
+
+      <p className="px-1 text-center text-[11px] text-faint tabular-nums">
+        v{__BUILD_VERSION__} · {__BUILD_COMMIT__} · {__BUILD_TIME__}
+      </p>
     </div>
   )
 }
