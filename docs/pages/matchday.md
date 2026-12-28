@@ -60,12 +60,16 @@ scored on, so a figure on a manager's page opens the nine fixtures behind it.
 
 ```
 ┌────────────────────────────────────────────┐
-│ ⏱ Anpfiff in      3 Tage 04 Std. 12 Min. 07 Sek. │
+│ ⏱ ANPFIFF IN          Fr., 8. Jan. · 20:30 │
+│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ │
+│ │   3    │ │   04   │ │   12   │ │   07   │ │
+│ │  TAGE  │ │  STD.  │ │  MIN.  │ │  SEK.  │ │
+│ └────────┘ └────────┘ └────────┘ └────────┘ │
 └────────────────────────────────────────────┘
 ```
 
-On the *Spiele* view, a matchday that has **not begun** carries a small banner
-above its fixtures: the days, hours, minutes and seconds left until its first
+On the *Spiele* view, a matchday that has **not begun** carries a banner above
+its fixtures: the days, hours, minutes and seconds left until its first
 kick-off — `start` on the matchday's entry in the season schedule, which is the
 earliest kick-off of its fixtures.
 
@@ -74,9 +78,14 @@ earliest kick-off of its fixtures.
   matchdays at all.
 - **Inside the pane**, so it turns with the fixtures on a swipe, and a
   neighbouring matchday dragged in shows its own.
-- **Days appear only when there are any** (`1 Tag`, `3 Tage`); hours, minutes
-  and seconds are always there, padded to two digits so the banner keeps its
-  width from one second to the next.
+- **A clock, not a sentence.** One tile per unit, the figure large and the unit
+  small under it, on a card tinted with the accent. The heading line names what
+  is counted to and when it is (`kickoff(start)`).
+- **The seconds are the live part**: accent-coloured, and the figure pops on
+  every tick (`animate-pop-in`, off under `prefers-reduced-motion`).
+- **The days tile appears only when there are days** (`1 Tag`, `3 Tage`), and
+  the grid goes from four columns to three. Hours, minutes and seconds are
+  padded to two digits so no tile changes width.
 - **It removes itself at zero.** [`MatchdayCountdown`](../../src/components/matchday/MatchdayCountdown.tsx)
   renders nothing once the moment has passed, without waiting for the
   schedule's next poll; the rows under it turn live on their own.

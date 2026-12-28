@@ -1,13 +1,20 @@
 import { Timer } from 'lucide-react'
 
-import { Card } from '@/components/ui/Card'
+import { cn } from '@/lib/cn'
 import { countdownParts } from '@/lib/countdown'
+import { kickoff } from '@/lib/format'
 import { useTick } from '@/lib/useTick'
 
 /**
  * **How long until the matchday starts** — days, hours, minutes and seconds
- * to its first kick-off, as a small banner above the fixtures of a matchday
- * that has not begun.
+ * to its first kick-off, as a banner above the fixtures of a matchday that
+ * has not begun.
+ *
+ * Built as a **clock**, not a sentence: one tile per unit, the figure large
+ * and the unit small under it, so the thing that moves is the thing the eye
+ * lands on. The seconds carry the accent and pop on every tick — the one
+ * element on the fixtures view that is visibly alive before a ball is kicked.
+ * The line above names what is being counted to and when it is.
  *
  * `start` is the matchday's earliest kick-off, straight from the
  * [season schedule](../../api/hooks/useMatchday.ts). The clock is
@@ -24,47 +31,80 @@ export function MatchdayCountdown({ start }: { start: string }) {
   const parts = countdownParts(Date.parse(start) - now)
   if (parts === null) return null
 
+  const hasDays = parts.days > 0
+
   return (
-    <Card
+    <div
       role="timer"
       aria-label="Zeit bis zum Anpfiff des Spieltags"
-      className="flex items-center justify-between gap-3 px-3 py-2.5"
+      className="relative overflow-hidden rounded-card border border-accent/25 bg-surface bg-linear-to-br from-accent/15 via-accent/5 to-transparent p-3"
     >
-      <span className="flex items-center gap-1.5 text-xs font-medium text-muted">
-        <Timer size={14} aria-hidden="true" />
-        Anpfiff in
-      </span>
-      <span className="nums flex items-baseline gap-2.5 text-sm">
-        {parts.days > 0 && (
-          <Unit value={parts.days} label={parts.days === 1 ? 'Tag' : 'Tage'} />
+      {/* A soft light in the corner the heading sits in — decoration only. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-10 -left-10 h-28 w-28 rounded-full bg-accent/20 blur-2xl"
+      />
+
+      <div className="relative flex items-center justify-between gap-3">
+        <span className="flex items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wider text-accent uppercase">
+          <Timer size={14} aria-hidden="true" />
+          Anpfiff in
+        </span>
+        <span className="nums truncate text-xs text-muted">
+          {kickoff(start)}
+        </span>
+      </div>
+
+      <div
+        className={cn(
+          'relative mt-2.5 grid gap-2',
+          hasDays ? 'grid-cols-4' : 'grid-cols-3',
         )}
-        <Unit value={parts.hours} label="Std." padded />
-        <Unit value={parts.minutes} label="Min." padded />
-        <Unit value={parts.seconds} label="Sek." padded />
-      </span>
-    </Card>
+      >
+        {hasDays && (
+          <Tile value={parts.days} label={parts.days === 1 ? 'Tag' : 'Tage'} />
+        )}
+        <Tile value={parts.hours} label="Std." padded />
+        <Tile value={parts.minutes} label="Min." padded />
+        <Tile value={parts.seconds} label="Sek." padded lively />
+      </div>
+    </div>
   )
 }
 
 /**
- * One figure and its unit. Hours, minutes and seconds are padded to two
- * digits so the banner keeps its width from one second to the next.
+ * One unit of the clock: the figure, and its name under it. Hours, minutes
+ * and seconds are padded to two digits so no tile changes width from one
+ * second to the next. `lively` is the seconds tile: accent-coloured, and its
+ * figure is re-keyed on every change so the pop animation plays per tick.
  */
-function Unit({
+function Tile({
   value,
   label,
   padded = false,
+  lively = false,
 }: {
   value: number
   label: string
   padded?: boolean
+  lively?: boolean
 }) {
   return (
-    <span className="whitespace-nowrap">
-      <span className="font-semibold text-ink">
+    <div className="flex flex-col items-center rounded-xl border border-line/70 bg-canvas/60 py-2">
+      <span
+        key={lively ? value : undefined}
+        className={cn(
+          'nums text-2xl leading-none font-bold tracking-tight',
+          lively
+            ? 'animate-pop-in text-accent motion-reduce:animate-none'
+            : 'text-ink',
+        )}
+      >
         {padded ? String(value).padStart(2, '0') : String(value)}
-      </span>{' '}
-      <span className="text-xs text-faint">{label}</span>
-    </span>
+      </span>
+      <span className="mt-1.5 text-[0.625rem] font-medium tracking-wider text-faint uppercase">
+        {label}
+      </span>
+    </div>
   )
 }
