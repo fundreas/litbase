@@ -11,6 +11,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { cn } from '@/lib/cn'
 import { money, moneyDelta } from '@/lib/format'
+import type { OptimizeMode } from '@/lib/optimizeScenario'
 
 const POSITION_ORDER: PositionKey[] = ['gk', 'def', 'mid', 'fwd']
 
@@ -54,6 +55,13 @@ const POSITION_ORDER: PositionKey[] = ['gk', 'def', 'mid', 'fwd']
  * pitch, however it came to be, so the row says what the list below it is
  * currently saying.
  *
+ * ## …or leave the money out of it
+ *
+ * **Nur beste Elf** asks for the strongest eleven the squad has, whatever the
+ * budget says. Nobody is sold in that mode, so the locks have nothing to
+ * protect and the list goes away with the question; what was locked is kept
+ * for the next run that does sell.
+ *
  * The draft is local and only leaves on *Optimieren*, so a dialog closed by
  * `Escape`, the overlay or *Abbrechen* changes nothing — the same contract
  * every other dialog in the app keeps.
@@ -64,6 +72,7 @@ export function OptimiseDialog({
   squad,
   fieldedIds,
   kept,
+  mode,
   onConfirm,
 }: {
   open: boolean
@@ -74,8 +83,10 @@ export function OptimiseDialog({
   fieldedIds: ReadonlySet<string>
   /** What was locked last time, so the question is not re-answered from scratch. */
   kept: ReadonlySet<string>
-  /** Run the optimiser with these players held back. */
-  onConfirm: (kept: ReadonlySet<string>) => void
+  /** Which question was asked last time. */
+  mode: OptimizeMode
+  /** Run the optimiser in this mode, with these players held back. */
+  onConfirm: (kept: ReadonlySet<string>, mode: OptimizeMode) => void
 }) {
   /* Seeded from the prop on every open rather than in an effect, the way
      [`SwapDialog`](./SwapDialog.tsx) scopes its own selection: a dialog that
@@ -83,14 +94,19 @@ export function OptimiseDialog({
   const [draft, setDraft] = useState<{
     isOpen: boolean
     kept: ReadonlySet<string>
-  }>({ isOpen: open, kept })
+    mode: OptimizeMode
+  }>({ isOpen: open, kept, mode })
 
-  if (draft.isOpen !== open) setDraft({ isOpen: open, kept })
+  if (draft.isOpen !== open) setDraft({ isOpen: open, kept, mode })
 
   const locked = draft.kept
   const setLocked = (next: ReadonlySet<string>) => {
-    setDraft({ isOpen: open, kept: next })
+    setDraft({ ...draft, kept: next })
   }
+  const setMode = (next: OptimizeMode) => {
+    setDraft({ ...draft, mode: next })
+  }
+  const isLineupOnly = draft.mode === 'lineup'
 
   const toggle = (playerId: string) => {
     const next = new Set(locked)
@@ -123,18 +139,41 @@ export function OptimiseDialog({
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Wen auf keinen Fall verkaufen?"
+      title={
+        isLineupOnly ? 'Beste Elf finden' : 'Wen auf keinen Fall verkaufen?'
+      }
       description={
-        squad.length === 0
-          ? 'In diesem Szenario gibt es nichts zu verkaufen.'
-          : 'Markierte Spieler bleiben im Kader. Alle anderen darf der Optimierer zu Geld machen — aufgestellt werden kann jeder.'
+        isLineupOnly
+          ? 'Die Elf mit den meisten erwarteten Punkten, egal wie das Budget steht. Niemand wird verkauft, bereits markierte Verkäufe werden aufgehoben.'
+          : squad.length === 0
+            ? 'In diesem Szenario gibt es nichts zu verkaufen.'
+            : 'Markierte Spieler bleiben im Kader. Alle anderen darf der Optimierer zu Geld machen — aufgestellt werden kann jeder.'
       }
       confirmLabel="Optimieren"
       onConfirm={() => {
-        onConfirm(locked)
+        onConfirm(locked, draft.mode)
       }}
     >
-      {squad.length > 0 && (
+      <div role="group" aria-label="Ziel" className="flex items-center gap-2">
+        <ShortcutChip
+          isActive={!isLineupOnly}
+          onClick={() => {
+            setMode('balance')
+          }}
+        >
+          Budget ausgleichen
+        </ShortcutChip>
+        <ShortcutChip
+          isActive={isLineupOnly}
+          onClick={() => {
+            setMode('lineup')
+          }}
+        >
+          Nur beste Elf
+        </ShortcutChip>
+      </div>
+
+      {!isLineupOnly && squad.length > 0 && (
         <>
           {/* The two shortcuts and what they have left on the table, on one
               line: the count is the only figure that says whether the answer
@@ -202,7 +241,7 @@ export function OptimiseDialog({
   )
 }
 
-/** One of the two quick answers — the chip shape, at the dialog's size. */
+/** One of a pair of quick choices — the chip shape, at the dialog's size. */
 function ShortcutChip({
   isActive,
   onClick,
