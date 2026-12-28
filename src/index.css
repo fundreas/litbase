@@ -19,6 +19,9 @@
   --color-positive: oklch(0.78 0.17 150);
   --color-negative: oklch(0.68 0.19 22);
   --color-warning: oklch(0.82 0.15 78);
+  /* Drop cues on the pitch. The turf is the same green in both themes, so
+     this is too: the light theme's accent would vanish into the grass. */
+  --color-drop: oklch(0.88 0.2 124);
   /* The league-title star. Warmer and more saturated than `warning`, so the
      two read as different things when both sit on one row. */
   --color-gold: oklch(0.84 0.17 88);

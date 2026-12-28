@@ -1,4 +1,14 @@
-import { AlertTriangle, Armchair, Info, Target, UserMinus } from 'lucide-react'
+import {
+  AlertTriangle,
+  Armchair,
+  ArrowDown,
+  ArrowLeftRight,
+  Info,
+  Target,
+  UserMinus,
+  UserPlus,
+  type LucideIcon,
+} from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -47,9 +57,12 @@ import { PlayerStatusBadge } from '@/components/squad/PlayerStatusBadge'
 import { startProbabilityMark } from '@/components/player/cornerMarks'
 import { StartProbabilityCorner } from '@/components/squad/StartProbabilityBadge'
 import {
+  bandDropProps,
+  BENCH_DROP_PROPS,
   LONG_PRESS_MS,
   useLineupDrag,
   type DragHandleProps,
+  type DropTarget,
   type LineupDrag,
 } from '@/components/squad/useLineupDrag'
 import type { LineupEditor } from '@/components/squad/useLineupEditor'
@@ -68,6 +81,7 @@ import {
   formationLabel,
   LINEUP_SIZE,
   missingAtPosition,
+  removalCandidates,
 } from '@/lib/lineup'
 import { useHashModal } from '@/lib/useHashModal'
 
@@ -98,6 +112,18 @@ const BENCH_LAND_MS = 700
  * {@link LONG_PRESS_MS}.
  */
 const PRESS_HINT_DELAY_MS = 120
+
+/**
+ * What a band says while somebody is being carried.
+ *
+ *  - `open` — he can be let go here.
+ *  - `active` — he is over it, or it is where an exchange will put him.
+ *  - `closed` — not his position; everything in it steps back.
+ */
+type BandCue = 'open' | 'active' | 'closed' | null
+
+/** The same for one fielded player, when somebody comes from the bench. */
+type PlayerCue = 'swappable' | 'swapping' | 'closed' | null
 
 /**
  * Interactive lineup, persisted to Kickbase.
@@ -191,6 +217,28 @@ export function LineupTab({
     }
   }, [])
 
+  /** The other direction: he has just been dropped onto the pitch. */
+  const [arrivedId, setArrivedId] = useState<string | null>(null)
+
+  const markLanded = useCallback(
+    (playerId: string) => {
+      setLandedId(playerId)
+      later(() => {
+        setLandedId((current) => (current === playerId ? null : current))
+      }, BENCH_LAND_MS)
+    },
+    [later],
+  )
+  const markArrived = useCallback(
+    (playerId: string) => {
+      setArrivedId(playerId)
+      later(() => {
+        setArrivedId((current) => (current === playerId ? null : current))
+      }, BENCH_LAND_MS)
+    },
+    [later],
+  )
+
   const { remove } = editor
   const bench = useCallback(
     (playerId: string) => {
@@ -201,37 +249,96 @@ export function LineupTab({
       later(
         () => {
           setLeavingId((current) => (current === playerId ? null : current))
-          setLandedId(playerId)
           remove(playerId)
-          later(() => {
-            setLandedId((current) => (current === playerId ? null : current))
-          }, BENCH_LAND_MS)
+          markLanded(playerId)
         },
         isReduced ? 0 : BENCH_DROP_MS,
       )
     },
-    [later, remove],
+    [later, markLanded, remove],
   )
 
   /**
-   * Dragging reorders a player *within his row*; holding takes him off it.
+   * Everybody who is not fielded — the bench strip, and who a drag can carry
+   * onto the pitch.
+   */
+  const { isFielded } = editor
+  const benched = squad.filter((player) => !isFielded(player.id))
+
+  /**
+   * Portrait on a phone, on its side from `lg` up — keeper at the left edge,
+   * the attack at the right, the way a formation is written down. The bands
+   * become columns and every card turns with them, and so does the direction
+   * a drag has to travel to trade places with a neighbour.
+   */
+  const orientation = usePitchOrientation()
+
+  /**
+   * Dragging moves a player along his row, to the bench, or on from it;
+   * holding takes him off.
    *
-   * Rows are positions, and the slot a player occupies inside his row is what
-   * the API stores — so the drag is the one lineup edit that changes nothing
-   * about who plays, only about where. Cross-row drops are refused by the hook
-   * rather than corrected here: a midfielder posted into a defender slot is
-   * silently discarded by Kickbase.
+   * Which drops are legal is the hook's business, and it asks the editor's own
+   * rules. A drop skips the fall that a hold plays: the manager has carried
+   * the card there himself, so it only has to land.
    *
    * The third gesture, a plain tap, never reaches this hook: it falls through
-   * as a click on the link the portrait is, and opens the player's page.
+   * as a click — on the pitch to the player's page, on the bench to fielding
+   * him.
    */
   const drag = useLineupDrag({
     items: lineup,
+    bench: benched,
+    axis: orientation === 'landscape' ? 'y' : 'x',
     onReorder: editor.reorder,
     onLongPress: (player) => {
       bench(player.id)
     },
+    onBench: (player) => {
+      remove(player.id)
+      markLanded(player.id)
+    },
+    onField: (player) => {
+      editor.add(player)
+      markArrived(player.id)
+    },
+    onSwap: (incoming, outgoing) => {
+      editor.swap(incoming, outgoing)
+      markArrived(incoming.id)
+      markLanded(outgoing.id)
+    },
+    canField: editor.hasRoomFor,
+    canSwap: (incoming, outgoing) =>
+      removalCandidates(lineup, incoming).some(
+        (candidate) => candidate.id === outgoing.id,
+      ),
   })
+
+  /** Who the player coming from the bench could replace. */
+  const { dragging } = drag
+  const isFromBench = dragging !== null && drag.source === 'bench'
+  const swappableIds = new Set(
+    isFromBench
+      ? removalCandidates(lineup, dragging).map((player) => player.id)
+      : [],
+  )
+  const outgoing = drag.target?.kind === 'swap' ? drag.target.outgoing : null
+
+  const bandCue = (position: PositionKey): BandCue => {
+    if (dragging === null) return null
+    if (position !== dragging.position) return 'closed'
+    const kind = drag.target?.kind
+    if (kind === 'row' || kind === 'field' || kind === 'swap') return 'active'
+    // His own band, but full: only a teammate in it can be dropped on.
+    if (isFromBench && !editor.hasRoomFor(dragging)) return null
+    return 'open'
+  }
+  const playerCue = (player: SquadMember): PlayerCue => {
+    if (dragging === null || dragging.id === player.id) return null
+    if (!isFromBench)
+      return player.position === dragging.position ? null : 'closed'
+    if (outgoing?.id === player.id) return 'swapping'
+    return swappableIds.has(player.id) ? 'swappable' : 'closed'
+  }
 
   /**
    * The formation reference — `#formations`, so the back gesture closes the
@@ -246,14 +353,6 @@ export function LineupTab({
   // The pitch is measured rather than guessed at, so the avatars scale with
   // whatever height the flex chain actually hands it.
   const { ref: pitchRef, box: pitchBox } = usePitchBox()
-  /**
-   * Portrait on a phone, on its side from `lg` up — keeper at the left edge,
-   * the attack at the right, the way a formation is written down. The bands
-   * become columns and every card turns with them; nothing about a drag
-   * changes, since a drop is decided by what is under the pointer rather than
-   * by which way the band runs.
-   */
-  const orientation = usePitchOrientation()
   /** Keeper-first when the pitch is on its side — see `singleTeamOrder`. */
   const bands = singleTeamOrder(orientation)
 
@@ -441,7 +540,19 @@ export function LineupTab({
               metrics={metrics}
               drag={drag}
               leavingId={leavingId}
+              arrivedId={arrivedId}
               orientation={orientation}
+              cue={bandCue(position)}
+              playerCue={playerCue}
+              /* Dropped on a man from another row, he does not land where he
+                 is let go — so his own row says that this is where he goes. */
+              incomingName={
+                outgoing !== null &&
+                outgoing.position !== position &&
+                dragging?.position === position
+                  ? dragging.lastName
+                  : null
+              }
             />
           ))}
         </div>
@@ -455,13 +566,14 @@ export function LineupTab({
           statusReason={statusReasons.get(drag.dragging.id)}
           expected={expected.entry(drag.dragging.id)}
           metrics={metrics}
+          target={drag.target}
           ghostRef={drag.ghostRef}
         />
       )}
 
       <Bench
-        squad={squad}
-        isFielded={editor.isFielded}
+        players={benched}
+        drag={drag}
         fixtureByTeamId={fixtureByTeamId}
         startProbabilities={startProbabilities}
         expected={expected}
@@ -562,7 +674,11 @@ function PitchRow({
   metrics,
   drag,
   leavingId,
+  arrivedId,
   orientation,
+  cue,
+  playerCue,
+  incomingName,
 }: {
   position: PositionKey
   players: SquadMember[]
@@ -578,8 +694,15 @@ function PitchRow({
   drag: LineupDrag<SquadMember>
   /** The player falling towards the bench, while he is still falling. */
   leavingId: string | null
+  /** The player who was just dropped here from the bench, for a moment. */
+  arrivedId: string | null
   /** Which way the band runs — see {@link PitchOrientation}. */
   orientation: PitchOrientation
+  /** What this band has to say about the player being carried. */
+  cue: BandCue
+  playerCue: (player: SquadMember) => PlayerCue
+  /** Who joins this row once the exchange under the pointer is let go. */
+  incomingName: string | null
 }) {
   return (
     /* Deliberately `flex-nowrap` + `overflow-hidden`.
@@ -595,7 +718,29 @@ function PitchRow({
      * The size calculation already guarantees the busiest band fits, so the
      * clipping here is a backstop, not a normal state.
      */
-    <div className={PITCH_BAND_CLASS[orientation]}>
+    <div
+      {...bandDropProps(position)}
+      className={cn(
+        PITCH_BAND_CLASS[orientation],
+        // An outline takes no room, so the row cannot shift under the finger
+        // the moment it lights up.
+        'relative rounded-xl outline-2 -outline-offset-2 outline-transparent transition-[background-color,outline-color] duration-150',
+        cue === 'open' && 'bg-white/10 outline-white/60 outline-dashed',
+        cue === 'active' && 'bg-drop/20 outline-drop',
+      )}
+    >
+      {incomingName !== null && (
+        <DropChip
+          icon={UserPlus}
+          label={incomingName}
+          // The foot of a landscape column: its head is where the chip that
+          // switches the plates' second line sits, over the attack.
+          className={cn(
+            'absolute left-1/2 z-10 -translate-x-1/2',
+            orientation === 'landscape' ? 'bottom-2' : 'top-1',
+          )}
+        />
+      )}
       {players.map((player) => (
         <PitchPlayer
           key={player.id}
@@ -609,6 +754,8 @@ function PitchRow({
           isDragging={drag.dragging?.id === player.id}
           isPressing={drag.pressingId === player.id}
           isLeaving={leavingId === player.id}
+          isArriving={arrivedId === player.id}
+          cue={playerCue(player)}
           dragProps={drag.dragProps(player)}
           onClick={(event) => {
             // Neither the click that ends a drag nor the one that ends a hold
@@ -622,6 +769,31 @@ function PitchRow({
         <EmptySlot key={index} position={position} metrics={metrics} />
       ))}
     </div>
+  )
+}
+
+/** A short, bright word on what a release would do. */
+function DropChip({
+  icon: Icon,
+  label,
+  className,
+}: {
+  icon: LucideIcon
+  label: string
+  className?: string
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none flex max-w-40 animate-fade-in items-center gap-1 rounded-full bg-drop px-2 py-0.5',
+        'text-[0.6875rem] font-semibold whitespace-nowrap text-black shadow-raise',
+        className,
+      )}
+    >
+      <Icon size={12} className="shrink-0" />
+      <span className="truncate">{label}</span>
+    </span>
   )
 }
 
@@ -693,6 +865,8 @@ function PitchPlayer({
   isDragging,
   isPressing,
   isLeaving,
+  isArriving,
+  cue,
   dragProps,
   onClick,
 }: {
@@ -711,6 +885,10 @@ function PitchPlayer({
   isPressing: boolean
   /** The hold finished; he is on his way to the bench. */
   isLeaving: boolean
+  /** He was dropped here a moment ago. */
+  isArriving: boolean
+  /** What dropping the carried player on him would mean. */
+  cue: PlayerCue
   dragProps: DragHandleProps
   onClick: (event: ReactMouseEvent<HTMLElement>) => void
 }) {
@@ -719,7 +897,7 @@ function PitchPlayer({
       to={to}
       onClick={onClick}
       {...dragProps}
-      title={`${player.lastName} – tippen für sein Profil, gedrückt halten für die Bank, ziehen zum Verschieben`}
+      title={`${player.lastName} – tippen für sein Profil, gedrückt halten oder auf die Bank ziehen zum Herausnehmen, in der Reihe ziehen zum Verschieben`}
       aria-label={`${player.lastName} – Profil öffnen. Entf nimmt ihn aus der Aufstellung, die Pfeiltasten verschieben ihn nach links oder rechts.`}
       // Width follows the avatar exactly. A minimum floor here would fight
       // the size calculation, which already solves for the busiest band —
@@ -753,6 +931,8 @@ function PitchPlayer({
         isPressing && 'scale-105',
         // The fall, and no more gestures on the way down.
         isLeaving && 'pointer-events-none animate-bench-drop',
+        isArriving && 'animate-bench-land',
+        cue === 'closed' && 'opacity-35',
       )}
     >
       <PlayerFace
@@ -763,6 +943,7 @@ function PitchPlayer({
         expected={expected}
         metrics={metrics}
         isPressing={isPressing}
+        cue={cue}
       />
     </Link>
   )
@@ -844,6 +1025,7 @@ function PlayerFace({
   expected,
   metrics,
   isPressing = false,
+  cue = null,
 }: {
   player: SquadMember
   fixture: TeamFixture | undefined
@@ -854,6 +1036,8 @@ function PlayerFace({
   metrics: PlayerMetrics
   /** Held right now: the ring sweeps and the bench mark shows through. */
   isPressing?: boolean
+  /** Whether somebody from the bench could take, or is taking, his place. */
+  cue?: PlayerCue
 }) {
   return (
     <>
@@ -868,7 +1052,12 @@ function PlayerFace({
               ? undefined
               : startProbabilityMark(startProbability)
           }
-          className="ring-2 ring-white/70"
+          className={cn(
+            'ring-2 transition-shadow',
+            cue === 'swappable' && 'ring-drop',
+            cue === 'swapping' && 'ring-4 ring-drop',
+            (cue === null || cue === 'closed') && 'ring-white/70',
+          )}
         />
         {/* Top-*left*. This mark had the top-right corner first; the
             probability badge is the busier of the two and wants the corner
@@ -881,6 +1070,18 @@ function PlayerFace({
           onImage
           className="absolute -top-0.5 -left-0.5"
         />
+        {/* The exchange, on the man it would take off. */}
+        {cue === 'swapping' && (
+          <span
+            style={{ width: metrics.avatar, height: metrics.avatar }}
+            className="absolute top-0 left-0 flex animate-fade-in items-center justify-center rounded-full bg-black/60"
+          >
+            <ArrowLeftRight
+              size={Math.round(metrics.avatar * 0.5)}
+              className="text-drop"
+            />
+          </span>
+        )}
         {/* Only while a finger or a mouse button is actually down on him.
             It used to show on hover, back when a plain click took the player
             off the pitch — a hover hint for a gesture that no longer exists
@@ -963,6 +1164,7 @@ function DragGhost({
   statusReason,
   expected,
   metrics,
+  target,
   ghostRef,
 }: {
   player: SquadMember
@@ -972,8 +1174,12 @@ function DragGhost({
   /** What he is expected to score — the ghost is the card, figure included. */
   expected: ExpectedPointsEntry | undefined
   metrics: PlayerMetrics
+  /** What letting go would do, said above the portrait. */
+  target: DropTarget<SquadMember> | null
   ghostRef: (node: HTMLElement | null) => void
 }) {
+  const verdict = dropVerdict(target)
+  const isSwap = target?.kind === 'swap'
   return createPortal(
     <div
       ref={ghostRef}
@@ -981,7 +1187,30 @@ function DragGhost({
       style={{ width: metrics.width }}
       className="pointer-events-none fixed top-0 left-0 z-50 flex flex-col items-center p-1"
     >
-      <span className="flex scale-110 flex-col items-center drop-shadow-[0_6px_10px_rgba(0,0,0,0.45)]">
+      {/* Above, not below: under a finger the lower half is the hand. */}
+      {verdict !== null && (
+        <DropChip
+          icon={verdict.icon}
+          label={verdict.label}
+          className={cn(
+            'absolute bottom-full left-1/2 -translate-x-1/2',
+            isSwap ? 'mb-10' : 'mb-1',
+          )}
+        />
+      )}
+      <span
+        className={cn(
+          'flex flex-col items-center transition-[opacity,transform] duration-150',
+          // Over somebody he steps aside, or he would cover the very man he is
+          // about to replace and the mark that says so.
+          isSwap
+            ? '-translate-x-[60%] -translate-y-[55%] scale-70'
+            : 'scale-110',
+          // Nowhere to land here — letting go puts him back.
+          target === null && 'opacity-70',
+          'drop-shadow-[0_6px_10px_rgba(0,0,0,0.45)]',
+        )}
+      >
         <PlayerFace
           player={player}
           fixture={fixture}
@@ -994,6 +1223,25 @@ function DragGhost({
     </div>,
     document.body,
   )
+}
+
+/** The words for a drop. A row says it by reordering, so it needs none. */
+function dropVerdict(
+  target: DropTarget<SquadMember> | null,
+): { icon: LucideIcon; label: string } | null {
+  switch (target?.kind) {
+    case 'bench':
+      return { icon: Armchair, label: 'Auf die Bank' }
+    case 'field':
+      return { icon: UserPlus, label: 'Aufstellen' }
+    case 'swap':
+      return {
+        icon: ArrowLeftRight,
+        label: `Tausch mit ${target.outgoing.lastName}`,
+      }
+    default:
+      return null
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1011,8 +1259,8 @@ function DragGhost({
  * it rides on the right of this heading, which is the only chrome left.
  */
 function Bench({
-  squad,
-  isFielded,
+  players,
+  drag,
   fixtureByTeamId,
   startProbabilities,
   expected,
@@ -1020,8 +1268,9 @@ function Bench({
   onAdd,
   onShowLegend,
 }: {
-  squad: SquadMember[]
-  isFielded: (playerId: string) => boolean
+  /** Everybody who is not fielded. */
+  players: SquadMember[]
+  drag: LineupDrag<SquadMember>
   fixtureByTeamId: Map<string, TeamFixture> | undefined
   startProbabilities: Map<string, StartProbability>
   /** This matchday's figures — the reason to bring one of these on. */
@@ -1035,19 +1284,43 @@ function Bench({
   // here rather than appearing in both.
   const grouped = BENCH_ORDER.map((position) => ({
     position,
-    players: squad
-      .filter((player) => player.position === position && !isFielded(player.id))
+    players: players
+      .filter((player) => player.position === position)
       .sort((a, b) => b.marketValue - a.marketValue),
   })).filter((group) => group.players.length > 0)
+
+  /** A fielded player is in the air, and this is one place he can go. */
+  const isOpen = drag.dragging !== null && drag.source === 'pitch'
+  /** Who ends up here if the finger lets go now. */
+  const arriving =
+    drag.target?.kind === 'swap'
+      ? drag.target.outgoing
+      : drag.target?.kind === 'bench'
+        ? drag.dragging
+        : null
 
   return (
     /* `shrink-0`: the bench keeps its natural height and the pitch above it
        absorbs whatever is left, rather than the two competing for space. */
-    <section className="flex shrink-0 flex-col gap-2">
+    <section
+      {...BENCH_DROP_PROPS}
+      className={cn(
+        'flex shrink-0 flex-col gap-2 rounded-card outline-2 outline-offset-4 outline-transparent transition-[background-color,outline-color] duration-150',
+        isOpen && 'outline-accent/60 outline-dashed',
+        arriving !== null && 'bg-accent/10 outline-accent outline-solid',
+      )}
+    >
       <div className="flex items-center justify-between gap-2 px-0.5">
         <h2 className="flex items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wider text-faint uppercase">
           <Armchair size={13} aria-hidden="true" />
           Bank
+          {arriving !== null && (
+            <DropChip
+              icon={ArrowDown}
+              label={arriving.lastName}
+              className="-my-1 tracking-normal normal-case"
+            />
+          )}
         </h2>
 
         {/* "tippen zum Aufstellen" used to follow the word. It taught the tap
@@ -1079,9 +1352,10 @@ function Bench({
           the whole squad stays reachable with a thumb. `overscroll-x-contain`
           for the same reason the chip rows carry it — a swipe that runs off
           the end of a strip must not be handed to the browser as a back
-          gesture. Not `touch-pan-x` though: this strip is tall enough to be
-          most of the screen's bottom half, and a page you cannot scroll by
-          dragging there would cost more than the strip is worth. */}
+          gesture. The cards themselves are `touch-pan-x`: sideways scrolls
+          the strip, and a pull upwards is what carries a player onto the
+          pitch. The strip around them is not, so the page still scrolls from
+          the headings and gaps. */}
       <div className="-mx-3 no-scrollbar flex gap-4 overflow-x-auto overscroll-x-contain px-3 pb-1">
         {grouped.map((group) => (
           <div key={group.position} className="flex shrink-0 flex-col gap-1.5">
@@ -1097,8 +1371,11 @@ function Bench({
                   startProbability={startProbabilities.get(player.id)}
                   expected={expected.entry(player.id)}
                   isLanding={landedId === player.id}
+                  isDragging={drag.dragging?.id === player.id}
+                  dragProps={drag.benchDragProps(player)}
                   onClick={() => {
-                    onAdd(player)
+                    // The release that ends a drag is not a tap.
+                    if (drag.isTap()) onAdd(player)
                   }}
                 />
               ))}
@@ -1116,6 +1393,8 @@ function BenchPlayer({
   startProbability,
   expected,
   isLanding,
+  isDragging,
+  dragProps,
   onClick,
 }: {
   player: SquadMember
@@ -1123,19 +1402,35 @@ function BenchPlayer({
   startProbability: StartProbability | undefined
   /** What he is expected to score, when anything expects anything. */
   expected: ExpectedPointsEntry | undefined
-  /** He has just been held off the pitch — the far end of that movement. */
+  /** He has just come off the pitch — the far end of that movement. */
   isLanding: boolean
+  /** He is being carried; the ghost shows him instead. */
+  isDragging: boolean
+  dragProps: DragHandleProps
   onClick: () => void
 }) {
+  // The strip scrolls, and is sorted: without this, a player coming off can
+  // land out of sight and look as if he had vanished.
+  const ref = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (isLanding)
+      ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [isLanding])
+
   return (
     <button
+      ref={ref}
       type="button"
       onClick={onClick}
+      {...dragProps}
+      title={`${player.lastName} – tippen oder aufs Feld ziehen zum Aufstellen`}
       aria-label={`${player.lastName} aufstellen`}
       className={cn(
         'flex w-[5rem] shrink-0 flex-col items-center gap-1 rounded-card border px-1 py-2',
         'border-line bg-surface transition-colors',
         'hover:border-accent/40 hover:bg-surface-2 active:bg-line',
+        'cursor-pointer touch-pan-x select-none [-webkit-touch-callout:none] active:cursor-grabbing',
+        isDragging && 'opacity-25',
         // Where the card that just fell off the pitch comes back up. The
         // outline fades on its own transition after the drop-in, so the strip
         // settles back to looking like itself.

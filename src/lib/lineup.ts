@@ -252,3 +252,26 @@ export function removalCandidates<
     return canAddPosition(counts, incoming.position)
   })
 }
+
+/**
+ * The lineup after `incoming` took `outgoing`'s place.
+ *
+ * Between two players of the same position it is a true exchange: the newcomer
+ * gets the very slot the other one had, so the rest of the row stays put.
+ * Across positions there is no slot to inherit — a defender brought on for a
+ * forward belongs in the defence — so he joins the end of his own row.
+ *
+ * Whether the exchange is *legal* is {@link removalCandidates}' question.
+ */
+export function swapIn<T extends { id: string; position: PositionKey }>(
+  lineup: readonly T[],
+  incoming: T,
+  outgoing: T,
+): T[] {
+  if (incoming.position === outgoing.position) {
+    return lineup.map((player) =>
+      player.id === outgoing.id ? incoming : player,
+    )
+  }
+  return [...lineup.filter((player) => player.id !== outgoing.id), incoming]
+}

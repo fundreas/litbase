@@ -1234,9 +1234,48 @@ carry some of that meaning, but not the market pointer.
 | ------ | ------ |
 | Tap a bench player with room | Added; the formation label updates |
 | Tap a bench player with no room | Swap dialog opens |
-| Tap a player on the pitch | Removed |
+| Tap a player on the pitch | His page opens |
+| Hold a player on the pitch | He falls onto the bench |
+| Drag along his own row | Reordered live |
+| Drag from the pitch to the bench | Benched |
+| Drag from the bench to his own row, with room | Fielded |
+| Drag from the bench onto a fielded player | The two are exchanged |
+| Drop anywhere else, or press Escape | Nothing changes |
 | Any change | Saved after 600 ms; a spinner shows while in flight |
 | Bench player with no room | Same appearance as any other — the tap opens the dialog |
+
+#### Drag and drop
+
+[`useLineupDrag`](../../src/components/squad/useLineupDrag.ts) owns the
+gesture. One function, `targetAt`, decides what a release at a point would do;
+the cues read it on every move and the drop reads it again on release, so what
+is shown is what happens.
+
+**A player can only be dropped in his own position's row** — a defender in the
+defence. The exception is a benched player let go **on** a fielded one: they
+are exchanged whatever the other plays, and the newcomer goes to his own row,
+not to where he was dropped. Within a position he inherits the exact slot
+(`swapIn` in [`lib/lineup.ts`](../../src/lib/lineup.ts)). An exchange that
+would leave no legal formation — an outfield player for the keeper — is not
+offered; that is the same `removalCandidates()` the
+[swap dialog](#the-swap-dialog) uses. A **full** row takes no drop beside its
+players, only on them.
+
+| Cue | Meaning |
+| --- | ------- |
+| Dashed outline on a row or the bench | He can be let go here |
+| Solid bright outline | Letting go now puts somebody here |
+| Bright ring on a portrait | He can be exchanged for this one |
+| Faded portrait | Not a target |
+| ⇄ on a portrait, *Tausch mit …* over the carried card | The exchange about to happen |
+| Name chip in a row / beside *Bank* | Who is going to arrive there |
+
+The bright green is its own token, `--color-drop`, the same in both themes: the
+turf does not change with the theme, and the light accent disappears on it.
+
+**On touch, the bench tells two pulls apart.** Sideways scrolls the strip
+(`touch-pan-x`), upwards picks the player up. The page therefore does not
+scroll from a bench card, only from the headings and gaps around them.
 
 #### The bench ("Bank")
 
@@ -2028,7 +2067,6 @@ who has been on the Kader view has already paid for most of these.
   `st: 128`), which the squad payload does not expose.
 - **`POST /lineup/fill`** auto-fills a lineup. Note its body uses different
   field names to `POST /lineup`: `{ lud, pls }` rather than `{ type, players }`.
-- Drag and drop between bench and pitch, in addition to tapping.
 - **Confirm what the `st` codes mean** and give each kind its own mark — a
   plaster for an injury, a card for a suspension. See
   [Availability (`st`)](#availability-st): the values have never been observed
