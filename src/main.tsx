@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 
 import App from '@/App'
 import '@/index.css'
+import { reloadForChunkError } from '@/lib/chunkReload'
 
 /**
  * No context menu on images.
@@ -16,6 +17,15 @@ import '@/index.css'
  */
 document.addEventListener('contextmenu', (event) => {
   if (event.target instanceof HTMLImageElement) event.preventDefault()
+})
+
+/**
+ * Vite announces a chunk it could not load — after a deploy removed it — with
+ * this event, before the failed import reaches React. Reloading here picks up
+ * the new build without the error screen ever showing; see `chunkReload.ts`.
+ */
+window.addEventListener('vite:preloadError', (event) => {
+  if (reloadForChunkError()) event.preventDefault()
 })
 
 /**
