@@ -111,14 +111,33 @@ export function ManagerHeader({
           </p>
         </div>
 
+        {/* The one control in the header, so it is allowed to look like one:
+            an accent-washed tile with the bars lit, rather than another grey
+            square beside the name. */}
         <button
           type="button"
           onClick={onOpenInsights}
           aria-label="Kennzahlen anzeigen"
           title="Kennzahlen"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          className={cn(
+            'group relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl',
+            'border border-accent/30 bg-linear-to-br from-accent/25 via-accent/10 to-transparent text-accent',
+            'shadow-[0_0_0_1px_rgb(0_0_0/0.02),0_4px_14px_-6px_var(--color-accent)]',
+            'transition duration-150 hover:border-accent/60 hover:from-accent/35 active:scale-95',
+            'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+          )}
         >
-          <ChartNoAxesColumn size={18} aria-hidden="true" />
+          {/* A highlight along the top edge, so the tile reads as raised. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-2 top-0 h-px bg-linear-to-r from-transparent via-accent/70 to-transparent"
+          />
+          <ChartNoAxesColumn
+            size={20}
+            strokeWidth={2.5}
+            aria-hidden="true"
+            className="transition-transform duration-150 group-hover:-translate-y-0.5"
+          />
         </button>
       </div>
     </div>
