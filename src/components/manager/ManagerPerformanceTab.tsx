@@ -43,7 +43,7 @@ import { dateRange, delta, points } from '@/lib/format'
  * without duels has: the date, what the manager scored, and the matchdays they
  * won outright. Every row opens the [matchday](../../pages/MatchdayPage.tsx)
  * itself — the nine fixtures those points came out of. That is the honest
- * destination here, and it is what keeps the list from being the Details tab's
+ * destination here, and it is what keeps the list from being the old Details tab's
  * *Spieltage* card again: that one answers *what did he field* and stays on
  * this page, this one answers *what was the football* and leaves it.
  *
@@ -110,7 +110,7 @@ export function ManagerPerformanceTab({
   season: ManagerSeasonDuels
   /**
    * The manager's matchday history — what a league **without** duels has
-   * instead, and the same cache entry the Details tab reads.
+   * instead, and the same cache entry the figures drawer reads.
    */
   history: ManagerHistoryQuery
   /** The season's matchdays, for each row's date and for the live one. */
@@ -228,7 +228,7 @@ export function ManagerPerformanceTab({
  * ```
  *
  * **One request**, and usually none: the matchday history is the same cache
- * entry the [Details tab](./ManagerDetailsTab.tsx) reads. There is no fan-out
+ * entry the [figures drawer](./ManagerInsightsDrawer.tsx) reads. There is no fan-out
  * here and nothing to fan out over — without duels a matchday is a number, and
  * the number is already on that payload. (The duel list costs a request per
  * matchday precisely because an opponent is *not*.)
@@ -242,11 +242,11 @@ export function ManagerPerformanceTab({
  * Bundesliga matchday is a Friday-to-Sunday and the picker already taught the
  * reader to see one that way.
  *
- * The bar is scaled against this manager's **own best** matchday, as the
- * Details tab's is and for the same reason: the tab is a portrait of one
+ * The bar is scaled against this manager's **own best** matchday: the tab is
+ * a portrait of one
  * season, and the comparison against the rest of the league already exists in
  * the [Rangliste](../../pages/RankingPage.tsx). A matchday won outright carries
- * the gold trophy `tw` earns on the Details tab too; a negative matchday draws
+ * the gold trophy `tw` earns; a negative matchday draws
  * no bar, an axis being worth more than one row in a season.
  */
 function MatchdaySeason({

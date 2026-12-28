@@ -2,7 +2,6 @@ import {
   BarChart3,
   ChartLine,
   History,
-  Info,
   Shirt,
   Swords,
   Users,
@@ -25,13 +24,14 @@ import {
   useManagerSquadMembers,
 } from '@/api/hooks/useManagerRoster'
 import { useManagerStatistics } from '@/api/hooks/useManagerStatistics'
+import { useManagerTrading } from '@/api/hooks/useManagerTrading'
 import { useRanking } from '@/api/hooks/useRanking'
 import { useRosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import { duelSideOf, matchdayState } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import { ActivityFeed } from '@/components/events/ActivityFeed'
-import { ManagerDetailsTab } from '@/components/manager/ManagerDetailsTab'
 import { ManagerHeader } from '@/components/manager/ManagerHeader'
+import { ManagerInsightsDrawer } from '@/components/manager/ManagerInsightsDrawer'
 import { ManagerLineupTab } from '@/components/manager/ManagerLineupTab'
 import { ManagerPerformanceTab } from '@/components/manager/ManagerPerformanceTab'
 import { ManagerSquadTab } from '@/components/manager/ManagerSquadTab'
@@ -46,19 +46,20 @@ import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { managerDuelOn } from '@/lib/managerMatchday'
+import { squadTotals } from '@/lib/managerTrading'
+import { useHashModal } from '@/lib/useHashModal'
 import { usePreferences } from '@/preferences/usePreferences'
 
 /**
- * One manager of the league, in six views.
+ * One manager of the league, in five views and a drawer of figures.
  *
  *   /leagues/:leagueId/managers/:managerId              → Aufstellung, `?day=N`
  *   /leagues/:leagueId/managers/:managerId/squad        → Kader
  *   /leagues/:leagueId/managers/:managerId/performance  → Duelle / Leistung
  *   /leagues/:leagueId/managers/:managerId/statistics   → Statistik
  *   /leagues/:leagueId/managers/:managerId/events       → Verlauf
- *   /leagues/:leagueId/managers/:managerId/details      → Details
  *
- * Six routes, one component, with the active tab read out of the URL — the
+ * Five routes, one component, with the active tab read out of the URL — the
  * arrangement the squad, player, duel, match and club pages all use, and for
  * the same reasons: every view is linkable and survives a refresh.
  *
@@ -98,7 +99,7 @@ import { usePreferences } from '@/preferences/usePreferences'
  *    endpoint answers for a season of them; see
  *    [`useManagerSeasonDuels`](../api/hooks/useManagerDuels.ts). Every one is a
  *    cache entry the Matchcenter shares for that `?day=`, and the matchdays it
- *    asks about come from the same performance history the Details tab reads.
+ *    asks about come from the manager's performance history.
  *    **In a league without duels the same tab is *Leistung*** and costs
  *    nothing beyond that history: a matchday with no opponent is a number the
  *    payload already carries, so there is nothing to fan out over.
@@ -108,10 +109,10 @@ import { usePreferences } from '@/preferences/usePreferences'
  *    [`useManagerStatistics`](../api/hooks/useManagerStatistics.ts).
  *  - **Verlauf — the league's event feed**, paged, which the events page has
  *    usually already loaded the first page of.
- *  - **Details — one request**, the manager's
- *    [performance history](../api/hooks/useManagerPerformance.ts), for the
- *    per-matchday points. The standings cannot supply them: their `lp` is the
- *    lineup, not a score history.
+ *  - **The figures drawer — the squad, the transfer log and the performance
+ *    history.** The squad is asked for on every tab, because the header's
+ *    *Teamwert* is summed from it; the other two only while the drawer is
+ *    open. See [`ManagerInsightsDrawer`](../components/manager/ManagerInsightsDrawer.tsx).
  *
  * The gate is the tab on screen: the roster hook is handed `undefined` for the
  * side while another tab is showing, which switches its queries off — the same
@@ -124,7 +125,7 @@ import { usePreferences } from '@/preferences/usePreferences'
  * redirecting to *Mannschaft*. Two reasons: a link that goes somewhere else for
  * one row of a table is a surprise, and the two pages answer different
  * questions — this one is the read-only portrait every manager gets, that one is
- * where a lineup is *edited*. The Details tab carries the one link across.
+ * where a lineup is *edited*. The figures drawer carries the one link across.
  */
 export function ManagerDetailPage() {
   const { leagueId, competitionId } = useActiveLeague()
@@ -217,31 +218,40 @@ export function ManagerDetailPage() {
   )
 
   /*
-   * The Kader reads the same cache entry the roster's squad lookup fills, so
-   * whichever of the two is opened second costs nothing. Gated the same way —
-   * there is no reason for the Verlauf or the Details tab to ask for a squad.
+   * The figures drawer — `#insights`, so the back gesture closes it rather
+   * than leaving the page. See [`useHashModal`](../lib/useHashModal.ts).
    */
-  const squad = useManagerSquadMembers(
+  const insights = useHashModal('insights')
+
+  /*
+   * Today's squad. **On every tab**, since 2026-12-28: the header's *Teamwert*
+   * is summed from it, because the standings' `tv` is the value at the last
+   * matchday's kick-off and was days out of date. One request, and the same
+   * cache entry the roster's squad lookup fills.
+   */
+  const squad = useManagerSquadMembers(leagueId, managerId)
+  const totals = useMemo(
+    () => (squad.data === undefined ? undefined : squadTotals(squad.data)),
+    [squad.data],
+  )
+
+  // Every completed deal, counted and summed — only while the drawer is open.
+  const trading = useManagerTrading(
     leagueId,
-    tab === MANAGER_TABS.squad || tab === MANAGER_TABS.lineup
-      ? managerId
-      : undefined,
+    insights.isOpen ? managerId : undefined,
   )
 
   /*
-   * The matchday-by-matchday history. **Two tabs draw it**: the Details tab's
-   * season card, and — in a league without duels — the Leistung tab's whole
-   * list. Gated to those two like the squad is to its own, and one cache entry
-   * between them, so switching costs nothing.
+   * The matchday-by-matchday history. **Two things draw it**: the figures
+   * drawer's season rows, and — in a league without duels — the Leistung tab's
+   * whole list. Gated to those two, and one cache entry between them.
    *
    * The duel fan-out below reads the very same entry to decide which matchdays
    * to ask about, which is why a duel league does not need it named here.
    */
   const history = useManagerPerformance(
     leagueId,
-    tab === MANAGER_TABS.details || tab === MANAGER_TABS.performance
-      ? managerId
-      : undefined,
+    insights.isOpen || tab === MANAGER_TABS.performance ? managerId : undefined,
   )
 
   const isDuelMode = ranking.data?.isDuelMode === true
@@ -283,8 +293,8 @@ export function ManagerDetailPage() {
 
   const day = `?day=${String(selectedDay ?? '')}`
   /*
-   * Details, Kader, Aufstellung, Duelle, Statistik, Verlauf — the manager
-   * first, then their squad, then one matchday of it, then the season that
+   * Kader, Aufstellung, Duelle, Statistik, Verlauf — the squad, then one
+   * matchday of it, then the season that
    * matchday is one of, then what the squad was worth over it, then what they
    * did over it. The bare route stays the Aufstellung: the
    * order is how the bar reads, not where a tapped name lands.
@@ -298,12 +308,6 @@ export function ManagerDetailPage() {
    * exist.
    */
   const tabs: BottomTab[] = [
-    {
-      value: MANAGER_TABS.details,
-      label: 'Details',
-      icon: Info,
-      to: `${base}/${MANAGER_TABS.details}${day}`,
-    },
     {
       value: MANAGER_TABS.squad,
       label: 'Kader',
@@ -389,6 +393,22 @@ export function ManagerDetailPage() {
         isDuelMode={isDuelMode}
         duel={duel}
         leagueId={leagueId}
+        squadValue={totals?.value}
+        onOpenInsights={() => {
+          insights.open()
+        }}
+      />
+
+      <ManagerInsightsDrawer
+        open={insights.isOpen}
+        onOpenChange={insights.setOpen}
+        manager={manager}
+        isDuelMode={isDuelMode}
+        isViewer={isViewer}
+        leagueId={leagueId}
+        squad={totals}
+        trading={trading}
+        history={history}
       />
 
       {/* The picker belongs to the one tab whose subject is a matchday. It
@@ -470,26 +490,6 @@ export function ManagerDetailPage() {
           <ActivityFeed
             leagueId={leagueId}
             manager={{ id: manager.id, name: manager.name, isViewer }}
-          />
-        )}
-
-        {tab === MANAGER_TABS.details && (
-          <ManagerDetailsTab
-            manager={manager}
-            history={history}
-            isDuelMode={isDuelMode}
-            isViewer={isViewer}
-            leagueId={leagueId}
-            matchdayBase={base}
-            matchday={
-              onTheDay === undefined || selectedDay === undefined
-                ? undefined
-                : {
-                    day: selectedDay,
-                    points: onTheDay.matchdayPoints,
-                    placement: onTheDay.matchdayPlacement,
-                  }
-            }
           />
         )}
       </div>

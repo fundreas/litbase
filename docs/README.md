@@ -63,7 +63,7 @@ or jump straight to a screen in the [Pages](#pages) table.
 | `/leagues/:leagueId/managers/:managerId/performance` | [Manager — Duelle / Leistung](pages/manager-detail.md#duelle--leistung) | Implemented |
 | `/leagues/:leagueId/managers/:managerId/statistics` | [Manager — Statistik](pages/manager-detail.md#statistik) | Implemented |
 | `/leagues/:leagueId/managers/:managerId/events` | [Manager — Verlauf](pages/manager-detail.md#verlauf) | Implemented |
-| `/leagues/:leagueId/managers/:managerId/details` | [Manager — Details](pages/manager-detail.md#details) | Implemented |
+| `/leagues/:leagueId/managers/:managerId/details` | Redirects to the manager — the Details tab became the [figures drawer](pages/manager-detail.md#kennzahlen) | Redirect |
 | `/leagues/:leagueId/preferences` | [Einstellungen](pages/preferences.md) | Implemented |
 | `/leagues/:leagueId/players` | [Spieler suchen](pages/players.md) | Implemented |
 | `/leagues/:leagueId/players/:playerId` | [Player detail](pages/player-detail.md) | Implemented |

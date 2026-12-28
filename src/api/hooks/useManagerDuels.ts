@@ -54,8 +54,8 @@ export interface ManagerSeasonDuels {
  * The naive list is "every matchday that has kicked off", which late in a
  * season is 34 requests, most of them for matchdays before this manager even
  * joined the league. `/managers/{id}/performance` already answers that question
- * in one request the [Details tab](../../components/manager/ManagerDetailsTab.tsx)
- * has usually made anyway: its entries start where the manager joined, and a
+ * in one request the [figures drawer](../../components/manager/ManagerInsightsDrawer.tsx)
+ * may have made already: its entries start where the manager joined, and a
  * matchday they sat out is `0` rather than missing — only the **future** ones
  * are absent.
  *
@@ -152,8 +152,8 @@ function toManagerDuel(
  * Both halves are **shared cache entries**, which is most of what keeps the
  * bill down:
  *
- *  - the history is the same entry the Details tab reads — opening the two
- *    tabs in either order costs one request between them;
+ *  - the history is the same entry the figures drawer reads — opening the
+ *    two in either order costs one request between them;
  *  - each matchday is the same entry the [Matchcenter](../../pages/MatchcenterPage.tsx)
  *    and the manager page's own header fill for that `?day=`, through
  *    [`rankingDayQueryOptions`](./useDuels.ts). So stepping through a season on

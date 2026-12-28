@@ -420,9 +420,12 @@ export const router = createBrowserRouter(
                   path: 'managers/:managerId/events',
                   element: <ManagerDetailPage />,
                 },
+                // The Details tab became a drawer off the header on
+                // 2026-12-28. Kept as a redirect so an old link lands on the
+                // manager rather than on the not-found page.
                 {
                   path: 'managers/:managerId/details',
-                  element: <ManagerDetailPage />,
+                  element: <Navigate to=".." replace relative="path" />,
                 },
                 // The reader's own settings — the theme, and which corner the
                 // dots menu hangs in. Nothing about it is league-scoped; it

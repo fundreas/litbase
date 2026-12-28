@@ -3,20 +3,22 @@
 [← Back to index](../README.md) · Route `/leagues/:leagueId/managers/:managerId` ·
 [`src/pages/ManagerDetailPage.tsx`](../../src/pages/ManagerDetailPage.tsx)
 
-One manager of the league, in six views — in the bar's order, **Details ·
-Kader · Aufstellung · Duelle/Leistung · Statistik · Verlauf** (rearranged 2026-09-08: the
-manager first, then their squad, then one matchday of it, then the season that
-matchday is one of, then the season's events):
+One manager of the league, in five views — in the bar's order, **Kader ·
+Aufstellung · Duelle/Leistung · Statistik · Verlauf** (the squad, then one
+matchday of it, then the season that matchday is one of, then the season's
+events) — and a **drawer of figures** off the header, which replaced a sixth
+*Details* tab on 2026-12-28; see [Kennzahlen](#kennzahlen):
 
 | Route | View | Costs |
 | ----- | ---- | ----- |
-| `…/details` | Details | the manager's performance history — one request |
 | `…/squad` | Kader | one request, shared with the Aufstellung's squad lookup, plus a per-player detail fan-out for the lineup probability |
 | `/leagues/:leagueId/managers/:managerId` | Aufstellung, `?day=N` | the matchday snapshot + the per-player points fan-out, plus a per-player market-value fan-out while the pitch's chip is set to *Marktwert* |
-| `…/performance` | Duelle, in a duel league | the performance history (shared with Details) + one request per matchday played, each shared with the [Matchcenter](matchcenter.md) |
+| `…/performance` | Duelle, in a duel league | the performance history (shared with the figures drawer) + one request per matchday played, each shared with the [Matchcenter](matchcenter.md) |
 | `…/performance` | Leistung, everywhere else | the performance history alone — nothing further to fetch |
 | `…/statistics` | Statistik | the performance history + one request per matchday played and one for the current one, all shared with the Duelle tab |
 | `…/events` | Verlauf | the league's event feed, paged |
+| `#insights` | Kennzahlen, on any tab | the transfer log (usually two requests) + the performance history |
+| `…/details` | — | redirects to the bare route |
 
 The bare route is still the Aufstellung — the order is how the bar reads, not
 where a tapped name lands; see [`managerTabs`](../../src/components/manager/managerTabs.ts).
@@ -26,14 +28,16 @@ season of duels where the league plays them, a season of matchdays where it
 does not, labelled *Duelle* or *Leistung* accordingly. See
 [Duelle / Leistung](#duelle--leistung).
 
-The page itself is **three requests**, all of them shared: the season standings
+The page itself is **four requests**, all of them shared: the manager's squad
+(for the header's *Teamwert*, and the entry the Kader and the Aufstellung
+read), the season standings
 (the same entry the [Rangliste](ranking.md), the [event feed](events.md) and the
 nav drawer read), the season's fixture list (an hour-long cache most pages have
 filled), and the selected matchday's standings (the entry the
 [Matchcenter](matchcenter.md) fills for the same `?day=`). The Verlauf adds only the
 feed most readers already have; the other three each fetch, as the table says.
 
-Six routes, one component, the tab read out of the segment — the arrangement
+Five routes, one component, the tab read out of the segment — the arrangement
 [Squad](squad.md), [Player detail](player-detail.md), [Club](team.md),
 [Duel detail](duel-detail.md) and [Match detail](match-detail.md) all use, and
 for the same reasons: every view is linkable and survives a refresh.
@@ -119,7 +123,7 @@ Above all five tabs, so switching them never moves it:
 
 ```
   ┌──────────────────────────────────────────────┐
-  │ (A)  robidfl  du  ♛                          │
+  │ (A)  robidfl  du  ♛                     [▂▅█]│  ← opens the Kennzahlen
   │      2. Platz · 12 Duellpkt  ↗2              │
   │      41,2 Mio. € Teamwert · 612 Pkt          │
   ├──────────────────────────────────────────────┤
@@ -133,6 +137,12 @@ placement the league is actually ranked by (the duel table where there is one,
 Kickbase points otherwise), the points behind it, and the team value. A
 placement that moved when you stepped a matchday would read as the table itself
 having moved.
+
+**The Teamwert is summed from the squad**, `SUM(mv)` over
+`/managers/{id}/squad`, since 2026-12-28. Until then it was the standings'
+`tv`, which is the value at the last matchday's kick-off — days out of date by
+midweek, and the reason the figure disagreed with the Kader tab's own total.
+`tv` still stands in for the moment the squad takes to load.
 
 **The strip underneath is the part that moves.** It is the counterpart of the
 club page's [fixture strip](team.md#the-header) — that one carries a club's most
@@ -427,8 +437,7 @@ get there.
 
 **Every row opens that duel** — both elevens and every point behind the
 scoreline, on [Duel detail](duel-detail.md), with the matchday in `?day=`. It
-is the same move the [Details](#details) tab's matchday rows make into the
-Aufstellung: a figure, and its explanation one tap behind it.
+is a figure, and its explanation one tap behind it.
 
 **The scoreline reads from this manager's side**, as the header's duel strip
 does. `410:120` under somebody's own name has to mean they are ahead, or the
@@ -493,8 +502,8 @@ anything has no `mdp`, and it is the duel a reader is most likely watching.
 
 Both halves are shared cache entries, which is most of what makes it cheap:
 
-- the history is the **same entry the Details tab reads**, so opening the two
-  tabs in either order costs one request between them;
+- the history is the **same entry the figures drawer reads**, so opening the
+  two in either order costs one request between them;
 - each matchday is the **same entry the [Matchcenter](matchcenter.md) fills** for that
   `?day=`, through `rankingDayQueryOptions` — so a season walked here leaves
   every matchday loaded for the duels page, and the duel a row opens is already
@@ -522,25 +531,21 @@ per matchday the manager has played**, newest first:
   └──────────────────────────────────────┘
 ```
 
-**One request, usually none.** The matchday history is the *same cache entry*
-the Details tab reads, and there is nothing to fan out over: an opponent is the
+**One request.** The matchday history is the *same cache entry*
+the figures drawer reads, and there is nothing to fan out over: an opponent is the
 only thing `/performance` does not carry, and without duels there is no
 opponent. A league without duels therefore gets this view for free, where a
 duel league pays a request a matchday for the pairings.
 
 **Each row opens that matchday** — `/matchday?day=N`, the nine fixtures those
-points came out of. That destination is what keeps the list from being the
-Details tab's *Spieltage* card again: the two carry the same rows and answer
-different questions, *what did he field* (and stay on this page) against *what
-was the football* (and leave it).
+points came out of.
 
 The **date** comes from the competition's schedule rather than from the
 history, which carries none — the whole Friday-to-Sunday span, through the same
 `dateRange` the [matchday picker](../../src/components/MatchdayPicker.tsx)
 labels a matchday with, and on the matchday being played it gives way to
 *Läuft*. The bar is scaled to the manager's own best matchday and the gold
-trophy is `tw`, both exactly as on the Details tab — it is the same season, and
-drawing it two ways would be two seasons.
+trophy is `tw`.
 
 ## Statistik
 
@@ -614,61 +619,57 @@ matchday's placement — are the *viewer's* whoever else is on screen, so they
 appear on the viewer's own page and nobody else's. Attributing the reader's own
 week to a rival would be worse than omitting it.
 
-## Details
+## Kennzahlen
 
-The standings row, unpacked, and **every matchday of the current season the
-manager has played**.
+The button at the end of the header opens a **drawer of figures** over
+whichever tab is showing — `#insights`, so the back gesture closes it and a
+refresh puts it back ([`useHashModal`](../../src/lib/useHashModal.ts)).
 
 ```
-  ┌────────────┬────────────┬────────────┐
-  │ KICKBASE…  │ DUELLPUNK… │ TEAMWERT   │
-  │ 612        │ 12         │ 41,2 Mio.  │
-  │ 2. Platz   │ 2. Platz   │            │
-  ├────────────┼────────────┼────────────┤
-  │ Ø/SPIELTAG │ BESTER …   │ SPIELTAGS… │
-  │ 306        │ 410        │ 1          │
-  │ 2 Spieltage│ 1. Spieltag│            │
-  └────────────┴────────────┴────────────┘
-  ┌ Spieltage ───────────────────────────┐
-  │ 2. ████████████████████     🏆 410  │  → …?day=2
-  │ 1. ███████                      120  │
-  └──────────────────────────────────────┘
+  KADER
+  Marktwert            15 Spieler     152,340 M €
+  24 h                                 +1,204 M €
+  Gewinn seit Kauf     Spieler im Kader +18,7 M €
+  TRANSFERS
+  Transfers            21 Käufe · 17 Verkäufe  38
+  Transfergewinn       14 abgeschl. Deals +9,1 M €
+  Gesamtgewinn         verkauft + im Kader +27,8 M €
+  SAISON
+  Platz · Duellpunkte · Punkte · Ø pro Spieltag ·
+  Spieltagssiege · Bester Spieltag
 ```
 
-**Where the matchdays come from — and where they do not.** Until 2026-09-08
-this list was drawn from the standings' `lp`, believed to be points per
-matchday. It is not: `lp` is the **fielded eleven's player ids by lineup slot**,
-verified against `/managers/{id}/squad` where every fielded player's `lo`
-indexes his own `pi`. Eleven entries, so the tab showed eleven "matchdays" —
-on matchday 2, nine of them in the future, each scoring a player id. The list
-now reads
-[`useManagerPerformance`](../../src/api/hooks/useManagerPerformance.ts) →
-`/managers/{id}/performance`, the one endpoint that carries a manager's
-matchdays, keeps the **running season** (the last entry, oldest first) and
-drops every matchday without an `mdp` — the ones still to come. See
-[Leagues](../api/leagues.md#get-v4leaguesleagueidmanagersmanageridperformance).
+**It replaced the Details tab** (2026-12-28), which restated the standings row
+in six tiles and listed the matchdays the Duelle/Leistung tab lists anyway —
+and whose *Teamwert* was the stale `tv`. A dozen figures are a panel, not a
+place to navigate to.
 
-The same payload supplies the season tiles honestly: `ap` is Kickbase's own
-average, `mdw` the matchday wins (a new tile), and the best matchday is the
-maximum of what remains. They read `…` until the history lands rather than
-being faked from the standings, which know the total but not how many
-matchdays it took.
+| Section | Source | Note |
+| ------- | ------ | ---- |
+| Kader | `managers/{uid}/squad` — `SUM(mv)`, `SUM(tfhmvt)`, `SUM(mvgl)` | today's, never `tv`. *Gewinn seit Kauf* is `–` if `mvgl` is on no row |
+| Transfers | `managers/{uid}/transfer`, every page | [`tradingSummary`](../../src/lib/managerTrading.ts) |
+| Saison | `ranking` + `managers/{uid}/performance` (`ap`, `mdw`, the best `mdp`) | *Duellpunkte* only in a duel league |
 
-Each row **opens that matchday's Aufstellung**, which is the question the row
-raises: 410 points, from whom? The list is newest first and every row carries
-its own matchday number — the payload starts where the manager joined, not at
-matchday 1, so nothing is derived from an index. Bars are scaled against the
-manager's **own best** matchday: this is a portrait of one season, and the
-comparison against other managers already exists one tap away. A matchday the
-manager **won** carries a small gold trophy (`tw`). A matchday sat out is a
-`0`, drawn as one — zero is something that can happen to a team that played. A
-negative matchday draws no bar; an axis for one row in a season is not worth
-it.
+**Transfergewinn is the closed deals only**: the log is walked oldest first, a
+purchase opens a position in a player and his next sale closes it — fee taken
+minus fee paid. A sale with **no purchase before it** is a starting-squad
+player; it counts as a transfer and is left out of the profit, because nothing
+was paid for him and booking the whole fee as a gain would credit every manager
+with their starting squad. **Gesamtgewinn** adds what the players still held
+are up by (*Gewinn seit Kauf*).
 
-For the viewer's own page there is one link out: **Eigene Aufstellung
-bearbeiten** → [`/squad/lineup`](squad.md#lineup-tab). It is the one thing this
-page cannot do, and it is offered only to the viewer — everybody else's team is
-read-only by construction.
+**The count is the log's length, not `/dashboard`'s `t`.** That field may well
+be a transfer count, and `prft` the profit — both unconfirmed, and a live
+check on 2026-12-28 was not possible. See
+[Leagues](../api/leagues.md#get-v4leaguesleagueidmanagersmanageriddashboard).
+
+The transfer log and the history are fetched **only while the drawer is
+open**; the log is the cache entry the [Dritte Halbzeit](dritte-halbzeit.md)
+and the [Saison-Wrapped](saison-wrapped.md) fill. A figure reads `…` until it
+lands and `–` if its request failed.
+
+For the viewer's own page the drawer's footer carries one link out: **Eigene
+Aufstellung bearbeiten** → [`/squad/lineup`](squad.md#lineup-tab).
 
 ## The viewer's own page is not special-cased
 
@@ -676,7 +677,7 @@ Tapping your own row opens your own manager page, marked *du*, rather than
 redirecting to *Mannschaft*. A link that goes somewhere else for one row of a
 table is a surprise, and the two pages answer different questions: this is the
 read-only portrait every manager gets, that is where a lineup is **edited**. The
-Details tab carries the one link across.
+figures drawer carries the one link across.
 
 ## States
 
@@ -701,13 +702,14 @@ name with no numbers behind it.
 | Hook | Endpoint | Used for |
 | ---- | -------- | -------- |
 | [`useRanking`](../../src/api/hooks/useRanking.ts) | `ranking` | identity, season figures, duel mode |
-| [`useManagerPerformance`](../../src/api/hooks/useManagerPerformance.ts) | `managers/{uid}/performance` | the Details tab's matchdays and season tiles |
+| [`useManagerPerformance`](../../src/api/hooks/useManagerPerformance.ts) | `managers/{uid}/performance` | the figures drawer's season rows, and the Leistung list |
+| [`useManagerTrading`](../../src/api/hooks/useManagerTrading.ts) | `managers/{uid}/transfer` | the figures drawer's transfer count and profit |
 | [`useSeasonSchedule`](../../src/api/hooks/useMatchday.ts) | `competitions/{id}/matchdays` | the matchday picker and the clock |
 | [`useMatchdayStandings`](../../src/api/hooks/useDuels.ts) | `ranking?dayNumber=` | the day's points, and the day's duel |
 | [`useManagerSeasonDuels`](../../src/api/hooks/useManagerDuels.ts) | `managers/{uid}/performance`, `ranking?dayNumber=` | the Duelle tab — one request per matchday played |
 | [`useManagerStatistics`](../../src/api/hooks/useManagerStatistics.ts) | `managers/{uid}/performance`, `ranking?dayNumber=` | the Statistik tab — one request per matchday played |
 | [`useManagerRoster`](../../src/api/hooks/useManagerRoster.ts) | `users/{uid}/teamcenter`, `managers/{uid}/squad`, `playercenter`, `players/{pid}` | the eleven and its points |
-| [`useManagerSquadMembers`](../../src/api/hooks/useManagerRoster.ts) | `managers/{uid}/squad` | the Kader — same cache entry as above |
+| [`useManagerSquadMembers`](../../src/api/hooks/useManagerRoster.ts) | `managers/{uid}/squad` | the Kader, the header's Teamwert and the figures drawer — same cache entry as above |
 | [`useStartProbabilities`](../../src/api/hooks/useStartProbabilities.ts) | `players/{pid}` | the Kader's lineup-probability badges, one request per player |
 | [`useRosterMarketValue`](../../src/api/hooks/useRosterMarketValue.ts) | `players/{pid}/marketvalue/365` | the plates' *Marktwert* reading — one request per player, and only while the chip is set to it |
 | [`useActivities`](../../src/api/hooks/useActivities.ts) | `activitiesFeed` | the Verlauf |
@@ -718,10 +720,5 @@ name with no numbers behind it.
   is the obvious next screen and it is not this one: a duel already compares two
   managers for a matchday, and a general comparison wants a picker this page has
   no room for.
-- **Transfer totals** — what a manager has spent and taken in over the season.
-  The feed carries every fee, so it is a sum over the Verlauf's rows; what stops
-  it is that the sum would be over *the pages that happen to be loaded*, and a
-  number that grows as you scroll is worse than no number.
-- **A form guide in the header** from the performance history. The Details
-  tab draws the whole season; a sparkline above it would be the same data
-  twice — and it would cost the header a request the other tabs do not need.
+- **A form guide in the header** from the performance history. The Duelle/Leistung tab draws the whole season; a sparkline above it would be
+  the same data twice — and it would cost the header a request the other tabs do not need.

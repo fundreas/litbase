@@ -11,8 +11,8 @@ import type {
 
 /**
  * A matchday's points settle when it ends and the rest never move. Five
- * minutes, the same as the squad: fresh enough that stepping onto the Details
- * tab after a matchday shows it, without re-asking on every tab change.
+ * minutes, the same as the squad: fresh enough that opening the figures
+ * after a matchday shows it, without re-asking on every tab change.
  */
 const STALE_MS = 5 * 60_000
 
@@ -20,7 +20,7 @@ const STALE_MS = 5 * 60_000
  * Only the **played** matchdays survive. The running season lists every
  * matchday to the end of the schedule, `mdp` absent on the ones still to
  * come — and a list of future matchdays scoring nothing was exactly what the
- * Details tab used to show, from the wrong field.
+ * manager page once showed, from the wrong field.
  *
  * `pl` is `0` for every manager of a season still running, the leader
  * included, and 1-based once a season is settled — so `0` is "no placement
@@ -60,9 +60,9 @@ export function toManagerHistory(
 /**
  * What a view needs of this hook's result.
  *
- * The matchday history is drawn by two tabs — the manager page's
- * [Details](../../components/manager/ManagerDetailsTab.tsx) and, in a league
- * without duels, its
+ * The matchday history is drawn in two places — the manager page's
+ * [figures drawer](../../components/manager/ManagerInsightsDrawer.tsx) and, in
+ * a league without duels, its
  * [season list](../../components/manager/ManagerPerformanceTab.tsx) — and both
  * take it as a prop rather than calling the hook themselves, so the page keeps
  * one notion of which tabs pay for it. A narrow structural type rather than
@@ -82,10 +82,11 @@ export interface ManagerHistoryQuery {
  * **One manager's every season in the league, matchday by matchday.**
  *
  * The per-matchday points behind the manager page's
- * [Details tab](../../components/manager/ManagerDetailsTab.tsx). The standings
+ * [figures drawer](../../components/manager/ManagerInsightsDrawer.tsx) and its
+ * Leistung tab. The standings
  * cannot supply them — their `lp` is the fielded eleven, not a score history —
  * and `/managers/{id}/performance` is the one endpoint that carries a
- * manager's matchdays at all. One request, gated to the tab that draws it.
+ * manager's matchdays at all. One request, gated to whichever of the two is on screen.
  */
 export function useManagerPerformance(
   leagueId: string | undefined,

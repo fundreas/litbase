@@ -1,4 +1,4 @@
-import { Crown, Swords } from 'lucide-react'
+import { ChartNoAxesColumn, Crown, Swords } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { duelIdOf, type RankedManager } from '@/api/models'
@@ -12,7 +12,7 @@ import type { ManagerDuel } from '@/lib/managerMatchday'
 /**
  * Who this manager is and where they stand — above all four tabs.
  *
- * Kept out of the Details tab for the reason the
+ * Kept out of the tabs for the reason the
  * [club](../team/TeamHeader.tsx) and [player](../player/PlayerHeader.tsx)
  * headers are kept out of theirs: it is the page's identity, and a pitch or a
  * squad list with no name over it is a list of nothing. It also means switching
@@ -25,6 +25,11 @@ import type { ManagerDuel } from '@/lib/managerMatchday'
  * not mixed, because a placement that changed when you stepped a matchday would
  * look like the table itself had moved.
  *
+ * **The button at the end opens the figures** — the
+ * [drawer](./ManagerInsightsDrawer.tsx) that replaced the Details tab: what
+ * the squad is worth and has made, how much the manager deals, the season in
+ * numbers.
+ *
  * **No back link.** The page is reached by tapping a name, and the browser's own
  * back — a system gesture on a phone — already does it.
  */
@@ -34,9 +39,19 @@ export function ManagerHeader({
   isDuelMode,
   duel,
   leagueId,
+  squadValue,
+  onOpenInsights,
 }: {
   manager: RankedManager
   isViewer: boolean
+  /**
+   * Today's squad value, summed from the squad itself. `undefined` until the
+   * squad lands, and the standings' `tv` stands in — which is the value at the
+   * last matchday's kick-off, so it can be days behind.
+   */
+  squadValue: number | undefined
+  /** Opens the [figures drawer](./ManagerInsightsDrawer.tsx). */
+  onOpenInsights: () => void
   /** Duel league? Decides whether the duel figures mean anything. */
   isDuelMode: boolean
   /** The duel of the matchday in view, when the league plays them. */
@@ -96,10 +111,20 @@ export function ManagerHeader({
           </p>
 
           <p className="nums mt-0.5 truncate text-xs text-faint">
-            {moneyShort(manager.teamValue)} Teamwert
+            {moneyShort(squadValue ?? manager.teamValue)} Teamwert
             {isDuelMode && ` · ${points(manager.seasonPoints)} Pkt`}
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenInsights}
+          aria-label="Kennzahlen anzeigen"
+          title="Kennzahlen"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+        >
+          <ChartNoAxesColumn size={18} aria-hidden="true" />
+        </button>
       </div>
 
       {duel !== undefined && (
