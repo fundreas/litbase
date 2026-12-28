@@ -14,6 +14,7 @@ import {
 import { useAuth } from '@/auth/useAuth'
 import { DuelCard } from '@/components/duels/DuelCard'
 import { ManagerAvatar } from '@/components/manager/ManagerAvatar'
+import { MatchdayCountdown } from '@/components/matchday/MatchdayCountdown'
 import { MatchdayPicker } from '@/components/MatchdayPicker'
 import { ManagerRankingTab } from '@/components/ranking/ManagerRankingTab'
 import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
@@ -256,6 +257,11 @@ export function DuelsPage() {
     },
   ]
 
+  /** The matchday the heading names, for the countdown under it. */
+  const headedMatchday = schedule.data.matchdays.find(
+    (entry) => entry.day === pickerDay,
+  )
+
   const pane = (day: number | undefined, isPeek: boolean) => (
     <DuelsPane view={view} day={day} schedule={schedule.data} isPeek={isPeek} />
   )
@@ -277,12 +283,24 @@ export function DuelsPage() {
         // reading "undefined. Spieltag".
         <h1 className="text-xl font-bold tracking-tight text-ink">Rangliste</h1>
       ) : (
-        <MatchdayPicker
-          variant="heading"
-          schedule={offered ?? schedule.data}
-          selectedDay={pickerDay}
-          onSelect={goToDay}
-        />
+        /* No gap between the two: the countdown is a strip **on** the
+           picker, flush under its rule and as wide as it. */
+        <div className="flex flex-col">
+          <MatchdayPicker
+            variant="heading"
+            schedule={offered ?? schedule.data}
+            selectedDay={pickerDay}
+            onSelect={goToDay}
+          />
+          {/* **A matchday that has not begun counts down to its first
+              kick-off**, as on the [matchday page](./MatchdayPage.tsx). Only
+              the pairings can name one: the Rangliste does not offer upcoming
+              matchdays. The strip removes itself at zero. */}
+          {headedMatchday !== undefined &&
+            matchdayState(headedMatchday) === 'upcoming' && (
+              <MatchdayCountdown start={headedMatchday.start} />
+            )}
+        </div>
       )}
 
       {/* **Drag the page sideways to the matchday either side of it** — the

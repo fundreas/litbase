@@ -254,6 +254,15 @@ on open, via a ref callback: the drawer mounts when it opens, 34 matchdays do
 not fit on a screen, and opening the list at matchday 1 in April would be
 useless.
 
+### A countdown under it
+
+While the matchday the picker names has **not begun**, a slim strip sits flush
+under the picker's rule, as wide as the page: `ANPFIFF IN  3 Tage 04:12:07`,
+counting down to the matchday's first kick-off. It is the same component as on
+the matchday page, with the same rules — see
+[Matchday — A countdown before it starts](matchday.md#a-countdown-before-it-starts).
+Only the pairings can show it: the Rangliste does not offer upcoming matchdays.
+
 ### A step either side
 
 `‹` and `›` flank the label, from
