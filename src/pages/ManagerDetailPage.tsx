@@ -124,7 +124,7 @@ import { usePreferences } from '@/preferences/usePreferences'
  * redirecting to *Mannschaft*. Two reasons: a link that goes somewhere else for
  * one row of a table is a surprise, and the two pages answer different
  * questions — this one is the read-only portrait every manager gets, that one is
- * where a lineup is *edited*. The figures drawer carries the one link across.
+ * where a lineup is *edited*.
  */
 export function ManagerDetailPage() {
   const { leagueId, competitionId } = useActiveLeague()
@@ -401,8 +401,6 @@ export function ManagerDetailPage() {
         onOpenChange={insights.setOpen}
         manager={manager}
         isDuelMode={isDuelMode}
-        isViewer={isViewer}
-        leagueId={leagueId}
         squad={totals}
         dashboard={dashboard}
       />

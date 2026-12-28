@@ -609,16 +609,12 @@ Andreas had it removed the same day: too many requests for two rows. See
 [Leagues](../api/leagues.md#get-v4leaguesleagueidmanagersmanageriddashboard)
 for how `t` and `prft` were checked against that log.
 
-For the viewer's own page the drawer's footer carries one link out: **Eigene
-Aufstellung bearbeiten** → [`/squad/lineup`](squad.md#lineup-tab).
-
 ## The viewer's own page is not special-cased
 
 Tapping your own row opens your own manager page, marked *du*, rather than
 redirecting to *Mannschaft*. A link that goes somewhere else for one row of a
 table is a surprise, and the two pages answer different questions: this is the
-read-only portrait every manager gets, that is where a lineup is **edited**. The
-figures drawer carries the one link across.
+read-only portrait every manager gets, that is where a lineup is **edited**.
 
 ## States
 

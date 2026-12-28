@@ -1,7 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { ArrowRight } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
 
 import type { ManagerDashboard } from '@/api/hooks/useManagerDashboard'
 import type { RankedManager } from '@/api/models'
@@ -37,8 +35,6 @@ export function ManagerInsightsDrawer({
   onOpenChange,
   manager,
   isDuelMode,
-  isViewer,
-  leagueId,
   squad,
   dashboard,
 }: {
@@ -46,8 +42,6 @@ export function ManagerInsightsDrawer({
   onOpenChange: (open: boolean) => void
   manager: RankedManager
   isDuelMode: boolean
-  isViewer: boolean
-  leagueId: string
   /** `undefined` while the squad loads or if it failed. */
   squad: SquadTotals | undefined
   dashboard: Pick<UseQueryResult<ManagerDashboard>, 'data' | 'isError'>
@@ -62,20 +56,6 @@ export function ManagerInsightsDrawer({
       onOpenChange={onOpenChange}
       title={manager.name}
       side="right"
-      footer={
-        /* The one thing a manager's own page cannot do, and the page it
-           belongs on. Only for the viewer: everybody else's squad is
-           read-only by construction. */
-        isViewer ? (
-          <Link
-            to={`/leagues/${leagueId}/squad/lineup`}
-            className="mb-3 flex items-center gap-2 rounded-card border border-line bg-surface px-3 py-2.5 text-sm font-medium text-accent transition-colors hover:bg-surface-2"
-          >
-            <ArrowRight size={15} aria-hidden="true" />
-            Eigene Aufstellung bearbeiten
-          </Link>
-        ) : undefined
-      }
     >
       <div className="flex flex-col gap-4">
         <Section title="Kader">
