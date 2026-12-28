@@ -11,11 +11,11 @@ import {
   type MarketValueWindow,
   type PlayerDetail,
 } from '@/api/models'
-import { MarketValueChart } from '@/components/player/MarketValueChart'
 import { MarketValueCard } from '@/components/player/PlayerStatCards'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ForecastChip } from '@/components/ui/ForecastChip'
 import { EmptyState } from '@/components/ui/States'
+import { ValueChart } from '@/components/ui/ValueChart'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
 import { moneyShort, moneyDeltaShort, weekdayDate } from '@/lib/format'
@@ -89,7 +89,14 @@ export function PlayerMarketTab({
 
       <WindowToggle selected={window} onSelect={setWindow} />
 
-      <MarketValueChart days={chart} />
+      <ValueChart
+        title="Marktwertverlauf"
+        points={chart.map((day) => ({
+          value: day.value,
+          change: day.change,
+          label: weekdayDate(day.date),
+        }))}
+      />
 
       <ExtremesCard history={history} />
 
