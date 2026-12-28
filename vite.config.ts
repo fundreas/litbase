@@ -1,20 +1,15 @@
 import { execSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 
-// The build stamp the settings page shows at its foot: version, commit and
-// build time, baked in as the `__BUILD_*__` constants declared in
+// The build stamp the settings page shows at its foot: commit and build
+// time, baked in as the `__BUILD_*__` constants declared in
 // `src/build-info.d.ts`. Git is asked first; a build without a checkout (the
 // Docker image) falls back to the CI's commit variable, then to a dash.
 function buildInfo() {
-  const pkg = JSON.parse(
-    readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
-  ) as { version: string }
-
   let commit = process.env.GITHUB_SHA?.slice(0, 7) ?? '–'
   try {
     commit = execSync('git rev-parse --short HEAD', {
@@ -38,7 +33,7 @@ function buildInfo() {
     .format(new Date())
     .replace(',', '')
 
-  return { version: pkg.version, commit, time }
+  return { commit, time }
 }
 
 // https://vite.dev/config/
@@ -64,7 +59,6 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     define: {
-      __BUILD_VERSION__: JSON.stringify(build.version),
       __BUILD_COMMIT__: JSON.stringify(build.commit),
       __BUILD_TIME__: JSON.stringify(build.time),
     },
