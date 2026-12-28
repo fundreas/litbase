@@ -89,6 +89,16 @@ export interface OptimizerPlayer {
   isSellable: boolean
 }
 
+/**
+ * What the optimiser is asked for.
+ *
+ *  - `balance` — cover the gap in the budget, and field the best eleven that
+ *    leaves affordable.
+ *  - `lineup` — the best eleven the squad has, whatever the budget says.
+ *    Nobody is sold: without a gap to close there is no reason to.
+ */
+export type OptimizeMode = 'balance' | 'lineup'
+
 export interface ScenarioPlan {
   /** Who to sell, in the order they were considered. May be empty. */
   soldIds: string[]
@@ -158,18 +168,20 @@ const SALE_SEARCH_LIMIT = 300_000
  * `deficit` is what the budget is short by once the bid and every standing
  * offer the scenario is counting have been taken off it — negative when there
  * is money spare, in which case nothing is sold and this is purely a lineup
- * optimiser.
+ * optimiser. In `lineup` {@link OptimizeMode | mode} it is not read at all.
  */
 export function planScenario({
   players,
   deficit,
+  mode = 'balance',
 }: {
   players: readonly OptimizerPlayer[]
   deficit: number
+  mode?: OptimizeMode
 }): ScenarioPlan {
   const sellable = players.filter((player) => player.isSellable)
   const liquid = sellable.reduce((sum, player) => sum + player.saleValue, 0)
-  const need = Math.max(deficit, 0)
+  const need = mode === 'lineup' ? 0 : Math.max(deficit, 0)
   const shortfall = Math.max(need - liquid, 0)
 
   /* With the gap unclosable the cap would admit no eleven at all, and an

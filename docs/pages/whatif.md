@@ -220,6 +220,23 @@ who you would field.
 team value behind it are all still measured on today — see *the rules are the
 real ones* below. The sale day is the scenario's arithmetic, not Kickbase's.
 
+## Optimieren
+
+The button in the budget block works the scenario out itself — see
+[`optimizeScenario.ts`](../../src/lib/optimizeScenario.ts). Its
+[dialog](../../src/components/squad/OptimiseDialog.tsx) asks which of two
+questions it should answer:
+
+| Mode | Sells | Fields |
+| ---- | ----- | ------ |
+| **Budget ausgleichen** (default) | as little as closes the gap, never a locked player | the best eleven that leaves affordable |
+| **Nur beste Elf** | nobody, and clears sales already marked | the best eleven out of the whole squad, whatever the budget says |
+
+Best means the most expected points. In both modes the eleven may include the
+target and the counted bids' players. The locks are hidden in the second mode,
+where there is nothing for them to protect, and kept for the next run that does
+sell. *Verwerfen* in the summary puts the scenario back, marked sales included.
+
 ## Nothing happens here, except the bid
 
 The sales are **hypothetical**. Nobody is sold, no `POST` is sent, the squad

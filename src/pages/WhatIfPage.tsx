@@ -53,7 +53,11 @@ import type { ExpectedPointsView } from '@/lib/expectedPoints'
 import { money, moneyDelta, moneyExact, points, weekdayDay } from '@/lib/format'
 import { emptySlotPenalty, formationLabel, LINEUP_SIZE } from '@/lib/lineup'
 import { checkOffer, debtAllowance, maximumOffer } from '@/lib/offerRules'
-import { planScenario, type ScenarioPlan } from '@/lib/optimizeScenario'
+import {
+  planScenario,
+  type OptimizeMode,
+  type ScenarioPlan,
+} from '@/lib/optimizeScenario'
 
 /** The three views, sharing one scenario. */
 const TABS = { offer: 'offer', squad: 'squad', lineup: 'lineup' } as const
@@ -126,6 +130,9 @@ type Tab = (typeof TABS)[keyof typeof TABS]
  * eleven one tap away. That is not a confirmation step — it is the one input
  * no payload carries, and without it the button's first answer is the last
  * time anybody presses it.
+ *
+ * The same dialog offers the question without the money: **Nur beste Elf**
+ * fields the strongest eleven whatever the budget says, and sells nobody.
  *
  * It is a **suggestion**, and the page treats it as one. Its summary sits
  * under the figure it moved, with a *Verwerfen* beside it that puts the
@@ -473,6 +480,8 @@ function WhatIfScenario({
    * budget counts these: a plan that looks timid should say why.
    */
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set())
+  /** Whether the optimiser minds the budget — kept between presses, as the locks are. */
+  const [optimizeMode, setOptimizeMode] = useState<OptimizeMode>('balance')
 
   const placeOffer = usePlaceOffer(leagueId)
   const withdrawOffer = useWithdrawOffer(leagueId)
@@ -702,8 +711,18 @@ function WhatIfScenario({
    * in the bid field, a different sale day, one more switch flipped in the
    * header. Any of those and the summary below would be quoting a total the
    * page no longer shows, so the two are compared and the summary simply goes.
+   *
+   * A plan for the eleven alone never read the money, so only the counted bids
+   * can outdate it: they are what changes who there is to field.
    */
-  const planInputs = `${String(deficit)}|${saleDay ?? ''}|${[...kept].sort().join(',')}`
+  const inputsOf = (mode: OptimizeMode, protectedIds: ReadonlySet<string>) =>
+    mode === 'lineup'
+      ? `lineup|${countedOffers
+          .map((offer) => offer.id)
+          .sort()
+          .join(',')}`
+      : `${String(deficit)}|${saleDay ?? ''}|${[...protectedIds].sort().join(',')}`
+  const planInputs = inputsOf(optimizeMode, kept)
 
   /**
    * **"Optimieren"** — the sales and the eleven, decided together.
@@ -723,8 +742,12 @@ function WhatIfScenario({
    * against, which is the honest reading of *I am not selling him* — and why
    * locking enough of a squad can turn a fundable bid into a shortfall rather
    * than into a sale nobody wanted.
+   *
+   * In `lineup` mode the money is left out: the sales come back empty, which
+   * also clears any the manager had marked, so the eleven is picked from the
+   * whole squad.
    */
-  const optimise = (protectedIds: ReadonlySet<string>) => {
+  const optimise = (protectedIds: ReadonlySet<string>, mode: OptimizeMode) => {
     const sellable = new Set(
       own
         .filter((member) => !protectedIds.has(member.id))
@@ -743,12 +766,15 @@ function WhatIfScenario({
         isSellable: sellable.has(member.id),
       })),
       deficit,
+      mode,
     })
 
     setApplied({
       plan,
-      keptCount: protectedIds.size,
-      inputs: `${String(deficit)}|${saleDay ?? ''}|${[...protectedIds].sort().join(',')}`,
+      mode,
+      // Locks hold nobody back where nobody is for sale.
+      keptCount: mode === 'lineup' ? 0 : protectedIds.size,
+      inputs: inputsOf(mode, protectedIds),
       previous: { sold, lineup: editor.lineup },
     })
     setSold(new Set(plan.soldIds))
@@ -820,6 +846,7 @@ function WhatIfScenario({
           }}
           /* Only while it still describes the page — see `isApplied`. */
           plan={isApplied && applied !== null ? applied.plan : undefined}
+          planMode={applied?.mode ?? 'balance'}
           keptCount={applied?.keptCount ?? 0}
           onUndoPlan={undoPlan}
         />
@@ -995,9 +1022,11 @@ function WhatIfScenario({
         squad={own}
         fieldedIds={new Set(editor.lineup.map((player) => player.id))}
         kept={kept}
-        onConfirm={(next) => {
+        mode={optimizeMode}
+        onConfirm={(next, mode) => {
           setKept(next)
-          optimise(next)
+          setOptimizeMode(mode)
+          optimise(next, mode)
           setIsOptimiseOpen(false)
         }}
       />
@@ -1025,6 +1054,8 @@ function WhatIfScenario({
  */
 interface AppliedPlan {
   plan: ScenarioPlan
+  /** Whether it was asked to mind the budget. */
+  mode: OptimizeMode
   /** How many players it was told to leave alone — the summary says so. */
   keptCount: number
   /** The question it answered — see `planInputs`. */
@@ -1530,6 +1561,7 @@ function ProjectedBudget({
   maximumBid,
   onOptimise,
   plan,
+  planMode,
   keptCount,
   onUndoPlan,
 }: {
@@ -1566,6 +1598,8 @@ function ProjectedBudget({
   plan: ScenarioPlan | undefined
   /** How many players that plan was told to leave alone. */
   keptCount: number
+  /** Whether that plan minded the budget. */
+  planMode: OptimizeMode
   onUndoPlan: () => void
 }) {
   const projected = budget + proceeds - (bid ?? 0) - pendingSpend
@@ -1721,7 +1755,12 @@ function ProjectedBudget({
         )}
 
         {plan !== undefined && (
-          <PlanSummary plan={plan} keptCount={keptCount} onUndo={onUndoPlan} />
+          <PlanSummary
+            plan={plan}
+            mode={planMode}
+            keptCount={keptCount}
+            onUndo={onUndoPlan}
+          />
         )}
 
         {saleDays.length > 0 && (
@@ -1803,6 +1842,9 @@ function OptimiseButton({
  * missing. A button that silently rearranged twenty rows and said nothing
  * would be a button nobody pressed twice.
  *
+ * A plan for the eleven alone says that instead of the money: the budget above
+ * it may well be in the red, and that was not what it was asked about.
+ *
  * **Without a sale it says so.** *Ohne Verkauf* is the most reassuring answer
  * the button has: the budget was already clear and only the eleven moved. The
  * opposite case — a gap no round of sales can close — is the one line here
@@ -1816,10 +1858,12 @@ function OptimiseButton({
  */
 function PlanSummary({
   plan,
+  mode,
   keptCount,
   onUndo,
 }: {
   plan: ScenarioPlan
+  mode: OptimizeMode
   keptCount: number
   onUndo: () => void
 }) {
@@ -1851,7 +1895,9 @@ function PlanSummary({
           whole squad. It replaces the sales rather than following them,
           because there are none — saying by how much it failed is the only
           useful thing left to say. */}
-      {plan.shortfall > 0 ? (
+      {mode === 'lineup' ? (
+        <span className="text-muted">beste Elf, Budget ignoriert</span>
+      ) : plan.shortfall > 0 ? (
         <span className="nums text-negative">
           auch mit allen Verkäufen fehlen {money(plan.shortfall)}
         </span>
