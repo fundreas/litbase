@@ -78,7 +78,7 @@ export interface LigainsiderNewsPage {
 }
 
 /** Where a path read off the page has to point for the app to follow it. */
-const SITE_ORIGIN = 'https://www.ligainsider.de'
+export const SITE_ORIGIN = 'https://www.ligainsider.de'
 
 const EMPTY: LigainsiderNewsPage = { articles: [], nextPath: undefined }
 

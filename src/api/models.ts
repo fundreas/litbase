@@ -887,8 +887,8 @@ export interface SquadNewsItem {
  * **A news item as a feed row.**
  *
  * It is the one row in this feed that Kickbase knows nothing about, so it
- * carries no comment thread and opens no sheet: it is a link to the player's
- * own [News tab](../pages/PlayerDetailPage.tsx), where the article is.
+ * carries no comment thread and opens no sheet: it is a link straight out to
+ * the article on ligainsider, in a new tab.
  *
  * `commentCount` is `0` rather than absent so that the row renders through the
  * same right-hand end as every other — ligainsider's own comment count is a
@@ -907,7 +907,7 @@ export interface FeedNews {
   playerImage?: string
   title: string
   tag?: string
-  /** The article on ligainsider, site-relative. Not linked to — see above. */
+  /** The article on ligainsider, site-relative — what the row links to. */
   path: string
 }
 

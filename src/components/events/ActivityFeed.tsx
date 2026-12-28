@@ -74,6 +74,7 @@ import {
   relativeTime,
   weekdayDate,
 } from '@/lib/format'
+import { SITE_ORIGIN } from '@/lib/ligainsider/news'
 import {
   START_ON_ARRIVAL,
   START_WRAPPED_ON_ARRIVAL,
@@ -638,7 +639,7 @@ function ActivityRow({
 
   switch (activity.kind) {
     case 'news':
-      return <NewsRow news={activity} leagueId={leagueId} when={when} />
+      return <NewsRow news={activity} when={when} />
     case 'wrapped':
       return <WrappedRow wrapped={activity} leagueId={leagueId} when={when} />
     case 'flip':
@@ -980,11 +981,11 @@ function WrappedRow({
  * [ligainsider](../../../docs/ligainsider.md) — the one row in this feed that
  * Kickbase knows nothing about.
  *
- * It is a **link**, not a sheet: the article itself is on somebody else's
- * site, and the app's own answer to "show me this" is that player's
- * [News tab](../../pages/PlayerDetailPage.tsx), where the headline sits with
- * the rest of his news and with the way out to the article. A sheet here would
- * be a dialog whose only content is a second way to leave it.
+ * It is a **link**, not a sheet, and it goes **straight to the article** on
+ * ligainsider, in a new tab: the headline is what was tapped, so the article
+ * is what opens. It used to stop at the player's
+ * [News tab](../../pages/PlayerDetailPage.tsx) first, which made reading one
+ * article two taps and a page in between.
  *
  * ## The mark on the portrait
  *
@@ -1005,19 +1006,13 @@ function WrappedRow({
  * second line from `sm` up, and is dropped on a phone, where the line is
  * needed for the name and the mark on the portrait already says it.
  */
-function NewsRow({
-  news,
-  leagueId,
-  when,
-}: {
-  news: FeedNews
-  leagueId: string
-  when: ReactNode
-}) {
+function NewsRow({ news, when }: { news: FeedNews; when: ReactNode }) {
   return (
     <li>
-      <Link
-        to={`/leagues/${leagueId}/players/${news.playerId}/news`}
+      <a
+        href={`${SITE_ORIGIN}${news.path}`}
+        target="_blank"
+        rel="noopener noreferrer"
         className={cn(
           'flex w-full items-center gap-3 px-4 py-3 text-left',
           'transition-colors hover:bg-surface-2',
@@ -1047,7 +1042,7 @@ function NewsRow({
         </span>
 
         {when}
-      </Link>
+      </a>
     </li>
   )
 }

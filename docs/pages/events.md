@@ -91,7 +91,7 @@ The others are opened by the sheet a row opens.
 | Achievement | **Tormaschine** | `+250.000 €` in green, when it paid anything | Trophy, accent | A sheet: description, reward, how often earned |
 | Login bonus | **Auflaufprämie** kassiert | Amount · day | Gift, accent — from the spec, never seen live | — |
 | Founded | Liga **JSG Königslutter** gegründet | — | Tag | — |
-| **News** | The **article's headline** | The player's name, and the category from `sm` up | His portrait with the article's **category icon in the corner** — a bandage for *Angeschlagen*, a pulse for *Fit*, a newspaper for a category the app does not know; see [the table](../ligainsider.md#categories-as-icons) | That player's [News tab](player-detail.md#news) — a link, not a sheet |
+| **News** | The **article's headline** | The player's name, and the category from `sm` up | His portrait with the article's **category icon in the corner** — a bandage for *Angeschlagen*, a pulse for *Fit*, a newspaper for a category the app does not know; see [the table](../ligainsider.md#categories-as-icons) | The **article on LigaInsider**, in a new tab — a link, not a sheet |
 
 **Listings are left out.** A player going up for sale is nine feed entries in
 ten — Kickbase lists one about every hour — and the market page is where those
@@ -594,9 +594,9 @@ A news row carries the player's **portrait with a newspaper in its corner**,
 because a news row and a transfer row about the same player are otherwise the
 same face in the same place. (It is not, and must not become, a
 *lineup-probability* badge — that was tried on avatars and rejected.) Tapping
-it opens **that player's News tab in the app**, not the article: the article is
-on somebody else's site, and the tab is where the app keeps it, with the way
-out to LigaInsider in its heading.
+it opens **the article itself on LigaInsider**, in a new tab — not that
+player's News tab in the app, which is where it used to stop: the headline is
+what was tapped, so the article is what opens.
 
 Articles are **de-duplicated by path** — a player's page carries other players'
 articles where he is mentioned in them, so one transfer story can sit on two
