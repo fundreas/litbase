@@ -52,9 +52,10 @@ const STATE_CLASS: Record<MatchdayState, string> = {
  *
  * ## `variant`
  *
- * `card` is the control as it appears *inside* a page, under that page's
- * heading — a tile between two tiles. [Matchcenter](../../docs/pages/matchcenter.md) uses
- * it.
+ * `card` is the control as it first appeared *inside* a page, under that
+ * page's heading — a tile between two tiles. **No page uses it any more**: the
+ * manager page was the last, and took the `heading` look on 2026-12-28 so the
+ * control reads the same everywhere.
  *
  * `heading` is the control *as* the page heading, which the
  * [Matchday](../../docs/pages/matchday.md) page needed once both of its views
@@ -65,7 +66,8 @@ const STATE_CLASS: Record<MatchdayState, string> = {
  * above already claimed the heading *is* the control is what makes this a
  * variant rather than a second design: it is the same idea, finally drawn.
  *
- * **Only one `h1` per page**, so `heading` renders one and `card` does not.
+ * **Only one `h1` per page**, so `heading` renders one and `card` does not —
+ * and a page with an `h1` of its own asks for `headingLevel={2}`.
  * The two are otherwise the same markup.
  *
  * ## `through`
@@ -88,12 +90,19 @@ export function MatchdayPicker({
   selectedDay,
   onSelect,
   variant = 'card',
+  headingLevel = 1,
   through = false,
 }: {
   schedule: SeasonSchedule
   selectedDay: number
   onSelect: (day: number) => void
   variant?: 'card' | 'heading'
+  /**
+   * Which heading the `heading` variant renders. `2` on a page that already
+   * has its `h1` — the [manager page](../pages/ManagerDetailPage.tsx), whose
+   * `h1` is the manager's name.
+   */
+  headingLevel?: 1 | 2
   /** The selection means *up to and including* this matchday, not *this* one. */
   through?: boolean
 }) {
@@ -146,7 +155,7 @@ export function MatchdayPicker({
             intuitive way is invalid markup. Wrapping is the accordion pattern
             and costs nothing: one level-1 heading whose text is the button's
             own label, and still one tap target. */}
-        <Trigger isHeading={isHeading}>
+        <Trigger isHeading={isHeading} level={headingLevel}>
           <button
             type="button"
             onClick={() => {
@@ -264,13 +273,16 @@ export function MatchdayPicker({
  */
 function Trigger({
   isHeading,
+  level,
   children,
 }: {
   isHeading: boolean
+  level: 1 | 2
   children: ReactNode
 }) {
   if (!isHeading) return children
-  return <h1 className="flex min-w-0 flex-1">{children}</h1>
+  const Heading = level === 1 ? 'h1' : 'h2'
+  return <Heading className="flex min-w-0 flex-1">{children}</Heading>
 }
 
 function MatchdayRow({

@@ -30,7 +30,7 @@ import { useRosterMarketValue } from '@/api/hooks/useRosterMarketValue'
 import { duelSideOf, matchdayState } from '@/api/models'
 import { useAuth } from '@/auth/useAuth'
 import { ActivityFeed } from '@/components/events/ActivityFeed'
-import { ManagerHeader } from '@/components/manager/ManagerHeader'
+import { DuelStrip, ManagerHeader } from '@/components/manager/ManagerHeader'
 import { ManagerInsightsDrawer } from '@/components/manager/ManagerInsightsDrawer'
 import { ManagerLineupTab } from '@/components/manager/ManagerLineupTab'
 import { ManagerPerformanceTab } from '@/components/manager/ManagerPerformanceTab'
@@ -390,8 +390,6 @@ export function ManagerDetailPage() {
         manager={manager}
         isViewer={isViewer}
         isDuelMode={isDuelMode}
-        duel={duel}
-        leagueId={leagueId}
         squadValue={totals?.value}
         onOpenInsights={() => {
           insights.open()
@@ -418,6 +416,8 @@ export function ManagerDetailPage() {
         schedule.data !== undefined &&
         selectedDay !== undefined && (
           <MatchdayPicker
+            variant="heading"
+            headingLevel={2}
             schedule={schedule.data}
             selectedDay={selectedDay}
             onSelect={(next) => {
@@ -425,6 +425,18 @@ export function ManagerDetailPage() {
             }}
           />
         )}
+
+      {/* The matchday's duel, right under the control that picks the matchday
+          — and only on this tab. It was in the header over all five until
+          2026-12-28, where it cost every other tab a row for a matchday they
+          are not showing. */}
+      {tab === MANAGER_TABS.lineup && duel !== undefined && (
+        /* Pulled up against the picker: the two are one statement — this
+           matchday, against him. */
+        <div className="-mt-1">
+          <DuelStrip duel={duel} manager={manager} leagueId={leagueId} />
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col">
         {tab === MANAGER_TABS.lineup &&

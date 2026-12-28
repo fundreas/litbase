@@ -32,7 +32,7 @@ import { dateRange, delta, points } from '@/lib/format'
  *
  * **In a duel league it is the season of duels** — the competition such a
  * league is actually played for. It answers the question the
- * [header's duel strip](./ManagerHeader.tsx) raises one matchday at a time —
+ * [Aufstellung's duel strip](./ManagerHeader.tsx) raises one matchday at a time —
  * *who have they beaten to get there* — and until it existed the answer was
  * nowhere in the app: the standings carry the running duel total and **this**
  * matchday's opponent, and no screen could step back through the rest. Every
@@ -69,7 +69,7 @@ import { dateRange, delta, points } from '@/lib/format'
  * nought there and a column of zeroes would be a figure on every row saying
  * nothing. The season's total is the fourth tile.
  *
- * **The scoreline reads from this manager's side**, as the header's strip
+ * **The scoreline reads from this manager's side**, as the Aufstellung's strip
  * does: `410:120` under somebody's own name has to mean they are ahead, or the
  * row lies about who won.
  *
@@ -90,7 +90,7 @@ import { dateRange, delta, points } from '@/lib/format'
  *
  * **An unfinished duel has no result.** While the matchday runs the row is
  * accent-tinted and the mark is absent — level at `0` in the third minute is
- * not a draw, the same gate the header's strip and the standings' outcome line
+ * not a draw, the same gate the Aufstellung's strip and the standings' outcome line
  * apply.
  *
  * **A matchday that left the manager out is a row, not a gap.** An odd-sized

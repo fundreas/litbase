@@ -126,9 +126,6 @@ Above all five tabs, so switching them never moves it:
   │ (A)  robidfl  du  ♛                     [▂▅█]│  ← opens the Kennzahlen
   │      2. Platz · 12 Duellpkt  ↗2              │
   │      41,2 Mio. € Teamwert · 612 Pkt          │
-  ├──────────────────────────────────────────────┤
-  │ ⚔ (D) Danger                         410:120 │  ← the matchday's duel
-  │       2. Spieltag · Live               ✓ …   │
   └──────────────────────────────────────────────┘
 ```
 
@@ -144,14 +141,11 @@ having moved.
 read 330 M € beside a squad worth 181 M €, and 151 M € beside one worth 179 M €.
 `tv` still stands in for the moment the squad takes to load.
 
-**The strip underneath is the part that moves.** It is the counterpart of the
-club page's [fixture strip](team.md#the-header) — that one carries a club's most
-immediate match, this one the manager's duel on the matchday in view — and it
-opens [that duel](duel-detail.md). It is absent outside duel leagues, and absent
-for a manager the matchday left without an opponent (an odd-sized league), where
-it would be a row saying nothing. The scoreline reads from **this** manager's
-side, and the outcome is only claimed once the matchday is over: level at `0` in
-the third minute is not a draw.
+**The matchday's duel is no longer here.** Until 2026-12-28 a strip under the
+header carried it over every tab; it now sits under the Aufstellung's matchday
+picker and nowhere else — see [Aufstellung](#aufstellung). A squad list or a
+season chart is not about one matchday's opponent, and the row it cost them is
+theirs again.
 
 The crown marks the league admin — `adm`, mapped as `isAdmin` and until now
 never rendered anywhere.
@@ -163,6 +157,7 @@ pitch, with everyone they left out under it.
 
 ```
   ┌ Spieltag 2 ────────────────────── ▾ ┐   ← MatchdayPicker
+  ┌ ⚔ (D) Danger · 2. Spieltag · Live  410:120 ┐   ← the matchday's duel
   ┌──────────────────────────────────────┐
   │ 291 Pkt              ⛶               │
   │ 1 laufend · 2 offen                  │
@@ -176,6 +171,19 @@ pitch, with everyone they left out under it.
    │ (·) Kimmich│ (·) Grimaldo│ (·) Undav│
    └────────────┴────────────┴───────────┘
 ```
+
+**The picker is the one every other page has** — the heading-style control of
+the [Matchcenter](matchcenter.md) and the [Spieltag](matchday.md), rule and
+all, since 2026-12-28; until then this page alone drew it as a card. It is an
+`h2` here, because the page's `h1` is the manager's name.
+
+**The strip under the picker is that matchday's duel** — who the manager is
+playing and how it stands, and it opens [that duel](duel-detail.md). Only in a
+duel league, and absent for a manager the matchday left without an opponent
+(an odd-sized league), where it would be a row saying nothing. The scoreline
+reads from **this** manager's side, and the outcome is only claimed once the
+matchday is over: level at `0` in the third minute is not a draw. It is the
+counterpart of the club page's [fixture strip](team.md#the-header).
 
 **The same cards as the duel's**, from the shared
 [roster pieces](../../src/components/roster/RosterPitch.tsx): a portrait, a
@@ -381,7 +389,7 @@ get there.
 scoreline, on [Duel detail](duel-detail.md), with the matchday in `?day=`. It
 is a figure, and its explanation one tap behind it.
 
-**The scoreline reads from this manager's side**, as the header's duel strip
+**The scoreline reads from this manager's side**, as the Aufstellung's duel strip
 does. `410:120` under somebody's own name has to mean they are ahead, or the
 row lies about who won.
 
@@ -418,7 +426,7 @@ the two screens agree by construction: both call `chicagoPointsOf`.
 
 **An unfinished duel claims nothing.** While the matchday runs the row is
 accent-tinted, says *Läuft*, and carries no mark — level at `0` in the third
-minute is not a draw, the same gate the header's strip and the standings'
+minute is not a draw, the same gate the Aufstellung's strip and the standings'
 [outcome line](ranking.md#duel-outcome) apply. The outcome itself is decided by
 comparing the two managers' matchday points through the same `duelResultOf`
 the standings use, never by reading `hhmp` against an assumed 3/1/0 scale.

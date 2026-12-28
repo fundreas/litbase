@@ -20,9 +20,9 @@ import type { ManagerDuel } from '@/lib/managerMatchday'
  *
  * **The figures here are the season's**, whatever matchday the tabs below are
  * showing: the placement the league is ranked by, the points behind it, and the
- * team value. What the manager did on *one* matchday is the strip underneath and
- * the [lineup tab](./ManagerLineupTab.tsx) — the two readings are deliberately
- * not mixed, because a placement that changed when you stepped a matchday would
+ * team value. What the manager did on *one* matchday is the
+ * [lineup tab](./ManagerLineupTab.tsx), duel strip included — the two readings
+ * are deliberately not mixed, because a placement that changed when you stepped a matchday would
  * look like the table itself had moved.
  *
  * **The button at the end opens the figures** — the
@@ -37,8 +37,6 @@ export function ManagerHeader({
   manager,
   isViewer,
   isDuelMode,
-  duel,
-  leagueId,
   squadValue,
   onOpenInsights,
 }: {
@@ -54,12 +52,9 @@ export function ManagerHeader({
   onOpenInsights: () => void
   /** Duel league? Decides whether the duel figures mean anything. */
   isDuelMode: boolean
-  /** The duel of the matchday in view, when the league plays them. */
-  duel: ManagerDuel | undefined
-  leagueId: string
 }) {
   return (
-    <div className="flex flex-col gap-3">
+    <div>
       <div className="flex items-center gap-3">
         <Avatar src={manager.image} name={manager.name} size={64} />
 
@@ -126,10 +121,6 @@ export function ManagerHeader({
           <ChartNoAxesColumn size={18} aria-hidden="true" />
         </button>
       </div>
-
-      {duel !== undefined && (
-        <DuelStrip duel={duel} manager={manager} leagueId={leagueId} />
-      )}
     </div>
   )
 }
@@ -149,8 +140,11 @@ export function ManagerHeader({
  * league): the strip would then be a row saying nothing — which is what
  * [`managerDuelOn`](../../lib/managerMatchday.ts) returning `undefined` means.
  *
- * Exported for the [manager matchday page](../../pages/ManagerMatchdayPage.tsx),
- * whose summary carries the same strip for the same matchday.
+ * **Under the matchday picker of the Aufstellung tab, and nowhere else on the
+ * manager page**, since 2026-12-28. It sat in the header over every tab until
+ * then — a matchday's duel above a squad list or a season chart, costing each
+ * of them a row for something they are not about. Also drawn by the
+ * [manager matchday page](../../pages/ManagerMatchdayPage.tsx)'s summary.
  */
 export function DuelStrip({
   duel,

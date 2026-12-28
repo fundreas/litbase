@@ -20,7 +20,7 @@ import type {
  * three things the cards ask for.
  *
  * **A matchday still being played is not a result.** Level at nought in the
- * third minute is not a draw — the same gate the header's duel strip, the
+ * third minute is not a draw — the same gate the manager page's duel strip, the
  * standings' outcome line and the manager page's season of duels all apply —
  * so an unfinished matchday carries no `result` and is counted in no record
  * and no average.
