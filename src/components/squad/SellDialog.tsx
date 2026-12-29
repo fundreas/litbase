@@ -1,4 +1,3 @@
-import { AlertTriangle } from 'lucide-react'
 import { useState } from 'react'
 
 import { useSellPlayers } from '@/api/hooks/useSellPlayers'
@@ -133,18 +132,6 @@ export function SellDialog({
             </li>
           ))}
         </ul>
-
-        <p className="flex items-start gap-1.5 text-xs leading-snug text-warning">
-          <AlertTriangle
-            size={14}
-            aria-hidden="true"
-            className="mt-px shrink-0"
-          />
-          <span>
-            Verkauf an Kickbase zum Marktwert. Das lässt sich nicht rückgängig
-            machen.
-          </span>
-        </p>
 
         <ConfirmCheckbox
           checked={isConfirmed}

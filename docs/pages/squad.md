@@ -190,8 +190,6 @@ and why the projected figure is honest for it.
 │ │ (o) Bachmann      MF     652 Tsd │ │
 │ │ (o) Tah           ABW   33,0 Mio │ │
 │ └──────────────────────────────────┘ │
-│ ⚠ Verkauf an Kickbase zum Marktwert. │
-│   Nicht rückgängig zu machen.        │
 │ [☐ Ja, endgültig verkaufen         ] │
 │ [ Abbrechen ] [     Verkaufen      ] │
 └──────────────────────────────────────┘

@@ -1,5 +1,4 @@
-import { AlertTriangle } from 'lucide-react'
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useState } from 'react'
 
 import {
   useListPlayer,
@@ -97,10 +96,6 @@ export function SellToKickbaseDialog({
         </Button>
       }
     >
-      <FinalWarning>
-        Verkauf an Kickbase zum Marktwert. Das lässt sich nicht rückgängig
-        machen.
-      </FinalWarning>
       <ConfirmCheckbox
         checked={isConfirmed}
         onChange={setIsConfirmed}
@@ -440,15 +435,5 @@ export function AcceptOfferDialog({
         )}
       </div>
     </ConfirmDialog>
-  )
-}
-
-/** The line above the confirming tick, saying what cannot be taken back. */
-function FinalWarning({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-start gap-1.5 text-xs leading-snug text-warning">
-      <AlertTriangle size={14} aria-hidden="true" className="mt-px shrink-0" />
-      <span>{children}</span>
-    </p>
   )
 }
