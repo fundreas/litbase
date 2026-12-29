@@ -354,7 +354,7 @@ bid dialog.
 
 Sell one of your own players **straight back to Kickbase**, at his market
 value. This is what the squad page's [sale calculator](../pages/squad.md#selling)
-fires, one request per player, behind a two-second hold.
+fires, one request per player, behind a confirming tick.
 
 **Request body: none.** Empty is what the app sends.
 
@@ -401,7 +401,7 @@ user id.
 > Kickbase wants a body here, that is the first thing to try.
 >
 > This is why the dialog behind it is a
-> [two-second hold](../../src/components/ui/HoldButton.tsx), and why
+> [confirming tick](../../src/components/ui/ConfirmCheckbox.tsx), and why
 > `NotFound` is re-worded on the way out: the shared copy for that name is
 > about a league that no longer exists, and here it means the bid is gone.
 

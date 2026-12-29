@@ -178,7 +178,7 @@ and why the projected figure is honest for it.
 ## Selling
 
 [`SellDialog`](../../src/components/squad/SellDialog.tsx). The selection
-**named**, the proceeds stated, and a confirm that has to be *held*.
+**named**, the proceeds stated, and a confirm that has to be *armed* first.
 
 ```
 ┌──────────────────────────────────────┐
@@ -192,7 +192,8 @@ and why the projected figure is honest for it.
 │ └──────────────────────────────────┘ │
 │ ⚠ Verkauf an Kickbase zum Marktwert. │
 │   Nicht rückgängig zu machen.        │
-│ [ Abbrechen ] [███▌Halten zum Verk.] │
+│ [☐ Ja, endgültig verkaufen         ] │
+│ [ Abbrechen ] [     Verkaufen      ] │
 └──────────────────────────────────────┘
 ```
 
@@ -201,25 +202,21 @@ calculator is a mode you drift through, tapping rows and watching a number; the
 tap that opened this dialog is the first one that meant anything, and *3
 Spieler* will not catch the row marked two minutes ago and forgotten.
 
-**The confirm is a two-second hold** —
-[`HoldButton`](../../src/components/ui/HoldButton.tsx), which fills as it is
-held and fires only when full. A dialog asking "are you sure" is answered by the
-same reflex that opened it: two taps in the same place, half a second apart. Two
-seconds of deliberate contact cannot be given by accident, can be withdrawn at
-any point, and the fill says how much time is left to withdraw it. Letting go
-early drains the bar and sends nothing. Keyboard holds work the same way, on
-Enter or Space.
+**The confirm has to be armed with a tick** —
+[`ConfirmCheckbox`](../../src/components/ui/ConfirmCheckbox.tsx), *Ja, endgültig
+verkaufen*, above the action row. *Verkaufen* is disabled until it is set, and
+then a single tap fires the sale. A dialog asking "are you sure" is answered by
+the same reflex that opened it: two taps in the same place, half a second apart.
+The tick is a second, different target with a sentence of its own, so the answer
+is given somewhere else before the button will take a tap.
 
-The label reads **Halten zum Verkaufen** and does not change while the bar
-fills. It names the gesture as well as the act, because this is the app's only
-control that does not fire on a tap and the label is where a reader finds that
-out; and a button that renamed itself mid-press — counting down, say — would be
-arguing with the finger already on it. The fill is the progress indicator.
+It replaced a **two-second hold** on the button itself. That was awkward with a
+mouse — nobody holds a mouse button down — and not much better on a phone, where
+a long press competes with the system's own. The tick works the same with a
+mouse, a finger and a keyboard.
 
-The progress is state, updated per animation frame, **not** a CSS transition
-whose end is inferred from `transitionend` — that is precisely the event that
-does not arrive when a transition is interrupted, which is the one case that
-must never fire the request.
+A partial failure clears the tick: the dialog stays open on a shorter list,
+which is a new question.
 
 On the way through: one `POST` per player, **sequentially**, then the whole
 league key is invalidated — the squad has lost players, `/me` has a new budget,

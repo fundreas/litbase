@@ -1217,8 +1217,9 @@ the act and the number again before anything happens, asking for a **two-second
 hold** rather than a tap.
 
 It is the second thing in the app that cannot be taken back, and the first was
-selling a player, so it gets the same
-[`HoldButton`](../../src/components/ui/HoldButton.tsx) for the same reason: a
+selling a player, which had this
+[`HoldButton`](../../src/components/ui/HoldButton.tsx) first (and has since
+moved to a [tick](squad.md#selling)), for the same reason: a
 confirmation dialog is answered by the reflex that got you there, and two
 seconds of deliberate contact is a different kind of answer.
 

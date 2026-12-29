@@ -12,8 +12,8 @@ import type { PlayerListingOffer } from '@/api/models'
 import { Avatar } from '@/components/ui/Avatar'
 import { AmountRoundUp, AmountSteps } from '@/components/ui/AmountSteps'
 import { Button } from '@/components/ui/Button'
+import { ConfirmCheckbox } from '@/components/ui/ConfirmCheckbox'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { HoldButton } from '@/components/ui/HoldButton'
 import { Input } from '@/components/ui/Input'
 import { cn } from '@/lib/cn'
 import { money, moneyDeltaExact, moneyExact } from '@/lib/format'
@@ -27,10 +27,11 @@ import { checkAskingPrice } from '@/lib/offerRules'
  * what somebody has bid — and because two of the three are the same shell with
  * a different figure in it.
  *
- * **Two of them are held, not tapped.** Selling and accepting cannot be undone:
- * the player is gone, and buying him back costs whatever the market then
- * charges. That is what [`HoldButton`](../ui/HoldButton.tsx) exists for, and it
- * is the same treatment the [squad's sale dialog](../squad/SellDialog.tsx)
+ * **Two of them need a tick before the button works.** Selling and accepting
+ * cannot be undone: the player is gone, and buying him back costs whatever the
+ * market then charges. That is what
+ * [`ConfirmCheckbox`](../ui/ConfirmCheckbox.tsx) exists for, and it is the same
+ * treatment the [squad's sale dialog](../squad/SellDialog.tsx)
  * gives a multiple sale. Listing is a plain tap — it commits nothing and is
  * withdrawn from the same dialog.
  */
@@ -63,6 +64,7 @@ export function SellToKickbaseDialog({
   onSold: () => void
 }) {
   const sell = useSellPlayers(leagueId)
+  const [isConfirmed, setIsConfirmed] = useState(false)
 
   return (
     <ConfirmDialog
@@ -80,26 +82,32 @@ export function SellToKickbaseDialog({
       onConfirm={onClose}
       error={sell.error?.message ?? null}
       confirmSlot={
-        sell.isPending ? (
-          <Button fullWidth isLoading>
-            Verkaufen
-          </Button>
-        ) : (
-          <HoldButton
-            label="Halten zum Verkaufen"
-            onComplete={() => {
-              sell.mutate([{ id: player.id, name: player.name }], {
-                onSuccess: onSold,
-              })
-            }}
-          />
-        )
+        <Button
+          variant="danger"
+          fullWidth
+          isLoading={sell.isPending}
+          disabled={!isConfirmed}
+          onClick={() => {
+            sell.mutate([{ id: player.id, name: player.name }], {
+              onSuccess: onSold,
+            })
+          }}
+        >
+          Verkaufen
+        </Button>
       }
     >
       <FinalWarning>
         Verkauf an Kickbase zum Marktwert. Das lässt sich nicht rückgängig
         machen.
       </FinalWarning>
+      <ConfirmCheckbox
+        checked={isConfirmed}
+        onChange={setIsConfirmed}
+        disabled={sell.isPending}
+      >
+        Ja, endgültig verkaufen
+      </ConfirmCheckbox>
     </ConfirmDialog>
   )
 }
@@ -262,7 +270,7 @@ export function ListPlayerDialog({
  * **Two answers, and they are not the same weight.** Accepting is held;
  * declining is a plain button that asks a second question. Nothing changes
  * hands when a bid is turned down — the player stays yours and the listing
- * stays up — so a hold would be theatre, but it is still somebody's bid being
+ * stays up — so a tick would be theatre, but it is still somebody's bid being
  * thrown away, which is more than a single tap should be able to do by
  * accident.
  *
@@ -275,7 +283,7 @@ export function ListPlayerDialog({
  * the answer to "are you sure?" is about the decline, not about being here.
  *
  * Neither success path has **ever been fired** against a real bid — see
- * [`useAcceptOffer`](../../api/hooks/useMarketListing.ts). The hold is the
+ * [`useAcceptOffer`](../../api/hooks/useMarketListing.ts). The tick is the
  * right control for accepting on its own merits, and doubly so while the
  * request is the one thing here nobody has watched work.
  */
@@ -298,6 +306,7 @@ export function AcceptOfferDialog({
   // it is about — who made it, and how it compares — is what the reader needs
   // in front of them to answer it.
   const [isDeclining, setIsDeclining] = useState(false)
+  const [isConfirmed, setIsConfirmed] = useState(false)
   const premium = offer.amount - player.marketValue
   const isBusy = accept.isPending || decline.isPending
 
@@ -333,21 +342,20 @@ export function AcceptOfferDialog({
       onConfirm={onClose}
       error={(accept.error ?? decline.error)?.message ?? null}
       confirmSlot={
-        accept.isPending ? (
-          <Button fullWidth isLoading>
-            Annehmen
-          </Button>
-        ) : (
-          <HoldButton
-            label="Halten zum Annehmen"
-            onComplete={() => {
-              accept.mutate(
-                { playerId: player.id, offerId: offer.id },
-                { onSuccess: onAccepted },
-              )
-            }}
-          />
-        )
+        <Button
+          variant="danger"
+          fullWidth
+          isLoading={accept.isPending}
+          disabled={!isConfirmed}
+          onClick={() => {
+            accept.mutate(
+              { playerId: player.id, offerId: offer.id },
+              { onSuccess: onAccepted },
+            )
+          }}
+        >
+          Annehmen
+        </Button>
       }
       actionsSlot={
         isDeclining ? (
@@ -419,12 +427,23 @@ export function AcceptOfferDialog({
             Gebot ablehnen
           </Button>
         )}
+
+        {/* Gone with the accept it arms, once the row is about declining. */}
+        {!isDeclining && (
+          <ConfirmCheckbox
+            checked={isConfirmed}
+            onChange={setIsConfirmed}
+            disabled={accept.isPending}
+          >
+            Ja, Gebot annehmen
+          </ConfirmCheckbox>
+        )}
       </div>
     </ConfirmDialog>
   )
 }
 
-/** The line above a hold button, saying what cannot be taken back. */
+/** The line above the confirming tick, saying what cannot be taken back. */
 function FinalWarning({ children }: { children: ReactNode }) {
   return (
     <p className="flex items-start gap-1.5 text-xs leading-snug text-warning">

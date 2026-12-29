@@ -9,7 +9,8 @@ const DEFAULT_HOLD_MS = 2000
  * A button that has to be **held**, filling as it goes, and fires only when it
  * is full.
  *
- * For the one action in the app that cannot be undone. A confirmation dialog
+ * For emptying the scout list. (Selling used it too, until a
+ * [tick](./ConfirmCheckbox.tsx) replaced it there.) A confirmation dialog
  * asks "are you sure" and is answered by the same reflex that got you there —
  * two taps in the same place, half a second apart. Two seconds of deliberate
  * contact is a different kind of answer: it cannot be given by accident, it can
@@ -48,7 +49,7 @@ export function HoldButton({
    * What the button says — at rest and while it fills alike.
    *
    * It should name the **gesture and the act** together ("Halten zum
-   * Verkaufen"): this is the app's only control that does not fire on a tap,
+   * Leeren"): this is the app's only control that does not fire on a tap,
    * and the one place a reader is told so is the label they are about to press.
    */
   label: string
@@ -121,7 +122,7 @@ export function HoldButton({
         'relative flex h-12 w-full items-center justify-center overflow-hidden',
         'rounded-xl border border-negative/40 bg-negative/15 text-negative',
         // The label names the gesture as well as the act ("Halten zum
-        // Verkaufen"), which is longer than a verb — `nowrap` so it never
+        // Leeren"), which is longer than a verb — `nowrap` so it never
         // becomes two lines inside a fixed height that would clip them.
         'px-3 text-sm font-semibold whitespace-nowrap',
         'transition-colors select-none',

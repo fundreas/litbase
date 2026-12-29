@@ -1064,10 +1064,10 @@ entry in it gets made.
 
 | Control | Endpoint | Confirmation |
 | ------- | -------- | ------------ |
-| *An Kickbase* | [`POST …/market/{pid}/sell`](../api/market.md#post-v4leaguesleagueidmarketplayeridsell) | **Two-second hold** |
+| *An Kickbase* | [`POST …/market/{pid}/sell`](../api/market.md#post-v4leaguesleagueidmarketplayeridsell) | **Tick, then tap** |
 | *Auf den Markt* / *Preis ändern* | [`POST …/market`](../api/market.md#post-v4leaguesleagueidmarket) | Tap |
 | *Vom Markt nehmen* | [`DELETE …/market/{pid}`](../api/market.md#delete-v4leaguesleagueidmarketplayerid) | Tap |
-| Tapping a bid | [`POST …/offers/{oid}/accept`](../api/market.md#post-v4leaguesleagueidmarketplayeridoffersofferidaccept) | **Two-second hold** |
+| Tapping a bid | [`POST …/offers/{oid}/accept`](../api/market.md#post-v4leaguesleagueidmarketplayeridoffersofferidaccept) | **Tick, then tap** |
 | *Gebot ablehnen*, in that dialog | [`POST …/offers/{oid}/decline`](../api/market.md#post-v4leaguesleagueidmarketplayeridoffersofferiddecline) | **A second question**, in place of the action row |
 
 All five live in
@@ -1079,13 +1079,13 @@ the budget, the market, this page and the feed at once.
 value, now, to nobody; listing is an ask that other managers answer. The choice
 is made before the figure rather than inside one dialog with a mode.
 
-**Held, not tapped, for the two that cannot be undone.** The same
-[`HoldButton`](../../src/components/ui/HoldButton.tsx) the
+**A tick before the tap, for the two that cannot be undone.** The same
+[`ConfirmCheckbox`](../../src/components/ui/ConfirmCheckbox.tsx) the
 [squad's sale calculator](squad.md#selling) uses, for the same reason — and in
 the accept's case doubly so, because its success path is the one request here
 nobody has ever watched work (see below).
 
-**A bid has two answers, and they are not the same weight.** Accepting is held.
+**A bid has two answers, and they are not the same weight.** Accepting needs the tick.
 Declining is a plain button under the bid — the quiet position *Vom Markt
 nehmen* holds in its own dialog — and pressing it **takes the action row over**:
 the accept and the cancel go, a hairline is drawn, and the row asks *Gebot von
@@ -1097,7 +1097,7 @@ than closing the dialog: the question was about the decline, not about being
 here.
 
 Nothing changes hands when a bid is turned down — the player stays yours, the
-listing stays up — so a hold would be theatre. It is still somebody's bid being
+listing stays up — so a tick would be theatre. It is still somebody's bid being
 thrown away, which is more than one tap should be able to do. The dialog
 carries **no warning panel**: it had one, and it was about the accept, sitting
 under a dialog that now asks two questions and warning about only one of them.

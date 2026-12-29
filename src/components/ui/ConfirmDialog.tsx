@@ -41,9 +41,10 @@ export function ConfirmDialog({
   /**
    * A confirm control of the caller's own, in place of the plain button.
    *
-   * One dialog shell rather than two: the sale dialog needs a
-   * [two-second hold](./HoldButton.tsx) where every other dialog needs a tap,
-   * and that is the only thing it needs differently. `onConfirm` is then the
+   * One dialog shell rather than two: emptying the scout list needs a
+   * [two-second hold](./HoldButton.tsx), and the sale dialogs a red button
+   * behind a [tick](./ConfirmCheckbox.tsx), where every other dialog needs a
+   * plain tap — and that is the only thing they need differently. `onConfirm` is then the
    * slot's business, not this component's.
    */
   confirmSlot?: ReactNode

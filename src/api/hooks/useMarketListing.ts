@@ -98,7 +98,7 @@ export interface AcceptOfferVariables {
  * Accept a bid: the player goes to that manager and the money comes to you.
  *
  * **Not reversible**, which is why the dialog behind it is a
- * [two-second hold](../../components/ui/HoldButton.tsx) — the same treatment
+ * [tick before the button](../../components/ui/ConfirmCheckbox.tsx) — the same treatment
  * selling to Kickbase gets.
  *
  * **Never fired against a real offer.** The verb is established (`OPTIONS`
@@ -147,7 +147,7 @@ export function useAcceptOffer(
  * changes hands, the player stays yours and the listing stays up, so the only
  * thing lost is the bid itself. That is why the dialog asks with a
  * [second question](../../components/player/PlayerSaleDialogs.tsx) rather than
- * a two-second hold — reversible enough for a tap, deliberate enough not to be
+ * a confirming tick — reversible enough for a tap, deliberate enough not to be
  * one tap.
  *
  * **Never fired against a real offer** either (**?**), for the same reason: a

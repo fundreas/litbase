@@ -1,11 +1,12 @@
 import { AlertTriangle } from 'lucide-react'
+import { useState } from 'react'
 
 import { useSellPlayers } from '@/api/hooks/useSellPlayers'
 import { POSITION_LABEL, type SquadMember } from '@/api/models'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
+import { ConfirmCheckbox } from '@/components/ui/ConfirmCheckbox'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { HoldButton } from '@/components/ui/HoldButton'
 import { money, moneyExact } from '@/lib/format'
 
 /**
@@ -18,10 +19,10 @@ import { money, moneyExact } from '@/lib/format'
  * player is listed with the figure he brings, and the sum is underneath them
  * where a sum belongs.
  *
- * **The confirm is a two-second hold**, not a button — see
- * [`HoldButton`](../ui/HoldButton.tsx) for why. Selling cannot be undone: there
- * is no "unsell", the player goes back on the market at his value, and buying
- * him back costs whatever the market then charges.
+ * **The confirm has to be armed with a tick first** — see
+ * [`ConfirmCheckbox`](../ui/ConfirmCheckbox.tsx) for why. Selling cannot be
+ * undone: there is no "unsell", the player goes back on the market at his
+ * value, and buying him back costs whatever the market then charges.
  *
  * A partial failure is reported and the dialog **stays open** with the squad
  * behind it already refreshed, so what actually happened is visible rather than
@@ -45,6 +46,7 @@ export function SellDialog({
   onSold: () => void
 }) {
   const sell = useSellPlayers(leagueId)
+  const [isConfirmed, setIsConfirmed] = useState(false)
 
   const proceeds = players.reduce((sum, player) => sum + player.marketValue, 0)
 
@@ -78,24 +80,30 @@ export function SellDialog({
       onConfirm={onClose}
       error={sell.error?.message ?? null}
       confirmSlot={
-        sell.isPending ? (
-          <Button fullWidth isLoading>
-            Verkaufen
-          </Button>
-        ) : (
-          <HoldButton
-            label="Halten zum Verkaufen"
-            onComplete={() => {
-              sell.mutate(
-                players.map((player) => ({
-                  id: player.id,
-                  name: player.lastName,
-                })),
-                { onSuccess: onSold },
-              )
-            }}
-          />
-        )
+        <Button
+          variant="danger"
+          fullWidth
+          isLoading={sell.isPending}
+          disabled={!isConfirmed}
+          onClick={() => {
+            sell.mutate(
+              players.map((player) => ({
+                id: player.id,
+                name: player.lastName,
+              })),
+              {
+                onSuccess: onSold,
+                // A partial failure leaves the dialog open on a shorter list:
+                // that is a new question, and it gets a new tick.
+                onError: () => {
+                  setIsConfirmed(false)
+                },
+              },
+            )
+          }}
+        >
+          Verkaufen
+        </Button>
       }
     >
       <div className="flex flex-col gap-2">
@@ -137,6 +145,14 @@ export function SellDialog({
             machen.
           </span>
         </p>
+
+        <ConfirmCheckbox
+          checked={isConfirmed}
+          onChange={setIsConfirmed}
+          disabled={sell.isPending}
+        >
+          Ja, endgültig verkaufen
+        </ConfirmCheckbox>
       </div>
     </ConfirmDialog>
   )
