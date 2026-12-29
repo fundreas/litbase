@@ -257,7 +257,7 @@ point: the scenario exists to be *decided*, and the decision is the bid.
 **The overdraft is named, not implied.** Kickbase lends against team value and
 charges interest on the overdraft, so a negative budget is a normal state and
 the projection takes **three** colours rather than two: green while the
-purchase fits, amber while it borrows, red past `floor(teamValue × 0.33)` where
+purchase fits, amber while it borrows, red past `floor(basis × 0.33)` — team value, less an already negative budget — where
 the bid would be refused outright. Under the figure sits the allowance itself —
 *Minus möglich bis −32,9 Mio. (33 % vom Teamwert)* — and beside it what the
 ceiling leaves for this player once every other standing bid is counted. Same

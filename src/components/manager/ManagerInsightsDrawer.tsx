@@ -9,7 +9,7 @@ import type { BudgetEstimate } from '@/lib/budgetEstimate'
 import { cn } from '@/lib/cn'
 import { useDemoFlag } from '@/lib/demoFlag'
 import { date, money, moneyDelta, placement, points } from '@/lib/format'
-import { DEBT_CEILING } from '@/lib/offerRules'
+import { debtAllowance } from '@/lib/offerRules'
 import type { SquadTotals } from '@/lib/managerSquadTotals'
 
 /**
@@ -172,8 +172,12 @@ function BudgetSection({
   actualBudget: number | undefined
 }) {
   const estimate = budget.data
-  const credit =
-    squadValue === undefined ? undefined : Math.floor(squadValue * DEBT_CEILING)
+  // A budget in the red comes off the basis before the 33 % — the viewer's
+  // real one where it is known, the estimate otherwise.
+  const credit = debtAllowance(
+    squadValue,
+    actualBudget ?? estimate?.budget ?? 0,
+  )
 
   return (
     <Section title="Budget">

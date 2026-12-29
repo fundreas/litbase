@@ -90,7 +90,7 @@ export function OfferAmountField({
    * where there is any allowance at all: a league that lends nothing has
    * nothing to say here.
    */
-  const allowance = debtAllowance(rules.teamValue)
+  const allowance = debtAllowance(rules.teamValue, rules.budget)
 
   // Functional, and stable across renders: see the note on `setAmount` above.
   const stepBy = useCallback(

@@ -420,8 +420,9 @@ does — the same number under two labels invites a hunt for a difference that i
 not there.
 
 Under the field, with the budget and the window the rules leave, sits **how far
-into the red the league lets you go**: `floor(teamValue × 0.33)`, printed as a
-depth. It is said out loud rather than left to be deduced from the upper bound
+into the red the league lets you go**: `floor(basis × 0.33)`, printed as a
+depth. The basis is team value, less the budget where that is already negative
+— 80 Mio. of squad at −20 Mio. lends against 60 Mio., so 19,8 Mio. It is said out loud rather than left to be deduced from the upper bound
 — a manager with two million in the bank reading *Erlaubt … – 34.000.000 €* has
 no way to tell whether that is generosity or a bug. It is neither: it is the
 overdraft Kickbase lends against team value, and it is why a legal bid can be
@@ -519,7 +520,7 @@ mapped to German in [`errors.ts`](../../src/api/errors.ts).
 | ---- | ------------ | ----- |
 | Underpaying, in a league that forbids it | `5080` `UnderpayNotAllowed` | offer ≥ market value |
 | Underpaying, where it is allowed | `5060` `NinetyPercentRuleExceeded` | offer ≥ `floor(mv × 0.9)` |
-| Borrowing too far | `5050` `ThirtyThreePercentRuleExceeded` | Σ standing offers ≤ budget + `floor(tv × 0.33)` |
+| Borrowing too far | `5050` `ThirtyThreePercentRuleExceeded` | Σ standing offers ≤ budget + `floor((tv + min(budget, 0)) × 0.33)` |
 
 **Which of the first two applies is a league setting: `upe` on
 `/leagues/{id}/overview`.** It is the only place the rule is exposed —
@@ -540,6 +541,9 @@ budget of 150 000 000 and a team worth 99 771 034 the ceiling was
 elsewhere, a second bid of 2 924 442 was refused and 2 924 441 was taken. A
 **re-bid on the same player replaces** its predecessor rather than adding to it
 — a bid at the full ceiling was accepted on a listing that already held one.
+That probe ran on a positive budget. **A negative budget comes off the base
+before the 33 %** — `floor((tv + b) × 0.33)` — which is the game's rule as
+Andreas states it, not one the probe covered.
 
 Two corners are **not** probed, for want of a manager listing at the time:
 whether the underpay floor on a user's listing is measured against the market

@@ -27,7 +27,7 @@ export const UNDERPAY_FLOOR = 0.9
 
 /**
  * How far past the budget the sum of one's standing bids may reach: **33 % of
- * team value**, floored.
+ * the basis**, floored — see {@link debtAllowance} for what the basis is.
  *
  * Kickbase lets a manager borrow — a bid above the budget is fine, and the
  * budget goes negative when it wins. This is where the borrowing stops.
@@ -47,7 +47,10 @@ export interface OfferRules {
   allowsUnderpay: boolean | undefined
   /** The manager's budget, in €. */
   budget: number
-  /** Team value, in € — the base of the 33 % ceiling. `undefined` skips it. */
+  /**
+   * Team value, in € — the base of the 33 % ceiling, less a negative budget.
+   * `undefined` skips it.
+   */
   teamValue: number | undefined
   /**
    * The manager's standing bids on **other** listings, summed.
@@ -70,8 +73,16 @@ export function minimumOffer(
 }
 
 /**
- * **How far below zero the budget may go**: `floor(teamValue × 0.33)`, as a
+ * **How far below zero the budget may go**: `floor(basis × 0.33)`, as a
  * positive figure.
+ *
+ * **The basis is team value less any debt already run up.** A budget in the
+ * black leaves it at team value; a budget in the red comes off it first:
+ *
+ * | Team value | Budget | Basis | Allowance |
+ * | ---------- | ------ | ----- | --------- |
+ * | 100 Mio.   | +10    | 100   | 33,0 Mio. |
+ * | 80 Mio.    | −20    | 60    | 19,8 Mio. |
  *
  * The 33 % ceiling seen from the other side. {@link maximumOffer} answers "how
  * much may this bid be", which is the number a field needs; this answers "how
@@ -88,14 +99,16 @@ export function minimumOffer(
  */
 export function debtAllowance(
   teamValue: number | undefined,
+  budget: number,
 ): number | undefined {
   if (teamValue === undefined) return undefined
-  return Math.floor(teamValue * DEBT_CEILING)
+  const basis = teamValue + Math.min(budget, 0)
+  return Math.max(0, Math.floor(basis * DEBT_CEILING))
 }
 
 /** The largest amount the ceiling leaves, or `undefined` if unknown. */
 export function maximumOffer(rules: OfferRules): number | undefined {
-  const allowance = debtAllowance(rules.teamValue)
+  const allowance = debtAllowance(rules.teamValue, rules.budget)
   if (allowance === undefined) return undefined
   return rules.budget + allowance - rules.committedElsewhere
 }

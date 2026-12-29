@@ -839,7 +839,7 @@ function WhatIfScenario({
              somehow stands on a player already owned, and this line is the
              money, which that bid still spends. */
           pendingCount={countedOffers.length}
-          allowance={debtAllowance(teamValue)}
+          allowance={debtAllowance(teamValue, budget)}
           maximumBid={maximumOffer(rules)}
           onOptimise={() => {
             setIsOptimiseOpen(true)
