@@ -72,6 +72,7 @@ export function PlayerListTab({
   statusReasons,
   forSale,
   onToggleForSale,
+  canPeekWhileSelling = false,
   saleValues,
   scenarioTo,
 }: {
@@ -83,14 +84,10 @@ export function PlayerListTab({
   /**
    * The next few matchdays, for each row's
    * [fixture panel](./FixtureTrack.tsx) — the first of them is the one
-   * `fixtureByTeamId` comes from.
-   *
-   * Left out where the page has no schedule to offer: the
-   * [scenario](../../pages/WhatIfPage.tsx)'s Kader is about what a squad
-   * fetches on a day the reader picks, and its rows end in the one next
-   * fixture instead.
+   * `fixtureByTeamId` comes from. Empty until the schedule has loaded, and
+   * after the season's last kick-off.
    */
-  nextMatchdays?: CurrentMatchday[]
+  nextMatchdays: CurrentMatchday[]
   /** The season's clubs, for the watermark behind each row. */
   teams: Map<string, TeamSummary> | undefined
   /** The matchday the fixtures belong to, and the guesses are filed under. */
@@ -109,6 +106,15 @@ export function PlayerListTab({
    */
   forSale: ReadonlySet<string> | null
   onToggleForSale: (playerId: string) => void
+  /**
+   * Keep the fixture panel's tap in calculator mode: it opens the next five
+   * opponents, and the rest of the row still marks him for sale.
+   *
+   * The [scenario](../../pages/WhatIfPage.tsx) asks for it. Its list is never
+   * out of that mode, so there is no other way there to look past the two
+   * opponents the panel shows.
+   */
+  canPeekWhileSelling?: boolean
   /**
    * **What each player would fetch on a day that has not come yet**, by id —
    * the [scenario](../../pages/WhatIfPage.tsx)'s target day, and nothing else
@@ -221,9 +227,10 @@ export function PlayerListTab({
                   to={`/leagues/${leagueId}/players/${player.id}`}
                   isForSale={forSale?.has(player.id)}
                   onToggleForSale={onToggleForSale}
+                  canPeekWhileSelling={canPeekWhileSelling}
                   onToggle={handleToggle}
                   valueMode={valueMode}
-                  nextMatchdays={nextMatchdays ?? []}
+                  nextMatchdays={nextMatchdays}
                   saleValue={saleValues?.get(player.id)}
                   expectedPoints={expected.entry(player.id)}
                 />
@@ -321,6 +328,7 @@ function PlayerRow({
   to,
   isForSale,
   onToggleForSale,
+  canPeekWhileSelling,
   onToggle,
   valueMode,
   nextMatchdays,
@@ -341,15 +349,14 @@ function PlayerRow({
   /** `undefined` when the calculator is off; a boolean when it is on. */
   isForSale: boolean | undefined
   onToggleForSale: (playerId: string) => void
+  /** Whether the fixture panel keeps its own tap in calculator mode. */
+  canPeekWhileSelling: boolean
   onToggle: (player: SquadMember) => void
   /** Which figure goes under the market value — the toolbar's choice. */
   valueMode: ValueMode
   /**
-   * The next few matchdays, in order — empty where the page has no schedule
-   * to offer, as the [scenario](../../pages/WhatIfPage.tsx) does not.
-   *
-   * The row's fixture panel draws the first three as a
-   * [track](./FixtureTrack.tsx) and reveals five on a hold.
+   * The next few matchdays, in order. The row's fixture panel draws the first
+   * two as a [track](./FixtureTrack.tsx) and brings up five on a tap.
    */
   nextMatchdays: CurrentMatchday[]
   /**
@@ -556,9 +563,8 @@ function PlayerRow({
        [track](./FixtureTrack.tsx) is sized to fill. */
     'flex w-14 shrink-0 flex-col items-center justify-center self-stretch border-l border-line bg-canvas/40 px-1'
 
-  /* The next two where the page knows them, the one next fixture where it
-     does not — the [scenario](../../pages/WhatIfPage.tsx) has no schedule, and
-     a track of one is just the badge it always was. */
+  /* The next two, or the single badge's dash while there is no schedule to
+     draw them from. */
   const panelBody =
     nextMatchdays.length > 0 ? (
       <FixtureTrack matchdays={nextMatchdays} teamId={player.teamId} />
@@ -572,10 +578,28 @@ function PlayerRow({
     teamId: player.teamId,
   })
 
-  /* Inert: in calculator mode, where the whole row is one button and a tap
-     anywhere on it means "mark him for sale" — including here; and wherever
-     there is nothing past the track to bring up. */
-  const fixturePanel = <span className={panelClass}>{panelBody}</span>
+  /* A target of its own, unless there is nothing past the track to bring up —
+     or the row is one big *sell him* button that has not left it out. */
+  const isPeekable = peek.canPeek && (!isCalculating || canPeekWhileSelling)
+  const fixturePanel = isPeekable ? (
+    <button
+      type="button"
+      onClick={(event) => {
+        peek.open(event.currentTarget)
+      }}
+      title="Die nächsten fünf Spiele"
+      aria-label={`Die nächsten fünf Spiele von ${player.lastName}`}
+      className={cn(
+        panelClass,
+        'cursor-pointer transition-colors hover:bg-surface-2',
+        'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset',
+      )}
+    >
+      {panelBody}
+    </button>
+  ) : (
+    <span className={panelClass}>{panelBody}</span>
+  )
 
   const shell = cn(
     // **No card of its own.** The rows sit flush in a divided list inside one
@@ -588,12 +612,13 @@ function PlayerRow({
     isForSale === true ? SELECTED_ROW_CLASS : 'border-l-transparent',
   )
 
-  /* Calculator mode: **one target over the whole row**, rail and fixture panel
-     included. Everything looks the way it always does — the point of the mode
+  /* Calculator mode: **one target over the whole row**, rail included, and the
+     fixture panel too unless it is peekable. Everything looks the way it always does — the point of the mode
      is judging players on the same information you judge them on normally —
-     but nothing navigates and nothing changes the lineup. A row that kept two
+     but nothing navigates and nothing changes the lineup. A row that kept its
      live controls would make every tap a question about which one you meant,
-     and a row that hid them would hide the answer. */
+     and a row that hid them would hide the answer. The peek is the exception
+     that raises no such question: it changes nothing. */
   if (isCalculating) {
     return (
       <li className={shell}>
@@ -604,7 +629,7 @@ function PlayerRow({
             onToggleForSale(player.id)
           }}
           className={cn(
-            'flex flex-1 items-stretch text-left transition-colors',
+            'flex min-w-0 flex-1 items-stretch text-left transition-colors',
             'hover:bg-surface-2/40',
             'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset',
           )}
@@ -612,8 +637,10 @@ function PlayerRow({
           <span className={railClass}>{rail}</span>
           {portrait}
           <span className={bodyClass}>{details}</span>
-          {fixturePanel}
+          {!isPeekable && fixturePanel}
         </button>
+        {isPeekable && fixturePanel}
+        {peek.layer}
       </li>
     )
   }
@@ -650,26 +677,7 @@ function PlayerRow({
         {details}
       </Link>
 
-      {!peek.canPeek ? (
-        fixturePanel
-      ) : (
-        <button
-          type="button"
-          onClick={(event) => {
-            peek.open(event.currentTarget)
-          }}
-          title="Die nächsten fünf Spiele"
-          aria-label={`Die nächsten fünf Spiele von ${player.lastName}`}
-          className={cn(
-            panelClass,
-            'cursor-pointer transition-colors hover:bg-surface-2',
-            'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset',
-          )}
-        >
-          {panelBody}
-        </button>
-      )}
-
+      {fixturePanel}
       {peek.layer}
     </li>
   )

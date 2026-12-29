@@ -298,13 +298,14 @@ It is **a link, not a mode**, and that is the difference from the
 calculator answers *how much would I have*, in place, without leaving the page,
 which is the right shape for a question about one number. *Who would I be
 fielding afterwards* needs the pitch, a squad the sales have been taken out of
-and a lineup editor that writes nothing back — that is a page, so the flask
+and a lineup editor that writes nothing back on its own — that is a page, so the flask
 goes to one and a back press is the way out.
 
 A flask rather than a third calculator glyph: the wallet chip and the
 calculator bar are already the arithmetic on this page, and a third one beside
 them would say "one of these does sums" and nothing more. This one is an
-experiment — nothing inside it is real.
+experiment — nothing inside it is real until
+[its lineup is saved](whatif.md#saving-the-eleven-for-real) on purpose.
 
 It is **named**, unlike the two switches across the row. A destination has to
 be guessed at from a lone glyph; each switch names the state it is in and
@@ -557,8 +558,10 @@ click-swallowing went with it.
   meant for one of them. The dismissing tap therefore lands on whatever is
   underneath it, so the `click` that follows is **swallowed in the capture
   phase** — or a tap meant to put the tooltip away would open the player it
-  landed on. That swallow is also what makes a second tap on the panel *close*
-  the tooltip rather than re-open it.
+  landed on. The swallow outlives the layer, which is gone before the click
+  arrives; until 2026-12-29 it was taken off with it and never fired. It is also
+  what makes a second tap on the panel *close* the tooltip rather than re-open
+  it.
 
 **The tap is a pointer's, so it is not the only place the answer lives.** The
 crest behind the leading one is `aria-hidden` as a picture — a second
@@ -568,11 +571,12 @@ covering all five.
 
 **Where the panel is inert.** In the [sale calculator](#sale-calculator) the
 whole row is one button and a tap anywhere on it means "mark him for sale",
-this panel included. On the [scenario](whatif.md)'s Kader there is no schedule
-at all, so the panel is the single crest it always was. And past the last
-matchdays of a season, where there is nothing beyond the track to show, it goes
-back to being a picture rather than a button that opens two crests the reader
-can already see.
+this panel included. The [scenario](whatif.md#kader)'s Kader runs in that mode
+permanently and is the exception (`canPeekWhileSelling`): the panel keeps its
+tap there, since there is no leaving the mode to use it. And past the last
+matchdays of a season, where there is nothing beyond the track to show, it
+goes back to being a picture rather than a button that opens two crests the
+reader can already see.
 
 ## The opponent is the next one, not the current matchday's
 
@@ -736,7 +740,7 @@ afterwards moves it.
 | Pitch header | `⊙ 840 · 11/11` beside `11/11 aufgestellt`, the fielded players' figures summed. **Orange while every figure in it is the model's, accent green from the first guess entered over one** — a pure prediction must not wear the colour of the reader's own decisions. How many of them are his own is in the tooltip, not on the chip: a third figure in a pill that size is unreadable |
 | [Rival's Kader](manager-detail.md#expected-points-on-somebody-elses-players) | The badge inside the row's target, and a fourth tile totalling **his** fielded eleven |
 | [Club's roster](team.md#expected-points-a-club-at-a-time) | The badge inside the row's target. No total — a roster is not an eleven |
-| [What-if](whatif.md) | Badges and the total both, read-only: that list runs permanently in calculator mode, where a tap means "sell him in this scenario" |
+| [What-if](whatif.md) | Badges and the total both, and in the header the [points verdict](whatif.md#the-points-verdict) against the real eleven — all read-only: that list runs permanently in calculator mode, where a tap means "sell him in this scenario" |
 | [Live view](#live-tab), [a rival's Aufstellung](manager-detail.md#aufstellung), the [duel pitch](duel-detail.md#layout) and its [ranking](duel-detail.md#the-ranking-tab) | For a player whose match **has not kicked off**: the figure takes the plate on grass — target glyph included, so it cannot be read as a score — and rides beside the kick-off time as a chip in a row. Gone the moment real points exist — see [the one figure a player gets](duel-detail.md#the-one-figure-a-player-gets) |
 | Lineup totals — [live header](#live-tab), [a rival's corner plate](manager-detail.md#aufstellung), both [duel corners](duel-detail.md#layout) | `⌖ 1.240`: `SUM(coalesce(real, own guess, prediction))` over the fielded eleven. Where an eleven is **heading**, next to what it has scored; absent once every match is settled |
 | [The lineup editor's pitch and bench](#lineup-tab) | On the plate under the portrait and on each bench card: glyph and figure, in the same two colours. On the plate it is the *Punkte* reading of [what stands under the name](#was-unter-dem-namen-steht) — it shared that line with the fixture crest until the three readings became a choice |
@@ -1085,6 +1089,10 @@ Verified end-to-end: payloads built by the app's own `containerFormation()` +
 Two problems come with "save on every change", and both are handled in
 [`LineupTab`](../../src/components/squad/LineupTab.tsx):
 
+- **A player who leaves the squad leaves the lineup.** `isFielded` answers
+  from the pitch, never from the raw list of ids, so a player the scenario has
+  sold loses his shirt with his place. His id is kept behind the others until
+  the squad has him again; then he returns if a formation still has room.
 - **Sandboxable.** `persist: false` makes the editor write nothing at all,
   which is what the [what-if page](whatif.md) fields a player the manager does
   not own with. Everything below applies to the real editor only.

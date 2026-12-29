@@ -1,20 +1,31 @@
 import {
   Calculator,
+  Check,
   ChevronDown,
+  FlaskConical,
   Gavel,
   RotateCcw,
+  Shirt,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { useMemo, useState, type ReactNode } from 'react'
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router'
 
 import { useTeamDirectory } from '@/api/hooks/useCompetition'
 import { useLeagueDetails, useLeagueManager } from '@/api/hooks/useLeague'
+import { saveLineupError, useSaveLineup } from '@/api/hooks/useLineup'
 import { useMarket } from '@/api/hooks/useMarket'
 import {
   useCurrentMatchday,
   useUpcomingMatchday,
+  useUpcomingMatchdays,
 } from '@/api/hooks/useMatchday'
 import { usePlaceOffer, useWithdrawOffer } from '@/api/hooks/useMarketOffers'
 import { usePlayerDetail } from '@/api/hooks/usePlayer'
@@ -34,6 +45,7 @@ import {
   OfferAmountField,
   OfferListingFacts,
 } from '@/components/market/OfferFields'
+import { ApplyLineupDialog } from '@/components/squad/ApplyLineupDialog'
 import { LineupTab } from '@/components/squad/LineupTab'
 import { OptimiseDialog } from '@/components/squad/OptimiseDialog'
 import { PlayerListTab } from '@/components/squad/PlayerListTab'
@@ -42,16 +54,35 @@ import { SwapDialog } from '@/components/squad/SwapDialog'
 import { useExpectedPointsView } from '@/components/squad/useExpectedPointsView'
 import { useLineupEditor } from '@/components/squad/useLineupEditor'
 import { Avatar } from '@/components/ui/Avatar'
+import { BottomTabBar, type BottomTab } from '@/components/ui/BottomTabBar'
 import { Button } from '@/components/ui/Button'
 import { CHIP_ROW_END, FilterChip } from '@/components/ui/FilterChip'
 import { SkeletonList } from '@/components/ui/Skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/States'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs'
 import { useActiveLeague } from '@/league/useActiveLeague'
 import { cn } from '@/lib/cn'
-import type { ExpectedPointsView } from '@/lib/expectedPoints'
-import { money, moneyDelta, moneyExact, points, weekdayDay } from '@/lib/format'
-import { emptySlotPenalty, formationLabel, LINEUP_SIZE } from '@/lib/lineup'
+import {
+  pointsVerdict,
+  type ExpectedPointsView,
+  type PointsVerdict,
+} from '@/lib/expectedPoints'
+import {
+  delta,
+  money,
+  moneyDelta,
+  moneyExact,
+  points,
+  weekdayDay,
+} from '@/lib/format'
+import {
+  emptySlotPenalty,
+  formationLabel,
+  LINEUP_SIZE,
+  lineupChange,
+  lineupWrite,
+  savedLineup,
+  type LineupChange,
+} from '@/lib/lineup'
 import { checkOffer, debtAllowance, maximumOffer } from '@/lib/offerRules'
 import {
   planScenario,
@@ -59,9 +90,19 @@ import {
   type ScenarioPlan,
 } from '@/lib/optimizeScenario'
 
-/** The three views, sharing one scenario. */
+/**
+ * The three views, sharing one scenario. `squad` and `lineup` are also the
+ * route segments; `offer` has none, being where a purchase opens.
+ */
 const TABS = { offer: 'offer', squad: 'squad', lineup: 'lineup' } as const
 type Tab = (typeof TABS)[keyof typeof TABS]
+
+/** The header's *save this eleven for real*, while there is one to save. */
+interface ApplyAction {
+  isSaving: boolean
+  /** Opens the confirm. Nothing is sent from the header itself. */
+  onOpen: () => void
+}
 
 /**
  * **"What if?"** — the squad rearranged around a transfer that has not
@@ -75,8 +116,8 @@ type Tab = (typeof TABS)[keyof typeof TABS]
  *    the sales that would fund it, the eleven it would change.
  *  - `/squad/whatif` — **"what if I sold them?"**. The same page with the
  *    target and its offer tab taken out, reached from the Kader's own toolbar.
- *    Nothing is being bought, so there is no bid to type and nothing on the
- *    page is real; it is the sale calculator with a pitch attached, which is
+ *    Nothing is being bought, so there is no bid to type and the only thing to
+ *    send is the lineup; it is the sale calculator with a pitch attached, which is
  *    the question the [sale calculator](./SquadPage.tsx) could not answer —
  *    *who would I be fielding afterwards?*
  *
@@ -116,7 +157,7 @@ type Tab = (typeof TABS)[keyof typeof TABS]
  * ## …and the button that answers it for you
  *
  * Every control on this page asks *what if I did this?*. **Optimieren** —
- * in the budget block, above the tabs — answers *what should I do?*: it marks
+ * in the budget block, under the header — answers *what should I do?*: it marks
  * the players to sell and lays out the eleven to field, in one press, with the
  * two decided **together** because each constrains the other. The reasoning is
  * [its own module](../lib/optimizeScenario.ts), which also explains why
@@ -141,17 +182,20 @@ type Tab = (typeof TABS)[keyof typeof TABS]
  * the summary goes, because a claim about an eleven that has since changed is
  * worse than no claim at all.
  *
- * ## Nothing here happens, except the bid
+ * ## Nothing here happens, except the bid and the saved lineup
  *
  * The sales are **hypothetical** — nobody is sold, no `POST` is sent, the
- * squad is untouched. So is the lineup: the editor runs as a
- * [sandbox](../components/squad/useLineupEditor.ts), because an eleven built
- * around a player you do not own is not a lineup any server would accept.
+ * squad is untouched. So is every change to the lineup: the editor runs as a
+ * [sandbox](../components/squad/useLineupEditor.ts), or each drag would be
+ * posted over the real eleven.
  *
- * The **bid is real**, and is the only thing on the page that is: placing it
- * and withdrawing it are the market's own mutations, unchanged. That
- * asymmetry is the point rather than an inconsistency — the scenario exists to
- * be *decided*, and the decision is the bid.
+ * Two things are real, and both are a button that says so. The **bid** —
+ * placing it and withdrawing it are the market's own mutations, unchanged. And
+ * the **save** in the header, which posts the scenario's eleven as the real
+ * lineup after [a confirm](../components/squad/ApplyLineupDialog.tsx), minus
+ * whoever is not in the squad yet — see {@link lineupChange}. That asymmetry
+ * is the point rather than an inconsistency: the scenario exists to be
+ * *decided*, and these are the decisions.
  *
  * The rules the bid is checked against are the **real** ones, too: budget and
  * team value as they stand, not as the scenario imagines them. Kickbase would
@@ -161,11 +205,17 @@ type Tab = (typeof TABS)[keyof typeof TABS]
  *
  * ## One scenario, three tabs
  *
- * Head tabs rather than the bottom bar the [squad](./SquadPage.tsx) and
- * [market](./MarketPage.tsx) use: those switch between views of data that is
- * simply *there*, while these three are steps in one piece of work, and the
- * state they share is the work. The tabs stay in reach of the figure they all
- * change — the projected budget above them, which is the scenario's answer.
+ * The shared [bottom bar](../components/ui/BottomTabBar.tsx), as on the
+ * [squad](./SquadPage.tsx) and [market](./MarketPage.tsx) pages, and the
+ * active tab is the last path segment:
+ *
+ *  - purchase — `/whatif/:playerId`, `…/squad`, `…/lineup`
+ *  - sale — `/squad/whatif`, `…/lineup`
+ *
+ * Every one of those routes renders this same element, so React keeps the page
+ * mounted across a switch — which it has to, because the whole scenario is
+ * component state. The bar navigates with `replace`, so no tab visit ends up
+ * between the reader and the back press that leaves.
  *
  * **Every exit is a back press.** Submitting, withdrawing and cancelling all
  * `navigate(-1)`, which lands on the market the bid dialog was opened from.
@@ -178,7 +228,9 @@ type Tab = (typeof TABS)[keyof typeof TABS]
  * The dialog hands over whatever was already typed into it, so crossing to the
  * page is not a retype. It is an **initial value and nothing more**: the field
  * takes it at mount and the query is never written again, because a URL that
- * tracked every keystroke would put a history entry behind each one. Absent,
+ * tracked every keystroke would put a history entry behind each one. The tabs
+ * carry it along unchanged, so a refresh on any of them seeds the same figure.
+ * Absent,
  * malformed or non-numeric, the amount falls back to {@link offerBaseline},
  * exactly as the dialog's does.
  */
@@ -188,7 +240,18 @@ export function WhatIfPage() {
   const { playerId } = useParams()
   const isPurchase = playerId !== undefined
   const [searchParams] = useSearchParams()
+  const { pathname } = useLocation()
   const navigate = useNavigate()
+  const base = isPurchase
+    ? `/leagues/${leagueId}/whatif/${playerId}`
+    : `/leagues/${leagueId}/squad/whatif`
+  /* The bid is the purchase scenario's first question; with nobody to buy
+     there is no such tab, and the Kader is where the scenario starts. */
+  const tab: Tab = pathname.endsWith(`/${TABS.lineup}`)
+    ? TABS.lineup
+    : !isPurchase || pathname.endsWith(`/${TABS.squad}`)
+      ? TABS.squad
+      : TABS.offer
   /**
    * **Which standing bids the scenario leaves out**, by listing id — empty,
    * because every one of them counts until it is switched off.
@@ -267,9 +330,13 @@ export function WhatIfPage() {
     setExcluded(counts ? new Set() : new Set(offers.map((entry) => entry.id)))
   }
 
-  const heading = (
+  /* A function, because the verdict and the save in it are the scenario's to
+     work out, and the loading and error branches have no scenario. */
+  const heading = (verdict?: PointsVerdict, apply?: ApplyAction) => (
     <ScenarioHeading
       listing={listing}
+      verdict={verdict}
+      apply={apply}
       subtitle={
         isPurchase ? 'Ein Kauf, durchgerechnet' : 'Verkäufe, durchgerechnet'
       }
@@ -290,7 +357,7 @@ export function WhatIfPage() {
   if (squad.isPending || (isPurchase && market.isPending)) {
     return (
       <div className="flex flex-col gap-4">
-        {heading}
+        <PinnedBlock>{heading()}</PinnedBlock>
         <SkeletonList rows={6} />
       </div>
     )
@@ -299,7 +366,7 @@ export function WhatIfPage() {
   if (squad.isError) {
     return (
       <div className="flex flex-col gap-4">
-        {heading}
+        <PinnedBlock>{heading()}</PinnedBlock>
         <ErrorState
           error={squad.error}
           onRetry={() => {
@@ -313,7 +380,7 @@ export function WhatIfPage() {
   if (isPurchase && market.isError) {
     return (
       <div className="flex flex-col gap-4">
-        {heading}
+        <PinnedBlock>{heading()}</PinnedBlock>
         <ErrorState
           error={market.error}
           onRetry={() => {
@@ -331,7 +398,7 @@ export function WhatIfPage() {
   if (isPurchase && listing === undefined) {
     return (
       <div className="flex flex-col gap-4">
-        {heading}
+        <PinnedBlock>{heading()}</PinnedBlock>
         <EmptyState
           icon={<Calculator size={22} />}
           title="Dieser Spieler steht nicht mehr auf dem Markt"
@@ -351,9 +418,10 @@ export function WhatIfPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      {heading}
-
       <WhatIfScenario
+        heading={heading}
+        tab={tab}
+        base={base}
         /* `undefined` is the sale scenario — the page without a purchase in
            it, and therefore without the tab the purchase is decided on. */
         listing={listing}
@@ -392,8 +460,8 @@ export function WhatIfPage() {
  *  - the **lineup**, which the sales take players out of and the purchase adds
  *    one to.
  *
- * Radix unmounts the tab that is not showing, which is exactly why none of it
- * can live in the tabs.
+ * Only the tab that is showing is mounted, which is exactly why none of it can
+ * live in the tabs.
  *
  * **Without a `listing` this is the sale scenario**, and the difference is one
  * subtraction rather than a second implementation: no target on the bench, no
@@ -402,6 +470,9 @@ export function WhatIfPage() {
  * the same question with one fewer term in it.
  */
 function WhatIfScenario({
+  heading,
+  tab,
+  base,
   listing,
   initialBid,
   player,
@@ -415,6 +486,12 @@ function WhatIfScenario({
   countedOffers,
   onLeave,
 }: {
+  /** The page's header, pinned in one block with the projected budget. */
+  heading: (verdict?: PointsVerdict, apply?: ApplyAction) => ReactNode
+  /** The view the URL names. */
+  tab: Tab
+  /** The scenario's own path, which the tabs' segments are appended to. */
+  base: string
   /** The player being bought, or `undefined` for a scenario that only sells. */
   listing: MarketListing | undefined
   /** What the bid dialog already had in its field, if anything. */
@@ -434,11 +511,7 @@ function WhatIfScenario({
   /** Back to wherever the bid dialog was — every conclusion uses it. */
   onLeave: () => void
 }) {
-  /* The bid is the purchase scenario's first question; with nobody to buy
-     there is no such tab, and the Kader is where the scenario starts. */
-  const [tab, setTab] = useState<Tab>(
-    listing === undefined ? TABS.squad : TABS.offer,
-  )
+  const { search } = useLocation()
   const [amount, setAmount] = useState(() =>
     listing === undefined ? '' : (initialBid ?? String(offerBaseline(listing))),
   )
@@ -558,11 +631,16 @@ function WhatIfScenario({
    */
   const editor = useLineupEditor({ squad: remaining, leagueId, persist: false })
   const matchday = useCurrentMatchday(competitionId)
-  const day = matchday.data?.day
   /* The **next** opponent, as everywhere else a player is listed — see
-     [`useUpcomingMatchday`](../api/hooks/useMatchday.ts). Same cache entry as
-     the line above, so no second request. */
-  const fixtureByTeamId = useUpcomingMatchday(competitionId)?.fixtureByTeamId
+     [`useUpcomingMatchday`](../api/hooks/useMatchday.ts) — and the expected
+     points of that same matchday, for the reason the
+     [squad page](./SquadPage.tsx) gives. Same cache entry as the line above,
+     so no second request. */
+  const upcoming = useUpcomingMatchday(competitionId)
+  const fixtureByTeamId = upcoming?.fixtureByTeamId
+  const day = upcoming?.day ?? matchday.data?.day
+  /* And the ones after it, for the two-deep track each Kader row ends in. */
+  const nextMatchdays = useUpcomingMatchdays(competitionId, 5)
   /* Each club's crest, for the watermark behind a Kader row — out of the
      season's table, which is one request cached ten minutes and the same entry
      the league table, the club pages and the Spieltag already read. A club the
@@ -577,6 +655,45 @@ function WhatIfScenario({
      row and the pitch adds up, from the same cached file. The tabs ask for
      this view themselves; asking a third time costs one more `useMemo`. */
   const expected = useExpectedPointsView(day)
+  /**
+   * **Is it worth it?** — the sandbox eleven against the one really fielded.
+   *
+   * The baseline is read off `squad`, not `remaining`: a player marked as sold
+   * here is still in the real lineup, and losing him is what the figure is
+   * there to show. The target and the arrivals need nothing special, since the
+   * view looks a player up by id whether or not he is owned — and unlike
+   * {@link expectedFor} it fills no gap with an average, so the total is the
+   * pitch chip's own.
+   */
+  const scenarioPoints = pointsVerdict(
+    editor.lineup,
+    savedLineup(squad),
+    expected,
+  )
+
+  /**
+   * **Saving the eleven for real** — the editor stays a sandbox, and this is
+   * the one deliberate write past it.
+   *
+   * Measured against `squad`, as the verdict's baseline is. What the dialog
+   * was opened on is held as it was then, so what gets sent is what was read,
+   * and the refetch that follows a save cannot empty the dialog under it.
+   */
+  const change = lineupChange(editor.lineup, squad)
+  const saveLineup = useSaveLineup(leagueId)
+  const [applying, setApplying] = useState<LineupChange<SquadMember> | null>(
+    null,
+  )
+  const apply: ApplyAction | undefined =
+    change === undefined
+      ? undefined
+      : {
+          isSaving: saveLineup.isPending,
+          onOpen: () => {
+            saveLineup.reset()
+            setApplying(change)
+          },
+        }
 
   /**
    * **Every sellable player's next five days**, so the scenario can be dated.
@@ -813,71 +930,79 @@ function WhatIfScenario({
     applied.plan.lineupIds.length === editor.lineup.length &&
     applied.plan.lineupIds.every((id, index) => editor.lineup[index]?.id === id)
 
+  const tabs: BottomTab[] = [
+    {
+      value: TABS.squad,
+      label: 'Kader',
+      icon: Users,
+      to: `${base}${listing === undefined ? '' : `/${TABS.squad}`}${search}`,
+      // What the scenario has already sold, legible from the other two tabs.
+      badge: sold.size,
+    },
+    {
+      value: TABS.lineup,
+      label: 'Aufstellung',
+      icon: Shirt,
+      to: `${base}/${TABS.lineup}${search}`,
+    },
+  ]
+  if (listing !== undefined) {
+    tabs.unshift({
+      value: TABS.offer,
+      label: 'Gebot',
+      icon: Gavel,
+      to: `${base}${search}`,
+    })
+  }
+
   return (
     <>
-      {/* Everywhere but the pitch. The lineup view is the one that wants the
-          height — it sizes itself down to the window — and it is also the one
-          tab that changes nothing about the money. */}
-      {tab !== TABS.lineup && (
-        <ProjectedBudget
-          budget={budget}
-          /* `undefined`, not `0`: there is no bid in a sale scenario, and a
+      {/* The budget is everywhere but on the pitch. The lineup view is the one
+          that wants the height — it sizes itself down to the window — and it
+          is also the one tab that changes nothing about the money. */}
+      <PinnedBlock>
+        {heading(scenarioPoints, apply)}
+        {tab !== TABS.lineup && (
+          <ProjectedBudget
+            budget={budget}
+            /* `undefined`, not `0`: there is no bid in a sale scenario, and a
              line reading "Gebot −0 €" would be inventing one. */
-          bid={listing === undefined ? undefined : spend}
-          proceeds={proceeds}
-          proceedsToday={proceedsToday}
-          soldCount={sold.size}
-          /* The sale day, and the days there are to pick from. Empty outside
+            bid={listing === undefined ? undefined : spend}
+            proceeds={proceeds}
+            proceedsToday={proceedsToday}
+            soldCount={sold.size}
+            /* The sale day, and the days there are to pick from. Empty outside
              the Bundesliga and whenever the forecast host has nothing to say,
              in which case the picker is not drawn at all. */
-          saleDays={saleDays}
-          saleDay={saleDay}
-          onSelectSaleDay={setSaleDate}
-          unforecastCount={unforecastCount}
-          pendingSpend={pendingSpend}
-          /* The **bids**, not the arrivals: the two differ only if a bid
+            saleDays={saleDays}
+            saleDay={saleDay}
+            onSelectSaleDay={setSaleDate}
+            unforecastCount={unforecastCount}
+            pendingSpend={pendingSpend}
+            /* The **bids**, not the arrivals: the two differ only if a bid
              somehow stands on a player already owned, and this line is the
              money, which that bid still spends. */
-          pendingCount={countedOffers.length}
-          allowance={debtAllowance(teamValue, budget)}
-          maximumBid={maximumOffer(rules)}
-          onOptimise={() => {
-            setIsOptimiseOpen(true)
-          }}
-          /* Only while it still describes the page — see `isApplied`. */
-          plan={isApplied && applied !== null ? applied.plan : undefined}
-          planMode={applied?.mode ?? 'balance'}
-          keptCount={applied?.keptCount ?? 0}
-          onUndoPlan={undoPlan}
-        />
-      )}
+            pendingCount={countedOffers.length}
+            allowance={debtAllowance(teamValue, budget)}
+            maximumBid={maximumOffer(rules)}
+            onOptimise={() => {
+              setIsOptimiseOpen(true)
+            }}
+            /* Only while it still describes the page — see `isApplied`. */
+            plan={isApplied && applied !== null ? applied.plan : undefined}
+            planMode={applied?.mode ?? 'balance'}
+            keptCount={applied?.keptCount ?? 0}
+            onUndoPlan={undoPlan}
+          />
+        )}
+      </PinnedBlock>
 
-      <Tabs
-        value={tab}
-        onValueChange={(next) => {
-          setTab(next as Tab)
-        }}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <TabsList className="shrink-0">
-          {listing !== undefined && (
-            <TabsTrigger value={TABS.offer}>Gebot</TabsTrigger>
-          )}
-          <TabsTrigger value={TABS.squad}>
-            Kader
-            {/* What the scenario has already sold, where the tab that did it
-                is not the tab being read. Silent at zero. */}
-            {sold.size > 0 && (
-              <span className="nums ml-1.5 font-semibold">
-                −{String(sold.size)}
-              </span>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value={TABS.lineup}>Aufstellung</TabsTrigger>
-        </TabsList>
-
-        {listing !== undefined && verdict !== undefined && (
-          <TabsContent value={TABS.offer}>
+      {/* Claims whatever height is left, which the pitch then sizes itself
+          to. */}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {tab === TABS.offer &&
+          listing !== undefined &&
+          verdict !== undefined && (
             <div className="flex flex-col gap-3">
               <div className="rounded-card border border-line bg-surface px-3 py-2.5 text-sm leading-snug text-muted">
                 <OfferListingFacts
@@ -953,44 +1078,42 @@ function WhatIfScenario({
                 </Button>
               )}
             </div>
-          </TabsContent>
-        )}
+          )}
 
-        <TabsContent value={TABS.squad}>
-          {/* Calculator mode, permanently: on this page a tap on a row means
-              "sell him in this scenario", which is the only thing the Kader is
-              here for. `forSale` is never `null`, so the mode never has to be
-              entered — the page *is* the mode.
+        {/* Calculator mode, permanently: on this page a tap on a row means
+            "sell him in this scenario", which is the only thing the Kader is
+            here for. `forSale` is never `null`, so the mode never has to be
+            entered — the page *is* the mode.
 
-              `own`, not `full`: the target has no business in a list whose
-              every row is a player you could sell. He is what the scenario is
-              buying, and he appears where that means something — on the bench
-              of the third tab, waiting to be brought on. With no target the
-              two lists are the same squad anyway. */}
+            `own`, not `full`: the target has no business in a list whose
+            every row is a player you could sell. He is what the scenario is
+            buying, and he appears where that means something — on the bench
+            of the third tab, waiting to be brought on. With no target the
+            two lists are the same squad anyway. */}
+        {tab === TABS.squad && (
           <PlayerListTab
             squad={own}
             editor={editor}
             leagueId={leagueId}
             fixtureByTeamId={fixtureByTeamId}
+            nextMatchdays={nextMatchdays}
             teams={teams.data}
             matchday={day}
             startProbabilities={startProbabilities}
             statusReasons={statusReasons}
             forSale={sold}
             onToggleForSale={toggleSold}
+            canPeekWhileSelling
             /* Empty until a day is picked, and then every row prices itself
                for that day — the list and the total have to be answering the
                same question. */
             saleValues={saleValues}
           />
-        </TabsContent>
+        )}
 
-        <TabsContent
-          value={TABS.lineup}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          {/* `remaining`, not `full`: a player sold in this scenario is gone
-              from the squad, so he is not on the bench either. */}
+        {/* `remaining`, not `full`: a player sold in this scenario is gone
+            from the squad, so he is not on the bench either. */}
+        {tab === TABS.lineup && (
           <LineupTab
             squad={remaining}
             editor={editor}
@@ -1003,8 +1126,10 @@ function WhatIfScenario({
               setIsLegendOpen(true)
             }}
           />
-        </TabsContent>
-      </Tabs>
+        )}
+      </div>
+
+      <BottomTabBar tabs={tabs} active={tab} ariaLabel="Szenarioansicht" />
 
       <SquadLegendDialog
         open={isLegendOpen}
@@ -1040,6 +1165,26 @@ function WhatIfScenario({
         onCancel={editor.cancelSwap}
         onConfirm={editor.confirmSwap}
       />
+
+      {applying !== null && (
+        <ApplyLineupDialog
+          change={applying}
+          isBusy={saveLineup.isPending}
+          error={
+            saveLineup.error === null ? null : saveLineupError(saveLineup.error)
+          }
+          onClose={() => {
+            setApplying(null)
+          }}
+          onConfirm={() => {
+            // Saved is decided, so it leaves like a placed bid does. A
+            // refusal stays, with the reason in the dialog.
+            saveLineup.mutate(lineupWrite(applying.lineup), {
+              onSuccess: onLeave,
+            })
+          }}
+        />
+      )}
     </>
   )
 }
@@ -1127,37 +1272,53 @@ function asMember(listing: MarketListing, detail?: PlayerDetail): SquadMember {
 }
 
 /**
- * The page's own heading, with **the player in it**.
+ * **What stays on screen while the page scrolls**: the header, and under it
+ * the projected budget where the tab shows one.
  *
- * A scenario about one purchase should show who is being bought, and a name in
- * a subtitle is the weakest way to do that: the market row, the squad row and
- * the feed all identify a player by his portrait first. So the portrait sits
- * flush on the left over the **full height of the header**, the way it does in
- * every list in the app — grounded by a wash that fades out before the top,
- * with its inner edge masked so the clipped shoulder dissolves into the header
- * instead of ending on a line. The fade starts past 65 %, which keeps the face
- * clear of it.
+ * One sticky block rather than two. The header grows when its bids panel is
+ * open and the budget grows with its working, so a second block pinned under
+ * the first would need the first one's height at every moment; inside one
+ * block they simply stack and cannot overlap.
  *
- * A bordered block rather than the app's plain [`PageHeading`](../components/PageHeading.tsx):
- * a portrait bled to an edge needs an edge to bleed to, and something has to
- * clip it.
+ * It bleeds to the column's edges (`-mx-3`) and starts where it pins (`-mt-4`,
+ * the well's top padding), so it does not jump on the first scroll. `z-20`
+ * keeps it under the app header's `z-30`.
+ */
+function PinnedBlock({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky top-(--header-total) z-20 -mx-3 -mt-4 shrink-0 bg-canvas">
+      {children}
+    </div>
+  )
+}
+
+/**
+ * **The scenario's own header**, on every tab: what this page is, whom it is
+ * about, and the way out.
  *
- * With no listing there is no portrait and the block is a plain header — a
- * sale scenario is about the squad, which has no one face to show.
+ * One bar of the app header's height. It says *Szenario* first, because the
+ * tabs below look exactly like the real squad page's and nothing done on them
+ * is real. A purchase adds the player: his portrait flush on the left, the way
+ * every list in the app draws one, and his name under the title. A sale is
+ * about the squad, which has no one face, so a flask stands in — the glyph the
+ * [link here](../components/squad/PlayerListTab.tsx) wears.
  *
- * The ✗ is the fourth way out, for the two tabs that have no buttons of their
- * own — a scenario you cannot leave from the pitch would be a trap.
+ * **The [points verdict](#VerdictFigure) sits beside the title**, in the bar's
+ * own two lines, because it has to be readable from every tab — the pitch
+ * included, where the budget block is not drawn.
  *
- * **The offers panel lives here**, under the title, because it is the only
- * control on the page that every tab is subject to: it moves the money on two
- * of them and the bench on the third, and the budget block it would otherwise
- * belong in is not drawn on the pitch. A tab of its own would have the same
- * fault from the other side — you cannot switch a bid off while looking at the
- * eleven it changes. It is absent entirely when there is no bid standing,
- * which is most of the time.
+ * The ✕ is the right-hand end, and leaves the scenario from any tab.
+ *
+ * **The offers panel hangs off this bar**, behind a chip with the count,
+ * because it is the only control on the page that every tab is subject to: it
+ * moves the money on two of them and the bench on the third, and the budget
+ * block it would otherwise belong in is not drawn on the pitch. The chip is
+ * absent when no bid is standing, which is most of the time.
  */
 function ScenarioHeading({
   listing,
+  verdict,
+  apply,
   subtitle,
   offers,
   counted,
@@ -1171,6 +1332,10 @@ function ScenarioHeading({
    * on `/squad/whatif` — because the scenario buys nobody.
    */
   listing: MarketListing | undefined
+  /** The eleven against the real one; absent while they are the same. */
+  verdict: PointsVerdict | undefined
+  /** Absent while the real lineup is already this one, or not known. */
+  apply: ApplyAction | undefined
   /** What the scenario is, until the player it is about has landed. */
   subtitle: string
   /** Every bid this account has standing, the target's aside. */
@@ -1183,56 +1348,124 @@ function ScenarioHeading({
   onCountAll: (counts: boolean) => void
   onLeave: () => void
 }) {
+  /* Shut to begin with: the chip's count is the whole answer most of the time,
+     and the panel takes its height from the page underneath. */
+  const [isOffersOpen, setIsOffersOpen] = useState(false)
+
   return (
-    <div className="flex shrink-0 flex-col overflow-hidden rounded-card border border-line bg-surface">
-      <div className="flex items-stretch">
-        {listing !== undefined && (
+    <div className="border-b border-accent/30">
+      {/* Up to five things on one line: on a narrow phone the portrait and the
+          chip's chevron give way, so that the title does not — and beside the
+          save button the narrowest have no room for a picture at all. */}
+      <div className="flex h-(--header-h) items-center gap-2 pr-1 max-[25rem]:gap-1.5">
+        {listing === undefined ? (
+          <FlaskConical
+            size={18}
+            aria-hidden="true"
+            className={cn(
+              'ml-3 shrink-0 text-accent',
+              apply !== undefined && 'max-[24rem]:hidden',
+            )}
+          />
+        ) : (
           <Avatar
             src={listing.image}
             name={listing.lastName}
             fill
             className={cn(
-              'w-20 shrink-0 self-stretch bg-transparent',
+              'w-16 shrink-0 self-stretch bg-transparent max-[25rem]:w-12',
               'bg-linear-to-t from-surface-2/60 to-transparent to-70%',
               '[mask-image:linear-gradient(to_right,#000_65%,transparent)]',
+              apply !== undefined && 'max-[24rem]:hidden',
             )}
           />
         )}
 
         <div
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 py-3 pr-2',
-            listing === undefined ? 'pl-4' : 'pl-1',
+            'min-w-0 flex-1',
+            apply !== undefined && 'max-[24rem]:pl-3',
           )}
         >
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-bold tracking-tight text-ink">
-              Was wäre wenn
-            </h1>
-            <p className="mt-0.5 truncate text-xs text-muted">
-              {listing === undefined
-                ? subtitle
-                : `${listing.firstName ?? ''} ${listing.lastName}`.trim()}
-            </p>
-          </div>
+          <h1 className="truncate text-base leading-tight font-bold tracking-tight text-ink">
+            Szenario
+          </h1>
+          <p className="truncate text-xs text-muted">
+            {listing === undefined
+              ? subtitle
+              : `${listing.firstName ?? ''} ${listing.lastName}`.trim()}
+          </p>
+        </div>
 
+        {verdict !== undefined && <VerdictFigure verdict={verdict} />}
+
+        {offers.length > 0 && (
           <button
             type="button"
-            onClick={onLeave}
-            title="Rechner schließen"
-            aria-label="Rechner schließen"
+            aria-expanded={isOffersOpen}
+            onClick={() => {
+              setIsOffersOpen((open) => !open)
+            }}
+            title="Offene Gebote mitrechnen"
+            aria-label={`${String(counted.length)} von ${String(offers.length)} offenen Geboten mitgerechnet`}
             className={cn(
-              'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl',
-              'text-muted transition-colors hover:bg-surface-2 hover:text-ink',
+              'flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2',
+              'text-xs font-semibold transition-colors',
               'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+              counted.length === 0
+                ? 'border-line bg-surface text-faint hover:bg-surface-2'
+                : 'border-accent/40 bg-accent/10 text-accent',
             )}
           >
-            <X size={18} aria-hidden="true" />
+            <Gavel size={14} aria-hidden="true" className="shrink-0" />
+            <span className="nums">
+              {counted.length}/{offers.length}
+            </span>
+            <ChevronDown
+              size={14}
+              aria-hidden="true"
+              className={cn(
+                'shrink-0 transition-transform max-[25rem]:hidden',
+                isOffersOpen && 'rotate-180',
+              )}
+            />
           </button>
-        </div>
+        )}
+
+        {apply !== undefined && (
+          <button
+            type="button"
+            onClick={apply.onOpen}
+            disabled={apply.isSaving}
+            title="Als echte Aufstellung übernehmen"
+            aria-label="Als echte Aufstellung übernehmen"
+            className={cn(
+              'flex h-11 w-9 shrink-0 items-center justify-center rounded-xl',
+              'text-accent transition-colors hover:bg-surface-2',
+              'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+              'disabled:pointer-events-none disabled:opacity-50',
+            )}
+          >
+            <Check size={20} aria-hidden="true" />
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onLeave}
+          title="Szenario verlassen"
+          aria-label="Szenario verlassen"
+          className={cn(
+            'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl max-[25rem]:w-9',
+            'text-muted transition-colors hover:bg-surface-2 hover:text-ink',
+            'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
+          )}
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
       </div>
 
-      {offers.length > 0 && (
+      {isOffersOpen && offers.length > 0 && (
         <OffersPanel
           offers={offers}
           counted={counted}
@@ -1241,6 +1474,61 @@ function ScenarioHeading({
           onCountAll={onCountAll}
         />
       )}
+    </div>
+  )
+}
+
+/**
+ * **"Is it worth it?"** — what the scenario's eleven is expected to score
+ * against the one really fielded, over that eleven's own total.
+ *
+ * The figures are the pitch chip's: the same sum, and the same *how many of
+ * them have one* beside it. That fraction turns amber as soon as somebody has
+ * none. When the gap is only in the real eleven the scenario's own fraction
+ * would read as complete, so the slot names the other side instead — *Basis
+ * 10/11* — because the difference is off by that player either way.
+ */
+function VerdictFigure({ verdict }: { verdict: PointsVerdict }) {
+  const { scenario, baseline } = verdict
+  const isScenarioShort = scenario.count < scenario.size
+  const isBaselineShort = baseline.count < baseline.size
+  const coverage =
+    !isScenarioShort && isBaselineShort
+      ? `Basis ${String(baseline.count)}/${String(baseline.size)}`
+      : `${String(scenario.count)}/${String(scenario.size)}`
+
+  const label =
+    `Erwartete Punkte: ${delta(verdict.delta)} gegenüber deiner echten Aufstellung. ` +
+    `Szenario ${points(verdict.total)} aus ${String(scenario.count)} von ${String(scenario.size)} Spielern, ` +
+    `echte Aufstellung ${points(verdict.total - verdict.delta)} aus ${String(baseline.count)} von ${String(baseline.size)}.`
+
+  return (
+    <div title={label} className="nums shrink-0 text-right whitespace-nowrap">
+      <span className="sr-only">{label}</span>
+      <p
+        aria-hidden="true"
+        className={cn(
+          'text-sm leading-tight font-bold',
+          verdict.delta > 0
+            ? 'text-positive'
+            : verdict.delta < 0
+              ? 'text-negative'
+              : 'text-muted',
+        )}
+      >
+        {delta(verdict.delta)} Pkt.
+      </p>
+      <p
+        aria-hidden="true"
+        className="text-[0.6875rem] leading-tight text-faint"
+      >
+        {points(verdict.total)}{' '}
+        <span
+          className={cn((isScenarioShort || isBaselineShort) && 'text-warning')}
+        >
+          {coverage}
+        </span>
+      </p>
     </div>
   )
 }
@@ -1256,16 +1544,16 @@ function ScenarioHeading({
  * because the opposite reading is honest too: bids are lost far more often
  * than they are won, and the manager usually knows which of his are hopeless.
  *
- * **One bid at a time, not all or nothing.** The summary row flips the lot,
- * which is the quick answer; the chevron opens the list behind it, one row per
- * standing bid, and that is where the real question gets asked — *this* bid is
- * the one I expect to win, so what does the squad look like with him in it and
- * the other two gone? A single switch could only ever answer the two extremes
- * of that, and neither extreme is what a manager with three bids out believes.
+ * **One bid at a time, not all or nothing.** The first row flips the lot,
+ * which is the quick answer; the rows under it are one per standing bid, and
+ * that is where the real question gets asked — *this* bid is the one I expect
+ * to win, so what does the squad look like with him in it and the other two
+ * gone? A single switch could only ever answer the two extremes of that, and
+ * neither extreme is what a manager with three bids out believes.
  *
  * **It moves the squad as well as the money.** A counted bid's player arrives
  * on the bench of the lineup tab, which is the whole reason this is not simply
- * a line of arithmetic in the budget block — and the reason it sits in the
+ * a line of arithmetic in the budget block — and the reason it opens from the
  * header, which is the one thing on the page the pitch does not hide.
  *
  * The target's own bid is not in here: the page's caller filters it out,
@@ -1289,124 +1577,81 @@ function OffersPanel({
   onToggle: (offerId: string) => void
   onCountAll: (counts: boolean) => void
 }) {
-  /* Shut to begin with. The summary is the whole answer for the manager with
-     one bid out, and the list is a dozen rows above a page that is already
-     scrolled — it opens when somebody wants to disagree with the default. */
-  const [isOpen, setIsOpen] = useState(false)
   const countedIds = new Set(counted.map((entry) => entry.id))
   const isAll = counted.length === offers.length
   const isNone = counted.length === 0
 
   return (
-    <div className="border-t border-line">
-      <div className="flex items-center">
-        {/* The summary and the disclosure are one target: reading "2 von 3"
-            and wanting to know *which* two is the same impulse. */}
-        <button
-          type="button"
-          aria-expanded={isOpen}
-          onClick={() => {
-            setIsOpen((open) => !open)
-          }}
-          title="Gebote einzeln wählen"
+    /* Capped, and scrolling inside: the block it sits in is pinned, so a
+       dozen bids would otherwise push the page off the screen for good. */
+    <div className="max-h-[35dvh] overflow-y-auto overscroll-contain border-t border-line bg-surface">
+      {/* All or none — the two answers most managers want, in one tap. */}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isAll ? true : isNone ? false : 'mixed'}
+        onClick={() => {
+          onCountAll(!isAll)
+        }}
+        title="Alle offenen Gebote mitrechnen"
+        className={cn(
+          'flex w-full items-center gap-2 px-3 py-2 text-left',
+          'transition-colors hover:bg-surface-2',
+          'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset',
+        )}
+      >
+        <span className="min-w-0 flex-1 truncate text-xs text-muted">
+          {isAll ? (
+            <>
+              <span className="nums font-semibold text-ink">
+                {offers.length} offene{offers.length === 1 ? 's' : ''} Gebot
+                {offers.length === 1 ? '' : 'e'}
+              </span>{' '}
+              angenommen
+            </>
+          ) : (
+            /* Partial, and zero reads as a case of it rather than as its own
+               sentence. */
+            <>
+              <span className="nums font-semibold text-ink">
+                {counted.length} von {offers.length}
+              </span>{' '}
+              Geboten angenommen
+            </>
+          )}
+        </span>
+
+        {/* What saying yes costs, so the switch is not a leap of faith — and
+            it is the counted sum, because that is the figure that left the
+            projected budget. */}
+        <span
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 py-2 pl-3 text-left',
-            'transition-colors hover:bg-surface-2',
-            /* `ring-inset`: the heading card clips its overflow to keep its
-               corners, so a ring drawn outside this row would be cut off. */
-            'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset',
+            'nums shrink-0 text-xs font-semibold',
+            isNone ? 'text-faint' : 'text-negative',
           )}
         >
-          <Gavel
-            size={14}
-            aria-hidden="true"
-            className={cn('shrink-0', isNone ? 'text-faint' : 'text-accent')}
-          />
+          −{money(countedTotal)}
+        </span>
 
-          <span className="min-w-0 flex-1 truncate text-xs text-muted">
-            {isAll ? (
-              <>
-                <span className="nums font-semibold text-ink">
-                  {offers.length} offene{offers.length === 1 ? 's' : ''} Gebot
-                  {offers.length === 1 ? '' : 'e'}
-                </span>{' '}
-                angenommen
-              </>
-            ) : (
-              /* Partial, and zero reads as a case of it rather than as its own
-                 sentence — "0 von 3" keeps the denominator on screen, which is
-                 what says the list is still there to re-open. */
-              <>
-                <span className="nums font-semibold text-ink">
-                  {counted.length} von {offers.length}
-                </span>{' '}
-                Geboten angenommen
-              </>
-            )}
-          </span>
+        <SwitchPill state={isAll ? 'on' : isNone ? 'off' : 'mixed'} />
+      </button>
 
-          {/* What saying yes costs, so the switch is not a leap of faith — and
-              it is the counted sum, because that is the figure that left the
-              total above the tabs. */}
-          <span
-            className={cn(
-              'nums shrink-0 text-xs font-semibold',
-              isNone ? 'text-faint' : 'text-negative',
-            )}
-          >
-            −{money(countedTotal)}
-          </span>
-
-          <ChevronDown
-            size={14}
-            aria-hidden="true"
-            className={cn(
-              'shrink-0 text-faint transition-transform',
-              isOpen && 'rotate-180',
-            )}
-          />
-        </button>
-
-        {/* All or none, without opening anything — the two answers most
-            managers want, kept one tap away from the summary that states
-            them. */}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={isAll ? true : isNone ? false : 'mixed'}
-          onClick={() => {
-            onCountAll(!isAll)
-          }}
-          title="Alle offenen Gebote mitrechnen"
-          aria-label="Alle offenen Gebote mitrechnen"
-          className={cn(
-            'flex h-8 shrink-0 items-center rounded-lg px-3',
-            'transition-colors hover:bg-surface-2',
-            'focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none focus-visible:ring-inset',
-          )}
-        >
-          <SwitchPill state={isAll ? 'on' : isNone ? 'off' : 'mixed'} />
-        </button>
-      </div>
-
-      {isOpen && (
-        /* In the market's own order, which is the order the bids were found
-           in — not sorted by amount, because a list that reorders itself as
-           you switch rows off is a list you lose your place in. */
-        <ul className="border-t border-line bg-surface-2/40">
-          {offers.map((entry) => (
-            <li key={entry.id}>
-              <OfferToggleRow
-                listing={entry}
-                isOn={countedIds.has(entry.id)}
-                onToggle={() => {
-                  onToggle(entry.id)
-                }}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* In the market's own order, which is the order the bids were found in
+          — not sorted by amount, because a list that reorders itself as you
+          switch rows off is a list you lose your place in. */}
+      <ul className="border-t border-line bg-surface-2/40">
+        {offers.map((entry) => (
+          <li key={entry.id}>
+            <OfferToggleRow
+              listing={entry}
+              isOn={countedIds.has(entry.id)}
+              onToggle={() => {
+                onToggle(entry.id)
+              }}
+            />
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -1505,7 +1750,7 @@ function digitsOrUndefined(raw: string | null): string | undefined {
 
 /**
  * **What the budget would be if all of it happened** — the scenario's answer,
- * above the tabs that change it.
+ * under the header, on the two tabs that change it.
  *
  * One figure, and the working under it. The bid is money out and the sales are
  * money in, and what is left is the question the page exists to answer.
@@ -1515,14 +1760,13 @@ function digitsOrUndefined(raw: string | null): string | undefined {
  * lines go too — selling only ever moves the budget upwards, so there is no
  * floor to warn about — and the label says *Verkäufe* rather than *Transfer*.
  *
- * **It pins.** A squad of twenty is a page you scroll, and the answer has to
- * stay legible while you are marking the eleventh player at the bottom of it —
- * the same reasoning, and the same `--header-total` offset, as the squad
- * page's [sale calculator](./SquadPage.tsx) bar. It bleeds `-mx-3` to the
- * column's edges and carries its own canvas band so that nothing shows through
- * the card's rounded corners as rows scroll behind it; the band's `pb-4` is
- * cancelled by `-mb-4`, so the block occupies exactly the height it did
- * before. It is `z-20`, under the header's `z-30`.
+ * **It pins**, with the header, in one {@link PinnedBlock}. A squad of twenty
+ * is a page you scroll, and the answer has to stay legible while you are
+ * marking the eleventh player at the bottom of it — the same reasoning as the
+ * squad page's [sale calculator](./SquadPage.tsx) bar. The padding under the
+ * card is part of the block, so rows disappear behind canvas rather than
+ * around the card's rounded corners; `-mb-4` takes it back out of the page's
+ * own gap.
  *
  * **Negative is not the same as too far.** Kickbase lends against team value
  * and charges interest on the overdraft, so an overdrawn budget is a normal
@@ -1613,12 +1857,7 @@ function ProjectedBudget({
     allowance === undefined ? isOverdrawn : projected < -allowance
 
   return (
-    <div
-      className={cn(
-        'sticky top-(--header-total) z-20 -mx-3 -mb-4 shrink-0 px-3 pb-4',
-        'bg-canvas',
-      )}
-    >
+    <div className="-mb-4 bg-canvas px-3 pt-3 pb-4">
       <div className="rounded-card border border-line bg-surface px-3 py-2.5">
         {/* The figure and the button that moves it, on one line: the answer on
             the left, the one control that can change it on the right. */}

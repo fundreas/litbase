@@ -144,7 +144,7 @@ type PlayerCue = 'swappable' | 'swapping' | 'closed' | null
  *
  * The initial lineup is seeded from the squad's `lo` slot index, where slot 0
  * is the goalkeeper and benched players have no `lo` at all. See
- * {@link seedLineup}, whose earlier `lo > 0` test is exactly why the keeper
+ * [`savedLineup`](../../lib/lineup.ts), whose earlier `lo > 0` test is exactly why the keeper
  * used to disappear on reload.
  */
 export function LineupTab({

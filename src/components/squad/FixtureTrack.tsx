@@ -202,7 +202,9 @@ export function FixturePeekLayer({
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('scroll', close, true)
       window.removeEventListener('resize', close)
-      window.removeEventListener('click', swallowClick, true)
+      // `swallowClick` stays armed: closing unmounts this layer *before* the
+      // dismissing tap's click arrives, so taking it off here would let that
+      // click through. It takes itself off, by `once` or by the timeout.
     }
   }, [onClose])
 

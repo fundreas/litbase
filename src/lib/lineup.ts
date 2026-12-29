@@ -275,3 +275,120 @@ export function swapIn<T extends { id: string; position: PositionKey }>(
   }
   return [...lineup.filter((player) => player.id !== outgoing.id), incoming]
 }
+
+/**
+ * **The lineup Kickbase has saved**, read off the squad's `lo` slot index: what
+ * the editor starts from, and what the scenario's
+ * [points verdict](./expectedPoints.ts) is measured against.
+ *
+ * **Membership is `lo !== undefined`, not `lo > 0`.** Slot `0` is the
+ * goalkeeper, and an earlier version used `(lo ?? 0) > 0`, which conflates
+ * "benched" (no `lo`) with "keeper" (`lo === 0`) — so the keeper was silently
+ * dropped on every reload and a saved eleven came back as ten.
+ *
+ * Players are still re-validated against the formation rules, so unexpected
+ * server data degrades to a partial pitch rather than an illegal one.
+ */
+export function savedLineup<
+  T extends { position: PositionKey; lineupOrder?: number },
+>(squad: readonly T[]): T[] {
+  const fielded = squad
+    .filter((player) => player.lineupOrder !== undefined)
+    .sort((a, b) => (a.lineupOrder ?? 0) - (b.lineupOrder ?? 0))
+    .slice(0, LINEUP_SIZE)
+
+  const accepted: T[] = []
+  for (const player of fielded) {
+    const counts = countPositions(accepted.map((other) => other.position))
+    if (canAddPosition(counts, player.position)) accepted.push(player)
+  }
+  return accepted
+}
+
+/**
+ * What to write. `POST /lineup` and `POST /lineup/clear` are two different
+ * endpoints, and which one applies depends on the lineup, so the decision is
+ * modelled here rather than at the call site.
+ */
+export type LineupWrite =
+  | {
+      kind: 'save'
+      /** Formation label, e.g. `"4-4-2"`. */
+      formation: string
+      /** Exactly eleven player ids, in slot order 0…10. */
+      playerIds: string[]
+    }
+  | { kind: 'clear' }
+
+/**
+ * The request that saves this lineup, complete or not.
+ *
+ * A partial lineup *is* saveable, but not by sending a short list: `players`
+ * must always be eleven positional slots, `type` must be a real formation,
+ * and empty slots are `""`. So the write declares a legal *container*
+ * formation big enough to hold what is selected — a different thing from the
+ * effective shape shown to the user.
+ *
+ * An all-empty array is a no-op on the server rather than a clear, so an
+ * empty lineup goes to `/lineup/clear` instead.
+ */
+export function lineupWrite(
+  lineup: ReadonlyArray<{ id: string; position: PositionKey }>,
+): LineupWrite {
+  if (lineup.length === 0) return { kind: 'clear' }
+  const container = containerFormation(
+    countPositions(lineup.map((player) => player.position)),
+  )
+  return {
+    kind: 'save',
+    formation: formationLabel(container),
+    playerIds: buildSlots(lineup, container),
+  }
+}
+
+/** What saving a scenario's eleven would do to the real one. */
+export interface LineupChange<T> {
+  /** The part of the eleven that can be saved: the owned players. */
+  lineup: T[]
+  comesIn: T[]
+  goesOut: T[]
+  /** Fielded in the scenario, but not in the squad, so not in the save. */
+  leftOut: T[]
+  /** Slots with nobody in them once saved, whatever the reason. */
+  emptySlots: number
+}
+
+/**
+ * **The scenario's eleven against the one Kickbase has**, or `undefined` when
+ * saving it would change nothing.
+ *
+ * `squad` is the real one, `lo` slots included. Only its players can be
+ * fielded, so a purchase target or a bid's player is left out *before* the
+ * comparison: an eleven that differs by them alone is no change, and stays
+ * none after it has been saved.
+ *
+ * Who is fielded is the whole comparison. The formation is counted off the
+ * players' positions, so it cannot differ between two equal sets, and the
+ * order within a row means nothing.
+ */
+export function lineupChange<
+  T extends { id: string; position: PositionKey; lineupOrder?: number },
+>(scenario: readonly T[], squad: readonly T[]): LineupChange<T> | undefined {
+  const owned = new Set(squad.map((player) => player.id))
+  const lineup = scenario.filter((player) => owned.has(player.id))
+  const saved = savedLineup(squad)
+
+  const nextIds = new Set(lineup.map((player) => player.id))
+  const savedIds = new Set(saved.map((player) => player.id))
+  const comesIn = lineup.filter((player) => !savedIds.has(player.id))
+  const goesOut = saved.filter((player) => !nextIds.has(player.id))
+  if (comesIn.length === 0 && goesOut.length === 0) return undefined
+
+  return {
+    lineup,
+    comesIn,
+    goesOut,
+    leftOut: scenario.filter((player) => !owned.has(player.id)),
+    emptySlots: LINEUP_SIZE - lineup.length,
+  }
+}

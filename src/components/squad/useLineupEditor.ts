@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { ApiError } from '@/api/errors'
-import { useSaveLineup, type LineupWrite } from '@/api/hooks/useLineup'
+import { saveLineupError, useSaveLineup } from '@/api/hooks/useLineup'
 import type { SquadMember } from '@/api/models'
 import {
-  buildSlots,
   canAddPosition,
-  containerFormation,
   countPositions,
   effectiveFormation,
-  formationLabel,
-  LINEUP_SIZE,
+  lineupWrite,
   removalCandidates,
+  savedLineup,
   swapIn,
   type Formation,
   type PositionCounts,
@@ -96,7 +93,7 @@ export interface LineupEditor {
  *
  * The initial lineup is seeded from the squad's `lo` slot index, where slot 0
  * is the goalkeeper and benched players have no `lo` at all — see
- * {@link seedLineup}.
+ * {@link savedLineup}.
  */
 export function useLineupEditor({
   squad,
@@ -117,7 +114,9 @@ export function useLineupEditor({
    */
   persist?: boolean
 }): LineupEditor {
-  const [lineupIds, setLineupIds] = useState<string[]>(() => seedLineup(squad))
+  const [lineupIds, setLineupIds] = useState<string[]>(() =>
+    savedLineup(squad).map((player) => player.id),
+  )
   const [incoming, setIncoming] = useState<SquadMember | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   // Gates the save effect so the server-seeded lineup is never written back
@@ -131,13 +130,7 @@ export function useLineupEditor({
     [squad],
   )
 
-  const lineup = useMemo(
-    () =>
-      lineupIds
-        .map((id) => byId.get(id))
-        .filter((player): player is SquadMember => player !== undefined),
-    [lineupIds, byId],
-  )
+  const lineup = useMemo(() => fieldable(lineupIds, byId), [lineupIds, byId])
 
   const counts = useMemo(
     () => countPositions(lineup.map((player) => player.position)),
@@ -145,32 +138,20 @@ export function useLineupEditor({
   )
   const formation = useMemo(() => effectiveFormation(counts), [counts])
 
-  const fieldedIds = useMemo(() => new Set(lineupIds), [lineupIds])
+  /* Off `lineup`, never off `lineupIds`: the ids may still name a player the
+     squad no longer holds — on the what-if page, one marked as sold — and a
+     row asking `isFielded` about him has to get the pitch's answer. */
+  const fieldedIds = useMemo(
+    () => new Set(lineup.map((player) => player.id)),
+    [lineup],
+  )
 
   /* ------------------------------------------------------------------ */
   /* Persistence                                                         */
   /* ------------------------------------------------------------------ */
 
-  /**
-   * What to send.
-   *
-   * A partial lineup *is* saveable, but not by sending a short list: `players`
-   * must always be eleven positional slots, `type` must be a real formation,
-   * and empty slots are `""`. So the write declares a legal *container*
-   * formation big enough to hold what is selected — a different thing from the
-   * effective shape shown to the user.
-   *
-   * An all-empty array is a no-op on the server rather than a clear, so an
-   * empty lineup goes to `/lineup/clear` instead.
-   */
-  const write: LineupWrite =
-    lineup.length === 0
-      ? { kind: 'clear' }
-      : {
-          kind: 'save',
-          formation: formationLabel(containerFormation(counts)),
-          playerIds: buildSlots(lineup, containerFormation(counts)),
-        }
+  /** What to send, a partial lineup included — see {@link lineupWrite}. */
+  const write = useMemo(() => lineupWrite(lineup), [lineup])
 
   /**
    * The write is identified by its *content*, not by the identity of the
@@ -221,11 +202,7 @@ export function useLineupEditor({
             setSaveError(null)
           })
           .catch((error: unknown) => {
-            setSaveError(
-              error instanceof ApiError
-                ? error.message
-                : 'Aufstellung konnte nicht gespeichert werden.',
-            )
+            setSaveError(saveLineupError(error))
           })
 
         inFlightRef.current = attempt
@@ -243,10 +220,34 @@ export function useLineupEditor({
   /* Editing                                                             */
   /* ------------------------------------------------------------------ */
 
-  const remove = useCallback((playerId: string) => {
-    setIsDirty(true)
-    setLineupIds((current) => current.filter((id) => id !== playerId))
-  }, [])
+  /**
+   * **The one way the lineup is edited**: `change` gets the ids that are on
+   * the pitch and returns the ones that should be.
+   *
+   * Players missing from the squad are kept, behind everyone else. On the
+   * what-if page that is a player marked as sold: un-marking him puts him back
+   * where he stood, unless his place has been filled since — whoever was
+   * fielded in the meantime comes first, and {@link fieldable} leaves him on
+   * the bench. The next edit then forgets him, so he cannot walk back on by
+   * himself when a place opens up later.
+   */
+  const edit = useCallback(
+    (change: (fielded: string[]) => string[]) => {
+      setIsDirty(true)
+      setLineupIds((current) => [
+        ...change(fieldable(current, byId).map((player) => player.id)),
+        ...current.filter((id) => !byId.has(id)),
+      ])
+    },
+    [byId],
+  )
+
+  const remove = useCallback(
+    (playerId: string) => {
+      edit((fielded) => fielded.filter((id) => id !== playerId))
+    },
+    [edit],
+  )
 
   /**
    * Reorder the eleven without changing who is in it.
@@ -264,14 +265,13 @@ export function useLineupEditor({
   const reorder = useCallback(
     (orderedIds: string[]) => {
       const unique = new Set(orderedIds)
-      if (unique.size !== lineupIds.length) return
-      if (!lineupIds.every((id) => unique.has(id))) return
-      if (orderedIds.every((id, index) => id === lineupIds[index])) return
+      if (unique.size !== lineup.length) return
+      if (!lineup.every((player) => unique.has(player.id))) return
+      if (orderedIds.every((id, index) => id === lineup[index]?.id)) return
 
-      setIsDirty(true)
-      setLineupIds(orderedIds)
+      edit(() => orderedIds)
     },
-    [lineupIds],
+    [edit, lineup],
   )
 
   const replace = useCallback(
@@ -305,25 +305,23 @@ export function useLineupEditor({
         return
       }
       if (canAddPosition(counts, player.position)) {
-        setIsDirty(true)
-        setLineupIds((current) => [...current, player.id])
+        edit((fielded) => [...fielded, player.id])
         return
       }
       // No room for this position: ask who makes way rather than silently
       // refusing the tap.
       setIncoming(player)
     },
-    [counts, fieldedIds, remove],
+    [counts, edit, fieldedIds, remove],
   )
 
   const add = useCallback(
     (player: SquadMember) => {
       if (fieldedIds.has(player.id)) return
       if (!canAddPosition(counts, player.position)) return
-      setIsDirty(true)
-      setLineupIds((current) => [...current, player.id])
+      edit((fielded) => [...fielded, player.id])
     },
-    [counts, fieldedIds],
+    [counts, edit, fieldedIds],
   )
 
   const swap = useCallback(
@@ -333,23 +331,22 @@ export function useLineupEditor({
         (candidate) => candidate.id === outgoing.id,
       )
       if (!isLegal) return
-      setIsDirty(true)
-      setLineupIds(swapIn(lineup, player, outgoing).map((other) => other.id))
+      edit(() => swapIn(lineup, player, outgoing).map((other) => other.id))
     },
-    [fieldedIds, lineup],
+    [edit, fieldedIds, lineup],
   )
 
-  const confirmSwap = useCallback((outgoing: SquadMember) => {
-    setIncoming((pending) => {
-      if (pending === null) return null
-      setIsDirty(true)
-      setLineupIds((current) => [
-        ...current.filter((id) => id !== outgoing.id),
-        pending.id,
+  const confirmSwap = useCallback(
+    (outgoing: SquadMember) => {
+      if (incoming === null) return
+      edit((fielded) => [
+        ...fielded.filter((id) => id !== outgoing.id),
+        incoming.id,
       ])
-      return null
-    })
-  }, [])
+      setIncoming(null)
+    },
+    [edit, incoming],
+  )
 
   const cancelSwap = useCallback(() => {
     setIncoming(null)
@@ -376,28 +373,19 @@ export function useLineupEditor({
 }
 
 /**
- * Initial lineup from the squad's `lo` slot index.
- *
- * **Membership is `lo !== undefined`, not `lo > 0`.** Slot `0` is the
- * goalkeeper, and an earlier version used `(lo ?? 0) > 0`, which conflates
- * "benched" (no `lo`) with "keeper" (`lo === 0`) — so the keeper was silently
- * dropped on every reload and a saved eleven came back as ten.
- *
- * Players are still re-validated against the formation rules, so unexpected
- * server data degrades to a partial pitch rather than an illegal one.
+ * Who is actually on the pitch out of a list of ids: the players the squad
+ * still holds, in order, as long as a formation has room for them.
  */
-function seedLineup(squad: SquadMember[]): string[] {
-  const fielded = squad
-    .filter((player) => player.lineupOrder !== undefined)
-    .sort((a, b) => (a.lineupOrder ?? 0) - (b.lineupOrder ?? 0))
-    .slice(0, LINEUP_SIZE)
-
-  if (fielded.length === 0) return []
-
+function fieldable(
+  ids: readonly string[],
+  byId: ReadonlyMap<string, SquadMember>,
+): SquadMember[] {
   const accepted: SquadMember[] = []
-  for (const player of fielded) {
+  for (const id of ids) {
+    const player = byId.get(id)
+    if (player === undefined) continue
     const counts = countPositions(accepted.map((other) => other.position))
     if (canAddPosition(counts, player.position)) accepted.push(player)
   }
-  return accepted.map((player) => player.id)
+  return accepted
 }

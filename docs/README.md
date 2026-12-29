@@ -34,7 +34,7 @@ or jump straight to a screen in the [Pages](#pages) table.
 | `/leagues/:leagueId/squad` | [Squad](pages/squad.md) | Implemented |
 | `/leagues/:leagueId/squad/lineup` | [Squad — lineup tab](pages/squad.md#lineup-tab) | Implemented |
 | `/leagues/:leagueId/squad/live` | [Squad — live tab](pages/squad.md#live-tab) | Implemented — only while a matchday runs |
-| `/leagues/:leagueId/squad/whatif` | [Was wäre wenn — the sale scenario](pages/whatif.md#the-sale-scenario) | Implemented |
+| `/leagues/:leagueId/squad/whatif`, `…/lineup` | [Was wäre wenn — the sale scenario](pages/whatif.md#the-sale-scenario) | Implemented |
 | `/leagues/:leagueId/ranking` | [Ranking](pages/ranking.md) | Implemented |
 | `/leagues/:leagueId/ranking/battles` | [Ranking — Battles](pages/ranking.md#battles) | Implemented |
 | `/leagues/:leagueId/matchcenter` | [Matchcenter](pages/matchcenter.md) | Implemented — Duelle in a duel league, Rangliste elsewhere |
@@ -57,7 +57,7 @@ or jump straight to a screen in the [Pages](#pages) table.
 | `/leagues/:leagueId/market/managers` | [Market — Manager](pages/market.md#what-the-league-is-selling--manager) | Implemented — only while the league is selling |
 | `/leagues/:leagueId/market/scouted` | [Market — Scouting](pages/market.md#the-scout-list--scouting) | Implemented — only with somebody on your scout list |
 | `/leagues/:leagueId/market/offers` | [Market — Gebote](pages/market.md#the-selling-side-when-there-is-one--gebote) | Implemented — only with a listing of your own |
-| `/leagues/:leagueId/whatif/:playerId` | [Was wäre wenn — a purchase](pages/whatif.md) | Implemented |
+| `/leagues/:leagueId/whatif/:playerId`, `…/squad`, `…/lineup` | [Was wäre wenn — a purchase](pages/whatif.md) | Implemented |
 | `/leagues/:leagueId/managers/:managerId` | [Manager](pages/manager-detail.md) | Implemented |
 | `/leagues/:leagueId/managers/:managerId/squad` | [Manager — Kader](pages/manager-detail.md#kader) | Implemented |
 | `/leagues/:leagueId/managers/:managerId/performance` | [Manager — Duelle / Leistung](pages/manager-detail.md#duelle--leistung) | Implemented |

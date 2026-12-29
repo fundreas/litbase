@@ -6,23 +6,17 @@ import {
 
 import { post } from '@/api/client'
 import { endpoints } from '@/api/endpoints'
+import { ApiError } from '@/api/errors'
 import { qk } from '@/api/queryKeys'
 import type { SaveLineupRequest } from '@/api/types'
+import type { LineupWrite } from '@/lib/lineup'
 
-/**
- * What to write. `POST /lineup` and `POST /lineup/clear` are two different
- * endpoints, and which one applies depends on the lineup, so the decision is
- * modelled here rather than at the call site.
- */
-export type LineupWrite =
-  | {
-      kind: 'save'
-      /** Formation label, e.g. `"4-4-2"`. */
-      formation: string
-      /** Exactly eleven player ids, in slot order 0…10. */
-      playerIds: string[]
-    }
-  | { kind: 'clear' }
+/** What a failed save says, wherever the lineup was saved from. */
+export function saveLineupError(error: unknown): string {
+  return error instanceof ApiError
+    ? error.message
+    : 'Aufstellung konnte nicht gespeichert werden.'
+}
 
 /**
  * Persist the lineup.

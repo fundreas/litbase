@@ -69,7 +69,7 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *   /leagues/:leagueId/squad/lineup        the pitch, under the squad
  *   /leagues/:leagueId/squad/live          the running matchday, while it runs
  *   /leagues/:leagueId/squad/whatif        the squad after a round of sales,
- *                                          lineup included
+ *                                          and `/lineup`
  *   /leagues/:leagueId/market              the transfer market, to buy from
  *   /leagues/:leagueId/market/managers     what the rest of the league is
  *                                          selling
@@ -83,7 +83,9 @@ const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/'
  *   /leagues/:leagueId/ranking/battles     one side competition's ranking,
  *                                          `?battle=<type>`
  *   /leagues/:leagueId/whatif/:playerId    a purchase, with the squad and the
- *                                          lineup rearranged around it
+ *                                          lineup rearranged around it:
+ *                                          `/squad` and `/lineup`,
+ *                                          `?bid=<amount>`
  *   /leagues/:leagueId/matchday            every fixture of a matchday
  *   /leagues/:leagueId/matchday/ranking    the matchday's 25 best players
  *   /leagues/:leagueId/dritte-halbzeit     the matchday's report, as a story
@@ -200,6 +202,7 @@ export const router = createBrowserRouter(
                 // it. Nesting it there also keeps the drawer's prefix
                 // match lighting *Mannschaft* without a special case.
                 { path: 'squad/whatif', element: <WhatIfPage /> },
+                { path: 'squad/whatif/lineup', element: <WhatIfPage /> },
                 // `/lineup` was the pitch's own route until it moved under
                 // `/squad`. Kept as a redirect so an old bookmark lands on the
                 // page rather than on the 404.
@@ -231,10 +234,15 @@ export const router = createBrowserRouter(
                 // it and the lineup it would change, on one page. The player
                 // is in the path and **required**: the whole page is about one
                 // purchase, and there is no scenario without a target.
-                {
-                  path: 'whatif/:playerId',
-                  element: <WhatIfPage />,
-                },
+                //
+                // The tabs are segments, as on the squad page. These have to
+                // stay **siblings with the same element**: React then keeps the
+                // one page mounted across them, and the scenario — which lives
+                // in memory only — survives the switch. `WhatIfPage.test.tsx`
+                // holds that.
+                { path: 'whatif/:playerId', element: <WhatIfPage /> },
+                { path: 'whatif/:playerId/squad', element: <WhatIfPage /> },
+                { path: 'whatif/:playerId/lineup', element: <WhatIfPage /> },
                 // Two routes, one component — the view comes from the segment,
                 // as on the market and season pages. `ranking/battles` is the
                 // standings of one of the league's side competitions, the

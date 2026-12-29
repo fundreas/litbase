@@ -435,7 +435,8 @@ Empty.
 ### Used by
 
 [`useSaveLineup`](../../src/api/hooks/useLineup.ts) →
-[Squad — lineup tab](../pages/squad.md#lineup-tab).
+[Squad — lineup tab](../pages/squad.md#lineup-tab) and
+[What-if — saving the eleven](../pages/whatif.md#saving-the-eleven-for-real).
 
 ---
 

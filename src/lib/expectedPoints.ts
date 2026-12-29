@@ -403,3 +403,60 @@ export function expectedOnlyTotal(
     missing: players.length - sum.count,
   }
 }
+
+/** How many of an eleven's players carry an expected figure. */
+export interface FigureCoverage {
+  count: number
+  /** The players on the pitch, which may be fewer than eleven. */
+  size: number
+}
+
+/** One eleven's expected points against another's. */
+export interface PointsVerdict {
+  /** The scenario's total minus the baseline's. */
+  delta: number
+  /** What the scenario's eleven is expected to score. */
+  total: number
+  scenario: FigureCoverage
+  baseline: FigureCoverage
+}
+
+/**
+ * **Is the scenario worth it?** — what its eleven is expected to score,
+ * against the eleven that is really fielded.
+ *
+ * Two {@link expectedPointsTotal}s and their difference, so it agrees with the
+ * chip over the pitch by construction: a player without a figure adds nothing,
+ * and an empty slot costs nothing.
+ *
+ * Both coverages travel with it, because a gap on **either** side skews the
+ * difference: swapping a man without a figure for one with it looks like a
+ * gain of everything the newcomer scores.
+ *
+ * `undefined` while both elevens field the same players: there is no change to
+ * judge yet. And while neither has a single figure — no matchday yet, no
+ * prediction file, a competition the model does not cover — since a zero there
+ * would claim the two are worth the same.
+ */
+export function pointsVerdict(
+  scenario: readonly { id: string }[],
+  baseline: readonly { id: string }[],
+  expected: ExpectedPointsView,
+): PointsVerdict | undefined {
+  const fielded = new Set(baseline.map((player) => player.id))
+  const isUnchanged =
+    scenario.length === baseline.length &&
+    scenario.every((player) => fielded.has(player.id))
+  if (isUnchanged) return undefined
+
+  const after = expectedPointsTotal(scenario, expected)
+  const before = expectedPointsTotal(baseline, expected)
+  if (after.count === 0 && before.count === 0) return undefined
+
+  return {
+    delta: after.total - before.total,
+    total: after.total,
+    scenario: { count: after.count, size: scenario.length },
+    baseline: { count: before.count, size: baseline.length },
+  }
+}
